@@ -122,6 +122,58 @@ def _assert_solid_state(ice_swe, solid_volume_cm, density):
         raise ArithmeticError("member-wise SWE/volume/density identity failed")
 
 
+def _physical_continuity_metrics(
+    depth_cm, total_swe, min_depth_cm, min_swe_mm,
+    ros_liquid_precip_cum, ros_severe_threshold
+):
+    """Return empirical marginal and joint physical-continuity probabilities.
+
+    All masks are evaluated member-wise over the same ensemble. ROS exclusion
+    is strict (< threshold), so equality belongs to the severe-ROS event.
+    """
+    depth = np.asarray(depth_cm, dtype=float)
+    swe = np.asarray(total_swe, dtype=float)
+    ros_liquid = np.asarray(ros_liquid_precip_cum, dtype=float)
+    if (depth.ndim != 1 or depth.size == 0 or swe.shape != depth.shape
+            or ros_liquid.shape != depth.shape):
+        raise ValueError("physical continuity inputs must be same-sized non-empty 1D arrays")
+    if not (np.all(np.isfinite(depth)) and np.all(np.isfinite(swe))
+            and np.all(np.isfinite(ros_liquid))):
+        raise ValueError("physical continuity inputs must be finite")
+
+    try:
+        depth_threshold = np.broadcast_to(np.asarray(min_depth_cm, dtype=float), depth.shape)
+        swe_threshold = np.broadcast_to(np.asarray(min_swe_mm, dtype=float), depth.shape)
+        severe_threshold = np.broadcast_to(
+            np.asarray(ros_severe_threshold, dtype=float), depth.shape
+        )
+    except ValueError as exc:
+        raise ValueError("physical continuity thresholds must be scalar or member-aligned") from exc
+    if not (np.all(np.isfinite(depth_threshold)) and np.all(np.isfinite(swe_threshold))
+            and np.all(np.isfinite(severe_threshold))):
+        raise ValueError("physical continuity thresholds must be finite")
+
+    depth_pass = depth >= depth_threshold
+    swe_pass = swe >= swe_threshold
+    ros_severe_excluded = ros_liquid < severe_threshold
+    physical_ok = depth_pass & swe_pass & ros_severe_excluded
+    members = int(depth.size)
+
+    return {
+        "physical_depth_threshold_probability": float(np.mean(depth_pass)),
+        "physical_swe_threshold_probability": float(np.mean(swe_pass)),
+        "physical_ros_severe_exclusion_probability": float(np.mean(ros_severe_excluded)),
+        "physical_continuity_probability": float(np.mean(physical_ok)),
+        "physical_continuity_counts": {
+            "depth_pass": int(np.count_nonzero(depth_pass)),
+            "swe_pass": int(np.count_nonzero(swe_pass)),
+            "ros_severe_excluded": int(np.count_nonzero(ros_severe_excluded)),
+            "joint_pass": int(np.count_nonzero(physical_ok)),
+            "ensemble_members": members,
+        },
+    }
+
+
 def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None):
     """Simulate hourly ensemble trajectories and return physical, not operational, metrics.
 
@@ -306,7 +358,10 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             ros_severe_threshold = np.maximum(20.0, 0.25 * initial_ice_swe)
             ros_event = ros_liquid_precip_cum >= ros_threshold
             severe_ros = ros_liquid_precip_cum >= ros_severe_threshold
-            physical_ok = (depth_cm >= min_depth_cm) & (total_swe >= min_swe_mm) & (~severe_ros)
+            continuity_metrics = _physical_continuity_metrics(
+                depth_cm, total_swe, min_depth_cm, min_swe_mm,
+                ros_liquid_precip_cum, ros_severe_threshold
+            )
 
             ros_liquid_quantiles = _quantiles(ros_liquid_precip_cum)
             output[key] = {
@@ -316,7 +371,7 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
                 "snow_depth_cm": _quantiles(depth_cm),
                 "snow_density_kg_l": _quantiles(density),
                 "solid_snow_volume_cm": _quantiles(solid_volume_cm),
-                "physical_continuity_probability": float(np.mean(physical_ok)),
+                **continuity_metrics,
                 "physical_continuity_criteria": {
                     "minimum_depth_cm": round(min_depth_cm, 1),
                     "minimum_swe_mm": round(min_swe_mm, 1),

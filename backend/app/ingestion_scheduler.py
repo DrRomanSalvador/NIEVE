@@ -168,7 +168,7 @@ async def ingest_aemet() -> dict:
 async def ingest_saih() -> dict:
     if not SAIH_URL:
         _set_status("saih_ebro", status="UNCONFIGURED", detail="No verified public feed URL configured; no endpoint guessed.")
-        return {"status": "UNCONFIGURED", "detail": "SAIH_EBRO_FEED_URL not configured"}
+        return {"status": "UNCONFIGURED", "detail": "No verified public feed URL configured; endpoint not guessed."}
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
             response = await client.get(SAIH_URL)

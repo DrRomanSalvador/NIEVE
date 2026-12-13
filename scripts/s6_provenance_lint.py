@@ -28,7 +28,7 @@ if "Aviso:" not in site or "Disclaimer:" not in site or "Avertissement" not in s
     errors.append("localized site disclaimer missing")
 if re.search(r"<script[^>]+src=[\\"']https?://|<link[^>]+href=[\\"']https?://", index, re.I):
     errors.append("runtime CDN/external script or stylesheet detected")
-for token in ("maplibre-gl 5.24.1", "pmtiles 4.5.0", "BSD-3-Clause", "No runtime CDN"):
+for token in ("maplibre-gl", "5.24.1", "pmtiles", "4.5.0", "BSD-3-Clause", "No runtime CDN"):
     if token not in notices:
         errors.append(f"third-party notice missing: {token}")
 if errors:

@@ -78,3 +78,12 @@ jobs:
       - name: Stop Docker Compose
         if: always()
         run: docker compose down -v
+
+  railway-readonly-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the deployed production health endpoint (read-only GET)
+        run: |
+          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/api/health)
+          printf '%s\n' "$response"
+          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ok', data"

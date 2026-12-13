@@ -24,7 +24,7 @@ Cada captura meteorológica se identifica por el SHA-256 del contenido canónico
 3. Semanas 3–6 — comparación: asociar cada salida con observaciones independientes posteriores y registrar discrepancias, faltantes y cambios de fuente.
 4. Semanas 7–8 — evaluación y decisión: revisar resultados, limitaciones y coste de mantenimiento; decidir si procede una fase adicional.
 
-**Disponibilidad del despliegue:** el smoke test de Railway devuelve HTTP 200 en /api/health, pero persistence está degraded por waiting_for_postgis y schema_ready=false. La instancia desplegada no está lista para generar predicciones hasta resolver la extensión PostGIS. El E2E aprobado corresponde al entorno local Docker Compose con PostGIS; no acredita readiness de Railway.
+**Estado del despliegue:** el smoke test read-only devuelve HTTP 200 en /api/health; persistence.state figura degraded/waiting_for_postgis con schema_ready=false y last_checked_at=null. Es el estado previo al primer intento de inicialización y no prueba ausencia de PostGIS. La disponibilidad real de la persistencia en Railway permanece no verificada. El E2E local con Docker Compose y PostGIS sí está aprobado.
 
 El calendario se ajusta al volumen y calidad de datos aportados.
 

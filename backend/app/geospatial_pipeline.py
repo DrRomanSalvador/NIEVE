@@ -354,7 +354,7 @@ async def analyse_sentinel2_l2a(
                 scl = scl_ds.read(1, masked=True)
                 total = int(green.size)
                 scl_data = np.asarray(scl.filled(0), dtype="uint8")
-                invalid_scl = np.isin(scl_data, [0, 1, 3, 8, 9, 10])
+                invalid_scl = ~np.isin(scl_data, [2, 4, 5, 6, 7, 11])
                 masked = (
                     np.ma.getmaskarray(green) |
                     np.ma.getmaskarray(swir) |
@@ -391,6 +391,7 @@ async def analyse_sentinel2_l2a(
                     "footprint_status": "DERIVED_FROM_RASTER_GEOREFERENCE",
                     "valid_pixel_fraction": valid_count / total if total else 0,
                     "cloud_shadow_masked_fraction": cloud_shadow_count / total if total else 0,
+                    "nodata_masked_pixel_count": int((np.ma.getmaskarray(green) | np.ma.getmaskarray(swir) | np.ma.getmaskarray(scl)).sum()),
                     "nodata_mask_applied": True,
                     "scl_masked_classes": [0, 1, 3, 8, 9, 10],
                     "scl_snow_ice_class": 11,

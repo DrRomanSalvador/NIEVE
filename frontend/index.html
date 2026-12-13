@@ -10,7 +10,6 @@
   <meta name="format-detection" content="telephone=no">
   <title>NivoFormigal · Estado del manto</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -83,7 +82,7 @@
 
     <section class="map-panel panel" aria-labelledby="map-title">
       <div class="section-heading"><div><div class="eyebrow">VISOR ESPACIAL</div><h2 id="map-title">Mapa de pista</h2></div><span class="count-pill" id="map-evidence">Geometría no verificada</span></div>
-      <div id="piste-map" class="piste-map" role="region" aria-label="Mapa base OpenStreetMap de Formigal; no representa trazados GNSS verificados"></div>
+      <div id="piste-map" class="piste-map" role="region" aria-label="Mapa base OpenStreetMap de Formigal; no representa trazados GNSS verificados"><iframe title="Cartografía OpenStreetMap de Formigal" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=-0.52%2C42.66%2C-0.20%2C42.88&layer=mapnik&marker=42.77%2C-0.36"></iframe></div>
       <p class="map-source-note">Cartografía base comunitaria OpenStreetMap. Las líneas de pistas solo se superpondrán cuando se incorporen geometrías validadas; esta vista no certifica el estado de pistas.</p>
       <div id="piste-schematic" class="piste-schematic" aria-label="Indicadores modelados por pista y sector"></div>
       <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad modelada ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>≤ 35 %</span><span><i class="legend-dot continuity-unknown"></i>Sin valor</span></div>
@@ -128,7 +127,6 @@
     <span>Open-Meteo: previsión meteorológica; no es una observación de estación.</span>
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

@@ -308,6 +308,103 @@ async def satellite_catalogue(resort: str = "formigal"):
     return await fetch_sentinel_catalogue(resort)
 
 
+
+@router.post("/sentinel2/analyse")
+async def analyse_sentinel2_l2a(
+    green_band: UploadFile = File(...),
+    swir_band: UploadFile = File(...),
+    scl_band: UploadFile = File(...),
+    metadata_json: str = Form(...),
+):
+    """Process real Sentinel-2 L2A B03/B11/SCL rasters in memory.
+
+    SCL cloud/shadow/no-data classes are excluded. Class 11 is reported as
+    product-classified snow/ice, not as snow depth or field-calibrated truth.
+    """
+    green_bytes = await _read_limited(green_band, MAX_DEM_BYTES)
+    swir_bytes = await _read_limited(swir_band, MAX_DEM_BYTES)
+    scl_bytes = await _read_limited(scl_band, MAX_DEM_BYTES)
+    try:
+        metadata = json.loads(metadata_json)
+        if not isinstance(metadata, dict) or not metadata.get("product_id") or not metadata.get("acquired_at"):
+            raise ValueError("metadata_json requires product_id and acquired_at")
+        import rasterio
+        from rasterio.io import MemoryFile
+        from rasterio.warp import transform_bounds
+
+        with MemoryFile(green_bytes) as green_mem, MemoryFile(swir_bytes) as swir_mem, MemoryFile(scl_bytes) as scl_mem:
+            with green_mem.open() as green_ds, swir_mem.open() as swir_ds, scl_mem.open() as scl_ds:
+                grids = [(ds.crs, ds.transform, ds.width, ds.height) for ds in (green_ds, swir_ds, scl_ds)]
+                if any(ds.crs is None or ds.crs.to_epsg() is None for ds in (green_ds, swir_ds, scl_ds)):
+                    raise ValueError("All Sentinel-2 bands must have a resolvable CRS/EPSG")
+                if not (grids[0] == grids[1] == grids[2]):
+                    raise ValueError("B03, B11 and SCL rasters must share identical CRS, transform and dimensions")
+                if any(ds.nodata is None for ds in (green_ds, swir_ds, scl_ds)):
+                    raise ValueError("All Sentinel-2 rasters must declare NoData")
+                if not green_ds.crs.is_projected:
+                    raise ValueError("Sentinel-2 processing requires a projected raster CRS")
+                green = green_ds.read(1, masked=True).astype("float64")
+                swir = swir_ds.read(1, masked=True).astype("float64")
+                scl = scl_ds.read(1, masked=True)
+                total = int(green.size)
+                scl_data = np.asarray(scl.filled(0), dtype="uint8")
+                invalid_scl = np.isin(scl_data, [0, 1, 3, 8, 9, 10])
+                masked = (
+                    np.ma.getmaskarray(green) |
+                    np.ma.getmaskarray(swir) |
+                    np.ma.getmaskarray(scl) |
+                    invalid_scl
+                )
+                denominator = np.asarray(green.filled(np.nan)) + np.asarray(swir.filled(np.nan))
+                numerator = np.asarray(green.filled(np.nan)) - np.asarray(swir.filled(np.nan))
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    ndsi = numerator / denominator
+                valid = (~masked) & np.isfinite(ndsi) & (denominator != 0)
+                valid_count = int(valid.sum())
+                values = ndsi[valid]
+                snow_count = int(((scl_data == 11) & valid).sum())
+                cloud_shadow_count = int(np.isin(scl_data, [3, 8, 9, 10]).sum())
+                west, south, east, north = transform_bounds(
+                    green_ds.crs, "EPSG:4326", *green_ds.bounds, densify_pts=21
+                )
+                footprint = {
+                    "type": "Polygon",
+                    "coordinates": [[[west, south], [east, south], [east, north],
+                                     [west, north], [west, south]]],
+                }
+                return {
+                    "source": "Sentinel-2 L2A client-supplied rasters",
+                    "product_id": metadata["product_id"],
+                    "acquired_at": metadata["acquired_at"],
+                    "crs": green_ds.crs.to_string(),
+                    "epsg": green_ds.crs.to_epsg(),
+                    "resolution_x_m": abs(float(green_ds.res[0])),
+                    "resolution_y_m": abs(float(green_ds.res[1])),
+                    "dimensions": [green_ds.width, green_ds.height],
+                    "footprint_geojson": footprint,
+                    "footprint_status": "DERIVED_FROM_RASTER_GEOREFERENCE",
+                    "valid_pixel_fraction": valid_count / total if total else 0,
+                    "cloud_shadow_masked_fraction": cloud_shadow_count / total if total else 0,
+                    "nodata_mask_applied": True,
+                    "scl_masked_classes": [0, 1, 3, 8, 9, 10],
+                    "scl_snow_ice_class": 11,
+                    "scl_snow_ice_fraction_of_valid_pixels": snow_count / valid_count if valid_count else None,
+                    "ndsi_valid_pixel_p10": float(np.percentile(values, 10)) if valid_count else None,
+                    "ndsi_valid_pixel_median": float(np.median(values)) if valid_count else None,
+                    "ndsi_valid_pixel_p90": float(np.percentile(values, 90)) if valid_count else None,
+                    "pixel_count": total,
+                    "valid_pixel_count": valid_count,
+                    "cloud_mask_source": "Sentinel-2 L2A Scene Classification Layer (SCL)",
+                    "snow_interpretation": "SCL class 11 product label only; no snow depth, density or field calibration inferred",
+                    "persisted": False,
+                    "processing_status": "PIXELS_PROCESSED_IN_MEMORY",
+                }
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(422, f"Sentinel-2 validation failed: {str(exc)[:180]}") from exc
+    except Exception as exc:
+        raise HTTPException(422, f"Sentinel-2 raster processing failed: {type(exc).__name__}") from exc
+
+
 @router.post("/track/analyse")
 async def analyse_uploaded_track(
     track_file: UploadFile = File(...),

@@ -83,6 +83,40 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#pilot-result")).toContainText("1 aceptados");
   await expect(page.locator("#pilot-result")).toContainText("No se ha guardado");
 
+  await page.route("**/api/geospatial/track/analyse", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      track: { point_count: 2, horizontal_length_m: 850, cumulative_ascent_gnss_m: 12, cumulative_descent_gnss_m: 0 },
+      track_geojson: { type: "Feature", geometry: { type: "LineString", coordinates: [[-0.36,42.77,1800],[-0.35,42.78,1812]] }, properties: {} },
+      dem: { status: "AUSENTE_NO_VERIFICADO", sample_count: 0 }, persisted: false
+    })
+  }));
+  await page.locator("#geospatial-processing summary").click();
+  await page.locator("#track-file").setInputFiles({
+    name: "track.gpx", mimeType: "application/gpx+xml",
+    buffer: Buffer.from("<gpx><trk><trkseg><trkpt lat='42.7' lon='-0.3'><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt></trkseg></trk></gpx>")
+  });
+  await page.locator("#track-analyse").click();
+  await expect(page.locator("#track-result")).toContainText("850 m");
+  await expect(page.locator("#track-result")).toContainText("No persistido");
+
+  await page.route("**/api/geospatial/sentinel2/analyse", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      product_id: "S2-E2E", pixel_count: 100, valid_pixel_fraction: 0.8,
+      cloud_shadow_masked_fraction: 0.1, scl_snow_ice_fraction_of_valid_pixels: 0.5,
+      ndsi_valid_pixel_median: 0.42,
+      footprint_geojson: { type: "Polygon", coordinates: [[[-0.4,42.7],[-0.3,42.7],[-0.3,42.8],[-0.4,42.8],[-0.4,42.7]]] },
+      processing_status: "PIXELS_PROCESSED_IN_MEMORY"
+    })
+  }));
+  await page.locator("#sentinel2-processing summary").click();
+  for (const id of ["#s2-b03","#s2-b11","#s2-scl"]) {
+    await page.locator(id).setInputFiles({ name: id.slice(1)+".tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
+  }
+  await page.locator("#s2-process").click();
+  await expect(page.locator("#s2-result")).toContainText("SCL 11 entre válidos");
+  await expect(page.locator("#geo-map")).toContainText("");
   await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.

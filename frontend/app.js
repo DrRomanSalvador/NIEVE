@@ -254,11 +254,12 @@ function initGeographicMap() {
     return;
   }
   state.geoMap = L.map(target, { scrollWheelZoom: true }).setView([42.77, -0.36], 11);
-  L.tileLayer.wms("https://www.ign.es/wms-inspire/pnoa-ma", {
+  state.baseMapLayer = L.tileLayer.wms("https://www.ign.es/wms-inspire/pnoa-ma", {
     layers: "OI.OrthoimageCoverage", format: "image/jpeg", transparent: false,
     version: "1.3.0", attribution: '&copy; <a href="https://www.ign.es/">IGN</a> / <a href="https://pnoa.ign.es/">PNOA</a> · pistas: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors (ODbL)</a>'
   }).addTo(state.geoMap);
   renderGeographicLayer();
+  syncGeoLayerControl();
   if (state.satelliteCataloguePayload) renderSatelliteCatalogueFootprints(state.satelliteCataloguePayload);
 }
 function geoFeatureStyle(feature) {
@@ -270,6 +271,18 @@ function geoFeatureStyle(feature) {
   const color = !Number.isFinite(p) ? "#8b9aa5" : p <= 0.35 ? "#c94d49" : p < 0.65 ? "#d39a28" : "#229b63";
   return { color, weight: 4, opacity: 0.9 };
 }
+function syncGeoLayerControl() {
+  if (!state.geoMap || !window.L) return;
+  if (state.geoLayerControl) state.geoMap.removeControl(state.geoLayerControl);
+  const baseLayers = state.baseMapLayer ? { "IGN PNOA": state.baseMapLayer } : {};
+  const overlays = {};
+  if (state.geoLayer) overlays["OSM comunitario · no certificado"] = state.geoLayer;
+  if (state.trackLayer) overlays["Track GNSS · cliente/FIXTURE"] = state.trackLayer;
+  if (state.sentinelFootprintLayer) overlays["Huella Sentinel-2 · cliente/FIXTURE"] = state.sentinelFootprintLayer;
+  if (state.satelliteCatalogueLayer) overlays["Huella catálogo Sentinel · metadatos"] = state.satelliteCatalogueLayer;
+  state.geoLayerControl = L.control.layers(baseLayers, overlays, { collapsed: false, position: "topright" }).addTo(state.geoMap);
+}
+
 function renderGeographicLayer() {
   const evidence = $("#map-evidence");
   if (evidence) evidence.textContent = state.geoFeatures?.features?.length
@@ -277,8 +290,8 @@ function renderGeographicLayer() {
     : "GPS AUSENTE / NO VERIFICADO";
   if (!state.geoMap || !window.L) return;
   if (state.geoLayer) state.geoMap.removeLayer(state.geoLayer);
-  if (!state.geoFeatures?.features?.length) return;
-  state.geoLayer = L.geoJSON(state.geoFeatures, {
+  state.geoLayer = null;
+  if (state.geoFeatures?.features?.length) state.geoLayer = L.geoJSON(state.geoFeatures, {
     style: geoFeatureStyle,
     onEachFeature: (feature, layer) => {
       const props = feature.properties || {};
@@ -294,8 +307,11 @@ function renderGeographicLayer() {
       if (id) layer.on("click", () => selectPiste(id));
     }
   }).addTo(state.geoMap);
-  const bounds = state.geoLayer.getBounds();
-  if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 14 });
+  if (state.geoLayer) {
+    const bounds = state.geoLayer.getBounds();
+    if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 14 });
+  }
+  syncGeoLayerControl();
 }
 
 function renderSatelliteCatalogueFootprints(payload) {
@@ -303,7 +319,7 @@ function renderSatelliteCatalogueFootprints(payload) {
   if (state.satelliteCatalogueLayer) state.geoMap.removeLayer(state.satelliteCatalogueLayer);
   const items = [...(payload?.sentinel1_grd?.items || []), ...(payload?.sentinel2_l2a?.items || [])]
     .filter(item => item.geometry);
-  if (!items.length) return;
+  if (!items.length) { syncGeoLayerControl(); return; }
   const collection = {
     type: "FeatureCollection",
     features: items.map(item => ({
@@ -322,6 +338,7 @@ function renderSatelliteCatalogueFootprints(payload) {
       '<div>Píxeles no descargados/procesados.</div></div>'
     )
   }).addTo(state.geoMap);
+  syncGeoLayerControl();
 }
 
 async function loadGeographicSources(resort) {
@@ -374,6 +391,7 @@ function addUploadedTrackLayer(feature, fixture = false) {
   }).addTo(state.geoMap);
   const bounds = state.trackLayer.getBounds();
   if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.1), { maxZoom: 15 });
+  syncGeoLayerControl();
 }
 function addSentinelFootprint(geometry, productId, snowFraction, fixture = false) {
   if (!state.geoMap || !window.L || !geometry) return;
@@ -395,6 +413,7 @@ function addSentinelFootprint(geometry, productId, snowFraction, fixture = false
   }).addTo(state.geoMap);
   const bounds = state.sentinelFootprintLayer.getBounds();
   if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 13 });
+  syncGeoLayerControl();
 }
 function loadGeospatialDemoFixture() {
   const output = $("#geospatial-demo-status");
@@ -420,6 +439,7 @@ function clearGeospatialDemoFixture() {
   if (state.sentinelFootprintLayer && state.geoMap) state.geoMap.removeLayer(state.sentinelFootprintLayer);
   state.trackLayer = null;
   state.sentinelFootprintLayer = null;
+  syncGeoLayerControl();
   $("#geospatial-demo-status").textContent = "Fixture retirada. No se han modificado datos reales ni persistencia.";
 }
 async function analyseTrackDem() {

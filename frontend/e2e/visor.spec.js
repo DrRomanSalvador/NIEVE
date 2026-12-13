@@ -102,6 +102,9 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#geospatial-demo-status")).toContainText("FIXTURE / DEMO NO VERIFICADO EN CAMPO");
   await expect(page.locator("#geospatial-demo-status")).toContainText("no hay GeoTIFF");
   await expect(page.locator("#geospatial-demo-status")).toContainText("no se ha guardado ni persistido");
+  await expect(page.locator(".leaflet-control-layers")).toContainText("OSM comunitario");
+  await expect(page.locator(".leaflet-control-layers")).toContainText("Track GNSS");
+  await expect(page.locator(".leaflet-control-layers")).toContainText("Huella Sentinel-2");
   await page.locator("#clear-geospatial-demo").click();
   await expect(page.locator("#geospatial-demo-status")).toContainText("Fixture retirada");
 

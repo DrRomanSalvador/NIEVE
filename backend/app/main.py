@@ -93,7 +93,7 @@ def metadata():
         "operational_status": "unknown_no_official_feed",
         "model_confidence": "low_unvalidated",
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
-        "historical_observation_adapter": "infonieve_catalogued_not_ingested",
+        "historical_observation_adapter": "infonieve_catalogued_not_ingested",\n        "ingestion": "aramon_live_sector_depth_adapter_fail_closed_infonieve_history_pending",
     }
 
 

@@ -531,28 +531,57 @@ async function load() {
   const mode = $("#source").value;
   const cycleId = newCycleId();
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
+
   try {
-    const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    state.rows = await response.json();
+    let catalog;
+    try {
+      const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      catalog = await response.json();
+      if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
+    } catch (error) {
+      state.rows = [];
+      state.selected = null;
+      state.currentPayload = null;
+      state.alerts = [];
+      state.alertSummary = null;
+      renderSectors();
+      renderList();
+      $("#count").textContent = "—";
+      $("#pistes").textContent = "No se pudo cargar el catálogo (" + error.message + "). Reintenta la carga.";
+      $("#name").textContent = "—";
+      $("#sector-label").textContent = "—";
+      $("#difficulty").textContent = "—";
+      $("#prediction").textContent = "No se ha solicitado ninguna predicción porque el catálogo no está disponible.";
+      $("#alert-count").textContent = "—";
+      $("#alerts").textContent = "Alertas no disponibles: no se pudo cargar el catálogo.";
+      setConnection(false, "Catálogo no disponible");
+      return;
+    }
+
+    state.rows = catalog;
     renderSectors();
     renderList();
     const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
       (state.rows[0] && state.rows[0].id);
-    if (selected) await selectPiste(selected, cycleId);
-    else {
+    if (selected) {
+      await selectPiste(selected, cycleId);
+    } else {
+      state.selected = null;
+      state.currentPayload = null;
+      $("#name").textContent = "—";
+      $("#sector-label").textContent = "—";
+      $("#difficulty").textContent = "—";
       $("#prediction").textContent = "No hay pistas para esta estación.";
-      setConnection(true, "Conectado", "Catálogo vacío");
     }
+
+    state.alertError = null;
     const alertsUpdated = await loadAlerts(resort, mode, cycleId);
-    if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
-  } catch (error) {
-    const unavailable = error.message === "HTTP 503";
-    $("#pistes").textContent = "No se pudo cargar el catálogo.";
-    $("#prediction").textContent = unavailable
-      ? persistenceFailureText()
-      : "Servicio temporalmente no disponible.";
-    setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Sin conexión API");
+    if (!alertsUpdated) {
+      setConnection(false, state.alertError === "HTTP 503"
+        ? "Persistencia no disponible (503)"
+        : "Alertas no disponibles");
+    }
   } finally {
     state.busy = false;
     $("#refresh").disabled = false;

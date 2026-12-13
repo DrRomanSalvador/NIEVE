@@ -34,14 +34,22 @@ def main() -> int:
     }
     session = requests.Session()
     session.headers.update({"User-Agent": "NivoFusion-Pyrenees-Phase5/0.1"})
-    collections = session.get(f"{API}/collections", timeout=45)
-    collections.raise_for_status()
-    known = {c["id"] for c in collections.json().get("collections", [])}
+    collection_listing = session.get(f"{API}/collections", timeout=45)
+    collection_listing.raise_for_status()
+    listed = {c["id"] for c in collection_listing.json().get("collections", [])}
+    collection_documents = {}
     for collection in COLLECTIONS:
-        results["catalog_collections"][collection] = collection in known
-        if collection not in known:
-            results["items"][collection] = {"status": "COLLECTION_NOT_LISTED", "features": []}
+        direct = session.get(f"{API}/collections/{collection}", timeout=45)
+        exists = direct.status_code == 200
+        results["catalog_collections"][collection] = {
+            "listed_on_first_page": collection in listed,
+            "direct_endpoint_http": direct.status_code,
+            "available": exists,
+        }
+        if not exists:
+            results["items"][collection] = {"status": "COLLECTION_NOT_AVAILABLE", "features": []}
             continue
+        collection_documents[collection] = direct.json()
         response = session.post(
             f"{API}/search",
             json={**payload, "collections": [collection]},
@@ -64,7 +72,7 @@ def main() -> int:
                 "assets": sorted((item.get("assets") or {}).keys()),
             } for item in features],
         }
-    all_collections = collections.json().get("collections", [])
+    all_collections = collection_listing.json().get("collections", [])
     snow_collections = [
         {"id": c["id"], "title": c.get("title")}
         for c in all_collections

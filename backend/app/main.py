@@ -178,6 +178,12 @@ async def _weather(resort, mode, cycle_id=None):
         return result
 
 
+async def _weather_for_request(resort, mode, cycle_id=None):
+    if cycle_id is None:
+        return await _weather(resort, mode)
+    return await _weather(resort, mode, cycle_id)
+
+
 async def _snow_report_safe():
     started = time.perf_counter()
     try:
@@ -386,7 +392,7 @@ async def prediction(
     piste = _piste(piste_id)
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(piste.resort, selected_mode, cycle_id), _snow_report_safe(),
+        _weather_for_request(piste.resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
@@ -448,7 +454,7 @@ async def all_predictions(
 ):
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(resort, selected_mode, cycle_id), _snow_report_safe(),
+        _weather_for_request(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
@@ -650,7 +656,7 @@ async def alerts(
 ):
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(resort, selected_mode, cycle_id), _snow_report_safe(),
+        _weather_for_request(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]

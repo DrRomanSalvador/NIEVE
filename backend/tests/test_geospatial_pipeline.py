@@ -205,8 +205,8 @@ def test_sentinel2_l2a_uses_scl_masks_and_reports_only_product_snow_class():
     app = FastAPI()
     app.include_router(router)
     client = TestClient(app)
-    green = np.full((4, 4), 1000, dtype="uint16")
-    swir = np.full((4, 4), 500, dtype="uint16")
+    green = np.full((4, 4), 0.1, dtype="float32")
+    swir = np.full((4, 4), 0.05, dtype="float32")
     scl = np.full((4, 4), 4, dtype="uint8")
     scl[0, 0] = 11
     scl[0, 1] = 8
@@ -218,12 +218,12 @@ def test_sentinel2_l2a_uses_scl_masks_and_reports_only_product_snow_class():
             "product_id": "S2A_fixture",
             "acquired_at": "2026-12-13T10:00:00Z",
             "processing_level": "L2A",
-            "radiometric_unit": "scaled_reflectance",
+            "radiometric_unit": "reflectance",
             "bands": ["B03", "B11", "SCL"],
         })},
         files={
-            "green_band": ("B03.tif", _sentinel_band_bytes(green, "uint16", 0), "image/tiff"),
-            "swir_band": ("B11.tif", _sentinel_band_bytes(swir, "uint16", 0), "image/tiff"),
+            "green_band": ("B03.tif", _sentinel_band_bytes(green, "float32", -9999), "image/tiff"),
+            "swir_band": ("B11.tif", _sentinel_band_bytes(swir, "float32", -9999), "image/tiff"),
             "scl_band": ("SCL.tif", _sentinel_band_bytes(scl, "uint8", 0), "image/tiff"),
         },
     )
@@ -246,7 +246,7 @@ def test_sentinel2_rejects_naive_acquisition_timestamp():
         "/api/geospatial/sentinel2/analyse",
         data={"metadata_json": json.dumps({
             "product_id": "S2_fixture", "acquired_at": "2026-12-13T10:00:00",
-            "processing_level": "L2A", "radiometric_unit": "scaled_reflectance",
+            "processing_level": "L2A", "radiometric_unit": "reflectance",
             "bands": ["B03", "B11", "SCL"],
         })},
         files={

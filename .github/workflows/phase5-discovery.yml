@@ -1,7 +1,7 @@
 name: phase5-public-data-discovery
 on:
   push:
-    branches: [release/v0.6.2-prep]
+    branches: [release/v0.6.2-prep, feat/phase5-discovery-hardening]
   workflow_dispatch:
 jobs:
   public-discovery:
@@ -13,7 +13,11 @@ jobs:
           python-version: "3.12"
       - name: Install geospatial discovery dependencies
         run: pip install -r scripts/requirements-phase5.txt
+      - name: Compile-check discovery scripts
+        run: python -m compileall -q scripts
       - name: Download candidate OSM piste geometries
+        env:
+          OSM_BBOX: 42.64,-0.48,42.84,-0.20
         run: python scripts/fetch_osm_pistes.py
       - name: Query current Copernicus STAC catalogue
         run: python scripts/discover_copernicus_stac.py
@@ -39,6 +43,7 @@ jobs:
             data/MANIFEST.yaml
             data/*.geojson
             data/*.json
+            data/*.txt
             data/era5_land/
             data/cdse/
           if-no-files-found: warn

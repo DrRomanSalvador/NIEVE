@@ -13,8 +13,10 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 import pytest
 from psycopg import AsyncConnection
+from fastapi.testclient import TestClient
 
 import app.db as db
+import app.main as main_module
 from app.weather import _attach_snapshot
 
 pytestmark = pytest.mark.integration
@@ -190,9 +192,34 @@ def test_postgres_idempotent_content_reinsert_preserves_hourly_count(postgres, m
     conn = asyncio.run(AsyncConnection.connect(DATABASE_URL))
     _patch_connection(monkeypatch, conn)
     try:
-        asyncio.run(db.persist_weather_snapshot(first))
-        asyncio.run(db.persist_weather_snapshot(second))
+        async def persist_twice():
+            await db.persist_weather_snapshot(first)
+            await db.persist_weather_snapshot(second)
+        asyncio.run(persist_twice())
         assert _counts(postgres, first["metadata"]["snapshot_sha256"]) == (1, 336, 2, 0, 0)
     finally:
         if not conn.closed:
             asyncio.run(conn.close())
+
+
+def test_integration_api_returns_503_before_simulation_when_snapshot_persistence_fails(monkeypatch):
+    async def forecast(*args):
+        return _bundle()
+
+    async def persistence_failure(bundle):
+        raise RuntimeError("CI integration persistence failure")
+
+    called = {"simulate": False}
+
+    async def simulation(*args, **kwargs):
+        called["simulate"] = True
+        return {}
+
+    monkeypatch.setattr(main_module, "forecast_bundle", forecast)
+    monkeypatch.setattr(main_module, "persist_weather_snapshot", persistence_failure)
+    monkeypatch.setattr(main_module, "_result", simulation)
+    response = TestClient(main_module.app).get(
+        "/api/predictions?resort=formigal&mode=open_meteo"
+    )
+    assert response.status_code == 503
+    assert called["simulate"] is False

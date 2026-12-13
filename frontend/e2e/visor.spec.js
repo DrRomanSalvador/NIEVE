@@ -4,6 +4,19 @@ const path = require("node:path");
 
 test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
+  await page.route("**/api/geospatial/pistes**", route => route.fulfill({
+    status: 200, contentType: "application/geo+json",
+    body: JSON.stringify({ type: "FeatureCollection", retrieved_at: "2026-12-13T10:00:00Z",
+      features: [{ type: "Feature", id: "osm-way-1",
+        geometry: { type: "LineString", coordinates: [[-0.36,42.77],[-0.35,42.78]] },
+        properties: { name: "OSM fixture piste", source: "OpenStreetMap", catalog_piste_id: null,
+          geometry_status: "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED" } }] })
+  }));
+  await page.route("**/api/geospatial/satellite/catalogue**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ sentinel1_grd: { count: 1, items: [{ datetime: "2026-12-12T10:00:00Z" }] },
+      sentinel2_l2a: { count: 2, items: [] }, processing_status: "CATALOGUE_METADATA_ONLY_NO_PIXELS_PROCESSED" })
+  }));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "NivoFormigal" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
@@ -44,7 +57,12 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#summary-catalog")).toContainText("101 pistas");
   await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");
   await expect(page.locator("#piste-map .schematic-node").first()).toBeVisible();
-  await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
+  await expect(page.locator("#geo-map")).toHaveClass(/leaflet-container/, { timeout: 15000 });
+  await expect(page.locator("#geo-source-status")).toContainText("OpenStreetMap");
+  await expect(page.locator("#satellite-status")).toContainText("Sentinel-1 GRD: 1");
+  await expect(page.locator("#dem-source-status")).toContainText("CNIG");
+  await expect(page.locator("#geo-map svg path").first()).toBeVisible();
+  await expect(page.locator("#map-evidence")).toContainText("OSM");
   await expect(page.locator(".schematic-notice")).toContainText("sin trazado GPS verificado");
 
   // The station pilot drawer validates a client fixture against the API schema only.

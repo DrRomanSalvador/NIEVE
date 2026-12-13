@@ -48,7 +48,7 @@ def simulate(piste, weather, members=500, seed=17):
     output = {}
 
     lower_penalty = max(0.0, (1750.0 - piste.lower_m) / 350.0)
-    length_penalty = max(0.0, (piste.length_m - 1800.0) / 1800.0)
+    length_penalty = max(0.0, ((piste.length_m or 1000.0) - 1800.0) / 1800.0)
     min_depth_cm = 12.0 + 5.0 * lower_penalty + 2.0 * length_penalty
     min_swe_mm = 25.0 + 8.0 * lower_penalty
 

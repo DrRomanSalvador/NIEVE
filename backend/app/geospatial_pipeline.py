@@ -428,6 +428,7 @@ async def analyse_sentinel1_rtc(
                     "polarizations": metadata["polarizations"],
                     "radiometric_quantity": "gamma0_db",
                     "terrain_correction_applied": True,
+                    "layover_shadow_mask_status": "NOT_PROVIDED_NOT_APPLIED",
                     "vv": {
                         "valid_pixel_count": int(len(vv_values)),
                         "p10_db": float(np.percentile(vv_values, 10)),
@@ -558,6 +559,7 @@ async def analyse_sentinel2_l2a(
                     "pixel_count": total,
                     "valid_pixel_count": valid_count,
                     "cloud_mask_source": "Sentinel-2 L2A Scene Classification Layer (SCL)",
+                    "terrain_shadow_mask_status": "NOT_PROVIDED_NOT_APPLIED",
                     "snow_interpretation": "SCL class 11 product label only; no snow depth, density or field calibration inferred",
                     "persisted": False,
                     "source_status": "CLIENT_SUPPLIED_PRODUCT_METADATA_NOT_AUTHENTICATED",

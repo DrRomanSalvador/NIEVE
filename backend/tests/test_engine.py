@@ -30,7 +30,7 @@ def test_catalog_is_official_sector_inventory_and_scope():
 def test_five_horizons_and_operational_separation():
     result = simulate(PISTES[0], _weather(), 120)
     assert set(result["horizons"]) == set(HORIZONS)
-    assert result["model_version"] == MODEL_VERSION == "0.6.0"
+    assert result["model_version"] == MODEL_VERSION == "0.6.1"
     assert result["operational_open_probability"] is None
     assert result["operational_status"] == "unknown_no_official_feed"
     for horizon in result["horizons"].values():
@@ -139,7 +139,7 @@ def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
 
     client = TestClient(app)
     metadata = client.get("/api/metadata").json()
-    assert metadata["model_version"] == "0.6.0"
+    assert metadata["model_version"] == "0.6.1"
     assert metadata["catalog_count"] == 147
     assert metadata["catalog_provenance"]["gps_geometry"] == "not_available"
     assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["minimum"] == 1145

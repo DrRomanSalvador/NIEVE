@@ -270,6 +270,7 @@ async function loadGeographicSources(resort) {
     if (!response.ok) throw new Error("HTTP " + response.status);
     state.geoFeatures = await response.json();
     state.geoSourceError = null;
+    $("#map-evidence").textContent = state.geoFeatures.features.length ? "OSM · geometría comunitaria" : "GPS AUSENTE / NO VERIFICADO";
     if (status) status.textContent = "OpenStreetMap · " + state.geoFeatures.features.length +
       " geometrías encontradas · ODbL · cartografía comunitaria, no certificada por la estación. Consulta: " +
       (state.geoFeatures.retrieved_at || "sin fecha");

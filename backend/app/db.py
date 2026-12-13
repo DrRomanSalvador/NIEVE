@@ -34,6 +34,14 @@ _MEMORY_OBSERVATIONS = OrderedDict()
 _MEMORY_OBSERVATIONS_MAX = 5000
 _MEMORY_FLUSH_BATCH = 2000
 
+REQUIRED_PERSISTENCE_TABLES = (
+    "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
+    "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
+)
+_READINESS_CACHE_SECONDS = 15.0
+_READINESS_CACHE = {}
+
+
 
 
 
@@ -77,59 +85,72 @@ def _record_success() -> None:
 
 
 async def persistence_readiness() -> dict:
-    """Probe PostgreSQL/PostGIS readiness using SELECT statements only."""
+    """Probe PostgreSQL/PostGIS readiness in a bounded read-only transaction."""
     checked_at = _utc_now()
     if not _DATABASE_URL:
-        return {
-            "status": "not_checked", "detail": "database_url_not_configured",
-            "last_checked_at": checked_at, "missing_tables": [],
-        }
-    required_tables = (
-        "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
-        "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
-    )
+        return {"status": "not_checked", "detail": "database_url_not_configured",
+                "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+    cache_key = _DATABASE_URL
+    cached = _READINESS_CACHE.get(cache_key)
+    now = time.monotonic()
+    if cached and now - cached[0] < _READINESS_CACHE_SECONDS:
+        return dict(cached[1])
     connection = None
     try:
         async with asyncio.timeout(2.5):
             connection = await psycopg.AsyncConnection.connect(
-                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=True,
+                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=False,
             )
+            await connection.execute("BEGIN READ ONLY")
+            await connection.execute("SET LOCAL statement_timeout = '1000ms'")
             cursor = await connection.execute("SELECT 1")
             if (await cursor.fetchone()) != (1,):
-                return {"status": "connection_error", "detail": "select_1_failed",
-                        "last_checked_at": checked_at, "missing_tables": []}
-            cursor = await connection.execute(
-                "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='postgis'), "
-                "EXISTS (SELECT 1 FROM pg_available_extensions WHERE name='postgis')"
-            )
-            installed, available = await cursor.fetchone()
-            if not available:
-                return {"status": "no_postgis_available", "detail": "postgis_not_available_on_server",
-                        "last_checked_at": checked_at, "missing_tables": []}
-            if not installed:
-                return {"status": "schema_missing", "detail": "postgis_extension_not_installed",
-                        "last_checked_at": checked_at, "missing_tables": []}
-            cursor = await connection.execute(
-                "SELECT name FROM unnest(%s::text[]) AS name "
-                "WHERE to_regclass('public.' || name) IS NULL ORDER BY name",
-                (list(required_tables),),
-            )
-            missing = [row[0] for row in await cursor.fetchall()]
-            if missing:
-                return {"status": "schema_missing", "detail": "required_tables_missing",
-                        "last_checked_at": checked_at, "missing_tables": missing}
-            return {"status": "ready", "detail": "postgres_postgis_schema_ready",
-                    "last_checked_at": checked_at, "missing_tables": []}
+                result = {"status": "connection_error", "detail": "select_1_failed",
+                          "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+            else:
+                cursor = await connection.execute(
+                    "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='postgis'), "
+                    "EXISTS (SELECT 1 FROM pg_available_extensions WHERE name='postgis'), "
+                    "(SELECT extversion FROM pg_extension WHERE extname='postgis')"
+                )
+                installed, available, version = await cursor.fetchone()
+                if not available:
+                    result = {"status": "no_postgis_available", "detail": "postgis_not_available_on_server",
+                              "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+                elif not installed:
+                    result = {"status": "postgis_not_enabled", "detail": "postgis_extension_not_installed",
+                              "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+                else:
+                    cursor = await connection.execute(
+                        "SELECT name FROM unnest(%s::text[]) AS name "
+                        "WHERE to_regclass('public.' || name) IS NULL ORDER BY name",
+                        (list(REQUIRED_PERSISTENCE_TABLES),),
+                    )
+                    missing = [row[0] for row in await cursor.fetchall()]
+                    if missing:
+                        result = {"status": "schema_missing", "detail": "required_tables_missing",
+                                  "last_checked_at": checked_at, "missing_tables": missing,
+                                  "postgis_version": version}
+                    else:
+                        result = {"status": "ready", "detail": "postgres_postgis_schema_ready",
+                                  "last_checked_at": checked_at, "missing_tables": [],
+                                  "postgis_version": version}
     except Exception as exc:
         logger.warning("persistence_readiness_failed error=%s", type(exc).__name__)
-        return {"status": "connection_error", "detail": "database_probe_failed",
-                "last_checked_at": checked_at, "missing_tables": []}
+        result = {"status": "connection_error", "detail": "database_probe_failed",
+                  "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
     finally:
         if connection is not None:
+            try:
+                await connection.rollback()
+            except Exception:
+                pass
             try:
                 await connection.close()
             except Exception:
                 pass
+    _READINESS_CACHE[cache_key] = (time.monotonic(), result)
+    return dict(result)
 
 
 def persistence_status() -> dict:

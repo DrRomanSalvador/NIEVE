@@ -121,7 +121,8 @@ def simulate(piste, weather, members=500, seed=17):
     output = {}
 
     lower_penalty = max(0.0, (1750.0 - float(piste.lower_m)) / 350.0)
-    model_length_proxy_m = float(piste.length_m) if piste.length_m is not None else 1000.0\n    length_penalty = max(0.0, (model_length_proxy_m - 1800.0) / 1800.0)
+    model_length_proxy_m = float(piste.length_m) if piste.length_m is not None else 1000.0
+    length_penalty = max(0.0, (model_length_proxy_m - 1800.0) / 1800.0)
     min_depth_cm = 12.0 + 5.0 * lower_penalty + 2.0 * length_penalty
     min_swe_mm = 25.0 + 8.0 * lower_penalty
 
@@ -219,7 +220,9 @@ def simulate(piste, weather, members=500, seed=17):
         "piste_id": piste.id, "piste_name": piste.name, "resort": piste.resort,
         "sector": piste.sector, "difficulty": piste.difficulty,
         "geometry_status": "not_available",
-        "elevation_status": "unverified_sector_proxy_not_piste_survey",\n        "model_length_proxy_m": model_length_proxy_m,\n        "model_length_proxy_status": "assumed_1000m_when_length_missing",
+        "elevation_status": "unverified_sector_proxy_not_piste_survey",
+        "model_length_proxy_m": model_length_proxy_m,
+        "model_length_proxy_status": "assumed_1000m_when_length_missing",
         "initial_swe_status": "synthetic_unobserved_prior",
         "model_version": MODEL_VERSION,
         "horizons": output,

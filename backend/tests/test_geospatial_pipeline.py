@@ -106,7 +106,7 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
     assert result["dem"]["elevation_samples_m"][2] is None
     assert result["dem"]["mask"].startswith("NoData samples retained as null")
     assert result["dem"]["terrain_slope_degrees_per_track_point"][:2] == [0.0, 0.0]
-    assert result["dem"]["terrain_aspect_degrees_clockwise_from_north_per_track_point"][:2] == [None, None]
+    assert result["dem"]["terrain_aspect_degrees_clockwise_from_grid_north_per_track_point"][:2] == [None, None]
 
 
 def test_dem_requires_declared_vertical_datum():

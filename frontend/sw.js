@@ -53,10 +53,49 @@ self.addEventListener("fetch", event => {
     })());
     return;
   }
+  if (url.pathname.startsWith("/static/tiles/") && url.pathname.endsWith(".pmtiles")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(DATA_CACHE);
+      const fullRequest = new Request(url.href, { method: "GET" });
+      let full = await cache.match(fullRequest);
+      if (!full) {
+        try {
+          const network = await fetch(fullRequest);
+          if (network.ok) {
+            await cache.put(fullRequest, network.clone());
+            full = network;
+          }
+        } catch { /* use cached archive below */ }
+      }
+      if (!full) return new Response("PMTiles archive unavailable offline", { status: 503 });
+      const range = request.headers.get("Range");
+      if (!range) return full;
+      const match = /^bytes=(\\d+)-(\\d*)$/.exec(range);
+      if (!match) return new Response("Invalid byte range", { status: 416 });
+      const bytes = await full.arrayBuffer();
+      const start = Number(match[1]);
+      const end = match[2] ? Math.min(Number(match[2]), bytes.byteLength - 1) : bytes.byteLength - 1;
+      if (!Number.isSafeInteger(start) || start < 0 || start > end || start >= bytes.byteLength) {
+        return new Response("Requested byte range is not satisfiable", { status: 416, headers: { "Content-Range": "bytes */" + bytes.byteLength } });
+      }
+      const chunk = bytes.slice(start, end + 1);
+      const headers = new Headers(full.headers);
+      headers.set("Accept-Ranges", "bytes");
+      headers.set("Content-Range", "bytes " + start + "-" + end + "/" + bytes.byteLength);
+      headers.set("Content-Length", String(chunk.byteLength));
+      return new Response(chunk, { status: 206, headers });
+    })());
+    return;
+  }
   if (url.pathname.startsWith("/static/tiles/")) {
     event.respondWith(caches.open(DATA_CACHE).then(async cache => {
-      try { const response = await fetch(request); if (response.ok) await cache.put(request, response.clone()); return response; }
-      catch { return (await cache.match(request)) || new Response("Tile not cached", { status: 503 }); }
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.status !== 206) await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return (await cache.match(request)) || new Response("Tile not cached", { status: 503 });
+      }
     }));
     return;
   }

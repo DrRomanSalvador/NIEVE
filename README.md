@@ -1,8 +1,8 @@
-# NivoFormigal · NivoFusion-Pyrenees 0.5.0
+# NivoFormigal — NivoFusion-Pyrenees 0.5.0
 
-Prototipo experimental de simulación de evolución del manto nivoso y continuidad física potencial para las estaciones de **Formigal y Panticosa**. Incluye una API FastAPI, interfaz web, catálogo sectorial de 147 pistas/itinerarios, simulación Monte Carlo y meteorología de Open-Meteo o modo demo sintético.
+Prototipo experimental para estudiar la evolución física simplificada del manto nivoso y la continuidad potencial de las pistas de **Formigal y Panticosa**. Incluye API FastAPI, interfaz web, catálogo sectorial de 147 entradas, simulación Monte Carlo y fuentes meteorológicas demo/Open-Meteo.
 
-> **Advertencia científica y operativa.** El sistema no está validado científicamente, no está calibrado con observaciones locales y no es una herramienta de apertura/cierre, seguridad, rescate ni gestión de explotación. Sus probabilidades son frecuencias de un ensemble de modelo, no probabilidades empíricas calibradas.
+> **Estado del producto y científico.** NivoFusion no es un sistema operativo de estación, no está validado científicamente y no estima la probabilidad real de apertura de una pista. Las probabilidades y cuantiles son resultados de un modelo simplificado no calibrado. No utilizar para apertura/cierre, seguridad, rescate, gestión de remontes ni decisiones de explotación.
 
 ## Inicio rápido con Docker
 
@@ -15,19 +15,18 @@ cp .env.example .env
 docker compose up --build
 ```
 
-- Interfaz: http://localhost:8000
-- Documentación interactiva de la API: http://localhost:8000/docs
-- Salud y versión: http://localhost:8000/api/health
-- Metadatos y limitaciones: http://localhost:8000/api/metadata
-- Estado de conexión de fuentes: http://localhost:8000/api/sources
+- Aplicación: http://localhost:8000
+- Documentación OpenAPI: http://localhost:8000/docs
+- Salud de API: http://localhost:8000/api/health
+- Metadatos y límites de datos: http://localhost:8000/api/metadata
 
-Para detener los contenedores: `docker compose down`. Para borrar también el volumen persistente de Postgres: `docker compose down -v`.
+Detener servicios: `docker compose down`. Borrar también el volumen persistente de PostgreSQL: `docker compose down -v`.
 
-Modo por defecto: `demo`. Para usar la previsión de Open-Meteo, selecciona esa fuente en la interfaz o solicita `mode=open_meteo`. El modo demo genera forzamientos meteorológicos sintéticos; no es una previsión.
+La base PostGIS se inicia mediante Docker Compose. **La API todavía no lee ni escribe en ella**; el esquema es una preparación para una futura integración.
 
 ## Alcance del catálogo (Fase 2)
 
-El catálogo contiene 147 entradas de Formigal y Panticosa, agrupadas en seis sectores:
+El catálogo contiene 147 nombres de pistas/itinerarios transcritos de la información pública de Aramón y agrupados por sector:
 
 | Estación | Sector | Entradas |
 |---|---|---:|
@@ -39,66 +38,80 @@ El catálogo contiene 147 entradas de Formigal y Panticosa, agrupadas en seis se
 | Panticosa | Petrosos | 30 |
 | **Total** | | **147** |
 
-Los nombres y las dificultades se transcribieron del parte público de Aramón. La transcripción debe contrastarse con la publicación vigente del operador; no es un feed actualizado automáticamente.
+**Procedencia y calidad de los metadatos:**
 
-**No se dispone de cotas verificadas individualmente, longitudes ni geometrías GPS de las pistas.** Los valores altitudinales heredados que el motor utiliza como proxies internos no se publican como metadatos de pista ni deben interpretarse como mediciones o cotas documentadas. La API devuelve las cotas, longitudes y geometrías como no disponibles.
+- Nombre y dificultad: transcripción del parte público de nieve de Aramón. La información del operador puede cambiar; no existe sincronización automática ni se garantiza que el inventario esté actualizado en tiempo real.
+- Sector: clasificación sectorial del catálogo.
+- Cotas `upper_m` / `lower_m`: proxies sectoriales heredados, no cotas topográficas verificadas de cada pista. Se conservan únicamente como aproximación interna del motor y se identifican explícitamente como no verificadas. No deben interpretarse como dato oficial.
+- Longitud: no disponible (`null`).
+- Geometría GPS: no disponible. No se han inventado trazados ni coordenadas.
+- La API `/api/pistes` devuelve por separado procedencia de nombre/dificultad, estado de cotas y disponibilidad geométrica.
 
-Fuente de referencia del inventario: [parte de nieve de Aramón](https://www.aramon.com/formigal-panticosa/partes/parteNieve). La disponibilidad y las condiciones de reutilización de datos y cartografía deben verificarse con el titular.
+Fuente de catálogo: [Parte de nieve de Aramón](https://www.aramon.com/formigal-panticosa/partes/parteNieve). La ficha y cartografía general del dominio están en [Formigal-Panticosa](https://www.aramon.com/formigal-panticosa/conoce-la-estacion-formigal-panticosa.html?cat=38). No se ha extraído de esas páginas una geometría GIS utilizable por pista.
 
-## Modelo y resultados
+## Motor físico experimental (Fase 1)
 
-Versión del motor: `0.5.0`.
+- Balance horario simplificado con dos compartimentos: SWE de hielo y agua líquida retenida.
+- Aportes de nieve sólida, lluvia sobre nieve, fusión, recongelación y drenaje por encima de una capacidad de retención parametrizada.
+- Fusión mediante proxy de grados-día y radiación de onda corta; no es un balance energético completo.
+- Rain-on-Snow (ROS) contabilizado cuando la lluvia cae sobre un manto existente durante el paso horario.
+- Ensemble Monte Carlo reproducible, P10/P50/P90 y cinco horizontes: 24 h, 48 h, 72 h, 7 días y 14 días.
+- Validación estricta de campos meteorológicos requeridos, longitud de serie, valores finitos y no negatividad de flujos.
+- Separación entre continuidad física modelizada y estado operativo desconocido.
 
-El motor simula 336 pasos horarios y presenta cinco horizontes: 24 h, 48 h, 72 h, 7 días y 14 días. Usa un ensemble Monte Carlo (500 miembros por defecto, configurable hasta el límite del motor) y calcula P10/P50/P90.
+La contabilidad de masa es más explícita que en versiones anteriores, pero el modelo sigue siendo de una sola capa. La consistencia interna y los tests no constituyen validación con observaciones reales.
 
-El estado hídrico distingue SWE de hielo y agua líquida retenida. Incluye aportación de nieve y lluvia, fusión parametrizada, recongelación y drenaje por encima de una capacidad de retención heurística. El indicador ROS representa la frecuencia de miembros que superan un umbral acumulado heurístico de lluvia sobre nieve.
+## Transparencia operativa y confianza (Fase 3)
 
-La **continuidad física** es la fracción de miembros que supera umbrales heurísticos de SWE y espesor y no rebasa un umbral de ROS severo. No evalúa la continuidad espacial real a lo largo de una pista: no hay geometría GPS ni perfil longitudinal.
+La interfaz distingue expresamente:
 
-La **apertura operativa** es independiente y permanece como desconocida (`unknown_no_official_feed`). No se deduce de la continuidad física ni se simula una decisión de Aramón.
+1. **Continuidad física:** frecuencia de miembros del ensemble que cumplen umbrales heurísticos de SWE, espesor y ROS severo.
+2. **Apertura operativa:** desconocida. No se infiere a partir de la continuidad física y no existe feed oficial integrado de pistas, remontes, trabajos o incidencias.
+3. **Confianza:** baja / no validada. Los cuantiles describen la distribución simulada; no son intervalos empíricos calibrados ni garantías de cobertura.
 
-Los cuantiles P10/P50/P90 describen la distribución interna del ensemble. No son intervalos de predicción calibrados, ni garantías de cobertura, ni medidas observadas.
+La interfaz informa de SWE inicial sintético, cotas proxy no verificadas, ausencia de geometría GPS y principales fuentes de incertidumbre. Las alertas son avisos de cribado derivados del modelo, no alertas oficiales de Aramón.
 
-## Transparencia y confianza (Fase 3)
+## Arquitectura de datos futuros (Fase 4)
 
-La interfaz y la API distinguen:
-- Continuidad física estimada por el modelo.
-- Apertura operativa oficial, que no está conectada y por tanto es desconocida.
-- Estado inicial sintético no observado.
-- Confianza baja / no validada y fuentes de incertidumbre.
-- Cotas, longitudes y geometrías no disponibles o no verificadas.
+Se incorpora un contrato de observación normalizada en `backend/app/ingestion.py` y una zona de aterrizaje en `database/init.sql`:
 
-Las alertas son resultados de cribado del modelo, no alertas oficiales de la estación.
+- Fuentes contempladas: Aramón, AEMET, SAIH, Open-Meteo y carga manual.
+- Cada registro requiere fuente, identificador original, estación, variable, unidad, marcas temporales con zona horaria, estado de calidad, referencia de términos/licencia y huella SHA-256 del payload.
+- Se impide la reutilización del mismo identificador de registro dentro de una fuente.
+- Los registros se diseñan para conservar procedencia y permitir revisión de calidad antes de su uso.
+- Los proveedores están registrados como deshabilitados.
 
-## Arquitectura de ingesta (Fase 4)
+**No hay adaptadores de ingesta desplegados.** No se descargan observaciones nivológicas de AEMET/SAIH, inventarios operativos de Aramón ni históricos de apertura. Open-Meteo se consulta directamente como proveedor meteorológico para la predicción; no se persiste como histórico. La existencia de los contratos y tablas no equivale a una integración funcional.
 
-Se incorpora un contrato de observación normalizada en `backend/app/ingestion.py`. Cada registro contempla familia de fuente, identificador de registro, estación, variable, valor, unidad, tiempo de observación/vigencia/ingesta, indicador de calidad, condiciones/licencia y huella SHA-256 del payload. Los modelos rechazan campos no declarados, marcas temporales sin zona horaria y valores numéricos no finitos.
+## Fuentes meteorológicas
 
-El contrato es una **base de arquitectura**, no una integración. La ruta `GET /api/sources` declara el estado real de cada fuente:
+- `demo`: serie sintética generada por el propio proyecto; sirve para comprobar el flujo de software, no es una previsión.
+- `open_meteo`: consulta la [Forecast API de Open-Meteo](https://open-meteo.com/en/docs) en una coordenada representativa por estación. No es un modelo meteorológico propio ni un ensemble independiente de alta resolución por pista.
 
-| Fuente | Estado en esta versión |
-|---|---|
-| Open-Meteo forecast | Integración meteorológica implementada |
-| Aramón: apertura y remontes | No conectada |
-| AEMET | No conectada |
-| SAIH | No conectada |
-| Histórico de apertura | No conectado |
-| Observaciones locales de nieve/SWE | No conectadas |
-
-No se ingieren datos de Aramón, AEMET o SAIH, ni se ha implementado persistencia de observaciones normalizadas. No se afirma que exista acceso, permiso de reutilización, API estable o histórico descargable para esas fuentes.
-
-PostgreSQL/PostGIS está presente en Docker y existe un esquema SQL inicial, pero la API y el motor todavía no persisten ni consultan predicciones o geometrías en esa base de datos.
+La aplicación requiere una serie de 336 pasos horarios para calcular los cinco horizontes. No aplica corrección orográfica por pista, downscaling ni asimilación de observaciones nivológicas locales.
 
 ## API
 
 - `GET /api/health`
 - `GET /api/metadata`
-- `GET /api/sources`
 - `GET /api/stations`
 - `GET /api/pistes?resort=formigal|panticosa`
 - `GET /api/predictions/{piste_id}?mode=demo|open_meteo`
 - `GET /api/predictions?resort=formigal|panticosa&mode=demo|open_meteo`
 - `GET /api/alerts?resort=formigal|panticosa&mode=demo|open_meteo`
+
+## Configuración
+
+Variables principales en `.env`:
+
+| Variable | Función |
+|---|---|
+| `DATA_MODE` | `demo` u `open_meteo` |
+| `OPEN_METEO_BASE_URL` | Endpoint de Forecast API |
+| `DATABASE_URL` | Conexión reservada para futura persistencia |
+| `MONTE_CARLO_MEMBERS` | Número de miembros del ensemble (por defecto 500; máximo 5000) |
+
+No introducir credenciales reales en el repositorio. La contraseña incluida en el Compose es únicamente de desarrollo local y debe sustituirse antes de cualquier despliegue compartido.
 
 ## Pruebas
 
@@ -108,43 +121,31 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-Las pruebas automatizadas cubren invariantes del motor, catálogo, cinco horizontes, separación entre estado físico y operativo, cuantiles, reproducibilidad, partición de precipitación, retención/drenaje, ROS, validación de entradas y contratos de observación. Los tests no constituyen validación nivológica de campo ni backtesting.
+Las pruebas cubren invariantes del motor, partición de precipitación, retención/drenaje, ROS, cuantiles, reproducibilidad, entradas inválidas, contratos de ingesta y transparencia de la API. CI valida también la configuración de Docker Compose y construye la imagen de API.
 
-## Limitaciones científicas y técnicas conocidas
+Los tests no comprueban precisión nivológica, calibración probabilística ni integración de proveedores externos.
 
-1. **Estado inicial sintético:** no se asimilan espesores, SWE, perfiles estratigráficos ni observaciones locales.
-2. **Cotas internas no verificadas:** el motor conserva proxies altitudinales heredados. No son cotas oficiales por pista y afectan a la corrección térmica y a algunos umbrales heurísticos.
-3. **Modelo de una capa:** no resuelve estratigrafía, metamorfismo, asentamiento detallado, percolación multicapa, balance energético completo, viento/transporte, avalanchas, drenaje topográfico ni acoplamiento suelo-nieve.
-4. **Fase de precipitación:** utiliza temperatura del aire como proxy; no incorpora perfil vertical ni cálculo de temperatura húmeda.
-5. **Fusión y densidad:** grados-día, radiación y densidad son parametrizaciones simplificadas, no mediciones.
-6. **ROS y esquiabilidad:** umbrales heurísticos sin calibración local. No representan estabilidad del manto ni seguridad.
-7. **Escala espacial:** una coordenada meteorológica representativa por estación; sin downscaling orográfico ni meteorología por trazado.
-8. **Horizontes largos:** 7 y especialmente 14 días tienen incertidumbre elevada.
-9. **Geometría:** sin trazados GPS, longitud ni perfil altitudinal por pista; no se calcula continuidad longitudinal real.
-10. **Operación:** no hay feed actual o histórico de apertura, remontes, trabajos de pista ni decisiones del operador.
-11. **Validación:** sin backtesting temporal, calibración probabilística, evaluación fuera de muestra ni comparación validada con ECMWF, GFS, ICON u otros modelos.
-12. **Persistencia:** PostGIS está desplegado, pero aún no participa en el flujo de inferencia ni almacena ejecuciones.
-13. **Ingesta externa:** salvo Open-Meteo, los conectores nombrados están pendientes; el contrato de observación no es un adaptador funcional.
+## Limitaciones vigentes
 
-## Qué aporta realmente 0.5.0
+1. **Estado inicial sintético:** no se asimilan espesores, SWE, perfiles, estaciones nivometeorológicas ni observaciones locales.
+2. **Modelo de una capa:** no resuelve estratigrafía, metamorfismo detallado, asentamiento físico, percolación multicapa, balance energético completo, viento/transporte, avalanchas ni interacción suelo-nieve.
+3. **Cotas:** los valores de entrada son proxies sectoriales no verificados por pista. Pueden sesgar la corrección térmica y los umbrales del modelo.
+4. **Geometría y longitud:** no hay GPS, GIS ni perfil longitudinal. La simulación por pista no representa la variabilidad espacial real de su recorrido.
+5. **Densidad y precipitación:** se usan parametrizaciones; la fase se aproxima con temperatura del aire y no con perfiles verticales/humedad o temperatura húmeda observada.
+6. **Fusión y ROS:** coeficientes y umbrales heurísticos sin calibración local.
+7. **Meteorología:** una coordenada representativa por estación; sin downscaling orográfico ni contraste sistemático entre modelos.
+8. **Horizontes largos:** 7 y especialmente 14 días tienen incertidumbre elevada y uso exploratorio.
+9. **Operación:** no hay feed oficial actual o histórico de apertura, remontes, cierres, trabajos o incidencias.
+10. **Ingesta y persistencia:** contratos y tablas preparados, pero no hay adaptadores AEMET/SAIH/Aramón, ni pipeline de calidad, ni persistencia desde la API.
+11. **Validación:** no hay backtesting temporal, calibración, validación fuera de muestra, métricas Brier/CRPS ni evaluación de fiabilidad.
+12. **Seguridad de explotación:** no modela estabilidad del manto, peligro de aludes, rescate ni seguridad de pistas.
 
-- Catálogo sectorial acotado a Formigal y Panticosa con 147 entradas y procedencia declarada para nombres/dificultades.
-- Separación explícita de cotas documentadas frente a proxies internos no verificados.
-- Interfaz y API más claras sobre confianza, límites y diferencia entre continuidad física y apertura operativa.
-- Contrato tipado y validado para futuras observaciones con trazabilidad de fuente y calidad.
-- Estado explícito de qué fuentes están implementadas y cuáles no.
+## Qué permitiría avanzar con datos públicos y autorizados
 
-Esta versión mejora la trazabilidad, la transparencia y la preparación técnica. **No aporta todavía una ventaja predictiva demostrada frente a los modelos meteorológicos ni una predicción de apertura de pistas.**
+Los datos públicos pueden ayudar a obtener meteorología, parte de nieve, cartografía publicada y algunos registros hidrológicos. Para convertirlos en una integración fiable aún hacen falta: permisos y condiciones de reutilización claros; identificadores persistentes; metadatos de estación y control de calidad; formatos históricos; correspondencia geográfica verificable entre estaciones y pistas; y series de apertura/cierre suficientemente completas. La disponibilidad pública de una página o mapa no garantiza que exista una API, un histórico descargable ni una licencia que permita reutilización automatizada.
 
-## Próximos hitos fuera de 0.5.0
-
-- Obtener datos de pista con autorización y procedencia: cotas, trazados, longitudes y orientación.
-- Conseguir series locales de nieve y meteorología con metadatos y control de calidad.
-- Acordar acceso y condiciones de uso para estados actuales e históricos de pistas/remontes.
-- Implementar adaptadores reales, persistencia y auditoría de datos.
-- Asimilar observaciones para inicializar el manto y desarrollar/calibrar un modelo físico más completo.
-- Ejecutar backtesting por estación/sector/altitud y evaluación temporal fuera de muestra (Brier, reliability, CRPS y eventos ROS).
+La validación real exige observaciones nivológicas locales y registros temporales independientes de predicción/apertura. Sin ellos no puede medirse ni afirmarse la precisión del sistema frente a modelos meteorológicos o sistemas operativos de estación.
 
 ## Licencia
 
-El código del proyecto se publica bajo MIT. Los datos, nombres, mapas y contenidos de terceros mantienen sus derechos y condiciones de uso.
+El código del proyecto se publica bajo MIT. Los nombres, datos, cartografía y contenidos de terceros mantienen sus derechos y condiciones de uso; su inclusión o transcripción no implica que estén licenciados bajo MIT.

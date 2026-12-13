@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {} };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -217,7 +217,83 @@ function continuityTone(value) {
   if (!Number.isFinite(value)) return "unknown";
   return value <= 0.35 ? "low" : value < 0.65 ? "mid" : "good";
 }
-function renderMap(payload) {
+
+function initGeographicMap() {
+  const target = $("#geo-map");
+  if (!target || !window.L) {
+    if (target) target.textContent = "Librería cartográfica no disponible; no se dibujan geometrías.";
+    return;
+  }
+  state.geoMap = L.map(target, { scrollWheelZoom: true }).setView([42.77, -0.36], 11);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(state.geoMap);
+}
+function geoFeatureStyle(feature) {
+  const id = feature?.properties?.catalog_piste_id;
+  const prediction = id ? state.schematicPredictions[id] : null;
+  const horizon = prediction?.horizons?.[state.selectedHorizon];
+  const value = horizon?.physical_continuity_probability;
+  const p = value == null ? null : Number(value);
+  const color = !Number.isFinite(p) ? "#8b9aa5" : p >= 0.65 ? "#229b63" : p >= 0.35 ? "#d39a28" : "#c94d49";
+  return { color, weight: 4, opacity: 0.9 };
+}
+function renderGeographicLayer() {
+  if (!state.geoMap || !window.L) return;
+  if (state.geoLayer) state.geoMap.removeLayer(state.geoLayer);
+  if (!state.geoFeatures?.features?.length) return;
+  state.geoLayer = L.geoJSON(state.geoFeatures, {
+    style: geoFeatureStyle,
+    onEachFeature: (feature, layer) => {
+      const props = feature.properties || {};
+      const id = props.catalog_piste_id;
+      const prediction = id ? state.schematicPredictions[id] : null;
+      const value = prediction?.horizons?.[state.selectedHorizon]?.physical_continuity_probability;
+      const probability = value == null || !Number.isFinite(Number(value)) ? "No disponible" : Math.round(Number(value) * 100) + "%";
+      const title = escapeHTML(props.name || "Pista OSM");
+      const match = id ? "Coincidencia exacta de nombre con catálogo: " + escapeHTML(id) : "Sin correspondencia inequívoca con pista del catálogo";
+      layer.bindPopup('<div class="geo-popup"><strong>' + title + '</strong>' +
+        '<div>Geometría: OpenStreetMap (comunidad)</div><div>Probabilidad modelada (' + escapeHTML(state.selectedHorizon) + '): ' +
+        escapeHTML(probability) + '</div><div>' + match + '</div><div>Estado: no certificada por operador ni levantamiento GNSS</div></div>');
+      if (id) layer.on("click", () => selectPiste(id));
+    }
+  }).addTo(state.geoMap);
+  const bounds = state.geoLayer.getBounds();
+  if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 14 });
+}
+async function loadGeographicSources(resort) {
+  const status = $("#geo-source-status"), satellite = $("#satellite-status");
+  if (status) status.textContent = "Consultando geometrías comunitarias OpenStreetMap…";
+  if (satellite) satellite.textContent = "Consultando catálogo Copernicus Sentinel-1/2…";
+  try {
+    const response = await fetch("/api/geospatial/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    state.geoFeatures = await response.json();
+    state.geoSourceError = null;
+    if (status) status.textContent = "OpenStreetMap · " + state.geoFeatures.features.length +
+      " geometrías encontradas · ODbL · cartografía comunitaria, no certificada por la estación. Consulta: " +
+      (state.geoFeatures.retrieved_at || "sin fecha");
+    renderGeographicLayer();
+  } catch (error) {
+    state.geoFeatures = null;
+    state.geoSourceError = error.message;
+    if (status) status.textContent = "OpenStreetMap no disponible (" + error.message + "). No se muestran trazados inventados.";
+    if (state.geoLayer && state.geoMap) { state.geoMap.removeLayer(state.geoLayer); state.geoLayer = null; }
+  }
+  try {
+    const response = await fetch("/api/geospatial/satellite/catalogue?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    const s1 = payload.sentinel1_grd || {}, s2 = payload.sentinel2_l2a || {};
+    const latest = [...(s1.items || []), ...(s2.items || [])].map(item => item.datetime).filter(Boolean).sort().reverse()[0];
+    if (satellite) satellite.textContent = "Copernicus STAC · Sentinel-1 GRD: " + (s1.count ?? 0) +
+      " productos; Sentinel-2 L2A: " + (s2.count ?? 0) + ". Última adquisición catalogada: " +
+      (latest || "no disponible") + ". Solo metadatos: píxeles, máscaras y nieve NO procesados.";
+  } catch (error) {
+    if (satellite) satellite.textContent = "Catálogo Sentinel no disponible (" + error.message + "). Sin capa satelital procesada.";
+  }
+}
+\nfunction renderMap(payload) {
   $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
   const groups = new Map();
   for (const piste of state.rows) {

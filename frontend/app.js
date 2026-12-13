@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {} };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, mapInstance: null, mapBaseLayer: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -217,15 +217,32 @@ function continuityTone(value) {
   if (!Number.isFinite(value)) return "unknown";
   return value <= 0.35 ? "low" : value < 0.65 ? "mid" : "good";
 }
+function initGeographicMap() {
+  const container = $("#piste-map");
+  if (!container || !window.L) {
+    if (container) container.textContent = "No se pudo cargar la librería cartográfica. No se dibujan trazados.";
+    return false;
+  }
+  if (!state.mapInstance) {
+    state.mapInstance = L.map(container, { scrollWheelZoom: true }).setView([42.77, -0.36], 12);
+    state.mapBaseLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(state.mapInstance);
+  }
+  window.setTimeout(() => state.mapInstance && state.mapInstance.invalidateSize(), 0);
+  return true;
+}
 function renderMap(payload) {
-  $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
+  $("#map-evidence").textContent = "BASE OSM · GPS NO VERIFICADO";
+  initGeographicMap();
   const groups = new Map();
   for (const piste of state.rows) {
     if (!groups.has(piste.sector)) groups.set(piste.sector, []);
     groups.get(piste.sector).push(piste);
   }
   if (!state.rows.length) {
-    $("#piste-map").innerHTML = '<p class="empty">Catálogo no disponible. No se dibujan geometrías GPS.</p>';
+    $("#piste-schematic").innerHTML = '<p class="empty">Catálogo no disponible. Las geometrías GPS permanecen ausentes.</p>';
     return;
   }
   const nodes = [...groups.entries()].map(([sector, pistes]) => {
@@ -245,7 +262,7 @@ function renderMap(payload) {
     return '<section class="sector-board"><div class="sector-board-heading"><h3>' + escapeHTML(sector) +
       '</h3><span>' + pistes.length + ' pistas</span></div><div class="sector-nodes">' + cards + '</div></section>';
   }).join("");
-  $("#piste-map").innerHTML = '<div class="schematic-board" aria-label="Nodos de catálogo agrupados por sector">' + nodes + '</div>';
+  $("#piste-schematic").innerHTML = '<div class="schematic-board" aria-label="Nodos de catálogo agrupados por sector">' + nodes + '</div>';
   document.querySelectorAll("[data-schematic-id]").forEach(button => {
     button.addEventListener("click", () => selectPiste(button.dataset.schematicId));
   });
@@ -335,7 +352,8 @@ async function validatePilotFile() {
   button.disabled = true;
   output.textContent = "Validando estructura y metadatos…";
   try {
-    const response = await fetch("/api/phase5/validate", {
+    const trackKind = ["gpx", "geojson", "gps_csv"].includes($("#pilot-kind").value);
+    const response = await fetch(trackKind ? "/api/geospatial/validate-track" : "/api/phase5/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind: $("#pilot-kind").value, filename: file.name, content: await file.text(), metadata })
@@ -348,7 +366,9 @@ async function validatePilotFile() {
     ).join("");
     output.innerHTML = '<strong>' + escapeHTML(result.status.toUpperCase()) + '</strong> · ' +
       escapeHTML(result.accepted) + ' aceptados · ' + escapeHTML(result.rejected) + ' rechazados · ' +
-      escapeHTML(result.record_count) + ' registros' +
+      escapeHTML(result.record_count ?? result.metrics?.point_count ?? "—") + ' registros' +
+      (result.metrics ? '<p>Longitud: ' + escapeHTML(result.metrics.horizontal_length_m) + ' m · Desnivel +' + escapeHTML(result.metrics.ascent_m) + ' m / −' + escapeHTML(result.metrics.descent_m) + ' m · Pendiente neta GNSS: ' + escapeHTML(result.metrics.mean_net_grade_percent ?? "No disponible") + ' %</p>' : '') +
+      (result.geometry_status ? '<p>Geometría: ' + escapeHTML(result.geometry_status) + '</p>' : '') +
       (errors ? '<ul>' + errors + '</ul>' : '') +
       '<p>' + escapeHTML(result.notice || "Validación completada.") + '</p>';
   } catch (error) {

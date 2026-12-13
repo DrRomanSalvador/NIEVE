@@ -25,6 +25,10 @@ osm_s4_policy:
     - https://ovp.dresel.systems/api/interpreter
   overpass_policy_checked_at: "2026-12-13"
   overpass_policy_source: https://wiki.openstreetmap.org/wiki/Overpass_API
+  overpass_endpoint_terms:
+    https://overpass-api.de/api/interpreter: "FOSSGIS public instance: no more than 10000 queries/day, 1 GB/day and 10 minutes processing/day; for regular use keep below 100 queries/day; identify User-Agent; no parallel scripts; commercial use should use self-hosted or paid service."
+    https://overpass.private.coffee/api/interpreter: "Public instance; no published rate limit; notify operator in advance for large-scale use."
+    https://ovp.dresel.systems/api/interpreter: "Global Europe extract; free/no key; maximum four parallel queries per IP; daily data updates; identify User-Agent."
   osm_license: ODbL-1.0
   osm_attribution: "© OpenStreetMap contributors"
   osm_license_url: https://opendatacommons.org/licenses/odbl/1-0/

@@ -53,17 +53,20 @@ def geom(el):
    g=Polygon(c);return g if g.is_valid and g.area>0 else None
   return LineString(c)
  if k=="relation":
-  outer=[];lines=[]
+  outer=[];inner=[];lines=[]
   for m in el.get("members") or []:
    if m.get("type")!="way":continue
    c=coords(m.get("geometry"))
    if len(c)>1:
     l=LineString(c);lines.append(l)
     if m.get("role") in ("outer",""):outer.append(l)
+    elif m.get("role")=="inner":inner.append(l)
   if t.get("landuse")=="winter_sports" and outer:
    polys=list(polygonize(unary_union(outer)))
    if polys:
     g=unary_union(polys)
+    holes=list(polygonize(unary_union(inner))) if inner else []
+    if holes:g=g.difference(unary_union(holes))
     if g.is_valid and not g.is_empty:return g
   return unary_union(lines) if lines else None
  return None
@@ -94,7 +97,7 @@ def mkfeature(e,g,ev,method):
 def write(path,features,name,crs="EPSG:4326"):
  path.parent.mkdir(parents=True,exist_ok=True);b=(json.dumps({"type":"FeatureCollection","name":name,"crs":{"type":"name","properties":{"name":crs}},"attribution":ATTR,"license":LIC,"features":features},ensure_ascii=False,separators=(",",":"))+"\n").encode();path.write_bytes(b);return sha(b)
 def inv(zone,p,ev,a):
- counts=defaultdict(lambda:{"with_name":0,"without_name":0,"total":0});fs=[];seen=set();dups=0
+ seen_geom=set();counts=defaultdict(lambda:{"with_name":0,"without_name":0,"total":0});fs=[];seen=set();dups=0
  for e in p["elements"]:
   t=e.get("tags") or {};cs=[]
   if t.get("landuse")=="winter_sports":cs.append("landuse=winter_sports")
@@ -110,8 +113,8 @@ def inv(zone,p,ev,a):
   seen.add(ident)
   for c in cs:counts[c]["total"]+=1;counts[c]["with_name" if t.get("name") else "without_name"]+=1
   key=(tuple(cs),g.normalize().wkb)
-  if key in {x[0] for x in seen_geom}:dups+=1;continue
-  seen_geom.append((key,1));fs.append(mkfeature(e,g,ev,"bbox from named OSM winter_sports polygon buffered 1000m EPSG:25830; Shapely metric intersection"))
+  if key in seen_geom:dups+=1;continue
+  seen_geom.add(key);fs.append(mkfeature(e,g,ev,"bbox from named OSM winter_sports polygon buffered 1000m EPSG:25830; Shapely metric intersection"))
  return dict(counts=dict(counts),features=fs,duplicates=dups)
 def matches(zone,features,catalogue):
  ps=[p for p in catalogue if p.resort==zone];osm=[f for f in features if f["properties"].get("piste_type") in TYPES];by=defaultdict(list);cn=defaultdict(list)

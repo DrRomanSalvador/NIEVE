@@ -59,7 +59,7 @@ async def _initialize_locked() -> bool:
         schema = "\n".join(
             line for line in schema.splitlines()
             if not line.lstrip().startswith("--")
-            and "CREATE EXTENSION IF NOT EXISTS postgis" not in line.lower()
+            and "create extension if not exists postgis" not in line.lower()
         )
         for statement in (part.strip() for part in schema.split(";")):
             if statement:
@@ -70,8 +70,9 @@ async def _initialize_locked() -> bool:
                ON CONFLICT (id) DO NOTHING"""
         )
         from .catalog import PISTES
-        await _CONNECTION.executemany(
-            """INSERT INTO piste
+        async with _CONNECTION.cursor() as cursor:
+            await cursor.executemany(
+                """INSERT INTO piste
                (id, resort_id, sector, official_name, difficulty,
                 upper_m, lower_m, length_m, geometry_source, geom)
                VALUES (%s, %s, %s, %s, %s, NULL, NULL, NULL, 'not_available', NULL)
@@ -79,8 +80,8 @@ async def _initialize_locked() -> bool:
                  resort_id=EXCLUDED.resort_id, sector=EXCLUDED.sector,
                  official_name=EXCLUDED.official_name, difficulty=EXCLUDED.difficulty,
                  geometry_source='not_available', geom=NULL""",
-            [(p.id, p.resort, p.sector, p.name, p.difficulty) for p in PISTES],
-        )
+                [(p.id, p.resort, p.sector, p.name, p.difficulty) for p in PISTES],
+            )
         _SCHEMA_READY = True
         _STATE = "connected"
         _RETRY_AFTER = 0.0
@@ -121,13 +122,14 @@ async def persist_predictions(entries, mode: str) -> bool:
                             values["physical_continuity_probability"],
                             values["ros_risk_probability"], "unknown",
                         ))
-                await _CONNECTION.executemany(
-                    """INSERT INTO piste_prediction
+                async with _CONNECTION.cursor() as cursor:
+                    await cursor.executemany(
+                        """INSERT INTO piste_prediction
                        (run_id, piste_id, valid_at, horizon_hours, swe_p10, swe_p50,
                         swe_p90, continuity_probability, ros_risk_index, operational_status)
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                    rows,
-                )
+                        rows,
+                    )
         _STATE = "connected"
         logger.info("persistence_write_ok run_id=%s piste_count=%s prediction_rows=%s",
                     run_id, len(entries), len(rows))

@@ -203,7 +203,7 @@ function renderExecutiveSummary() {
   const catalog = $("#summary-catalog"), alerts = $("#summary-alerts");
   const selection = $("#summary-selection"), horizon = $("#summary-horizon");
   const status = $("#summary-status");
-  if (catalog) catalog.textContent = state.rows.length ? state.rows.length + " pistas" : "—";
+  if (catalog) catalog.textContent = state.rows.length ? state.rows.length + (state.rows.length === 1 ? " pista" : " pistas") : "—";
   if (alerts) {
     const high = state.alerts.filter(item => item.severity === "high").length;
     alerts.textContent = state.alerts.length ? (high === 1 ? "1 alta" : high + " altas") : (state.alerts.length === 0 && state.alertSummary ? "0" : "—");

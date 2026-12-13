@@ -15,26 +15,69 @@ policy:
 datasets:
   - dataset_id: osm_pistes_formigal_panticosa
     id: osm_pistes_formigal_panticosa
-    name: OpenStreetMap Overpass API
+    name: OpenStreetMap named piste geometries
     source: OpenStreetMap Overpass API
     url: https://overpass-api.de/api/interpreter
     license: ODbL-1.0
     license_or_tos: ODbL-1.0
     attribution: "© OpenStreetMap contributors"
     data_type: piste_geometry
-    status: NO_INTEGRADA
+    status: DESCARGADA
     crs: EPSG:4326
     target_crs: EPSG:25830
     resolution: vector
-    spatial_resolution: vector
-    coverage: "15 km reference-point discovery AOI only; official resort boundary not established"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-    notes: "Prefer official resort GPX/GeoJSON over OSM when supplied. CI uses a provisional 15 km radius around the reference point for discovery only; official station boundary and piste-to-catalog matching are still required."
-    temporal_resolution: null
-    latency: null
-    reason: "No complete download and independent validation recorded."
+    spatial_resolution: "OSM vector geometry; positional accuracy not established"
+    coverage: "Provisional bbox [42.64,-0.48,42.84,-0.20]; not an official resort boundary"
+    sha256: 24a1dfdf32d61194b3af746e007147c34e2f89e6453bf1e35e960cf7bc159d4b
+    downloaded_at: "2026-12-13T19:37:08.998417+00:00"
+    valid_at: "2026-12-13T19:36:21Z"
+    raw_element_count: 133
+    feature_count: 133
+    bbox: [42.64, -0.48, 42.84, -0.20]
+    query_file: data/osm_overpass_query.txt
+    notes: "Named downhill/nordic piste candidates; not matched to an official resort catalogue."
+    temporal_resolution: "OSM snapshot timestamp"
+    latency: "Overpass response latency recorded by workflow; not a freshness guarantee"
+    reason: "Downloaded candidate geometries; no official resort polygon or piste-catalogue match has been established."
+  - dataset_id: osm_ski_area_resolution
+    id: osm_ski_area_resolution
+    name: OpenStreetMap ski-area polygons and infrastructure candidates
+    source: OpenStreetMap Overpass API
+    url: https://overpass-api.de/api/interpreter
+    license: ODbL-1.0
+    license_or_tos: ODbL-1.0
+    attribution: "© OpenStreetMap contributors"
+    data_type: ski_area_polygon_and_infrastructure
+    status: DESCARGADA
+    crs: EPSG:4326
+    resolution: "OSM vector; positional accuracy not established"
+    spatial_resolution: "OSM vector; positional accuracy not established"
+    coverage: "Overpass around 15000 m from 42.77,-0.36; returned objects may extend beyond the search circle"
+    reference_point: {latitude: 42.77, longitude: -0.36}
+    radius_m: 15000
+    sha256: ec83f1a9c2137efcc7c1f8395969dd333092618608b03c4c4f5c9ce79af3a3b6
+    summary_sha256: 92e77c73565ac246c1a794f1e8f0ce884f7f0baf276d77ff5737f7a9a09b109f
+    downloaded_at: "2026-12-13T19:37:08.784?+00:00"
+    valid_at: "2026-12-13T19:36:21Z"
+    raw_element_count: 1433
+    feature_count: 1433
+    landuse_winter_sports_polygon_count: 6
+    aerialway_object_count: 688
+    piste_type_object_count: 739
+    named_feature_count: 590
+    control_domain: "Baqueira Beret"
+    control_status: PASS
+    control_polygon_count: 1
+    artifact_run_id: "49154177030"
+    artifact_id: "16693231903"
+    artifact_sha256: 97ca218a0842c465a823c98c81044ecc6880b90138d4426aab1dc02b0bdc7196
+    file: data/osm_ski_area_resolution.geojson
+    summary_file: data/osm_ski_area_resolution.json
+    station_selection: NONE
+    official_boundary: false
+    model_integration: false
+    temporal_resolution: "OSM snapshot timestamp"
+    reason: "Downloaded discovery candidates only; OSM polygons are not official resort boundaries and are not integrated into the prediction engine."
   - dataset_id: ign_cnig_mdt02_mdt05_pnoa_lidar
     id: ign_cnig_mdt02_mdt05_pnoa_lidar
     name: IGN/CNIG PNOA LiDAR
@@ -57,25 +100,37 @@ datasets:
     reason: "No complete download and independent validation recorded."
   - dataset_id: copernicus_dem_glo30
     id: copernicus_dem_glo30
-    name: Copernicus Data Space Ecosystem
-    source: Copernicus Data Space Ecosystem
-    url: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
-    license: "Copernicus DEM licence; verify current product terms"
+    name: Copernicus DEM GLO-30
+    source: Copernicus DEM GLO-30 / Copernicus Data Space Ecosystem
+    url: https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_10_N42_00_W001_00_DEM/Copernicus_DSM_COG_10_N42_00_W001_00_DEM.tif
+    license: "Copernicus DEM GLO-30 Public licence; see official Copernicus DEM terms"
     license_or_tos: "Copernicus DEM licence; verify current product terms"
-    attribution: null
+    attribution: "Copernicus DEM / European Union"
     data_type: digital_surface_model
-    status: NO_INTEGRADA
-    crs: "Must be read from downloaded product metadata"
+    status: DESCARGADA
+    crs: EPSG:4326
     resolution: "30 m nominal"
-    spatial_resolution: "30 m nominal"
-    coverage: "Reference-point coverage not checked against a downloaded raster"
-    sha256: null
-    downloaded_at: null
+    spatial_resolution: [0.0002777777777777778, 0.0002777777777777778]
+    coverage: [-1.000138888888889, 42.00013888888889, -0.0001388888888889106, 43.00013888888889]
+    sha256: 8de22cc0acebb4d203bca3cdfe3735a201cae9f95bbc4b264f6da423c7dba130
+    downloaded_at: "2026-12-13T19:37:46.774830+00:00"
     valid_at: null
-    notes: "DSM, not bare-earth DTM; do not treat as equivalent to IGN MDT."
+    file: data/dem/Copernicus_DSM_COG_10_N42_00_W001_00_DEM.tif
+    bytes: 42439698
+    width: 3600
+    height: 3600
+    dtype: float32
+    nodata: null
+    mask_flags: all_valid
+    reference_point_covered: true
+    provisional_bbox_covered: true
+    vertical_unit: null
+    vertical_datum: null
+    vertical_metadata_status: "AUSENTE / NO VERIFICADO"
+    notes: "DSM, not bare-earth DTM. GeoTIFF tags do not declare vertical unit or datum; no independent vertical calibration. Do not treat as ground elevation without validation."
     temporal_resolution: null
     latency: null
-    reason: "No complete download and independent validation recorded."
+    reason: "Raster and checksum downloaded; CRS and provisional AOI inspected. No official resort polygon or validated piste geometries exist, so coverage is insufficient for VERIFICADA."
   - dataset_id: sentinel2_l2a
     id: sentinel2_l2a
     name: Copernicus Data Space Ecosystem STAC

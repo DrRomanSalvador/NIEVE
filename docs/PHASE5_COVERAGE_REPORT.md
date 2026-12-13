@@ -1,32 +1,54 @@
-# Fase 5 — informe de cobertura y estado de integración
+# Fase 5 — cobertura y validación de fuentes
 
-**Corte de verificación:** 2026-12-13 UTC.  
-**CI de descubrimiento:** workflow `phase5-public-data-discovery`, run #21, SHA `acccbb2901361b380c4525d3f4b5b0c2200ca43a`.  
-**Punto de referencia:** 42.77 N, -0.36 W.  
-**Regla de estado:** todos los datasets permanecen `NO_INTEGRADA`. La respuesta de un catálogo o una URL HTTP 200 no demuestra descarga de datos, CRS, resolución efectiva ni cobertura de píxeles.
+Snapshot de evidencia: 13-12-2026. Último descubrimiento completado: workflow #51, run 49154177030, SHA `c3296b3fca94cdb09045c4432f0a07628217bcd6`. Artefacto 16693231903, SHA-256 `97ca218a0842c465a823c98c81044ecc6880b90138d4426aab1dc02b0bdc7196`.
 
-| Entrada | Estado | Evidencia actual | Fecha / resolución | Incertidumbre y limitación |
-|---|---|---|---|---|
-| OSM piste:type=downhill | NO_INTEGRADA | Overpass ejecutado en CI; 0 geometrías válidas devueltas por la consulta de descubrimiento de 15 km. No se guarda GeoJSON candidato. | Consulta 2026-12-13; vector, escala/precisión no determinada. | El radio no es límite oficial de la estación. No se ha podido validar geometría, CRS reproyectado, cobertura real ni deduplicación sobre datos descargados. |
-| GPX/GeoJSON oficiales de estación | AUSENTE | No recibidos en el repositorio ni en Library. | Sin fecha; resolución/precisión desconocidas. | Requiere entrega y metadatos de levantamiento de la estación. |
-| IGN/CNIG MDT02 / MDT05 / PNOA-LiDAR | NO_INTEGRADA | Páginas PNOA-LiDAR y Centro de Descargas respondieron HTTP 200 en CI. No se descargó ninguna tesela. | MDT02: malla 2 m; MDT05: 5 m; cobertura MDT02 por completar. | No hay hoja, CRS/datum vertical ni incertidumbre de tesela local inspeccionados. Los productos MDS no deben confundirse con MDT. Fuente: https://pnoa.ign.es/pnoa-lidar/productos-a-descarga |
-| Copernicus DEM GLO-30 | NO_INTEGRADA | Ficha oficial respondió HTTP 200; la página inicial del catálogo STAC CDSE consultada no mostró colección COP-DEM; no se probó descarga ni un endpoint directo específico para DEM. No se descargó raster. | GLO-30: 30 m nominal; DSM. | La ficha oficial informa exactitud vertical absoluta <4 m (90% error lineal), pero no es una incertidumbre medida para esta tesela. DSM incluye vegetación/edificios y no equivale a MDT. Fuente: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM |
-| Sentinel-1 GRD | NO_INTEGRADA | Endpoint de colección CDSE HTTP 200; consulta STAC devolvió 100 registros (límite de consulta), todos con bbox que contiene el punto. Ejemplo más reciente: 2026-12-10T17:54:57Z. | Resolución efectiva depende de modo/producto; no se inspeccionó raster. | No se descargaron assets: el paso autenticado se ejecutó y devolvió `NOT_CONFIGURED` por ausencia de `CDSE_USERNAME` y `CDSE_PASSWORD`. No se verificaron CRS, calibración radiométrica, terrain correction, máscara de nieve húmeda o incertidumbre. |
-| Sentinel-2 L2A | NO_INTEGRADA | Endpoint de colección CDSE HTTP 200; consulta STAC devolvió 100 registros (límite de consulta), todos con bbox que contiene el punto. Ejemplo más reciente: 2026-12-13T11:03:59Z; cloud_cover de metadatos 26.33%. | Bandas Sentinel-2 tienen resolución nominal de 10/20/60 m; no se verificó raster/tesela. | Cloud cover es metadato de escena, no máscara local de nubes. No se descargaron assets ni se derivó fracción de nieve. |
-| Copernicus HR-S&I | NO_INTEGRADA | No apareció colección relacionada con nieve en el listado CDSE inspeccionado. URL CLMS devolvió 503 en CI tras reintentos; la documentación oficial está publicada. | FSC: 20 m. Para SAR Wet Snow/Wet-Dry Snow hay discrepancia documental: FAQ 60 m frente a ficha de catálogo actual 20 m; resolución efectiva no verificada sin el producto/versionado. | CLMS indica que Wet/Dry Snow tiene estado de validación “Not yet validated”. Ningún producto fue descargado ni procesado. No aporta espesor ni SWE. Fuentes: https://land.copernicus.eu/en/faq/products y https://land.copernicus.eu/en/products/snow/high-resolution-wet-dry-snow |
-| ERA5-Land | NO_INTEGRADA | Página del dataset HTTP 200. Script de descarga se ejecutó y devolvió `NOT_CONFIGURED`: faltan `CDSAPI_URL`, `CDSAPI_KEY` y `ERA5_DATE`. | Horario; 0.1° x 0.1°, resolución nativa aproximada 9 km. | Reanálisis/modelo, no medición local. No hay serie descargada ni backtest. Fuente: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land |
-| AEMET OpenData | NO_INTEGRADA | Página oficial HTTP 200; no se consultó catálogo de estaciones ni se descargaron series. | Estación/frecuencia por determinar. | Sin API key, metadatos de estación, distancia o desnivel calculados. |
-| SAIH Ebro / CHE | NO_INTEGRADA | Página institucional HTTP 200; sin catálogo ni series descargadas. | Por determinar. | No se conoce cobertura efectiva, frecuencia, datum altimétrico ni licencia de la serie concreta. |
-| Météo-France / SAFRAN-S2M | NO_INTEGRADA | Portal de datos abiertos HTTP 200; sin producto ni serie descargada. | Por determinar. | Resolución, acceso y licencia deben verificarse para el producto concreto. |
-| Medidas de nieve de la estación | AUSENTE | No hay ficheros de espesor, densidad, agua líquida o porosidad calibrada. | Sin fecha, frecuencia o resolución espacial. | No existe base para calibración o validación pista a pista. |
-| Snapshot meteorológico original de 336 filas | AUSENTE | La búsqueda de Library encuentra el resumen de 336 h en `alerts.json` y `for-001.json`, no el payload original completo de 336 filas. | Snapshot ID `cb4b56b69392e3e31931438d`; referencia 2026-12-13 a 2026-12-26. | Los resúmenes no permiten reconstruir fielmente las 336 filas ni revalidar el SHA canónico del payload original. |
+## Estado de las fuentes
 
-## Resultado técnico de Fase 5
+| Fuente | Estado | Evidencia descargada | Límite |
+|---|---|---|---|
+| OSM pistas nombradas downhill/nordic (BBOX provisional) | DESCARGADA | 133 geometrías; SHA-256 `24a1dfdf32d61194b3af746e007147c34e2f89e6453bf1e35e960cf7bc159d4b` | BBOX 42.64,-0.48,42.84,-0.20; no es límite oficial y no hay correspondencia validada con catálogo de pistas |
+| OSM resolver 15 km | DESCARGADA | 6 polígonos, 688 objetos aerialway, 739 objetos piste:type y 590 features con nombre | Candidatos OSM; objetos seleccionados por Overpass around, los polígonos pueden extenderse fuera del círculo |
+| Copernicus DEM GLO-30 | DESCARGADA | 1 GeoTIFF, 3600×3600, EPSG:4326, pixel 1 arc-second, 42,439,698 bytes; SHA-256 `8de22cc0acebb4d203bca3cdfe3735a201cae9f95bbc4b264f6da423c7dba130` | DSM, no DTM; metadatos GeoTIFF sin unidad ni datum vertical; no hay calibración independiente |
+| IGN/CNIG MDT / PNOA LiDAR | NO_INTEGRADA | Ningún raster descargado | Cobertura y licencia por producto no verificadas |
+| Sentinel-1 GRD / Sentinel-2 L2A | NO_INTEGRADA | Sin raster descargado | STAC discovery no equivale a producto descargado ni a máscara de calidad validada |
+| Copernicus HR-S&I | NO_INTEGRADA | Sin producto descargado | Sin validación de cobertura/fecha |
+| ERA5-Land, AEMET, SAIH Ebro, Météo-France | NO_INTEGRADA | Sin series integradas | Acceso, inventario de estaciones y condiciones de reutilización pendientes |
+| Observaciones de nieve de estación/campo | AUSENTE / NO VERIFICADO | Ninguna serie aportada | No hay espesor, densidad, agua líquida, protocolo ni incertidumbre de referencia |
 
-- Se añadieron `data/MANIFEST.yaml`, descarga exploratoria OSM, descubrimiento STAC CDSE, verificación HTTP de fuentes candidatas y descarga opcional ERA5-Land condicionada a secretos.
-- Se añadió un contrato Pydantic para observaciones de estación: timestamp con zona horaria, coordenadas dentro de rango, valores finitos, variable medida obligatoria, agua líquida en fracción volumétrica `m3/m3`; los campos vacíos permanecen ausentes.
-- El visor clasifica las capas como `MODELADO`, `SATELITE`, `MEDIDA_ESTACION_PUBLICA` y `MEDIDA_ESTACION_CLIENTE`, mostrando las tres últimas como no integradas/no recibidas.
-- No se derivaron pendiente, orientación o altitud por pista; no se procesaron máscaras de nieve o nieve húmeda; no se calcularon distancias/desniveles a estaciones; no se hizo backtest contra ERA5-Land ni observaciones de estación.
-- No se interpoló ni rellenó ninguna serie por pista.
+## Control OSM previo
 
-**Conclusión:** el catálogo Sentinel confirma candidatos de adquisición con cobertura de bounding box sobre el punto, pero no existe aún una capa satelital verificada. Todos los datasets de Fase 5 permanecen `NO_INTEGRADA` o `AUSENTE`.
+El resolver consulta primero Baqueira Beret como dominio de control conocido, con radio 15 km. Resultado: 831 elementos, 1 polígono landuse=winter_sports, 580 objetos aerialway y 250 objetos piste:type. El control pasó porque devolvió al menos un polígono válido.
+
+## AOI objetivo
+
+Centro de búsqueda: 42.77 N, -0.36 W. Radio: 15,000 m. Fuente: OpenStreetMap Overpass API; snapshot OSM: 2026-12-13T19:36:21Z. Resultado: 1,433 elementos, 1,433 geometrías, 6 polígonos landuse=winter_sports, 688 objetos aerialway, 739 objetos piste:type y 590 features con nombre.
+
+| Nombre OSM | Objeto | Geometría | Vértices | Centroide geométrico (lat, lon) |
+|---|---|---|---:|---|
+| Estación de Esquí Aramón Formigal | way/27163365 | Polygon | 85 | 42.77224, -0.40335 |
+| Estación de Esquí Aramón Panticosa | way/27163382 | Polygon | 64 | 42.70256, -0.27201 |
+| Le Somport | way/758138466 | Polygon | 17 | 42.79436, -0.53948 |
+| Artouste | way/1041621662 | Polygon | 85 | 42.90089, -0.38352 |
+| Estación de esquí de Candanchú | relation/3478130 | Polygon | 94 | 42.77872, -0.54027 |
+| Estación Invernal de Astún | relation/3479356 | Polygon | 79 | 42.80589, -0.49738 |
+
+Los centroides son cálculos geométricos de los polígonos, no coordenadas oficiales de estación. La consulta no selecciona una estación. Se conservan Formigal y Panticosa como candidatas separadas; también aparecen otros dominios próximos.
+
+## Copernicus DEM GLO-30
+
+Fichero: data/dem/Copernicus_DSM_COG_10_N42_00_W001_00_DEM.tif. CRS EPSG:4326; bounds [-1.00013889, 42.00013889, -0.00013889, 43.00013889]; resolución angular 0.0002777778 grados; 3600×3600; float32; NoData no declarado y máscara GDAL all_valid. La referencia y el BBOX provisional quedan cubiertos.
+
+El producto está identificado como digital surface model. Los tags GeoTIFF sólo declaran AREA_OR_POINT=Point; no declaran unidades ni datum vertical. Por tanto, no se etiqueta como DTM, no se infiere elevación del terreno desnudo y no se usa para espesor, densidad, porosidad, estado de pista o apertura.
+
+## Salidas reproducibles
+
+- Artefacto CI: 16693231903 (run 49154177030).
+- GeoJSON OSM resolver: SHA-256 `ec83f1a9c2137efcc7c1f8395969dd333092618608b03c4c4f5c9ce79af3a3b6`.
+- Resumen JSON: SHA-256 `92e77c73565ac246c1a794f1e8f0ce884f7f0baf276d77ff5737f7a9a09b109f`.
+- DEM GeoTIFF: SHA-256 `8de22cc0acebb4d203bca3cdfe3735a201cae9f95bbc4b264f6da423c7dba130`.
+
+## Dictamen de Fase 5
+
+[VERIFICADO] Hay descubrimiento y descarga reproducible de candidatos OSM y un tile DSM Copernicus. [AUSENTE / NO VERIFICADO] No hay DEM de terreno validado, tracks GPS, Sentinel-1/2 descargados, observaciones de nieve de campo ni calibración independiente.
+
+[MODELADO] Las geometrías OSM no demuestran límites oficiales, apertura, transitabilidad, estado de pista ni seguridad. El DSM no es un DTM. Ninguno de estos artefactos se ha fusionado con el motor de predicción. C9 permanece en PR #14, sin merge a main.

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from urllib3.util.retry import Retry
 ROOT = Path(__file__).resolve().parents[1]
 OUT_JSON = ROOT / "data" / "osm_ski_area_resolution.json"
 OUT_GEOJSON = ROOT / "data" / "osm_ski_area_resolution.geojson"
+MANIFEST = ROOT / "data" / "MANIFEST.yaml"
 ENDPOINT = "https://overpass-api.de/api/interpreter"
 RADIUS_M = 15000
 
@@ -262,10 +264,6 @@ def main() -> int:
         "attribution": ATTRIBUTION,
         "license": LICENSE,
     }
-    OUT_JSON.write_text(
-        json.dumps(output, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
     geojson = {
         "type": "FeatureCollection",
         "name": "OSM ski-area discovery candidates",
@@ -273,8 +271,71 @@ def main() -> int:
         "license": LICENSE,
         "features": all_features,
     }
-    OUT_GEOJSON.write_text(
-        json.dumps(geojson, ensure_ascii=False, separators=(",", ":")) + "\n",
+    geojson_bytes = (json.dumps(geojson, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    OUT_GEOJSON.write_bytes(geojson_bytes)
+    geojson_sha256 = hashlib.sha256(geojson_bytes).hexdigest()
+    output["geojson_file"] = str(OUT_GEOJSON.relative_to(ROOT))
+    output["geojson_sha256"] = geojson_sha256
+    OUT_JSON.write_text(
+        json.dumps(output, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    summary_sha256 = hashlib.sha256(OUT_JSON.read_bytes()).hexdigest()
+
+    manifest = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))
+    datasets = manifest.setdefault("datasets", [])
+    entry = next(
+        (item for item in datasets if item.get("dataset_id") == "osm_ski_area_resolution"),
+        None,
+    )
+    if entry is None:
+        entry = {"dataset_id": "osm_ski_area_resolution"}
+        datasets.append(entry)
+    entry.update({
+        "id": "osm_ski_area_resolution",
+        "name": "OpenStreetMap ski-area polygons and infrastructure candidates",
+        "source": "OpenStreetMap Overpass API",
+        "url": ENDPOINT,
+        "license": LICENSE,
+        "license_or_tos": LICENSE,
+        "attribution": ATTRIBUTION,
+        "data_type": "ski_area_polygon_and_infrastructure",
+        "status": "DESCARGADA" if target_features else "NO_INTEGRADA",
+        "crs": "EPSG:4326",
+        "resolution": "OSM vector; positional accuracy not established",
+        "spatial_resolution": "OSM vector; positional accuracy not established",
+        "coverage": "Overpass around 15000 m from 42.77,-0.36; returned objects may extend beyond the search circle",
+        "reference_point": {"latitude": TARGET["latitude"], "longitude": TARGET["longitude"]},
+        "radius_m": RADIUS_M,
+        "downloaded_at": target["queried_at_utc"],
+        "valid_at": target["osm_timestamp"],
+        "sha256": geojson_sha256,
+        "summary_sha256": summary_sha256,
+        "raw_element_count": target["counts"]["raw_elements"],
+        "feature_count": len(target_features),
+        "landuse_winter_sports_polygon_count": target["counts"]["landuse_winter_sports_polygons"],
+        "aerialway_object_count": target["counts"]["aerialway_objects"],
+        "piste_type_object_count": target["counts"]["piste_type_objects"],
+        "named_feature_count": target["counts"]["named_features"],
+        "control_domain": CONTROL["name"],
+        "control_status": "PASS",
+        "control_polygon_count": control["counts"]["landuse_winter_sports_polygons"],
+        "query_sha256": target["query_sha256"],
+        "control_query_sha256": control["query_sha256"],
+        "file": str(OUT_GEOJSON.relative_to(ROOT)),
+        "summary_file": str(OUT_JSON.relative_to(ROOT)),
+        "artifact_run_id": os.getenv("GITHUB_RUN_ID"),
+        "commit_sha": os.getenv("GITHUB_SHA"),
+        "station_selection": "NONE",
+        "official_boundary": False,
+        "model_integration": False,
+        "temporal_resolution": "OSM snapshot timestamp",
+        "latency": "Overpass response latency recorded by workflow, not a freshness guarantee",
+        "reason": "Downloaded discovery candidates only; OSM polygons are not official resort boundaries and are not integrated into the prediction engine.",
+        "notes": "Control query runs first against Baqueira Beret. Target query covers the owner-supplied 42.77,-0.36 reference point and a 15 km Overpass search radius. No station is selected.",
+    })
+    MANIFEST.write_text(
+        yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
         encoding="utf-8",
     )
     print(json.dumps({
@@ -299,6 +360,9 @@ def main() -> int:
         },
         "output_json": str(OUT_JSON.relative_to(ROOT)),
         "output_geojson": str(OUT_GEOJSON.relative_to(ROOT)),
+        "geojson_sha256": geojson_sha256,
+        "summary_sha256": summary_sha256,
+        "manifest": str(MANIFEST.relative_to(ROOT)),
     }, ensure_ascii=False, indent=2))
     return 0
 

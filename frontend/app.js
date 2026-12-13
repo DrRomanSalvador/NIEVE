@@ -267,9 +267,12 @@ async function selectPiste(id, cycleId = newCycleId()) {
     if (state.selected !== id) return;
     renderPrediction(payload);
     setConnection(true, "Conectado", $("#source-label").textContent);
-  } catch {
-    $("#prediction").textContent = "No se pudo obtener la predicción. Comprueba la conexión e inténtalo de nuevo.";
-    setConnection(false, "Sin respuesta API");
+  } catch (error) {
+    const unavailable = error.message === "HTTP 503";
+    $("#prediction").textContent = unavailable
+      ? "Persistencia no disponible (HTTP 503). La simulación no se ha ejecutado."
+      : "No se pudo obtener la predicción. Comprueba la conexión e inténtalo de nuevo.";
+    setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Sin respuesta API");
   }
 }
 async function load() {
@@ -294,10 +297,13 @@ async function load() {
     }
     const alertsUpdated = await loadAlerts(resort, mode, cycleId);
     if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
-  } catch {
+  } catch (error) {
+    const unavailable = error.message === "HTTP 503";
     $("#pistes").textContent = "No se pudo cargar el catálogo.";
-    $("#prediction").textContent = "Servicio temporalmente no disponible.";
-    setConnection(false, "Sin conexión API");
+    $("#prediction").textContent = unavailable
+      ? "Persistencia no disponible (HTTP 503). No se ha ejecutado la simulación."
+      : "Servicio temporalmente no disponible.";
+    setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Sin conexión API");
   } finally {
     state.busy = false;
     $("#refresh").disabled = false;

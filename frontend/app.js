@@ -20,6 +20,16 @@ function setConnection(online, label, source = "") {
   $("#source-label").textContent = source;
 }
 function renderPersistenceBanner() {
+  let status = $("#persistence-status");
+  if (!status) {
+    status = document.createElement("small");
+    status.id = "persistence-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    $(".connection").append(status);
+  }
+  status.textContent = "Persistencia: " + (state.persistenceState || "unknown");
+  status.dataset.state = state.persistenceState || "unknown";
   const banner = $("#persistence-banner");
   if (!banner) return;
   banner.hidden = state.persistenceReady === true;

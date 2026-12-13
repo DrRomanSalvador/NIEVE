@@ -155,7 +155,9 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
 def _attach_snapshot(bundle, lat, lon):
     """Attach stable content identity and compact hourly statistics."""
     rows = bundle.get("data", [])
-    canonical = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    coordinates = {"latitude": round(float(lat), 4), "longitude": round(float(lon), 4)}
+    canonical = json.dumps({"coordinates": coordinates, "hourly": rows}, sort_keys=True,
+                           separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     digest = hashlib.sha256(canonical).hexdigest()
     fields = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "wind_kmh", "radiation_wm2")
     summary = {"hour_count": len(rows), "start_time": rows[0].get("time") if rows else None,
@@ -169,7 +171,7 @@ def _attach_snapshot(bundle, lat, lon):
     metadata = dict(bundle.get("metadata", {}))
     metadata.update({"snapshot_id": digest[:24], "snapshot_sha256": digest,
                      "snapshot_at": metadata.get("fetched_at"),
-                     "coordinates": {"latitude": round(float(lat), 4), "longitude": round(float(lon), 4)},
+                     "coordinates": coordinates,
                      "hourly_summary": summary})
     return {"data": rows, "metadata": metadata}
 

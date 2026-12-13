@@ -94,7 +94,7 @@ def main() -> int:
                 },
             })
         if not features:
-            raise RuntimeError("Overpass returned no valid downhill piste geometries in named resort relations")
+            raise RuntimeError("Overpass returned no valid downhill piste geometries in the reference-point discovery radius")
         OUT.parent.mkdir(parents=True, exist_ok=True)
         document = {
             "type": "FeatureCollection",

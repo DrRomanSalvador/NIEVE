@@ -286,3 +286,175 @@ def test_heavy_rain_drains_only_excess_over_retention_capacity():
     assert horizon["liquid_water_drainage_mm"]["p50"] > 0
     assert horizon["retained_liquid_water_mm"]["p50"] >= 0
     assert horizon["mass_balance_max_abs_error_mm"] <= 1e-8
+
+
+# FASE 4 — stress and sensitivity coverage for P0/P1.
+def _stress_series(first, count=1, total=336):
+    """Repeat a controlled forcing block, then hold the same temperature dry."""
+    first = {
+        "temperature_c": first.get("temperature_c", -4.0),
+        "precip_mm": first.get("precip_mm", 0.0),
+        "rain_mm": first.get("rain_mm", 0.0),
+        "snowfall_cm": first.get("snowfall_cm", 0.0),
+        "radiation_wm2": first.get("radiation_wm2", 0.0),
+    }
+    dry = {
+        "temperature_c": first["temperature_c"],
+        "precip_mm": 0.0,
+        "rain_mm": 0.0,
+        "snowfall_cm": 0.0,
+        "radiation_wm2": 0.0,
+    }
+    return [first.copy() for _ in range(count)] + [dry.copy() for _ in range(total - count)]
+
+
+def _assert_quantiles_ordered(q):
+    assert set(q) == {"p10", "p50", "p90"}
+    assert 0.0 <= q["p10"] <= q["p50"] <= q["p90"]
+    assert all(np.isfinite(value) for value in q.values())
+
+
+def test_lower_density_clip_changes_volume_consistently_under_prolonged_cold():
+    # At air temperatures <= -8 C the unchanged additive law contributes
+    # -0.000945 kg/L per hour. This is a stress case, not a calibrated scenario.
+    result = simulate(PISTES[0], _weather(temp=-15.0), 500, seed=601)
+    horizon = result["horizons"]["14d"]
+    density = horizon["snow_density_kg_l"]
+    volume = horizon["solid_snow_volume_cm"]
+    ice = horizon["ice_swe_mm"]
+
+    _assert_quantiles_ordered(density)
+    _assert_quantiles_ordered(volume)
+    _assert_quantiles_ordered(ice)
+    assert density["p50"] == pytest.approx(0.12, abs=1e-10)
+    # With the lower density bound active, the same solid mass occupies
+    # more volume than it would at the initial 0.32 kg/L reference density.
+    assert volume["p50"] > ice["p50"] / (10.0 * 0.32)
+
+
+def test_upper_density_clip_changes_volume_consistently_under_repeated_refreeze():
+    # Repeated freezing rain adds liquid to an existing pack. The existing
+    # 45% refreeze cap and 0.58 kg/L density ceiling are deliberately stressed.
+    weather = _weather(temp=-15.0, precip=100.0, rain=100.0)
+    result = simulate(PISTES[0], weather, 500, seed=602)
+    horizon = result["horizons"]["24h"]
+    density = horizon["snow_density_kg_l"]
+    volume = horizon["solid_snow_volume_cm"]
+    ice = horizon["ice_swe_mm"]
+
+    _assert_quantiles_ordered(density)
+    _assert_quantiles_ordered(volume)
+    _assert_quantiles_ordered(ice)
+    assert density["p50"] == pytest.approx(0.58, abs=1e-10)
+    assert volume["p50"] == pytest.approx(
+        ice["p50"] / (10.0 * 0.58), rel=1e-8, abs=1e-8
+    )
+    assert horizon["mass_balance_max_abs_error_mm"] <= 1e-8
+
+
+def test_refreeze_after_complete_melt_reinitializes_positive_solid_volume():
+    # A one-hour shortwave pulse melts the small observed pack completely;
+    # sub-zero air then refreezes part of that melt in the same model step.
+    observation = {
+        "resort": PISTES[0].resort,
+        "sector": PISTES[0].sector,
+        "depth_min_cm": 1.0,
+        "depth_max_cm": 1.1,
+        "observed_at": "2026-12-13T00:00:00+00:00",
+    }
+    weather = _stress_series({
+        "temperature_c": -15.0,
+        "radiation_wm2": 100000.0,
+    })
+    result = simulate(
+        PISTES[0], weather, 500, seed=603,
+        initial_snow_observation=observation,
+    )
+    horizon = result["horizons"]["24h"]
+
+    assert horizon["ice_swe_mm"]["p50"] > 0
+    assert horizon["solid_snow_volume_cm"]["p50"] > 0
+    assert 0 < horizon["snow_density_kg_l"]["p10"]
+    assert horizon["mass_balance_max_abs_error_mm"] <= 1e-8
+    _assert_quantiles_ordered(horizon["solid_snow_volume_cm"])
+    _assert_quantiles_ordered(horizon["snow_density_kg_l"])
+
+
+def test_refreeze_with_existing_pack_increases_density_without_mass_error():
+    dry = simulate(PISTES[0], _weather(temp=-15.0), 500, seed=604)
+    freezing_rain = simulate(
+        PISTES[0],
+        _stress_series({
+            "temperature_c": -15.0,
+            "precip_mm": 100.0,
+            "rain_mm": 100.0,
+        }),
+        500,
+        seed=604,
+    )
+    dry_h = dry["horizons"]["24h"]
+    wet_h = freezing_rain["horizons"]["24h"]
+
+    assert wet_h["ice_swe_mm"]["p50"] > dry_h["ice_swe_mm"]["p50"]
+    assert wet_h["snow_density_kg_l"]["p50"] > dry_h["snow_density_kg_l"]["p50"]
+    assert wet_h["solid_snow_volume_cm"]["p50"] > 0
+    assert wet_h["mass_balance_max_abs_error_mm"] <= 1e-8
+
+
+def test_compaction_law_separates_cold_and_positive_temperature_response():
+    cold = simulate(PISTES[0], _weather(temp=-15.0), 500, seed=605)
+    warm = simulate(PISTES[0], _weather(temp=5.0), 500, seed=605)
+    cold_density = cold["horizons"]["24h"]["snow_density_kg_l"]["p50"]
+    warm_density = warm["horizons"]["24h"]["snow_density_kg_l"]["p50"]
+
+    # The current law changes sign at -0.125 C; no coefficients are modified.
+    # Proportional melt alone preserves density, so the comparison isolates
+    # the different signed compaction increments over the same seeded ensemble.
+    assert warm_density > cold_density
+
+
+@pytest.mark.parametrize(
+    "forcing,source_upper,liquid_lower",
+    [
+        ({"temperature_c": 10.0, "precip_mm": 5.0, "rain_mm": 20.0}, 5.0, 5.0),
+        ({"temperature_c": 10.0, "precip_mm": 10.0, "rain_mm": 0.0}, 0.0, 0.0),
+    ],
+)
+def test_ros_source_and_liquid_quantiles_are_bounded_and_ordered(
+    forcing, source_upper, liquid_lower
+):
+    result = simulate(
+        PISTES[0], _stress_series(forcing), 500, seed=606
+    )
+    horizon = result["horizons"]["24h"]
+    source = horizon["ros_source_rain_on_snow_mm"]
+    liquid = horizon["ros_liquid_precipitation_on_snow_mm"]
+
+    _assert_quantiles_ordered(source)
+    _assert_quantiles_ordered(liquid)
+    for quantile in ("p10", "p50", "p90"):
+        assert 0.0 <= source[quantile] <= source_upper + 1e-8
+        assert liquid[quantile] + 1e-8 >= source[quantile]
+        assert liquid[quantile] >= liquid_lower - 1e-8
+    assert horizon["ros_rain_on_snow_mm"] == liquid
+
+
+def test_ros_liquid_quantiles_can_exceed_source_rain_when_phase_model_is_wetter():
+    # With no provider rain, the legacy modelled-liquid ROS accumulator may
+    # still be positive; it must not be relabelled as source rain.
+    result = simulate(
+        PISTES[0],
+        _stress_series({
+            "temperature_c": 10.0,
+            "precip_mm": 10.0,
+            "rain_mm": 0.0,
+        }),
+        500,
+        seed=607,
+    )
+    horizon = result["horizons"]["24h"]
+    source = horizon["ros_source_rain_on_snow_mm"]
+    liquid = horizon["ros_liquid_precipitation_on_snow_mm"]
+
+    assert all(source[q] == pytest.approx(0.0) for q in ("p10", "p50", "p90"))
+    assert all(liquid[q] > source[q] for q in ("p10", "p50", "p90"))

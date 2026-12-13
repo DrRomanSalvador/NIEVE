@@ -69,8 +69,8 @@ def _alert_projection(result, weather=None, snow_report=None, snow_observation=N
     piste = SimpleNamespace(id="piste-1", name="Test piste", sector="Test sector")
     return _build_alert_contract(
         [piste], [result],
-        weather or {"synthetic": False, "stale": False},
-        snow_report or {"stale": False, "freshness": "fresh"},
+        weather if weather is not None else {"synthetic": False, "stale": False},
+        snow_report if snow_report is not None else {"stale": False, "freshness": "fresh"},
         {"piste-1": snow_observation if snow_observation is not None else {"observed_at": "2026-12-13T10:00:00Z"}},
     )
 

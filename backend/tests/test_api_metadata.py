@@ -29,4 +29,4 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     metadata = response.json()
     assert metadata["catalog_count"] == 147
     assert metadata["operational_status"] == "unknown_no_official_feed"
-    assert metadata["ingestion"] == "aramon_live_sector_depth_adapter_fail_closed_infonieve_history_pending"
+    assert metadata["ingestion"] == "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently"

@@ -1,0 +1,52 @@
+name: s4-osm-separated-zones
+on:
+  push:
+    branches: [feat/s4-osm-separated-zones]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  osm-separated-zones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install geospatial dependencies
+        run: pip install -r scripts/requirements-phase5.txt
+      - name: Offline contract tests
+        run: python -m unittest scripts.test_s4_osm_discovery -v
+      - name: Overpass control and separate resort discovery
+        run: python scripts/discover_osm_s4.py
+      - name: Validate GeoJSON, CRS and provenance
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from shapely.geometry import shape
+          r=json.loads(Path("data/osm_s4/match_report.json").read_text())
+          assert set(r["zones"]) == {"formigal","panticosa"}
+          for z,d in r["zones"].items():
+              if d["status"]=="AUSENTE":
+                  assert d["bbox_wsen"] is None
+                  continue
+              for path,crs in ((d["inventory"]["geojson_4326"],"EPSG:4326"),(d["inventory"]["geojson_25830"],"EPSG:25830")):
+                  doc=json.loads(Path(path).read_text());assert doc["crs"]["properties"]["name"]==crs
+                  for f in doc["features"]:
+                      g=shape(f["geometry"]);assert g.is_valid and not g.is_empty
+                      p=f["properties"];assert p["geometry_source"]=="OSM" and p["geometry_status"]=="OSM_COMMUNITY"
+                      assert p["license"]=="ODbL-1.0" and p["attribution"]=="© OpenStreetMap contributors"
+          print(json.dumps({z:{"status":d["status"],"bbox":d.get("bbox_wsen"),"coverage":d["match_report"]["coverage_percent"]} for z,d in r["zones"].items()},indent=2))
+          PY
+      - name: Upload raw evidence, GeoJSON, match report and generated manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-s4-osm-evidence
+          path: |
+            data/MANIFEST.yaml
+            data/osm_s4/
+            docs/legal/PERMISSION_REQUEST_DRAFT.md
+          if-no-files-found: warn

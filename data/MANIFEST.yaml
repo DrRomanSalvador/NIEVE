@@ -12,6 +12,24 @@ policy:
     - coverage_check_including_reference_point
     - source_and_license_recorded
   missing_data_policy: AUSENTE
+osm_s4_policy:
+  geometry_source_enum: [OFICIAL_ESTACION, OSM, DIGITALIZADA_ORTOFOTO, DIGITALIZADA_PLANO_OFICIAL, BORRADOR_ALGORITMICO]
+  geometry_status_enum: [STATION_OFFICIAL, OSM_COMMUNITY, DIGITIZED_REVIEWED, DIGITIZED_UNREVIEWED]
+  client_visible_statuses: [OSM_COMMUNITY, STATION_OFFICIAL, DIGITIZED_REVIEWED]
+  prohibited_sources: [protected_station_plans_without_written_permission, Google, Apple, Bing, commercial_heatmaps, Wikiloc, third_party_GPX_without_permission]
+  permissions_archive: docs/legal/permissions/
+  permission_request_draft: docs/legal/PERMISSION_REQUEST_DRAFT.md
+  overpass_endpoints:
+    - https://overpass-api.de/api/interpreter
+    - https://overpass.private.coffee/api/interpreter
+    - https://ovp.dresel.systems/api/interpreter
+  overpass_policy_checked_at: "2026-12-13"
+  overpass_policy_source: https://wiki.openstreetmap.org/wiki/Overpass_API
+  osm_license: ODbL-1.0
+  osm_attribution: "© OpenStreetMap contributors"
+  osm_license_url: https://opendatacommons.org/licenses/odbl/1-0/
+  positional_accuracy_m: null
+  vertical_drop_status: AUSENTE_UNTIL_VALIDATED_DEM_OR_FIELD_DATA
 datasets:
   - dataset_id: osm_pistes_formigal_panticosa
     source: OpenStreetMap Overpass API

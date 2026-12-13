@@ -200,13 +200,11 @@ function initializeMap() {
       attributionControl: false,
       cooperativeGestures: true
     });
-    state.mapReady = new Promise(resolve => state.mapInstance.once("load", resolve));
     state.mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
     state.mapInstance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     state.mapPopupBound = false;
   } catch {
     state.mapInstance = null;
-    state.mapReady = Promise.resolve();
     $("#map-empty").hidden = false;
     $("#map-empty").textContent = "Motor cartográfico no disponible en este navegador. La API y sus estados siguen consultables.";
   }
@@ -224,6 +222,69 @@ function applyMapFilters() {
   if (map.getLayer("nieve-sectors-fill")) {
     map.setLayoutProperty("nieve-sectors-fill", "visibility", $("#map-layer-sectors")?.checked ? "visible" : "none");
     map.setLayoutProperty("nieve-sectors-line", "visibility", $("#map-layer-sectors")?.checked ? "visible" : "none");
+  }
+}
+
+function renderMapLayers(map) {
+  if (!map || !map.isStyleLoaded()) return;
+  const pisteData = state.mapPistes || { type: "FeatureCollection", features: [] };
+  const sectorData = state.mapSectors || { type: "FeatureCollection", features: [] };
+  if (!map.getSource("nieve-pistes")) {
+    map.addSource("nieve-pistes", { type: "geojson", data: pisteData });
+    map.addLayer({
+      id: "nieve-pistes", type: "line", source: "nieve-pistes",
+      paint: { "line-color": "#d9efff", "line-width": 4, "line-opacity": 0.9 },
+      layout: { "line-cap": "round", "line-join": "round" }
+    });
+  } else {
+    map.getSource("nieve-pistes").setData(pisteData);
+  }
+  if (!map.getSource("nieve-sectors")) {
+    map.addSource("nieve-sectors", { type: "geojson", data: sectorData });
+    map.addLayer({
+      id: "nieve-sectors-fill", type: "fill", source: "nieve-sectors",
+      paint: { "fill-color": "#e4bd67", "fill-opacity": 0.18 }
+    });
+    map.addLayer({
+      id: "nieve-sectors-line", type: "line", source: "nieve-sectors",
+      paint: { "line-color": "#e4bd67", "line-width": 2 }
+    });
+  } else {
+    map.getSource("nieve-sectors").setData(sectorData);
+  }
+  if (!state.mapPopupBound) {
+    map.on("click", "nieve-pistes", event => {
+      const feature = event.features?.[0];
+      if (!feature) return;
+      const properties = feature.properties || {};
+      const popup = document.createElement("div");
+      popup.innerHTML = [
+        "<strong>" + escapeHTML(properties.name || "Pista sin nombre") + "</strong>",
+        "<div>Procedencia: " + escapeHTML(properties.provenance || "AUSENTE / NO VERIFICADO") + "</div>",
+        "<div>Licencia: " + escapeHTML(properties.license || "no informada") + "</div>",
+        "<div>Captura: " + escapeHTML(properties.fetched_at || "no informada") + "</div>",
+        "<div>SHA-256: " + escapeHTML(properties.sha256 || "no informado") + "</div>",
+        "<div>Estado geométrico: " + escapeHTML(properties.geometry_status || "no informado") + "</div>",
+        "<div>Incertidumbre posicional (m): " + escapeHTML(properties.positional_accuracy_m ?? "no informada") + "</div>"
+      ].join("");
+      new maplibregl.Popup({ maxWidth: "320px" }).setLngLat(event.lngLat).setDOMContent(popup).addTo(map);
+    });
+    map.on("mouseenter", "nieve-pistes", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "nieve-pistes", () => { map.getCanvas().style.cursor = ""; });
+    state.mapPopupBound = true;
+  }
+  applyMapFilters();
+  const geometryCount = Array.isArray(pisteData.features) ? pisteData.features.length : 0;
+  if (geometryCount) {
+    const points = flattenCoordinates(pisteData.features.map(feature => feature.geometry?.coordinates));
+    if (points.length) {
+      const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 45, maxZoom: 14 });
+    }
+    $("#map-empty").hidden = true;
+  } else {
+    $("#map-empty").hidden = false;
+    $("#map-empty").textContent = "No hay geometría aceptada para esta estación. No se representa cartografía sintética.";
   }
 }
 async function refreshMap() {
@@ -244,77 +305,43 @@ async function refreshMap() {
     state.mapPistes = await pisteResponse.json();
     state.mapSectors = await sectorResponse.json();
     initializeMap();
+    const geometryCount = Array.isArray(state.mapPistes.features) ? state.mapPistes.features.length : 0;
+    const sectorCount = Array.isArray(state.mapSectors.features) ? state.mapSectors.features.length : 0;
     if (state.mapInstance) {
-      await state.mapReady;
       const map = state.mapInstance;
       map.setCenter(resort === "panticosa" ? [-0.28, 42.70] : [-0.36, 42.77]);
       const base = state.mapConfig.base_map || {};
-      if (base.url && base.style && window.pmtiles?.Protocol && !state.pmtilesProtocol) {
-        state.pmtilesProtocol = new pmtiles.Protocol();
-        maplibregl.addProtocol("pmtiles", state.pmtilesProtocol.tile);
-        map.setStyle(base.style);
-      }
-      const pisteData = state.mapPistes;
-      if (!map.getSource("nieve-pistes")) {
-        map.addSource("nieve-pistes", { type: "geojson", data: pisteData });
-        map.addLayer({
-          id: "nieve-pistes", type: "line", source: "nieve-pistes",
-          paint: { "line-color": "#d9efff", "line-width": 4, "line-opacity": 0.9 },
-          layout: { "line-cap": "round", "line-join": "round" }
-        });
-      } else {
-        map.getSource("nieve-pistes").setData(pisteData);
-      }
-      if (!map.getSource("nieve-sectors")) {
-        map.addSource("nieve-sectors", { type: "geojson", data: state.mapSectors });
-        map.addLayer({
-          id: "nieve-sectors-fill", type: "fill", source: "nieve-sectors",
-          paint: { "fill-color": "#e4bd67", "fill-opacity": 0.18 }
-        });
-        map.addLayer({
-          id: "nieve-sectors-line", type: "line", source: "nieve-sectors",
-          paint: { "line-color": "#e4bd67", "line-width": 2 }
-        });
-      } else {
-        map.getSource("nieve-sectors").setData(state.mapSectors);
-      }
-      if (!state.mapPopupBound) {
-        map.on("click", "nieve-pistes", event => {
-          const feature = event.features?.[0];
-          if (!feature) return;
-          const properties = feature.properties || {};
-          const popup = document.createElement("div");
-          popup.innerHTML = [
-            "<strong>" + escapeHTML(properties.name || "Pista sin nombre") + "</strong>",
-            "<div>Procedencia: " + escapeHTML(properties.provenance || "AUSENTE / NO VERIFICADO") + "</div>",
-            "<div>Licencia: " + escapeHTML(properties.license || "no informada") + "</div>",
-            "<div>Captura: " + escapeHTML(properties.fetched_at || "no informada") + "</div>",
-            "<div>SHA-256: " + escapeHTML(properties.sha256 || "no informado") + "</div>",
-            "<div>Estado geométrico: " + escapeHTML(properties.geometry_status || "no informado") + "</div>",
-            "<div>Incertidumbre posicional (m): " + escapeHTML(properties.positional_accuracy_m ?? "no informada") + "</div>"
-          ].join("");
-          new maplibregl.Popup({ maxWidth: "320px" }).setLngLat(event.lngLat).setDOMContent(popup).addTo(map);
-        });
-        map.on("mouseenter", "nieve-pistes", () => { map.getCanvas().style.cursor = "pointer"; });
-        map.on("mouseleave", "nieve-pistes", () => { map.getCanvas().style.cursor = ""; });
-        state.mapPopupBound = true;
-      }
-      applyMapFilters();
-      const geometryCount = Array.isArray(pisteData.features) ? pisteData.features.length : 0;
-      if (geometryCount) {
-        const points = flattenCoordinates(pisteData.features.map(feature => feature.geometry?.coordinates));
-        if (points.length) {
-          const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
-          map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 45, maxZoom: 14 });
+      const render = () => {
+        if (state.mapInstance !== map) return;
+        try {
+          if (base.url && base.style && window.pmtiles?.Protocol && !state.pmtilesProtocol) {
+            state.pmtilesProtocol = new pmtiles.Protocol();
+            maplibregl.addProtocol("pmtiles", state.pmtilesProtocol.tile);
+          }
+          if (base.url && base.style && !state.pmtilesStyleApplied) {
+            state.pmtilesStyleApplied = true;
+            map.once("style.load", () => renderMapLayers(map));
+            map.setStyle(base.style);
+          } else {
+            renderMapLayers(map);
+          }
+        } catch {
+          $("#map-empty").hidden = false;
+          $("#map-empty").textContent = "Motor cartográfico no disponible. La API conserva el estado y la procedencia.";
         }
-        $("#map-empty").hidden = true;
-      } else {
+      };
+      if (map.isStyleLoaded()) render();
+      else map.once("load", render);
+      if (geometryCount && !map.isStyleLoaded()) {
         $("#map-empty").hidden = false;
-        $("#map-empty").textContent = "No hay geometría aceptada para esta estación. No se representa cartografía sintética.";
+        $("#map-empty").textContent = "Geometría con procedencia recibida; motor cartográfico cargando.";
       }
+    } else {
+      $("#map-empty").hidden = false;
+      $("#map-empty").textContent = geometryCount
+        ? "Geometría con procedencia disponible; motor cartográfico no disponible en este navegador."
+        : "No hay geometría aceptada para esta estación. No se representa cartografía sintética.";
     }
-    const geometryCount = Array.isArray(state.mapPistes.features) ? state.mapPistes.features.length : 0;
-    const sectorCount = Array.isArray(state.mapSectors.features) ? state.mapSectors.features.length : 0;
     $("#map-evidence").textContent = geometryCount ? "GEOMETRÍA CON PROCEDENCIA" : "SIN GEOMETRÍA";
     const attribution = state.mapConfig.base_map?.attribution || "Atribución no disponible";
     const disclaimer = state.mapConfig.disclaimer || "Información experimental de cribado.";

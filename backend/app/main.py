@@ -477,6 +477,13 @@ def _alert_input_quality(weather_metadata, snow_report, snow_observation):
     if not isinstance(snow_report, dict) or not snow_report:
         reasons.append("snow_report_provenance_missing")
         snow_report = {}
+    provenance_status = weather_metadata.get("provenance_status")
+    if provenance_status not in ("valid", "degraded", "unavailable"):
+        reasons.append("weather_provenance_status_missing_or_invalid")
+    elif provenance_status == "degraded":
+        reasons.append("weather_provenance_degraded")
+    elif provenance_status == "unavailable":
+        reasons.append("weather_provenance_unavailable")
     if weather_metadata.get("synthetic") is True:
         reasons.append("synthetic_weather_forecast")
     if weather_metadata.get("stale") is True:

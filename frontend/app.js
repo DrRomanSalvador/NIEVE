@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function escapeHTML(value) {
@@ -105,37 +105,136 @@ function renderGeospatial(meta) {
   if (!bits.length) bits.push("Cotas y longitud no verificadas");
   return '<div class="geo-meta">' + bits.map(escapeHTML).join(" · ") + '</div>';
 }
+function horizonKeys() { return ["24h", "48h", "72h", "7d", "14d"]; }
+function selectedHorizonValue(payload = state.currentPayload) {
+  return payload?.result?.horizons?.[state.selectedHorizon] || null;
+}
+function renderSnapshotMeta(payload) {
+  const meta = payload.weather_provenance || {};
+  const observed = payload.snow_observation ? "VERIFICADO · observación sectorial disponible" : "AUSENTE / NO VERIFICADO · sin observación sectorial utilizable";
+  const provenanceStatus = meta.provenance_status || "desconocida";
+  const updated = meta.snapshot_at || meta.fetched_at || "no disponible";
+  $("#snapshot-meta").innerHTML =
+    '<div><strong>Última actualización:</strong> ' + escapeHTML(updated) + '</div>' +
+    '<div><strong>snapshot_id:</strong> ' + escapeHTML(meta.snapshot_id || "no disponible") + '</div>' +
+    '<div><strong>capture_id:</strong> ' + escapeHTML(meta.capture_id || "no disponible") + '</div>' +
+    '<div><strong>Procedencia:</strong> <span class="provenance-pill provenance-' + escapeHTML(provenanceStatus) + '">' + escapeHTML(provenanceStatus) + '</span></div>' +
+    '<div><strong>Evidencia de nieve:</strong> ' + escapeHTML(observed) + '</div>';
+}
+function flattenCoordinates(value, out = []) {
+  if (!Array.isArray(value)) return out;
+  if (value.length >= 2 && Number.isFinite(Number(value[0])) && Number.isFinite(Number(value[1]))) out.push([Number(value[0]), Number(value[1])]);
+  else value.forEach(child => flattenCoordinates(child, out));
+  return out;
+}
+function renderMap(payload) {
+  const geo = payload.piste_geospatial || {};
+  const horizon = selectedHorizonValue(payload);
+  const continuity = horizon ? Number(horizon.physical_continuity_probability) : NaN;
+  let tone = "continuity-unknown";
+  if (Number.isFinite(continuity)) tone = continuity <= 0.35 ? "continuity-low" : continuity < 0.65 ? "continuity-mid" : "continuity-good";
+  if (geo.geometry_status !== "verified" || geo.geometry_is_valid !== true || !geo.geometry_geojson) {
+    $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
+    $("#piste-map").innerHTML = '<p class="empty">No hay geometría GPS verificada para esta pista. El catálogo no se dibuja como si fueran trazados reales.</p>';
+    return;
+  }
+  let geometry = geo.geometry_geojson;
+  if (typeof geometry === "string") { try { geometry = JSON.parse(geometry); } catch { geometry = null; } }
+  const coordinates = flattenCoordinates(geometry?.coordinates);
+  if (coordinates.length < 2) {
+    $("#map-evidence").textContent = "Geometría no representable";
+    $("#piste-map").innerHTML = '<p class="empty">La geometría validada no contiene suficientes coordenadas para dibujarla.</p>';
+    return;
+  }
+  const xs = coordinates.map(p => p[0]), ys = coordinates.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const dx = maxX - minX || 1, dy = maxY - minY || 1;
+  const points = coordinates.map(([x,y]) => (24 + (x-minX)/dx*552).toFixed(1) + "," + (236 - (y-minY)/dy*212).toFixed(1)).join(" ");
+  $("#map-evidence").textContent = "Geometría GPS verificada";
+  $("#piste-map").innerHTML = '<svg class="track-map ' + tone + '" viewBox="0 0 600 260" role="img" aria-label="Trazado GPS verificado de la pista seleccionada"><path d="M12 130 H588 M300 10 V250" class="map-grid"/><polyline points="' + points + '" class="track-line"/></svg><p class="map-caption">Geometría GPS verificada · vista esquemática sin mapa base ni elevación interpolada.</p>';
+}
 function renderPrediction(payload) {
+  state.currentPayload = payload;
   const data = payload.result || {};
   const horizons = data.horizons || {};
+  if (!horizons[state.selectedHorizon]) state.selectedHorizon = horizonKeys().find(key => horizons[key]) || "24h";
   const entries = Object.entries(horizons);
   const cards = entries.map(([key, value]) => {
-    const continuity = Math.round(Number(value.physical_continuity_probability) * 100);
+    const continuityValue = Number(value.physical_continuity_probability);
+    const continuity = Number.isFinite(continuityValue) ? Math.round(continuityValue * 100) : null;
+    const ros = Number(value.ros_risk_probability);
     const swe = value.swe_mm || {}, depth = value.snow_depth_cm || {}, drain = value.liquid_water_drainage_mm || {};
     const range = (metric, digits, unit) => metric && Number.isFinite(Number(metric.p10)) && Number.isFinite(Number(metric.p90))
       ? Number(metric.p10).toFixed(digits) + "–" + Number(metric.p90).toFixed(digits) + " " + unit : "No disponible";
     const drainage = drain.p50 != null ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
-    return '<article class="horizon"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
-      '<div class="continuity"><b>' + continuity + '%</b><span>Continuidad física<br>estimada</span></div>' +
-      '<div class="bar" role="meter" aria-label="Continuidad física" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + continuity + '"><i style="width:' + Math.max(0,Math.min(100,continuity)) + '%"></i></div>' +
+    return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
+      '<div class="continuity"><b>' + (continuity == null ? "—" : continuity + "%") + '</b><span>Continuidad física<br>estimada</span></div>' +
+      '<div class="bar" role="meter" aria-label="Continuidad física" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + continuity + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity))) + '%"></i></div>' +
       '<div class="metric-line"><span>SWE P10–P90</span><b>' + range(swe,0,"mm") + '</b></div>' +
       '<div class="metric-line"><span>Espesor P10–P90</span><b>' + range(depth,1,"cm") + '</b></div>' +
       '<div class="metric-line"><span>Agua drenada P50</span><b>' + drainage + '</b></div>' +
-      '<div class="metric-line"><span>Riesgo ROS</span><b>' + Math.round(Number(value.ros_risk_probability || 0) * 100) + '%</b></div>' +
-      '<p class="uncertainty">Incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' +
-      escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
+      '<div class="metric-line"><span>Riesgo ROS modelado</span><b>' + (Number.isFinite(ros) ? Math.round(ros * 100) + "%" : "No disponible") + '</b></div>' +
+      '<p class="uncertainty">Incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
   }).join("");
   const modeText = payload.mode === "demo" ? "Modo demo" : "Modo meteorológico";
   const meta = payload.weather_provenance || {};
   $("#source-label").textContent = meta.synthetic ? "Fuente sintética" : (meta.source === "open_meteo" ? "Open-Meteo" : "Fuente no identificada");
+  $("#horizon").value = state.selectedHorizon;
+  $("#horizon-scrubber").value = String(horizonKeys().indexOf(state.selectedHorizon));
+  $("#horizon-label").textContent = horizonLabels[state.selectedHorizon] || state.selectedHorizon;
   $("#prediction").innerHTML =
-    '<p class="model-meta">' + escapeHTML(data.model_version || payload.model_version || "Modelo") +
-    " · " + modeText + ' · confianza baja / no validada</p>' +
-    '<div class="data-status"><p><strong>Meteorología:</strong> ' + escapeHTML(provenance(meta)) + '</p>' +
-    '<p><strong>Manto:</strong> ' + escapeHTML(snowProvenance(payload)) + '</p></div>' +
+    '<p class="model-meta">' + escapeHTML(data.model_version || payload.model_version || "Modelo") + " · " + modeText + ' · confianza baja / no validada</p>' +
+    '<div class="data-status"><p><strong>Meteorología:</strong> ' + escapeHTML(provenance(meta)) + '</p><p><strong>Manto:</strong> ' + escapeHTML(snowProvenance(payload)) + '</p></div>' +
     renderGeospatial(payload.piste_geospatial) +
     '<div class="horizons">' + (cards || '<p class="muted">Horizontes no disponibles.</p>') + '</div>' +
-    '<p class="model-warning">Los cuantiles P10–P90 son dispersión del ensemble, no intervalos calibrados. La continuidad y el riesgo ROS son cribados experimentales; la apertura operativa es desconocida.</p>';
+    '<p class="model-warning">Los cuantiles P10–P90 son dispersión del ensemble, no intervalos calibrados. La continuidad y el riesgo ROS son probabilidades modeladas experimentales; la apertura operativa es desconocida.</p>';
+  renderSnapshotMeta(payload);
+  renderMap(payload);
+}
+function setHorizon(key) {
+  if (!horizonKeys().includes(key)) return;
+  state.selectedHorizon = key;
+  $("#horizon").value = key;
+  $("#horizon-scrubber").value = String(horizonKeys().indexOf(key));
+  $("#horizon-label").textContent = horizonLabels[key];
+  if (state.currentPayload) {
+    document.querySelectorAll(".horizon").forEach((card, index) => card.classList.toggle("selected", horizonKeys()[index] === key));
+    renderMap(state.currentPayload);
+  }
+}
+async function refreshCurrent() {
+  if (!state.selected || state.busy) return;
+  const id = state.selected, resort = $("#resort").value, mode = $("#source").value;
+  try {
+    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent(mode), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    if (state.selected !== id) return;
+    renderPrediction(payload);
+    await loadAlerts(resort, mode);
+    setConnection(true, "Actualizado", $("#source-label").textContent);
+  } catch (error) {
+    setConnection(false, error.message === "HTTP 503" ? "Persistencia no disponible (503)" : "Sin conexión API");
+  }
+}
+function configurePolling() {
+  if (state.pollTimer) window.clearInterval(state.pollTimer);
+  state.pollTimer = null;
+  const seconds = Number($("#poll-interval").value);
+  if (seconds > 0) state.pollTimer = window.setInterval(refreshCurrent, seconds * 1000);
+}
+function toggleTimeline() {
+  const button = $("#play-timeline");
+  if (state.playTimer) {
+    window.clearInterval(state.playTimer); state.playTimer = null;
+    button.textContent = "Reproducir"; button.setAttribute("aria-pressed", "false"); return;
+  }
+  button.textContent = "Pausar"; button.setAttribute("aria-pressed", "true");
+  state.playTimer = window.setInterval(() => {
+    const keys = horizonKeys();
+    const next = (keys.indexOf(state.selectedHorizon) + 1) % keys.length;
+    setHorizon(keys[next]);
+  }, 1400);
 }
 async function selectPiste(id) {
   state.selected = id;
@@ -192,6 +291,12 @@ $("#resort").addEventListener("change", () => { state.selected = null; load(); }
 $("#source").addEventListener("change", load);
 $("#sector").addEventListener("change", renderList);
 $("#filter").addEventListener("input", renderList);
+$("#horizon").addEventListener("change", event => setHorizon(event.target.value));
+$("#horizon-scrubber").addEventListener("input", event => setHorizon(horizonKeys()[Number(event.target.value)]));
+$("#play-timeline").addEventListener("click", toggleTimeline);
+$("#poll-interval").addEventListener("change", configurePolling);
+window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
+configurePolling();
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {
     state.alertFilter = button.dataset.alertFilter;

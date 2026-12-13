@@ -69,7 +69,7 @@ def _alert_projection(result, weather=None, snow_report=None, snow_observation=N
     piste = SimpleNamespace(id="piste-1", name="Test piste", sector="Test sector")
     return _build_alert_contract(
         [piste], [result],
-        weather if weather is not None else {"synthetic": False, "stale": False},
+        weather if weather is not None else {"synthetic": False, "stale": False, "provenance_status": "valid"},
         snow_report if snow_report is not None else {"stale": False, "freshness": "fresh"},
         {"piste-1": snow_observation if snow_observation is not None else {"observed_at": "2026-12-13T10:00:00Z"}},
     )
@@ -246,3 +246,38 @@ def test_p3_missing_source_provenance_marks_computed_alerts_degraded():
     )
     assert items
     assert all(item["status"] == "degraded" for item in items)
+
+
+@pytest.mark.parametrize(
+    "status,expected,reasons",
+    [
+        ("valid", "valid", []),
+        ("degraded", "degraded", ["weather_provenance_degraded"]),
+        ("unavailable", "degraded", ["weather_provenance_unavailable"]),
+        ("unknown", "degraded", ["weather_provenance_status_missing_or_invalid"]),
+        (None, "degraded", ["weather_provenance_status_missing_or_invalid"]),
+    ],
+)
+def test_weather_provenance_status_is_propagated_to_alert_quality(status, expected, reasons):
+    from app.main import _alert_input_quality
+    metadata = {"synthetic": False, "stale": False}
+    if status is not None:
+        metadata["provenance_status"] = status
+    quality, actual_reasons = _alert_input_quality(
+        metadata,
+        {"stale": False, "freshness": "fresh"},
+        {"observed_at": "2026-12-13T10:00:00Z"},
+    )
+    assert quality == expected
+    assert all(reason in actual_reasons for reason in reasons)
+
+
+def test_valid_provenance_with_contradictory_synthetic_flag_is_degraded():
+    from app.main import _alert_input_quality
+    quality, reasons = _alert_input_quality(
+        {"provenance_status": "valid", "synthetic": True, "stale": False},
+        {"stale": False, "freshness": "fresh"},
+        {"observed_at": "2026-12-13T10:00:00Z"},
+    )
+    assert quality == "degraded"
+    assert "synthetic_weather_forecast" in reasons

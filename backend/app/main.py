@@ -128,9 +128,9 @@ def _safe_weather_exception_detail(exc):
     if database_url:
         detail = detail.replace(database_url, "[redacted-url]")
     detail = re.sub(r"(?i)\b(?:postgres(?:ql)?|https?)://[^\s'\"]+", "[redacted-url]", detail)
+    detail = re.sub(
         r"(?i)\b(password|passwd|token|secret|api[_-]?key)\s*[=:]\s*[^,;\s]+",
         r"\1=[redacted]",
-        r"\\1=[redacted]",
         detail,
     )
     return detail[:200] if detail else "empty_exception_message"

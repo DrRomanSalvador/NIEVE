@@ -216,6 +216,7 @@ async def _result(piste, weather, snow_observation=None):
         return result
 
 
+@app.get("/health", include_in_schema=False)
 @app.get("/api/health")
 def health():
     return {

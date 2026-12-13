@@ -21,7 +21,6 @@ from app.weather import _attach_snapshot
 
 pytestmark = pytest.mark.integration
 DATABASE_URL = os.getenv("DATABASE_URL")
-pytestmark = pytest.mark.integration
 
 
 def _bundle():
@@ -142,13 +141,15 @@ def test_postgres_atomic_insert_persists_exactly_336_rows(postgres, monkeypatch)
 
 def test_postgres_mid_batch_failure_rolls_back_without_orphans(postgres, monkeypatch):
     postgres.execute("""
-        CREATE FUNCTION fail_at_hour_168() RETURNS trigger LANGUAGE plpgsql AS $$
+        CREATE FUNCTION fail_at_hour_168() RETURNS trigger LANGUAGE plpgsql AS $
         BEGIN
             IF NEW.hour_index = 168 THEN RAISE EXCEPTION 'injected CI-only failure'; END IF;
             RETURN NEW;
-        END $$;
+        END $;
+    """)
+    postgres.execute("""
         CREATE TRIGGER fail_at_hour_168 BEFORE INSERT ON weather_snapshot_hourly
-        FOR EACH ROW EXECUTE FUNCTION fail_at_hour_168();
+        FOR EACH ROW EXECUTE FUNCTION fail_at_hour_168()
     """)
     bundle = _bundle()
     digest = bundle["metadata"]["snapshot_sha256"]
@@ -223,3 +224,9 @@ def test_integration_api_returns_503_before_simulation_when_snapshot_persistence
     )
     assert response.status_code == 503
     assert called["simulate"] is False
+
+
+def test_api_health_route_is_available():
+    response = TestClient(main_module.app).get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"

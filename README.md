@@ -94,6 +94,7 @@ La aplicación requiere una serie de 336 pasos horarios para calcular los cinco 
 
 - `GET /api/health`
 - `GET /api/metadata`
+- `GET /api/sources` (estado real de integración de cada proveedor)
 - `GET /api/stations`
 - `GET /api/pistes?resort=formigal|panticosa`
 - `GET /api/predictions/{piste_id}?mode=demo|open_meteo`

@@ -76,7 +76,9 @@ def _raster_records(request: ValidationRequest) -> list[dict[str, Any]]:
 
 
 def _gps_metadata(request: ValidationRequest, properties: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {**(request.metadata or {}), **(properties or {})}
+    allowed = {"track_id", "source", "horizontal_accuracy_m", "vertical_accuracy_m", "crs", "vertical_datum"}
+    combined = {**(request.metadata or {}), **(properties or {})}
+    return {key: value for key, value in combined.items() if key in allowed}
 
 
 def _gpx_points(request: ValidationRequest) -> list[dict[str, Any]]:
@@ -115,7 +117,11 @@ def _geojson_points(request: ValidationRequest) -> list[dict[str, Any]]:
         raise ValueError("GeoJSON must be a Feature or FeatureCollection")
     points = []
     for feature_index, feature in enumerate(features, 1):
+        if not isinstance(feature, dict):
+            raise ValueError(f"Feature {feature_index} must be an object")
         geometry = feature.get("geometry") or {}
+        if not isinstance(geometry, dict):
+            raise ValueError(f"Feature {feature_index} geometry must be an object")
         if geometry.get("type") not in ("LineString", "MultiLineString"):
             raise ValueError(f"Feature {feature_index} must contain LineString or MultiLineString")
         coordinates = geometry.get("coordinates") or []

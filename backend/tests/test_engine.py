@@ -1,7 +1,7 @@
 from collections import Counter
 import numpy as np
 from app.catalog import PISTES
-from app.engine import simulate, HORIZONS, MODEL_VERSION
+from app.engine import simulate, HORIZONS, MODEL_VERSION, partition_precipitation
 
 
 def _weather(temp=-4.0, precip=0.0, rain=0.0, snow=0.0, radiation=0.0):
@@ -43,14 +43,16 @@ def test_rain_on_snow_risk_rises_under_warm_rain():
 
 
 def test_precipitation_phase_is_mass_bounded():
-    # Warm rain input cannot cause the solid and liquid phases to exceed total precipitation.
-    precip, rain, snowfall = 10.0, 7.0, 20.0
-    observed_rain = min(rain, precip)
-    solid_fraction = 0.9
-    solid = min(precip - observed_rain, precip * solid_fraction)
-    liquid = precip - solid
-    assert np.isclose(solid + liquid, precip)
-    assert liquid >= observed_rain
+    air_temp = np.array([-5.0, 3.0, 0.0])
+    solid, liquid = partition_precipitation(10.0, 7.0, 20.0, air_temp)
+    assert np.all(solid >= 0)
+    assert np.all(liquid >= 0)
+    assert np.allclose(solid + liquid, 10.0)
+    assert np.all(liquid >= 7.0)
+    # Snowfall without total precipitation uses the documented fresh-snow density prior.
+    solid_only, liquid_only = partition_precipitation(0.0, 0.0, 10.0, air_temp)
+    assert np.allclose(solid_only, 10.0)
+    assert np.allclose(liquid_only, 0.0)
 
 
 def test_invalid_weather_length_fails_explicitly():

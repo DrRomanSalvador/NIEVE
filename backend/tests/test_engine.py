@@ -141,7 +141,9 @@ def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
     metadata = client.get("/api/metadata").json()
     assert metadata["model_version"] == "0.5.0"
     assert metadata["catalog_count"] == 147
-    assert metadata["catalog_provenance"]["gps_geometry"] == "not_available"\n    assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["minimum"] == 1145\n    assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["maximum"] == 2265
+    assert metadata["catalog_provenance"]["gps_geometry"] == "not_available"
+    assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["minimum"] == 1145
+    assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["maximum"] == 2265
 
     rows = client.get("/api/pistes?resort=formigal").json()
     assert len(rows) == 101

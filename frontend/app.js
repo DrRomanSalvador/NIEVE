@@ -239,6 +239,10 @@ function geoFeatureStyle(feature) {
   return { color, weight: 4, opacity: 0.9 };
 }
 function renderGeographicLayer() {
+  const evidence = $("#map-evidence");
+  if (evidence) evidence.textContent = state.geoFeatures?.features?.length
+    ? "OSM · geometría comunitaria no verificada"
+    : "GPS AUSENTE / NO VERIFICADO";
   if (!state.geoMap || !window.L) return;
   if (state.geoLayer) state.geoMap.removeLayer(state.geoLayer);
   if (!state.geoFeatures?.features?.length) return;

@@ -187,3 +187,72 @@ def test_live_osm_endpoint_marks_geometry_as_community_mapped(monkeypatch):
     assert result["source_status"] == "available"
     assert result["features"][0]["properties"]["catalog_piste_id"] == piste.id
     assert result["features"][0]["properties"]["geometry_status"] == "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED"
+
+
+def _sentinel_band_bytes(array, dtype, nodata):
+    buffer = io.BytesIO()
+    with rasterio.open(
+        buffer, "w", driver="GTiff", height=array.shape[0], width=array.shape[1],
+        count=1, dtype=dtype, crs="EPSG:25830",
+        transform=from_origin(715000, 4735000, 10, 10), nodata=nodata,
+    ) as dataset:
+        dataset.write(array.astype(dtype), 1)
+    return buffer.getvalue()
+
+
+def test_sentinel2_l2a_uses_scl_masks_and_reports_only_product_snow_class():
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    green = np.full((4, 4), 1000, dtype="uint16")
+    swir = np.full((4, 4), 500, dtype="uint16")
+    scl = np.full((4, 4), 4, dtype="uint8")
+    scl[0, 0] = 11
+    scl[0, 1] = 8
+    scl[0, 2] = 3
+    scl[0, 3] = 0
+    response = client.post(
+        "/api/geospatial/sentinel2/analyse",
+        data={"metadata_json": json.dumps({
+            "product_id": "S2A_fixture",
+            "acquired_at": "2026-12-13T10:00:00Z",
+            "processing_level": "L2A",
+            "radiometric_unit": "scaled_reflectance",
+            "bands": ["B03", "B11", "SCL"],
+        })},
+        files={
+            "green_band": ("B03.tif", _sentinel_band_bytes(green, "uint16", 0), "image/tiff"),
+            "swir_band": ("B11.tif", _sentinel_band_bytes(swir, "uint16", 0), "image/tiff"),
+            "scl_band": ("SCL.tif", _sentinel_band_bytes(scl, "uint8", 0), "image/tiff"),
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["processing_status"] == "PIXELS_PROCESSED_IN_MEMORY"
+    assert result["valid_pixel_count"] == 13
+    assert result["scl_snow_ice_fraction_of_valid_pixels"] == pytest.approx(1 / 13)
+    assert result["ndsi_valid_pixel_median"] == pytest.approx(1 / 3)
+    assert result["persisted"] is False
+    assert result["footprint_geojson"]["type"] == "Polygon"
+
+
+def test_sentinel2_rejects_naive_acquisition_timestamp():
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    band = _sentinel_band_bytes(np.ones((2, 2), dtype="uint16"), "uint16", 0)
+    response = client.post(
+        "/api/geospatial/sentinel2/analyse",
+        data={"metadata_json": json.dumps({
+            "product_id": "S2_fixture", "acquired_at": "2026-12-13T10:00:00",
+            "processing_level": "L2A", "radiometric_unit": "scaled_reflectance",
+            "bands": ["B03", "B11", "SCL"],
+        })},
+        files={
+            "green_band": ("B03.tif", band, "image/tiff"),
+            "swir_band": ("B11.tif", band, "image/tiff"),
+            "scl_band": ("SCL.tif", band, "image/tiff"),
+        },
+    )
+    assert response.status_code == 422
+    assert "timezone-aware" in response.text

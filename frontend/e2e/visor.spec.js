@@ -45,7 +45,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#piste-schematic")).toContainText("Tres Hombres–Sextas");
   await expect(page.locator("#piste-schematic .schematic-node").first()).toBeVisible();
   await expect(page.locator("#piste-map iframe")).toHaveAttribute("title", "Cartografía OpenStreetMap de Formigal");
-  await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
+  await expect(page.locator("#map-evidence")).toContainText("GPS NO VERIFICADO");
   await expect(page.locator(".schematic-notice")).toContainText("sin trazado GPS verificado");
 
   // The station pilot drawer validates a client fixture against the API schema only.

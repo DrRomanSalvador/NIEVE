@@ -69,7 +69,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - name: Compare backend dependency resolution with and without httpx2
+        run: |
+          python -m pip install --disable-pip-version-check --dry-run --report /tmp/backend-without-httpx2.json -r backend/requirements.txt
+          printf 'httpx2==2.18.1\n' > /tmp/httpx2-requirement.txt
+          set +e
+          python -m pip install --disable-pip-version-check --dry-run --report /tmp/backend-with-httpx2.json -r backend/requirements.txt -r /tmp/httpx2-requirement.txt
+          status=$?
+          set -e
+          echo "httpx2_dry_run_exit=$status"
+          if [ "$status" -ne 0 ]; then
+            echo "httpx2 direct pin does not resolve alongside the backend dependency set"
+          fi
       - run: pip install -r backend/requirements.txt
+      - name: Diagnose HTTP client dependency tree
+        if: always()
+        run: |
+          python -m pip show httpx || true
+          python -m pip show httpx2 || true
+          python -m pip install pipdeptree
+          pipdeptree -r || true
       - name: Create a fresh database without PostGIS enabled
         run: psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_readiness_empty"
       - name: Verify PostGIS is available but not enabled

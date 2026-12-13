@@ -108,6 +108,7 @@ async def fetch_osm_pistes(resort: str) -> dict[str, Any]:
                 "license": "ODbL",
                 "osm_timestamp": element.get("timestamp"),
                 "geometry_status": "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED",
+                "geometry_verification_status": "SIN_GEOMETRIA_VERIFICADA",
                 "catalog_piste_id": _catalog_match(name, resort),
             },
         })

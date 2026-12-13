@@ -225,8 +225,9 @@ function initGeographicMap() {
     return;
   }
   state.geoMap = L.map(target, { scrollWheelZoom: true }).setView([42.77, -0.36], 11);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+  L.tileLayer.wms("https://www.ign.es/wms-inspire/pnoa-ma", {
+    layers: "OI.OrthoimageCoverage", format: "image/jpeg", transparent: false,
+    version: "1.3.0", attribution: '&copy; <a href="https://www.ign.es/">IGN</a> / <a href="https://pnoa.ign.es/">PNOA</a> · pistas: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors (ODbL)</a>'
   }).addTo(state.geoMap);
 }
 function geoFeatureStyle(feature) {

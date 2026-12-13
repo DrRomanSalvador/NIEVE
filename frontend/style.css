@@ -160,3 +160,11 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .layer-item small { color: var(--muted); font-size: .68rem; line-height: 1.4; }
 @media (max-width: 760px) { .layer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 380px) { .layer-grid { grid-template-columns: 1fr; } }
+
+.persistence-banner { position: sticky; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #a97936; background: #3a2b17; color: #ffe2ad; font-size: .78rem; line-height: 1.35; }
+.persistence-banner[hidden] { display: none; }
+.persistence-banner strong { font-weight: 800; }
+.persistence-banner[data-state="connection_error"] { border-color: #b65b5b; background: #402326; color: #ffd1ce; }
+.persistence-banner[data-state="schema_missing"] { border-color: #a97936; background: #3a2b17; color: #ffe2ad; }
+.persistence-banner span { overflow-wrap: anywhere; }
+@media (max-width: 520px) { .persistence-banner { padding: 9px 12px; font-size: .72rem; } }

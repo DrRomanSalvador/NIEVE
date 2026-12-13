@@ -1,0 +1,65 @@
+name: governance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  governance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application and governance tooling
+        run: |
+          python -m pip install -r backend/requirements.txt
+          python -m pip install pip-audit cyclonedx-bom pip-licenses
+      - name: Claim, provenance and protected-file checks; write evidence ledger
+        run: python scripts/claim_lint.py --write-ledger
+      - name: Audit Python dependencies
+        run: |
+          mkdir -p evidence
+          pip-audit -r backend/requirements.txt
+          pip-audit -r requirements-docs.txt
+      - name: Generate CycloneDX SBOM and license inventory
+        run: |
+          cyclonedx-py requirements backend/requirements.txt --output-file evidence/SBOM-backend.json
+          cyclonedx-py requirements requirements-docs.txt --output-file evidence/SBOM-docs.json
+          pip-licenses --format=json --output-file evidence/LICENSES.json
+      - name: Check relative Markdown links
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          root = Path.cwd()
+          files = [root / "README.md", *root.joinpath("docs").rglob("*.md")]
+          missing = []
+          for source in files:
+              text = source.read_text(encoding="utf-8")
+              for target in re.findall(r"\[[^]]+\]\(([^)]+)\)", text):
+                  if target.startswith(("https://", "http://", "mailto:", "#")):
+                      continue
+                  path = target.split("#", 1)[0].split("?", 1)[0]
+                  if not path:
+                      continue
+                  resolved = (source.parent / path).resolve()
+                  if not resolved.exists():
+                      missing.append(f"{source.relative_to(root)} -> {target}")
+          if missing:
+              print("\n".join(missing))
+              raise SystemExit(1)
+          print(f"relative_markdown_links_checked={sum(1 for _ in files)}")
+          PY
+      - name: Scan repository for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload governance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-governance-evidence
+          path: evidence/
+          if-no-files-found: warn

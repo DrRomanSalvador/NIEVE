@@ -10,6 +10,7 @@
   <meta name="format-detection" content="telephone=no">
   <title>NivoFormigal · Estado del manto</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -82,7 +83,9 @@
 
     <section class="map-panel panel" aria-labelledby="map-title">
       <div class="section-heading"><div><div class="eyebrow">VISOR ESPACIAL</div><h2 id="map-title">Mapa de pista</h2></div><span class="count-pill" id="map-evidence">Geometría no verificada</span></div>
-      <div id="piste-map" class="piste-map" role="region" aria-label="Mapa de pista; solo se dibujan geometrías GPS verificadas"><p class="empty">GPS AUSENTE / NO VERIFICADO. Se mostrará una vista esquemática de catálogo, no un trazado geográfico.</p></div>
+      <div id="piste-map" class="piste-map" role="region" aria-label="Mapa base OpenStreetMap de Formigal; no representa trazados GNSS verificados"></div>
+      <p class="map-source-note">Cartografía base comunitaria OpenStreetMap. Las líneas de pistas solo se superpondrán cuando se incorporen geometrías validadas; esta vista no certifica el estado de pistas.</p>
+      <div id="piste-schematic" class="piste-schematic" aria-label="Indicadores modelados por pista y sector"></div>
       <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad modelada ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>≤ 35 %</span><span><i class="legend-dot continuity-unknown"></i>Sin valor</span></div>
       <p class="schematic-notice">Vista esquemática por sector (sin trazado GPS verificado). Los nodos son elementos del catálogo, no posiciones ni geometrías reales.</p>
       <p class="model-warning">Los colores representan probabilidades modeladas, no el estado de apertura ni una observación de pista.</p>
@@ -116,7 +119,7 @@
   <details class="pilot-drawer panel" id="pilot-drawer">
     <summary><span><span class="eyebrow">FASE 5 · MODO PILOTO</span><strong>Carga y validación de datos de estación</strong></span><span class="count-pill">Validación sin ingestión</span></summary>
     <p class="model-warning">Selecciona un fichero real aportado por la estación. La API contrasta registros y metadatos con los contratos existentes. No guarda el fichero, no escribe en PostgreSQL y no incorpora datos al motor.</p>
-    <div class="pilot-form"><label>Tipo de fichero<select id="pilot-kind"><option value="gpx">GPX · track GNSS</option><option value="geojson">GeoJSON · geometría y tiempos</option><option value="snow_csv">CSV · observaciones nivológicas</option><option value="snow_json">JSON · observaciones nivológicas</option><option value="raster_metadata">JSON · metadatos DEM / Sentinel</option></select></label><label>Fichero real<input id="pilot-file" type="file" accept=".gpx,.geojson,.json,.csv,application/json,text/csv,application/gpx+xml"></label><label class="pilot-metadata">Metadatos complementarios (JSON)<textarea id="pilot-metadata" rows="4" placeholder="{\n  &quot;track_id&quot;: &quot;identificador-estacion&quot;,\n  &quot;source&quot;: &quot;GNSS&quot;,\n  &quot;horizontal_accuracy_m&quot;: 3,\n  &quot;vertical_accuracy_m&quot;: 5,\n  &quot;vertical_datum&quot;: &quot;ETRS89 / altura declarada&quot;\n}"></textarea></label><button id="pilot-validate" type="button">Validar fichero</button></div>
+    <div class="pilot-form"><label>Tipo de fichero<select id="pilot-kind"><option value="gpx">GPX · track GNSS</option><option value="geojson">GeoJSON · geometría y tiempos</option><option value="gps_csv">CSV · track GNSS</option><option value="snow_csv">CSV · observaciones nivológicas</option><option value="snow_json">JSON · observaciones nivológicas</option><option value="raster_metadata">JSON · metadatos DEM / Sentinel</option></select></label><label>Fichero real<input id="pilot-file" type="file" accept=".gpx,.geojson,.json,.csv,application/json,text/csv,application/gpx+xml"></label><label class="pilot-metadata">Metadatos complementarios (JSON)<textarea id="pilot-metadata" rows="4" placeholder="{\n  &quot;track_id&quot;: &quot;identificador-estacion&quot;,\n  &quot;source&quot;: &quot;GNSS&quot;,\n  &quot;horizontal_accuracy_m&quot;: 3,\n  &quot;vertical_accuracy_m&quot;: 5,\n  &quot;vertical_datum&quot;: &quot;ETRS89 / altura declarada&quot;\n}"></textarea></label><button id="pilot-validate" type="button">Validar fichero</button></div>
     <div id="pilot-result" class="pilot-result" role="status" aria-live="polite">Pendiente de fichero. Ningún dato ha sido cargado.</div>
     <p class="model-warning">GPX/GeoJSON: se exige trazabilidad temporal, CRS, datum vertical y precisión GNSS declarada. CSV/JSON: se valida StationObservation. DEM/Sentinel: solo metadatos; no se inspeccionan píxeles, máscaras ni calibración radiométrica.</p>
   </details>
@@ -125,6 +128,7 @@
     <span>Open-Meteo: previsión meteorológica; no es una observación de estación.</span>
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

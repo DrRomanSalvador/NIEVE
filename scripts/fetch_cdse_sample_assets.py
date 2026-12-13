@@ -83,7 +83,7 @@ def main() -> int:
             "status": "DOWNLOADED_CANDIDATE_NOT_INTEGRATED",
         })
     summary = outdir / "download_summary.json"
-    summary.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    summary.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     manifest_path = Path("data/MANIFEST.yaml")
     manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
     for dataset_id, collection in (("sentinel1_grd", "sentinel-1-grd"), ("sentinel2_l2a", "sentinel-2-l2a")):

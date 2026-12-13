@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, mapInstance: null, mapBaseLayer: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {} };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -217,25 +217,8 @@ function continuityTone(value) {
   if (!Number.isFinite(value)) return "unknown";
   return value <= 0.35 ? "low" : value < 0.65 ? "mid" : "good";
 }
-function initGeographicMap() {
-  const container = $("#piste-map");
-  if (!container || !window.L) {
-    if (container) container.textContent = "No se pudo cargar la librería cartográfica. No se dibujan trazados.";
-    return false;
-  }
-  if (!state.mapInstance) {
-    state.mapInstance = L.map(container, { scrollWheelZoom: true }).setView([42.77, -0.36], 12);
-    state.mapBaseLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(state.mapInstance);
-  }
-  window.setTimeout(() => state.mapInstance && state.mapInstance.invalidateSize(), 0);
-  return true;
-}
 function renderMap(payload) {
   $("#map-evidence").textContent = "BASE OSM · GPS NO VERIFICADO";
-  initGeographicMap();
   const groups = new Map();
   for (const piste of state.rows) {
     if (!groups.has(piste.sector)) groups.set(piste.sector, []);

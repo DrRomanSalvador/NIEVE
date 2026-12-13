@@ -23,11 +23,11 @@ datasets:
     crs: EPSG:4326
     target_crs: EPSG:25830
     resolution: vector
-    coverage: station_relation_area_required
+    coverage: "15 km reference-point discovery AOI only; official resort boundary not established"
     sha256: null
     downloaded_at: null
     valid_at: null
-    notes: "Prefer official resort GPX/GeoJSON over OSM when supplied. OSM relation/area and piste geometry must be validated before acceptance."
+    notes: "Prefer official resort GPX/GeoJSON over OSM when supplied. CI uses a provisional 15 km radius around the reference point for discovery only; official station boundary and piste-to-catalog matching are still required."
   - dataset_id: ign_cnig_mdt02_mdt05_pnoa_lidar
     source: IGN/CNIG PNOA LiDAR
     url: https://centrodedescargas.cnig.es/CentroDescargas/

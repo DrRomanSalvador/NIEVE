@@ -37,7 +37,7 @@ Categorías de datos, finalidades, roles, alojamiento, subencargados, retención
 Titularidad del software, licencias de fuentes, derechos sobre datos aportados, uso de resultados agregados, referencias comerciales y autorización de publicación: [POR_COMPLETAR_POR_PROPIETARIO]. Ninguna parte podrá divulgar información confidencial sin autorización escrita.
 
 ## 8. Costes, responsabilidad y terminación
-Precio, impuestos, gastos, límites de responsabilidad, seguros, fuerza mayor, suspensión, terminación y efectos sobre datos: [POR_COMPLETAR_POR_PROPIETARIO]. Estas cláusulas requieren revisión jurídica y no deben utilizarse sin cumplimentación.
+Precio, impuestos, gastos, límites de responsabilidad, pólizas, fuerza mayor, suspensión, terminación y efectos sobre datos: [POR_COMPLETAR_POR_PROPIETARIO]. Estas cláusulas requieren revisión jurídica y no deben utilizarse sin cumplimentación.
 
 ## 9. Condición de uso y ausencia de garantía
 Las salidas son experimentales, no calibradas y no validadas para decisiones de seguridad u operación. No garantizan precisión, disponibilidad, continuidad, ahorro ni mejora de resultados. La estación conserva íntegramente sus procedimientos y responsabilidades operativas.

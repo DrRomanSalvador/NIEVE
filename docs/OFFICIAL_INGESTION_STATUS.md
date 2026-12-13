@@ -7,7 +7,7 @@
 - Observaciones normalizadas: escritura separada e idempotente en `normalized_observation`, clave única `(source_family, source_id, source_record_id)`, sin crear un `forecast_run` vacío.
 - AEMET OpenData: consulta del BPA nivológico de Pirineo Aragonés (`arn1`) y del endpoint de observaciones convencionales cuando existe `AEMET_API_KEY`. Sin clave: `UNCONFIGURED_API_KEY`. Los payloads se recuperan y se fingerprintan, pero no se convierten en medidas normalizadas hasta validar el esquema, unidades, estaciones y campos.
 - Copernicus STAC: búsqueda de metadatos de Sentinel-2 L2A y Sentinel-1 GRD en el bbox de referencia; filtro de nubosidad Sentinel-2 <= 40%; conserva product ID, adquisición, assets y fingerprint. No descarga los rásteres ni ejecuta NDSI/SCL o procesamiento radar.
-- SAIH Ebro: adaptador HTTP opt-in por `SAIH_EBRO_FEED_URL`; sin URL oficial verificada configurada queda `UNCONFIGURED`. No se adivina endpoint ni se parsean magnitudes sin contrato.
+- SAIH Ebro: adaptador HTTP opt-in por `SAIH_EBRO_FEED_URL`; sin URL de feed y contrato oficial verificados queda `UNCONFIGURED`. El portal oficial informa que los datos de tiempo real se publican cada 15 minutos, pero son provisionales y no constituyen datos oficiales hasta su revisión y aprobación por el Servicio de Hidrología. No se adivina endpoint ni se parsean magnitudes sin contrato.
 - CNIG MDT02/MDT05: se expone el estado `UNCONFIGURED`; el resolver de hojas, descarga COG y verificación de CRS/datum no están implementados en este ciclo.
 - API: `GET /api/ingestion/status` (lectura) y `POST /api/ingestion/run` (disparo manual protegido por `INGESTION_ADMIN_TOKEN`).
 - Visor: panel de salud/frescura con estado de conectores, última consulta correcta, edad del dato y product/snapshot ID.

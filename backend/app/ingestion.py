@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ResortId = Literal["formigal", "panticosa"]
-SourceFamily = Literal["aramon", "aemet", "saih", "open_meteo", "manual"]
+SourceFamily = Literal["aramon", "infonieve", "aemet", "saih", "open_meteo", "manual"]
 Variable = Literal[
     "snow_depth", "snow_water_equivalent", "air_temperature",
     "precipitation", "rain", "snowfall", "wind_speed",

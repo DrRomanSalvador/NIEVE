@@ -99,10 +99,18 @@ def test_auto_init_false_empty_schema_prediction_requests_are_read_only(monkeypa
     monkeypatch.setattr(main_module, "_snow_report_safe", snow)
     monkeypatch.setattr(main_module, "simulate", forbidden_simulation)
     client = TestClient(main_module.app)
-    for _ in range(5):
-        response = client.get("/api/predictions?resort=formigal&mode=demo")
-        assert response.status_code == 503, response.text
-        assert response.json()["detail"] == "schema_missing; migración pendiente"
+    for endpoint in (
+        "/api/predictions?resort=formigal&mode=demo",
+        "/api/alerts?resort=formigal&mode=demo",
+    ):
+        for _ in range(5):
+            response = client.get(endpoint)
+            assert response.status_code == 503, response.text
+            assert response.json()["detail"] == "schema_missing; migración pendiente"
+
+    # Exercise the prediction persistence entry point directly as well.
+    assert asyncio.run(db.persist_predictions([], "demo", [])) is False
+
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         missing = conn.execute(
             "SELECT name FROM unnest(%s::text[]) AS name "

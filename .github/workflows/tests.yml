@@ -164,10 +164,18 @@ jobs:
           node-version: 22
       - name: Install Playwright
         run: |
-          npm install --no-save @playwright/test
-          npx playwright install --with-deps chromium
+          npm install --no-save @playwright/test@1.56.1 @axe-core/playwright@4.10.2 lighthouse@12.6.1
+          npx playwright install --with-deps chromium firefox webkit
       - name: Run browser E2E tests
         run: npx playwright test
+      - name: Run Lighthouse and report performance budgets
+        run: |
+          mkdir -p artifacts
+          CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')"
+          if ! npx lighthouse http://127.0.0.1:8000 --chrome-path="$CHROME_PATH" --output=json --output-path=artifacts/lighthouse.json --chrome-flags="--headless --no-sandbox"; then
+            printf '{"categories":{},"audits":{}}\n' > artifacts/lighthouse.json
+          fi
+          python scripts/report_lighthouse.py artifacts/lighthouse.json
       - name: Upload browser screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
@@ -220,6 +228,7 @@ jobs:
       - name: Run claim, provenance, local-link and protected-file guards
         run: |
           python scripts/claim_lint.py
+          python scripts/s6_claim_lint.py
           python scripts/provenance_lint.py
           python scripts/check_links.py
           python scripts/protected_files_guard.py

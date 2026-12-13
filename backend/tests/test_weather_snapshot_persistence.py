@@ -232,3 +232,129 @@ def test_p4_snapshot_persistence_failure_returns_503_before_simulation(monkeypat
     response = client.get("/api/predictions?resort=formigal&mode=open_meteo")
     assert response.status_code == 503
     assert called["simulation"] is False
+
+
+def test_p4_database_writes_are_one_explicit_transaction_and_concurrent_captures_are_distinct(monkeypatch):
+    import asyncio
+    import app.db as db_module
+    from contextlib import asynccontextmanager
+
+    class Cursor:
+        def __init__(self, connection):
+            self.connection = connection
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def executemany(self, sql, rows):
+            self.connection.hourly_rows += len(rows)
+
+    class FakeConnection:
+        def __init__(self):
+            self.closed = False
+            self.hourly_rows = 0
+            self.capture_count = 0
+            self.transactions = 0
+            self.commits = 0
+            self.rollbacks = 0
+        @asynccontextmanager
+        async def transaction(self):
+            self.transactions += 1
+            try:
+                yield
+            except Exception:
+                self.rollbacks += 1
+                raise
+            else:
+                self.commits += 1
+        def cursor(self):
+            return Cursor(self)
+        async def execute(self, sql, params=None):
+            if "SELECT COUNT(*) FROM weather_snapshot_hourly" in sql:
+                return SimpleNamespace(fetchone=lambda: asyncio.sleep(0, result=(336,)))
+            if "INSERT INTO weather_snapshot_capture" in sql:
+                self.capture_count += 1
+                return SimpleNamespace(fetchone=lambda: asyncio.sleep(0, result=(datetime(2026, 12, 1, tzinfo=timezone.utc),)))
+            return SimpleNamespace(fetchone=lambda: asyncio.sleep(0, result=(None,)))
+
+    fake = FakeConnection()
+    async def initialized():
+        return True
+    monkeypatch.setattr(db_module, "_DATABASE_URL", "postgresql://test")
+    monkeypatch.setattr(db_module, "_CONNECTION", fake)
+    monkeypatch.setattr(db_module, "_SCHEMA_READY", True)
+    monkeypatch.setattr(db_module, "_initialize_locked", initialized)
+
+    first = _external_bundle()
+    second = _external_bundle()
+    results = asyncio.run(asyncio.gather(
+        db_module.persist_weather_snapshot(first),
+        db_module.persist_weather_snapshot(second),
+    )) if False else None
+
+    async def run_concurrently():
+        return await asyncio.gather(
+            db_module.persist_weather_snapshot(first),
+            db_module.persist_weather_snapshot(second),
+        )
+    results = asyncio.run(run_concurrently())
+    assert len(results) == 2
+    assert fake.transactions == fake.commits == 2
+    assert fake.rollbacks == 0
+    assert fake.hourly_rows == 672
+    assert fake.capture_count == 2
+    assert results[0]["snapshot_sha256"] == results[1]["snapshot_sha256"]
+    assert results[0]["capture_id"] != results[1]["capture_id"]
+
+
+def test_p4_transaction_rolls_back_if_capture_insert_fails(monkeypatch):
+    import asyncio
+    import app.db as db_module
+    from contextlib import asynccontextmanager
+
+    class Cursor:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def executemany(self, sql, rows):
+            return None
+
+    class FakeConnection:
+        closed = False
+        transactions = 0
+        rollbacks = 0
+        def __init__(self):
+            self.transactions = 0
+            self.rollbacks = 0
+        @asynccontextmanager
+        async def transaction(self):
+            self.transactions += 1
+            try:
+                yield
+            except Exception:
+                self.rollbacks += 1
+                raise
+        def cursor(self):
+            return Cursor()
+        async def execute(self, sql, params=None):
+            if "SELECT COUNT(*) FROM weather_snapshot_hourly" in sql:
+                return SimpleNamespace(fetchone=lambda: asyncio.sleep(0, result=(336,)))
+            if "INSERT INTO weather_snapshot_capture" in sql:
+                raise RuntimeError("capture insert failed")
+            return SimpleNamespace(fetchone=lambda: asyncio.sleep(0, result=(None,)))
+        async def close(self):
+            self.closed = True
+
+    fake = FakeConnection()
+    async def initialized():
+        return True
+    monkeypatch.setattr(db_module, "_DATABASE_URL", "postgresql://test")
+    monkeypatch.setattr(db_module, "_CONNECTION", fake)
+    monkeypatch.setattr(db_module, "_SCHEMA_READY", True)
+    monkeypatch.setattr(db_module, "_initialize_locked", initialized)
+
+    with pytest.raises(RuntimeError, match="simulation was not started"):
+        asyncio.run(db_module.persist_weather_snapshot(_external_bundle()))
+    assert fake.transactions == 1
+    assert fake.rollbacks == 1

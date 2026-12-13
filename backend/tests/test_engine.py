@@ -1,7 +1,13 @@
 from collections import Counter
+import copy
+
 import numpy as np
+import pytest
+
 from app.catalog import PISTES
-from app.engine import simulate, HORIZONS, MODEL_VERSION, partition_precipitation
+from app.engine import (
+    simulate, HORIZONS, MODEL_VERSION, partition_precipitation, _quantiles
+)
 
 
 def _weather(temp=-4.0, precip=0.0, rain=0.0, snow=0.0, radiation=0.0):
@@ -25,14 +31,16 @@ def test_catalog_is_official_sector_inventory_and_scope():
 def test_five_horizons_and_operational_separation():
     result = simulate(PISTES[0], _weather(), 120)
     assert set(result["horizons"]) == set(HORIZONS)
-    assert result["model_version"] == MODEL_VERSION
+    assert result["model_version"] == MODEL_VERSION == "0.4.0"
     assert result["operational_open_probability"] is None
     assert result["operational_status"] == "unknown_no_official_feed"
     for horizon in result["horizons"].values():
         assert 0 <= horizon["physical_continuity_probability"] <= 1
         assert 0 <= horizon["ros_risk_probability"] <= 1
-        assert horizon["swe_mm"]["p10"] <= horizon["swe_mm"]["p50"] <= horizon["swe_mm"]["p90"]
-        assert horizon["snow_depth_cm"]["p10"] <= horizon["snow_depth_cm"]["p50"] <= horizon["snow_depth_cm"]["p90"]
+        for key in ("swe_mm", "ice_swe_mm", "retained_liquid_water_mm", "snow_depth_cm"):
+            q = horizon[key]
+            assert 0 <= q["p10"] <= q["p50"] <= q["p90"]
+            assert np.all(np.isfinite(list(q.values())))
 
 
 def test_rain_on_snow_risk_rises_under_warm_rain():
@@ -42,23 +50,76 @@ def test_rain_on_snow_risk_rises_under_warm_rain():
     assert wet["horizons"]["24h"]["ros_risk_probability"] > dry["horizons"]["24h"]["ros_risk_probability"]
 
 
-def test_precipitation_phase_is_mass_bounded():
-    air_temp = np.array([-5.0, 3.0, 0.0])
-    solid, liquid = partition_precipitation(10.0, 7.0, 20.0, air_temp)
+@pytest.mark.parametrize("precip,rain,snow", [
+    (10.0, 7.0, 20.0), (1.0, 4.0, 0.0), (25.0, 0.0, 0.0),
+    (0.0, 0.0, 10.0), (0.0, 8.0, 0.0),
+])
+def test_precipitation_partition_is_nonnegative_and_mass_bounded(precip, rain, snow):
+    temperature = np.array([-8.0, -2.0, 0.0, 3.0, 8.0])
+    solid, liquid = partition_precipitation(precip, rain, snow, temperature)
     assert np.all(solid >= 0)
     assert np.all(liquid >= 0)
-    assert np.allclose(solid + liquid, 10.0)
-    assert np.all(liquid >= 7.0)
-    # Snowfall without total precipitation uses the documented fresh-snow density prior.
-    solid_only, liquid_only = partition_precipitation(0.0, 0.0, 10.0, air_temp)
-    assert np.allclose(solid_only, 10.0)
-    assert np.allclose(liquid_only, 0.0)
+    expected_total = precip if precip > 0 else snow
+    assert np.allclose(solid + liquid, expected_total)
+    if precip > 0:
+        assert np.all(liquid >= min(rain, precip) - 1e-10)
+
+
+def test_partition_accepts_scalar_temperature():
+    solid, liquid = partition_precipitation(10, 4, 0, 2.0)
+    assert np.ndim(solid) == 0
+    assert float(solid + liquid) == pytest.approx(10.0)
+
+
+def test_quantiles_are_ordered_and_reject_invalid_ensembles():
+    assert _quantiles([4, 1, 3, 2]) == {"p10": 1.3, "p50": 2.5, "p90": 3.7}
+    with pytest.raises(ValueError):
+        _quantiles([])
+    with pytest.raises(ValueError):
+        _quantiles([1.0, np.nan])
+
+
+def test_simulation_is_reproducible_for_fixed_seed():
+    a = simulate(PISTES[0], _weather(temp=1, precip=2, rain=1, snow=1), 120, seed=91)
+    b = simulate(PISTES[0], _weather(temp=1, precip=2, rain=1, snow=1), 120, seed=91)
+    assert a == b
+
+
+def test_retained_liquid_water_respects_capacity():
+    result = simulate(PISTES[0], _weather(temp=2, precip=6, rain=6, radiation=100), 200)
+    horizon = result["horizons"]["24h"]
+    # Retention is bounded member-by-member by 5% of ice SWE; monotone quantiles
+    # preserve the same bound at corresponding quantiles.
+    assert horizon["retained_liquid_water_mm"]["p90"] <= 0.05 * horizon["ice_swe_mm"]["p90"] + 1e-8
+    assert horizon["liquid_water_drainage_mm"]["p50"] >= 0
 
 
 def test_invalid_weather_length_fails_explicitly():
-    try:
+    with pytest.raises(ValueError, match="336 hourly steps"):
         simulate(PISTES[0], _weather()[:24], 100)
-    except ValueError as exc:
-        assert "336 hourly steps" in str(exc)
-    else:
-        raise AssertionError("Expected ValueError for incomplete horizon")
+
+
+@pytest.mark.parametrize("mutation,match", [
+    (lambda row: row.pop("rain_mm"), "missing required fields"),
+    (lambda row: row.update(temperature_c=float("nan")), "finite number"),
+    (lambda row: row.update(precip_mm=-1), "cannot be negative"),
+    (lambda row: row.update(radiation_wm2=float("inf")), "finite number"),
+])
+def test_invalid_weather_values_fail_explicitly(mutation, match):
+    weather = _weather()
+    mutation(weather[0])
+    with pytest.raises(ValueError, match=match):
+        simulate(PISTES[0], weather, 100)
+
+
+def test_invalid_member_count_fails_instead_of_silently_clamping_to_minimum():
+    with pytest.raises(ValueError, match="members must be positive"):
+        simulate(PISTES[0], _weather(), 0)
+
+
+def test_output_marks_all_estimates_unvalidated():
+    result = simulate(PISTES[0], _weather(), 100)
+    for horizon in result["horizons"].values():
+        assert horizon["confidence"] == "low_unvalidated"
+        assert "synthetic_initial_swe" in horizon["uncertainty_drivers"]
+    assert result["initial_swe_status"] == "synthetic_unobserved_prior"

@@ -253,18 +253,55 @@ jobs:
   railway-readonly-health:
     runs-on: ubuntu-latest
     steps:
-      - name: Check the deployed production health endpoint (read-only GET)
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Capture production health JSON (read-only GET)
         run: |
-          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/api/health)
+          mkdir -p release/readiness
+          base="https://nieve-production.up.railway.app"
+          for item in api-health health ready; do
+            case "$item" in
+              api-health) path="/api/health" ;;
+              health) path="/health" ;;
+              ready) path="/ready" ;;
+            esac
+            code="$(curl --silent --show-error --retry 5 --retry-delay 3 --output "release/readiness/$item.json" --write-out '%{http_code}' "$base$path")"
+            printf '%s\n' "$code" > "release/readiness/$item.http"
+            echo "$item HTTP $code"
+            cat "release/readiness/$item.json"
+          done
+      - name: Check readiness JSON coherence (informational)
+        run: |
+          python scripts/check_readiness_payload.py \
+            release/readiness/api-health.json \
+            release/readiness/health.json \
+            release/readiness/ready.json
+      - name: Add production payloads to job summary
+        if: always()
+        run: |
+          {
+            echo "### Production readiness JSON (read-only)"
+            for item in api-health health ready; do
+              echo "- $item HTTP $(cat "release/readiness/$item.http" 2>/dev/null || echo unavailable)"
+              echo '~~~json'
+              cat "release/readiness/$item.json" 2>/dev/null || true
+              echo '~~~'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-readiness-json
+          path: release/readiness/
+          if-no-files-found: warn
+
+  release-gate:
+    needs: railway-readonly-health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require deployed production readiness
+        run: |
+          response="$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/ready)"
           printf '%s\n' "$response"
-          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ok', data"
-      - name: Record production /health alias availability (read-only GET)
-        run: |
-          code=$(curl --silent --show-error --output /tmp/nieve-health-body --write-out '%{http_code}' https://nieve-production.up.railway.app/health)
-          echo "production /health HTTP $code"
-          cat /tmp/nieve-health-body
-      - name: Check deployed production readiness (read-only GET)
-        run: |
-          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/ready)
-          printf '%s\n' "$response"
-          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ready', data"
+          printf '%s' "$response" | python -c "import json,sys; p=json.load(sys.stdin); r=p.get('persistence',{}); assert p.get('status') == 'ready' and r.get('state','ready') == 'ready' and r.get('schema_ready',True) is True and r.get('missing_tables',[]) == [], p"

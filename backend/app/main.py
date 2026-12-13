@@ -219,20 +219,11 @@ async def _result(piste, weather, snow_observation=None):
 @app.get("/health", include_in_schema=False)
 @app.get("/api/health")
 async def health():
+    readiness = await persistence_readiness()
+    persistence = {**persistence_status(), **readiness, "readiness": readiness}
     return {
-        "status": "ok",
-        "mode": MODE,
-        "model_version": MODEL_VERSION,
-        "pistes_seeded": len(PISTES),
-        "persistence": {
-            **persistence_status(),
-            "state": (readiness := await persistence_readiness())["status"],
-            "mode": readiness["status"],
-            "schema_ready": readiness["status"] == "ready",
-            "detail": readiness["detail"],
-            "last_checked_at": readiness["last_checked_at"],
-            "readiness": readiness,
-        },
+        "status": "ok", "mode": MODE, "model_version": MODEL_VERSION,
+        "pistes_seeded": len(PISTES), "persistence": persistence,
         "warning": "experimental; not for operational decisions",
     }
 
@@ -240,7 +231,7 @@ async def health():
 @app.get("/ready")
 async def ready():
     readiness = await persistence_readiness()
-    if readiness["status"] != "ready":
+    if readiness["state"] != "ready":
         raise HTTPException(status_code=503, detail={"persistence": readiness})
     return {"status": "ready", "persistence": readiness}
 
@@ -722,3 +713,66 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+
+def _readiness_openapi():
+    """Document canonical readiness and deprecate retained legacy fields."""
+    from fastapi.openapi.utils import get_openapi
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(title=app.title, version=app.version, description=app.description, routes=app.routes)
+    statuses = ["not_checked", "ready", "no_postgis_available", "postgis_not_enabled",
+                "schema_missing", "connection_error"]
+    canonical = {
+        "type": "object",
+        "required": ["status", "state", "mode", "schema_ready", "missing_tables",
+                     "postgis_version", "auto_init", "detail", "last_checked_at"],
+        "properties": {
+            "status": {"type": "string", "enum": statuses},
+            "state": {"type": "string", "enum": statuses},
+            "mode": {"type": "string", "enum": statuses + ["waiting_for_postgis"]},
+            "schema_ready": {"type": "boolean"},
+            "missing_tables": {"type": "array", "items": {"type": "string"}},
+            "postgis_version": {"type": ["string", "null"]},
+            "auto_init": {"type": "boolean"},
+            "detail": {"type": "string"},
+            "last_checked_at": {"type": ["string", "null"], "format": "date-time"},
+        },
+        "description": "persistence_readiness() is the single source. mode=waiting_for_postgis is permitted only when state=not_checked.",
+    }
+    legacy = {
+        "enabled": {"type": "boolean", "deprecated": True, "description": "Legacy diagnostic; retained for compatibility. See ADR-0001."},
+        "last_error": {"type": ["string", "null"], "deprecated": True, "description": "Legacy process-local diagnostic; see ADR-0001."},
+        "memory_observation_count": {"type": "integer", "deprecated": True, "description": "Legacy memory-fallback metric; see ADR-0001."},
+        "readiness": {"$ref": "#/components/schemas/PersistenceReadiness"},
+    }
+    schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+    schemas["PersistenceReadiness"] = canonical
+    schemas["PersistenceHealth"] = {
+        "allOf": [
+            {"$ref": "#/components/schemas/PersistenceReadiness"},
+            {"type": "object", "properties": legacy},
+        ],
+    }
+    health_body = {"type": "object", "properties": {
+        "status": {"type": "string"}, "mode": {"type": "string"},
+        "model_version": {"type": "string"}, "pistes_seeded": {"type": "integer"},
+        "persistence": {"$ref": "#/components/schemas/PersistenceHealth"},
+        "warning": {"type": "string"},
+    }}
+    operation = schema.get("paths", {}).get("/api/health", {}).get("get")
+    if operation:
+        operation.setdefault("responses", {}).setdefault("200", {}).setdefault("content", {}).setdefault(
+            "application/json", {})["schema"] = health_body
+    operation = schema.get("paths", {}).get("/ready", {}).get("get")
+    if operation:
+        operation.setdefault("responses", {}).setdefault("200", {}).setdefault("content", {}).setdefault(
+            "application/json", {})["schema"] = {"type": "object", "properties": {
+                "status": {"type": "string", "enum": ["ready"]},
+                "persistence": {"$ref": "#/components/schemas/PersistenceReadiness"},
+            }}
+    app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = _readiness_openapi

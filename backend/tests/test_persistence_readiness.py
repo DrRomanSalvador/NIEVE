@@ -204,3 +204,64 @@ def test_weather_route_fails_closed_with_explicit_schema_detail(monkeypatch):
         asyncio.run(main_module._weather_uncached("formigal", "open_meteo"))
     assert exc.value.status_code == 503
     assert exc.value.detail == "schema_missing; migración pendiente"
+
+
+@pytest.mark.parametrize(
+    ("status", "missing", "version"),
+    [
+        ("not_checked", [], None), ("ready", [], "3.7.0"),
+        ("no_postgis_available", [], None), ("postgis_not_enabled", [], None),
+        ("schema_missing", ["piste"], "3.7.0"), ("connection_error", [], None),
+    ],
+)
+def test_health_and_ready_truth_table(monkeypatch, status, missing, version):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    allowed = {"not_checked", "ready", "no_postgis_available", "postgis_not_enabled",
+               "schema_missing", "connection_error"}
+    assert status in allowed
+    mode = "waiting_for_postgis" if status == "not_checked" else status
+    canonical = {
+        "status": status, "state": status, "mode": mode,
+        "schema_ready": status == "ready", "missing_tables": missing,
+        "postgis_version": version, "auto_init": False,
+        "detail": "fixture", "last_checked_at": "2026-12-13T20:00:00+00:00",
+    }
+    async def probe():
+        return canonical
+    monkeypatch.setattr(main_module, "persistence_readiness", probe)
+    monkeypatch.setattr(db, "_LAST_READINESS_RESULT", canonical)
+    client = TestClient(main_module.app)
+    for path in ("/health", "/api/health"):
+        response = client.get(path)
+        assert response.status_code == 200
+        persistence = response.json()["persistence"]
+        assert persistence["state"] == status
+        assert persistence["mode"] == mode
+        assert persistence["schema_ready"] is (status == "ready")
+        assert persistence["missing_tables"] == missing
+        assert persistence["postgis_version"] == version
+        assert persistence["auto_init"] is False
+        assert persistence["readiness"]["status"] == status
+    response = client.get("/ready")
+    assert response.status_code == (200 if status == "ready" else 503)
+    if status == "ready":
+        assert response.json()["status"] == "ready"
+        assert response.json()["persistence"]["schema_ready"] is True
+        assert response.json()["persistence"]["missing_tables"] == []
+    else:
+        assert response.json()["detail"]["persistence"]["state"] == status
+
+
+def test_readiness_openapi_retains_and_deprecates_legacy_fields():
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    schema = TestClient(main_module.app).get("/openapi.json").json()
+    persistence = schema["components"]["schemas"]["PersistenceHealth"]["allOf"][1]["properties"]
+    for field in ("enabled", "last_error", "memory_observation_count"):
+        assert persistence[field]["deprecated"] is True
+    canonical = schema["components"]["schemas"]["PersistenceReadiness"]["properties"]
+    assert set(canonical["state"]["enum"]) == {
+        "not_checked", "ready", "no_postgis_available", "postgis_not_enabled",
+        "schema_missing", "connection_error",
+    }

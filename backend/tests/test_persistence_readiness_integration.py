@@ -37,6 +37,7 @@ def test_readiness_matches_real_postgres_extensions_and_schema():
 
 def test_readiness_matches_ci_expected_state():
     expected = os.getenv("READINESS_EXPECTED_STATUS")
+    db._READINESS_CACHE.clear()
     if not expected:
         pytest.skip("READINESS_EXPECTED_STATUS not set for this CI stage")
     result = asyncio.run(db.persistence_readiness())
@@ -99,10 +100,14 @@ def test_auto_init_false_empty_schema_prediction_requests_are_read_only(monkeypa
     monkeypatch.setattr(main_module, "_snow_report_safe", snow)
     monkeypatch.setattr(main_module, "simulate", forbidden_simulation)
     client = TestClient(main_module.app)
-    for _ in range(5):
-        response = client.get("/api/predictions?resort=formigal&mode=demo")
-        assert response.status_code == 503, response.text
-        assert response.json()["detail"] == "schema_missing; migración pendiente"
+    for endpoint in (
+        "/api/predictions?resort=formigal&mode=demo",
+        "/api/alerts?resort=formigal&mode=demo",
+    ):
+        for _ in range(5):
+            response = client.get(endpoint)
+            assert response.status_code == 503, response.text
+            assert response.json()["detail"] == "schema_missing; migración pendiente"
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         missing = conn.execute(
             "SELECT name FROM unnest(%s::text[]) AS name "

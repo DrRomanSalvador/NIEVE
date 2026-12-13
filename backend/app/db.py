@@ -44,6 +44,13 @@ REQUIRED_PERSISTENCE_TABLES = (
 )
 _READINESS_CACHE_SECONDS = 15.0
 _READINESS_CACHE = {}
+_LAST_READINESS_RESULT = {
+    "status": "not_checked", "state": "not_checked",
+    "mode": "waiting_for_postgis", "schema_ready": False,
+    "missing_tables": [], "postgis_version": None,
+    "auto_init": _PERSISTENCE_AUTO_INIT,
+    "detail": "readiness_not_yet_checked", "last_checked_at": None,
+}
 
 
 
@@ -88,16 +95,33 @@ def _record_success() -> None:
     _RETRY_AFTER = 0.0
 
 
+def _readiness_result(status: str, detail: str, checked_at: str,
+                      missing_tables=None, postgis_version=None) -> dict:
+    """Build the sole public persistence state from the bounded readiness probe."""
+    return {
+        "status": status, "state": status,
+        "mode": "waiting_for_postgis" if status == "not_checked" else status,
+        "schema_ready": status == "ready",
+        "missing_tables": list(missing_tables or []),
+        "postgis_version": postgis_version,
+        "auto_init": _PERSISTENCE_AUTO_INIT,
+        "detail": detail, "last_checked_at": checked_at,
+    }
+
+
 async def persistence_readiness() -> dict:
     """Probe PostgreSQL/PostGIS readiness in a bounded read-only transaction."""
+    global _LAST_READINESS_RESULT
     checked_at = _utc_now()
     if not _DATABASE_URL:
-        return {"status": "not_checked", "detail": "database_url_not_configured",
-                "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+        result = _readiness_result("not_checked", "database_url_not_configured", checked_at)
+        _LAST_READINESS_RESULT = result
+        return dict(result)
     cache_key = _DATABASE_URL
     cached = _READINESS_CACHE.get(cache_key)
     now = time.monotonic()
     if cached and now - cached[0] < _READINESS_CACHE_SECONDS:
+        _LAST_READINESS_RESULT = dict(cached[1])
         return dict(cached[1])
     connection = None
     try:
@@ -109,8 +133,7 @@ async def persistence_readiness() -> dict:
             await connection.execute("SET LOCAL statement_timeout = '1000ms'")
             cursor = await connection.execute("SELECT 1")
             if (await cursor.fetchone()) != (1,):
-                result = {"status": "connection_error", "detail": "select_1_failed",
-                          "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+                result = _readiness_result("connection_error", "select_1_failed", checked_at)
             else:
                 cursor = await connection.execute(
                     "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='postgis'), "
@@ -119,11 +142,9 @@ async def persistence_readiness() -> dict:
                 )
                 installed, available, version = await cursor.fetchone()
                 if not available:
-                    result = {"status": "no_postgis_available", "detail": "postgis_not_available_on_server",
-                              "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+                    result = _readiness_result("no_postgis_available", "postgis_not_available_on_server", checked_at)
                 elif not installed:
-                    result = {"status": "postgis_not_enabled", "detail": "postgis_extension_not_installed",
-                              "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+                    result = _readiness_result("postgis_not_enabled", "postgis_extension_not_installed", checked_at)
                 else:
                     cursor = await connection.execute(
                         "SELECT name FROM unnest(%s::text[]) AS name "
@@ -132,17 +153,18 @@ async def persistence_readiness() -> dict:
                     )
                     missing = [row[0] for row in await cursor.fetchall()]
                     if missing:
-                        result = {"status": "schema_missing", "detail": "required_tables_missing",
-                                  "last_checked_at": checked_at, "missing_tables": missing,
-                                  "postgis_version": version}
+                        result = _readiness_result(
+                            "schema_missing", "required_tables_missing", checked_at,
+                            missing_tables=missing, postgis_version=version,
+                        )
                     else:
-                        result = {"status": "ready", "detail": "postgres_postgis_schema_ready",
-                                  "last_checked_at": checked_at, "missing_tables": [],
-                                  "postgis_version": version}
+                        result = _readiness_result(
+                            "ready", "postgres_postgis_schema_ready", checked_at,
+                            postgis_version=version,
+                        )
     except Exception as exc:
         logger.warning("persistence_readiness_failed error=%s", type(exc).__name__)
-        result = {"status": "connection_error", "detail": "database_probe_failed",
-                  "last_checked_at": checked_at, "missing_tables": [], "postgis_version": None}
+        result = _readiness_result("connection_error", "database_probe_failed", checked_at)
     finally:
         if connection is not None:
             try:
@@ -154,25 +176,17 @@ async def persistence_readiness() -> dict:
             except Exception:
                 pass
     _READINESS_CACHE[cache_key] = (time.monotonic(), result)
+    _LAST_READINESS_RESULT = dict(result)
     return dict(result)
 
 
 def persistence_status() -> dict:
-    connected = (
-        _STATE == "connected"
-        and _SCHEMA_READY
-        and _CONNECTION is not None
-        and not _CONNECTION.closed
-    )
+    """Return the latest canonical readiness plus retained legacy diagnostics."""
     return {
-        "state": "connected" if connected else "degraded",
-        "mode": _STATE,
+        **dict(_LAST_READINESS_RESULT),
         "enabled": bool(_DATABASE_URL),
-        "schema_ready": _SCHEMA_READY,
         "last_error": _LAST_ERROR,
-        "last_checked_at": _LAST_CHECKED_AT,
         "memory_observation_count": len(_MEMORY_OBSERVATIONS),
-        "auto_init": _PERSISTENCE_AUTO_INIT,
     }
 
 

@@ -48,7 +48,7 @@ class RasterAssetMetadata(BaseModel):
     product_id: str = Field(min_length=1, max_length=200)
     processing_level: str = Field(min_length=1, max_length=80)
     acquired_at: datetime
-    crs: str = Field(pattern=r"^(EPSG:\\d{4,6}|[A-Z0-9_]+:[A-Z0-9_.-]+)$")
+    crs: str = Field(pattern=r"^(EPSG:\d{4,6}|[A-Z0-9_]+:[A-Z0-9_.-]+)$")
     width: int = Field(gt=0)
     height: int = Field(gt=0)
     resolution_x_m: float = Field(gt=0)

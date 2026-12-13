@@ -256,3 +256,35 @@ def test_sentinel2_rejects_naive_acquisition_timestamp():
     )
     assert response.status_code == 422
     assert "timezone-aware" in response.text
+
+
+def test_sentinel1_rtc_reports_backscatter_without_snow_classification():
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    vv = _sentinel_band_bytes(np.full((4, 4), -12, dtype="float32"), "float32", -9999)
+    vh = _sentinel_band_bytes(np.full((4, 4), -19, dtype="float32"), "float32", -9999)
+    response = client.post(
+        "/api/geospatial/sentinel1/analyse",
+        data={"metadata_json": json.dumps({
+            "product_id": "S1A_RTC_fixture",
+            "acquired_at": "2026-12-13T10:00:00Z",
+            "processing_level": "RTC",
+            "radiometric_quantity": "gamma0_db",
+            "units": "dB",
+            "terrain_correction_applied": True,
+            "orbit_direction": "ascending",
+            "incidence_angle_deg": 37.5,
+            "polarizations": ["VV", "VH"],
+        })},
+        files={
+            "vv_band": ("VV.tif", vv, "image/tiff"),
+            "vh_band": ("VH.tif", vh, "image/tiff"),
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["vv"]["median_db"] == -12
+    assert result["vh"]["median_db"] == -19
+    assert result["snow_state_inference"] == "NOT_PERFORMED"
+    assert result["persisted"] is False

@@ -368,8 +368,9 @@ async def analyse_sentinel1_rtc(
 
         with MemoryFile(vv_bytes) as vv_mem:
             with vv_mem.open() as vv_ds:
-                if vv_ds.crs is None or vv_ds.crs.to_epsg() is None or not vv_ds.crs.is_projected:
-                    raise ValueError("Sentinel-1 RTC raster requires a projected CRS/EPSG")
+                if (vv_ds.crs is None or vv_ds.crs.to_epsg() is None or
+                        not vv_ds.crs.is_projected or vv_ds.crs.linear_units not in ("metre", "meter")):
+                    raise ValueError("Sentinel-1 RTC raster requires a projected CRS/EPSG with metre units")
                 if vv_ds.nodata is None:
                     raise ValueError("Sentinel-1 VV must declare NoData")
                 if vv_ds.width * vv_ds.height > MAX_SATELLITE_PIXELS:
@@ -487,8 +488,8 @@ async def analyse_sentinel2_l2a(
                     raise ValueError("All Sentinel-2 rasters must declare NoData")
                 if green_ds.width * green_ds.height > MAX_SATELLITE_PIXELS:
                     raise ValueError("Sentinel-2 raster exceeds 5,000,000 pixel processing limit")
-                if not green_ds.crs.is_projected:
-                    raise ValueError("Sentinel-2 processing requires a projected raster CRS")
+                if not green_ds.crs.is_projected or green_ds.crs.linear_units not in ("metre", "meter"):
+                    raise ValueError("Sentinel-2 processing requires a projected CRS with metre units")
                 green = green_ds.read(1, masked=True).astype("float32")
                 swir = swir_ds.read(1, masked=True).astype("float32")
                 scl = scl_ds.read(1, masked=True)

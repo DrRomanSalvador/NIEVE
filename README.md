@@ -5,14 +5,15 @@
 
 NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indicadores físicos modelados y persistencia PostgreSQL/PostGIS. No es un sistema operativo de estación ni un predictor validado de apertura, tránsito, seguridad o peligro de aludes.
 
-## Estado real de producción — 13 diciembre 2026
+## Estado real de producción — 13 diciembre 2026, 19:42 UTC
 
-- Deployment Railway `56c0ab5f-bebf-42a8-bcc6-0c0864bc41c2`: SUCCESS, SHA `87edb4530036f3a9141ad62a7d68ebfaf39d74b7`, región sfo.
-- GET `/api/health` a las 19:12:37 UTC: HTTP 200; `persistence.state=ready`; PostGIS 3.7.0; `persistence.auto_init=true`.
-- La variable Railway `PERSISTENCE_AUTO_INIT` no estaba configurada. El código aplica el valor por defecto `true`.
-- Los logs de Railway registraron inicialización automática durante peticiones HTTP en el despliegue anterior. No fue una migración versionada ejecutada mediante el workflow `production-migrate`.
-- Algunas peticiones de predicción devolvieron HTTP 503 con error `ValueError`; otras posteriores devolvieron HTTP 200. La causa raíz de esos errores no está verificada.
-- `ready` acredita que la sonda técnica encuentra las extensiones y tablas requeridas en el momento de la consulta. No acredita integridad científica, completitud de datos ni validación del modelo.
+- Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas. [Repositorio](https://github.com/DrRomanSalvador/NIEVE) · [Readiness GET /ready](https://nieve-production.up.railway.app/ready) · [Health GET /api/health](https://nieve-production.up.railway.app/api/health).
+- El entorno informa 0 warnings, 0 criticals y un fallo histórico reciente: 6cbb16ba-b2fa-46ee-9af8-20d10d206f16. No hay trabajo pendiente en el último estado consultado.
+- La variable Railway PERSISTENCE_AUTO_INIT no está configurada; el valor por defecto del código es true.
+- El job de solo lectura del CI main #505 consultó /api/health, /health y /ready a las 19:41:40 UTC. Los tres devolvieron HTTP 200; /ready indicó ready, schema_ready=true, missing_tables=[] y PostGIS 3.7.0.
+- Esas consultas ocurrieron mientras el nuevo deployment aún estaba BUILDING, antes de que Railway informara SUCCESS a las 19:42:03 UTC. No se han repetido los GET después de completarse el nuevo deployment.
+- No se ha ejecutado la migración versionada en producción, ni backup/restore, ni escrituras de prueba. El deployment fue automático tras el merge; no hubo despliegue manual.
+- La readiness técnica no acredita integridad científica, completitud de datos ni validación del modelo.
 
 ## Capacidades disponibles
 

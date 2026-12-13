@@ -1,0 +1,210 @@
+state_version: "3.0"
+project: "NivoFusion-Pyrenees"
+repository: "DrRomanSalvador/NIEVE"
+model_version: "0.6.1"
+updated_at_utc: "2026-12-13T19:43:17Z"
+main:
+  branch: "main"
+  sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
+  previous_sha: "87edb4530036f3a9141ad62a7d68ebfaf39d74b7"
+  latest_merge:
+    pr: 24
+    merge_sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
+  merged_prs: [16, 18, 20, 21, 24]
+  open_prs:
+    - number: 14
+      branch: "feat/phase5-discovery-hardening-v2"
+      purpose: "C9 / descubrimiento OSM y datos públicos; no integrado en main"
+    - number: 17
+      branch: "docs/agent-audit-state-2026-12-13"
+      purpose: "handoff STATE.yaml y LOG.md actualizado"
+  closed_unmerged_prs: [23]
+ci:
+  main_run:
+    id: 49154817858
+    number: 505
+    sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
+    status: "COMPLETED_SUCCESS"
+    jobs:
+      test: "SUCCESS"
+      postgres_integration: "SUCCESS"
+      postgis_schema_integration: "SUCCESS"
+      browser_e2e: "SUCCESS"
+      governance: "SUCCESS"
+      railway_readonly_health: "SUCCESS"
+      commercial_package: "SUCCESS"
+  pr24_duplicate_run:
+    id: 49153952612
+    status: "IN_PROGRESS_AT_LAST_READ"
+    outstanding_job: "postgis-schema-integration / Stop containers"
+    interpretation: "run duplicado del evento pull_request; el push run #501 sobre el mismo head y el CI main #505 sobre el merge SHA terminaron SUCCESS"
+  governance:
+    claim_lint: "PASS"
+    provenance_lint: "PASS"
+    protected_files_guard: "PASS; tres hashes dorados y SHA canónico"
+    gitleaks: "PASS"
+    pip_audit: "PASS"
+    cyclonedx_sbom: "GENERATED"
+    license_inventory: "GENERATED"
+    link_check: "JOB_SUCCESS; HTTP 503 externos aceptados como UNVERIFIED, no como fuentes verificadas"
+railway:
+  project: "tranquil-wholeness"
+  project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
+  environment: "production"
+  environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
+  nieve_service_id: "0f8b972f-afe8-4598-8159-85d8be65a15f"
+  postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
+  deployment:
+    id: "82830110-15aa-41e3-a1af-cfdf9983b496"
+    status: "SUCCESS"
+    sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
+    region: "sfo"
+    completed_at: "2026-12-13T19:42:03.176Z"
+  service_state:
+    nieve: "online; 1/1 replicas"
+    postgres: "online; 1/1 replicas"
+    pending_work: 0
+  issue_summary:
+    has_issues: true
+    warning_count: 0
+    critical_count: 0
+    recent_failures: 1
+    recent_failed_deployment_id: "6cbb16ba-b2fa-46ee-9af8-20d10d206f16"
+  variables:
+    PERSISTENCE_AUTO_INIT: "ABSENT"
+    effective_default: true
+  last_readonly_probe:
+    run_id: 49154817858
+    timestamp: "2026-12-13T19:41:40.8101173Z"
+    timing: "DURING_NEW_DEPLOYMENT_BUILD; BEFORE_DEPLOYMENT_SUCCESS"
+    api_health_http: 200
+    health_alias_http: 200
+    ready_http: 200
+    ready_status: "ready"
+    schema_ready: true
+    postgis_version: "3.7.0"
+    missing_tables: []
+  post_deploy_probe:
+    status: "NOT_EXECUTED"
+persistence:
+  c1_auto_init:
+    implementation: "MERGED"
+    default: true
+    false_behavior: "fail-closed HTTP 503 before simulation when schema missing"
+  w1_readiness:
+    implementation: "MERGED"
+    ready_route: true
+    read_only: true
+    statement_timeout: true
+    cache_seconds: 15
+    postgis_version: true
+  c3_migration:
+    implementation: "MERGED"
+    production_migration_executed: false
+    backup_or_restore_executed: false
+  c4_c5:
+    implementation: "MERGED"
+    viewer_banner: true
+    commercial_pptx_pdf_ci: true
+  c6:
+    implementation: "MERGED"
+    claim_lint: "PASS"
+    provenance_lint: "PASS"
+    protected_file_guard: "PASS"
+    secret_scan: "PASS"
+    pip_audit: "PASS"
+    sbom: "GENERATED"
+    licenses: "GENERATED"
+    links: "503 sources remain UNVERIFIED"
+  c7:
+    implementation: "MERGED"
+    readme: "UPDATED"
+    changelog: "UPDATED"
+phase5:
+  c9:
+    status: "IMPLEMENTED_IN_PR14_NOT_MERGED"
+    branch: "feat/phase5-discovery-hardening-v2"
+    head_sha: "c3296b3fca94cdb09045c4432f0a07628217bcd6"
+    workflow_run_id: 49154177030
+    workflow_run_number: 51
+    tests_push_run_id: 49154177029
+    tests_pull_request_run_id: 49154181780
+    tests_status: "SUCCESS"
+    artifact_id: 16693231903
+    artifact_sha256: "97ca218a0842c465a823c98c81044ecc6880b90138d4426aab1dc02b0bdc7196"
+    source: "OpenStreetMap Overpass API"
+    license: "ODbL-1.0"
+    target:
+      reference_latitude: 42.77
+      reference_longitude: -0.36
+      radius_m: 15000
+      osm_timestamp: "2026-12-13T19:36:21Z"
+      raw_elements: 1433
+      geometries: 1433
+      landuse_winter_sports_polygons: 6
+      aerialway_objects: 688
+      piste_type_objects: 739
+      named_features: 590
+      polygons:
+        - "way/27163365 Estación de Esquí Aramón Formigal"
+        - "way/27163382 Estación de Esquí Aramón Panticosa"
+        - "way/758138466 Le Somport"
+        - "way/1041621662 Artouste"
+        - "relation/3478130 Estación de esquí de Candanchú"
+        - "relation/3479356 Estación Invernal de Astún"
+      selection: "NONE; candidates only"
+    control:
+      domain: "Baqueira Beret"
+      osm_timestamp: "2026-12-13T19:35:14Z"
+      raw_elements: 831
+      landuse_winter_sports_polygons: 1
+      aerialway_objects: 580
+      piste_type_objects: 250
+      status: "PASS"
+    output:
+      json_sha256: "92e77c73565ac246c1a794f1e8f0ce884f7f0baf276d77ff5737f7a9a09b109f"
+      geojson_sha256: "ec83f1a9c2137efcc7c1f8395969dd333092618608b03c4c4f5c9ce79af3a3b6"
+    interpretation: "OSM candidates only; polygons are not official resort boundaries and do not establish opening, safety, snow depth or piste condition"
+    model_integration: false
+  other_sources:
+    gps_tracks: "AUSENTE / NO VERIFICADO"
+    validated_dem: "AUSENTE / NO VERIFICADO"
+    sentinel1: "AUSENTE / NO VERIFICADO"
+    sentinel2: "AUSENTE / NO VERIFICADO"
+    field_snow_observations: "AUSENTE / NO VERIFICADO"
+    independent_calibration: false
+phase2:
+  status: "NOT_AUTHORIZED"
+  reason: "G0 owner and station values are bracketed placeholders; station field includes two stations rather than one authorization per execution"
+  owner: "[ROMAN IGLESIAS SALVADOR]"
+  date: "2026-12-13"
+  expires: "2026-12-20"
+  mode: "APROBACION_1_CLIC"
+  stations: ["FORMIGAL", "PANTICOSA"]
+  migration_executed: false
+  production_writes: false
+  backup_or_restore: false
+  railway_configuration_changed: false
+owner_actions_pending:
+  - "Emitir un G0 nuevo sin corchetes para una sola estación por ejecución: Formigal o Panticosa."
+  - "Configurar DATABASE_URL_PROD como secreto en GitHub Environment production."
+  - "Configurar el revisor obligatorio del Environment production."
+  - "Confirmar la estación y los límites oficiales; los polígonos OSM son candidatos, no límites oficiales."
+  - "Revisar jurídicamente el disclaimer y el acuerdo de piloto."
+invariants:
+  production_migration: false
+  production_write_tests: false
+  production_fault_injection: false
+  manual_deployment: false
+  railway_configuration_modified: false
+  protected_files_modified: false
+  thresholds_modified: false
+  canonical_sha256_modified: false
+  engine_modified: false
+closure:
+  overall_status: "DEPLOYED_NOT_SCIENTIFICALLY_VALIDATED"
+  sellable_now: false
+  sellable_pending_owner: false
+  c8_status: "AUSENTE / NO VERIFICADO"
+  s1_s12: "NOT_FULLY_VERIFIED"
+  terminal_state: "NOT_REACHED"

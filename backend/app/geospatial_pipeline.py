@@ -309,6 +309,105 @@ async def satellite_catalogue(resort: str = "formigal"):
 
 
 
+
+@router.post("/sentinel1/analyse")
+async def analyse_sentinel1_rtc(
+    vv_band: UploadFile = File(...),
+    metadata_json: str = Form(...),
+    vh_band: UploadFile | None = File(default=None),
+):
+    """Summarize supplied Sentinel-1 RTC gamma0 backscatter rasters.
+
+    Requires a declared radiometrically calibrated and terrain-corrected product.
+    Backscatter statistics are not converted into wet-snow or stability labels.
+    """
+    vv_bytes = await _read_limited(vv_band, MAX_DEM_BYTES)
+    vh_bytes = await _read_limited(vh_band, MAX_DEM_BYTES) if vh_band is not None else None
+    try:
+        metadata = json.loads(metadata_json)
+        required = (
+            isinstance(metadata, dict) and metadata.get("product_id") and
+            metadata.get("processing_level") == "RTC" and
+            metadata.get("radiometric_quantity") == "gamma0_db" and
+            metadata.get("terrain_correction_applied") is True and
+            metadata.get("orbit_direction") in ("ascending", "descending") and
+            metadata.get("incidence_angle_deg") is not None and
+            "VV" in metadata.get("polarizations", [])
+        )
+        if not required or (vh_bytes is not None and "VH" not in metadata.get("polarizations", [])):
+            raise ValueError("Require product_id, processing_level=RTC, gamma0_db, terrain_correction_applied=true, orbit, incidence angle and matching VV/VH polarization declarations")
+        acquired_at = datetime.fromisoformat(str(metadata.get("acquired_at", "")).replace("Z", "+00:00"))
+        if acquired_at.tzinfo is None or acquired_at.utcoffset() is None:
+            raise ValueError("Sentinel-1 acquired_at must be timezone-aware")
+        import rasterio
+        from rasterio.io import MemoryFile
+        from rasterio.warp import transform_bounds
+
+        with MemoryFile(vv_bytes) as vv_mem:
+            with vv_mem.open() as vv_ds:
+                if vv_ds.crs is None or vv_ds.crs.to_epsg() is None or not vv_ds.crs.is_projected:
+                    raise ValueError("Sentinel-1 RTC raster requires a projected CRS/EPSG")
+                if vv_ds.nodata is None:
+                    raise ValueError("Sentinel-1 VV must declare NoData")
+                vv = vv_ds.read(1, masked=True).astype("float64")
+                valid = (~np.ma.getmaskarray(vv)) & np.isfinite(np.asarray(vv.filled(np.nan)))
+                vv_values = np.asarray(vv.filled(np.nan))[valid]
+                if not len(vv_values):
+                    raise ValueError("Sentinel-1 VV contains no valid pixels")
+                vh_stats = None
+                if vh_bytes is not None:
+                    with MemoryFile(vh_bytes) as vh_mem:
+                        with vh_mem.open() as vh_ds:
+                            if (vh_ds.crs != vv_ds.crs or vh_ds.transform != vv_ds.transform or
+                                    vh_ds.width != vv_ds.width or vh_ds.height != vv_ds.height):
+                                raise ValueError("VV and VH rasters must share identical CRS, transform and dimensions")
+                            if vh_ds.nodata is None:
+                                raise ValueError("Sentinel-1 VH must declare NoData")
+                            vh = vh_ds.read(1, masked=True).astype("float64")
+                            vh_valid = (~np.ma.getmaskarray(vh)) & np.isfinite(np.asarray(vh.filled(np.nan)))
+                            vh_values = np.asarray(vh.filled(np.nan))[vh_valid]
+                            vh_stats = {
+                                "valid_pixel_count": int(len(vh_values)),
+                                "p10_db": float(np.percentile(vh_values, 10)) if len(vh_values) else None,
+                                "median_db": float(np.median(vh_values)) if len(vh_values) else None,
+                                "p90_db": float(np.percentile(vh_values, 90)) if len(vh_values) else None,
+                            }
+                west, south, east, north = transform_bounds(
+                    vv_ds.crs, "EPSG:4326", *vv_ds.bounds, densify_pts=21
+                )
+                return {
+                    "source": "Sentinel-1 RTC client-supplied rasters",
+                    "product_id": metadata["product_id"],
+                    "acquired_at": acquired_at.astimezone(timezone.utc).isoformat(),
+                    "crs": vv_ds.crs.to_string(),
+                    "epsg": vv_ds.crs.to_epsg(),
+                    "resolution_x_m": abs(float(vv_ds.res[0])),
+                    "resolution_y_m": abs(float(vv_ds.res[1])),
+                    "dimensions": [vv_ds.width, vv_ds.height],
+                    "footprint_geojson": {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
+                    "orbit_direction": metadata["orbit_direction"],
+                    "incidence_angle_deg": float(metadata["incidence_angle_deg"]),
+                    "polarizations": metadata["polarizations"],
+                    "radiometric_quantity": "gamma0_db",
+                    "terrain_correction_applied": True,
+                    "vv": {
+                        "valid_pixel_count": int(len(vv_values)),
+                        "p10_db": float(np.percentile(vv_values, 10)),
+                        "median_db": float(np.median(vv_values)),
+                        "p90_db": float(np.percentile(vv_values, 90)),
+                    },
+                    "vh": vh_stats,
+                    "persisted": False,
+                    "snow_state_inference": "NOT_PERFORMED",
+                    "processing_status": "CALIBRATED_BACKSCATTER_SUMMARY_ONLY",
+                    "source_status": "CLIENT_SUPPLIED_PRODUCT_METADATA_NOT_AUTHENTICATED",
+                }
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(422, f"Sentinel-1 validation failed: {str(exc)[:180]}") from exc
+    except Exception as exc:
+        raise HTTPException(422, f"Sentinel-1 raster processing failed: {type(exc).__name__}") from exc
+
+
 @router.post("/sentinel2/analyse")
 async def analyse_sentinel2_l2a(
     green_band: UploadFile = File(...),

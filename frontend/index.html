@@ -10,9 +10,11 @@
   <meta name="format-detection" content="telephone=no">
   <title>NivoFormigal · Estado del manto</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  <div id="pwa-banner" class="pwa-banner" role="status" aria-live="polite" hidden><span id="pwa-status">Estado de conexión no verificado.</span><button id="pwa-install" type="button" hidden>Instalar aplicación</button></div>
   <div id="persistence-banner" class="persistence-banner" role="status" aria-live="polite" hidden>
     <strong>Modo demostración: los resultados no se guardan</strong>
     <span id="persistence-banner-detail">Estado: verificando /ready</span>
@@ -114,5 +116,6 @@
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
   <script src="/static/app.js" defer></script>
+  <script src="/static/pwa.js" defer></script>
 </body>
 </html>

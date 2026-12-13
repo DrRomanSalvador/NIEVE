@@ -238,3 +238,11 @@ def test_p3_predictions_and_alerts_endpoints_share_projection_for_same_snapshot(
     assert prediction_payload["weather_snapshot_id"] == alert_payload["weather_snapshot_id"] == "p3-test-snapshot"
     assert prediction_payload["model_version"] == alert_payload["model_version"]
     assert prediction_payload["alert_items"] == alert_payload["items"]
+
+
+def test_p3_missing_source_provenance_marks_computed_alerts_degraded():
+    items, _ = _alert_projection(
+        _alert_fixture(), weather={}, snow_report={}, snow_observation={"observed_at": "x"}
+    )
+    assert items
+    assert all(item["status"] == "degraded" for item in items)

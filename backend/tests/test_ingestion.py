@@ -143,3 +143,25 @@ def test_api_exposes_observation_freshness_and_infonieve_pending_status(monkeypa
     sources = client.get("/api/sources").json()
     assert sources["aramon_snow_report"]["status"] == "implemented_live_fetch_parser_fail_closed"
     assert sources["infonieve_history"]["status"] == "catalogued_not_ingested"
+
+
+
+def test_aramon_parser_rejects_duplicate_sector_ranges_as_ambiguous():
+    html = """
+    <p>Emitido a las 09:00 h del 13 de diciembre de 2026</p>
+    <h2>Anayet</h2>
+    <p>Espesor de la nieve 10 / 25</p>
+    <p>Espesor de la nieve 20 / 40</p>
+    """
+    report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
+    assert "anayet" not in report["observations"]
+
+
+def test_aramon_parser_ignores_script_embedded_depth_values():
+    html = """
+    <p>Emitido a las 09:00 h del 13 de diciembre de 2026</p>
+    <h2>Anayet</h2>
+    <script>Espesor de la nieve 10 / 25</script>
+    """
+    report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
+    assert report["observations"] == {}

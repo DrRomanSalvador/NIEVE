@@ -21,11 +21,13 @@ En un equipo con Docker y acceso autorizado al proxy TCP:
 ~~~bash
 export DATABASE_URL_PROD='postgresql://...'
 mkdir -p "$HOME/nieve-backups"
-docker run --rm --network host postgres:18 \
+docker run --rm --network host \
+  -v "$HOME/nieve-backups:/backup" postgres:18 \
   pg_dump --format=custom --no-owner --no-acl \
-  --file=/tmp/nieve-pre-migration.dump "$DATABASE_URL_PROD"
-sha256sum /tmp/nieve-pre-migration.dump
-docker run --rm --network host -v /tmp:/backup postgres:18 \
+  --file=/backup/nieve-pre-migration.dump "$DATABASE_URL_PROD"
+sha256sum "$HOME/nieve-backups/nieve-pre-migration.dump"
+docker run --rm --network host \
+  -v "$HOME/nieve-backups:/backup" postgres:18 \
   pg_restore --list /backup/nieve-pre-migration.dump
 ~~~
 

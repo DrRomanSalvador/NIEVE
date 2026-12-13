@@ -10,6 +10,8 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
       - run: cd backend && pytest -q
+      - name: Lint SQL migrations for destructive statements
+        run: python scripts/lint_migrations.py
       - name: Validate frontend JavaScript syntax
         run: node --check frontend/app.js
       - name: Validate Docker Compose configuration
@@ -62,6 +64,7 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nivo_readiness_empty
+      MIGRATION_TEST_POSTGIS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -126,6 +129,8 @@ jobs:
         run: python scripts/validate_postgis_schema.py
       - name: Run P4 PostgreSQL integration and PostGIS readiness tests
         run: cd backend && pytest -q -m integration
+      - name: Simulate production migration against six pre-existing tables
+        run: cd backend && pytest -q -m integration -k production_simulation_adds_weather_tables_without_changing_legacy_schema
       - name: Verify connection_error while the PostGIS database is stopped
         run: |
           container_id="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "postgis/postgis:16-3.4" {print $1; exit}')"

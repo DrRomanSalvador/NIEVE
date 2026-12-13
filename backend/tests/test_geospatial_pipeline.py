@@ -30,7 +30,7 @@ def _gpx():
     <gpx version="1.1" creator="test">
       <trk><trkseg>
         <trkpt lat="42.75" lon="-0.35"><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt>
-        <trkpt lat="42.74" lon="-0.34"><ele>1810</ele><time>2026-12-13T10:01:00Z</time></trkpt>
+        <trkpt lat="42.75" lon="-0.34"><ele>1810</ele><time>2026-12-13T10:01:00Z</time></trkpt>
       </trkseg></trk>
     </gpx>"""
 
@@ -76,6 +76,10 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
         dataset.set_band_unit(1, "m")
     dem_bytes = buffer.getvalue()
 
+    gpx_with_nodata = _gpx().replace(
+        b"</trkseg>",
+        b'<trkpt lat="42.74" lon="-0.34"><ele>1815</ele><time>2026-12-13T10:02:00Z</time></trkpt></trkseg>',
+    )
     response = client.post(
         "/api/geospatial/track/analyse",
         data={
@@ -83,7 +87,7 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
             "dem_metadata_json": json.dumps({"product_id": "client-dem", "vertical_datum": "EGM2008"}),
         },
         files={
-            "track_file": ("track.gpx", _gpx(), "application/gpx+xml"),
+            "track_file": ("track.gpx", gpx_with_nodata, "application/gpx+xml"),
             "dem_file": ("dem.tif", dem_bytes, "image/tiff"),
         },
     )
@@ -92,6 +96,8 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
     assert result["persisted"] is False
     assert result["dem"]["status"] == "sampled"
     assert result["dem"]["sample_count"] == 2
+    assert result["dem"]["missing_sample_indices_1based"] == [3]
+    assert result["dem"]["elevation_samples_m"][2] is None
     assert result["dem"]["mask"].startswith("NoData samples retained as null")
 
 

@@ -217,8 +217,9 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             depth_cm = ice_swe / (np.maximum(density, 0.12) * 10.0)
             total_swe = ice_swe + liquid_storage
             ros_threshold = np.maximum(5.0, 0.08 * initial_ice_swe)
+            ros_severe_threshold = np.maximum(20.0, 0.25 * initial_ice_swe)
             ros_event = ros_rain_cum >= ros_threshold
-            severe_ros = ros_rain_cum >= np.maximum(20.0, 0.25 * initial_ice_swe)
+            severe_ros = ros_rain_cum >= ros_severe_threshold
             physical_ok = (depth_cm >= min_depth_cm) & (total_swe >= min_swe_mm) & (~severe_ros)
 
             output[key] = {
@@ -230,11 +231,16 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
                 "physical_continuity_criteria": {
                     "minimum_depth_cm": round(min_depth_cm, 1),
                     "minimum_swe_mm": round(min_swe_mm, 1),
+                    "ros_event_threshold_mm": "max(5, 8% of initial modelled SWE)",
                     "ros_severe_threshold_mm": "max(20, 25% of initial modelled SWE)",
                     "ros_event_excluded": "severe threshold only"
                 },
                 "ros_risk_probability": float(np.mean(ros_event)),
+                "ros_event_threshold_mm": _quantiles(ros_threshold),
+                "ros_severe_threshold_mm": _quantiles(ros_severe_threshold),
                 "ros_rain_on_snow_mm": _quantiles(ros_rain_cum),
+                "ros_severe_member_count": int(np.count_nonzero(severe_ros)),
+                "ros_severe_member_fraction": float(np.mean(severe_ros)),
                 "liquid_water_drainage_mm": _quantiles(drained_cum),
                 "melt_mm": _quantiles(melt_cum),
                 "uncertainty": "very_high" if hour > 168 else "high",

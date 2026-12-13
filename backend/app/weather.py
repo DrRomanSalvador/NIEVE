@@ -179,7 +179,7 @@ def _attach_snapshot(bundle, lat, lon):
     metadata = dict(bundle.get("metadata", {}))
     snapshot_at = datetime.now(timezone.utc).isoformat()
     synthetic = metadata.get("synthetic") is True or metadata.get("source") == "synthetic_demo"
-    provenance_status = "unavailable" if not rows else ("degraded" if synthetic or metadata.get("stale") is True else "valid")
+    provenance_status = "unavailable" if not rows else ("valid" if metadata.get("source") == "open_meteo" and not synthetic and metadata.get("stale") is not True else "degraded")
     metadata.update({"snapshot_id": digest[:24], "snapshot_sha256": digest,
                      "capture_id": str(uuid.uuid4()),
                      "snapshot_at": snapshot_at,

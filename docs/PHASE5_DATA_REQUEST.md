@@ -36,7 +36,7 @@ Entregar CSV UTF-8 o Parquet con una fila por medición y punto de muestreo. Cam
 | quality_flag | accepted/suspect/rejected/unchecked | Sí |
 | operator_or_source | entidad responsable | Sí |
 
-Las fechas deben representar la hora real de observación, no la fecha de carga. Especificar zona horaria, frecuencia, cambios de instrumento, calibraciones y datos corregidos. Entregar también perfiles verticales por capas si existen: profundidad de cada interfaz, densidad y contenido de agua líquida por capa.
+Las fechas deben representar la hora real de observación, no la fecha de carga. Especificar zona horaria, frecuencia, cambios de instrumento, calibraciones y datos corregidos. El validador Pydantic del repositorio exige timestamp con zona horaria, coordenadas dentro de rango, al menos una variable medida y unidad explícita para agua líquida; celdas vacías permanecen ausentes. Para la ingesta normalizada, `liquid_water_content` se expresa como fracción volumétrica 0–1 y `liquid_water_content_unit` debe declarar `m3/m3`. Entregar también perfiles verticales por capas si existen: profundidad de cada interfaz, densidad y contenido de agua líquida por capa.
 
 No convertir densidad, humedad o espesor entre sí mediante supuestos no validados. La porosidad solo se aceptará como dato calibrado si se entrega el método, el instrumento, la ecuación aplicada, las densidades de referencia, la incertidumbre y la validación independiente.
 
@@ -54,15 +54,22 @@ Estos datos se usarán para contextualizar discrepancias, no para entrenar o cal
 Si está disponible, aportar temperatura, precipitación, lluvia, nieve nueva, viento, radiación y humedad con estación/sensor, coordenadas, altura, frecuencia, unidades, timestamps, calibración, huecos y flags de calidad. Distinguir observación de estación de previsión de proveedor.
 
 ## 5. DEM y datos satelitales — fuentes candidatas, no integradas
-- **IGN/CNIG:** Modelos Digitales de Elevaciones de España y servicios IDEE/IGN. Verificar producto descargable, resolución, datum vertical, licencia y cobertura exacta antes de usarlo. Geoportal: https://www.ign.es/web/ign/portal/ide-area-nodo-ide-ign
-- **Copernicus DEM:** GLO-30/GLO-90 como modelos de superficie; revisar disponibilidad, resolución, datum, versión y condiciones de acceso/licencia. No asumir que DSM equivale a DTM de terreno desnudo. https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+- **IGN/CNIG:** MDT02 (malla 2 m, cobertura por completar) y MDT05 (malla 5 m), además de productos PNOA-LiDAR. El portal oficial describe formatos, CRS y datum vertical por producto; comprobar hoja, cobertura y metadatos de cada fichero. [Catálogo PNOA-LiDAR](https://pnoa.ign.es/web/portal/pnoa-lidar/productos-a-descarga) y [Centro de Descargas CNIG](https://centrodedescargas.cnig.es/CentroDescargas/).
+- **Copernicus DEM:** GLO-30/GLO-90 son DSM (incluyen vegetación e infraestructuras), no MDT de terreno desnudo. GLO-30 tiene resolución nominal de 30 m. Verificar release, datum, cobertura, licencia y acceso antes de descarga. [Ficha oficial Copernicus DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM).
 - **Sentinel-1:** productos SAR GRD/SLC del programa Copernicus; validar órbita, polarización, geometría, calibración, corrección radiométrica, terrain correction y máscaras antes de derivar indicadores.
 - **Sentinel-2:** productos ópticos L1C/L2A; validar nubosidad, sombra, nieve, resolución de bandas, máscara de calidad y fecha de adquisición.
-- Acceso/visores públicos Sentinel en España: Plan Nacional de Teledetección https://pnt.ign.es/
+- **Copernicus HR-S&I / CLMS:** FSC (20 m), SAR Wet Snow (60 m) y Wet/Dry Snow (60 m) ofrecen fracción de nieve y estado de nieve húmeda/seca. Los productos tienen máscaras/cobertura temporal propias; sin píxeles válidos se registra AUSENTE. [Catálogo Snow CLMS](https://land.copernicus.eu/en/products/snow) y [FAQ de productos HR-S&I](https://land.copernicus.eu/en/faq/products). No confundir estos productos con espesor o SWE.
+- Acceso/visores públicos Sentinel en España: [Plan Nacional de Teledetección](https://pnt.ign.es/).
 
 **Estado de todos los anteriores: NO INTEGRADOS.** La existencia de un catálogo o servicio público no demuestra que se haya descargado, procesado, calibrado o integrado un producto para Formigal/Panticosa.
 
-## 6. Esquema de ingesta propuesto
+## 6. Fuentes meteorológicas públicas candidatas
+- **AEMET OpenData:** API REST oficial, acceso general y API programática; requiere verificar catálogo, credenciales, estación, variables, licencia y metadatos de cada serie. https://www.aemet.es/es/datos_abiertos/AEMET_OpenData
+- **SAIH Ebro/CHE:** candidato regional para estaciones hidrometeorológicas; endpoint, cobertura, variables y condiciones de reutilización deben verificarse antes de integrar. https://www.chebro.es/
+- **Météo-France / SAFRAN-S2M:** candidato para contraste en vertiente francesa; comprobar producto, acceso, resolución espacial/temporal y licencia. https://meteo.data.gouv.fr/
+- **ERA5-Land:** reanálisis horario, resolución nativa aproximada de 9 km y licencia CC-BY 4.0; es una referencia de reanálisis, no una observación local ni una previsión operacional. [Dataset oficial ERA5-Land](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land).
+
+## 7. Esquema de ingesta propuesto
 Cada lote debe incluir un manifiesto con:
 - dataset_id, source_id, source_version, created_at, license_or_terms, coverage, crs, units, time_zone, file_sha256, schema_version.
 - Ficheros originales inmutables y un registro de transformaciones.
@@ -85,7 +92,7 @@ Ejemplo orientativo de observación (valores ficticios para ilustrar el esquema;
       "quality_flag": "unchecked"
     }
 
-## 7. Puertas de aceptación antes de modelar
+## 8. Puertas de aceptación antes de modelar
 1. Verificar licencia, procedencia, integridad y SHA-256 de cada fichero.
 2. Validar CRS, geometría, fechas, unidades, duplicados, valores fuera de rango y huecos.
 3. Confirmar emparejamiento inequívoco de piste_id y sample_site_id.

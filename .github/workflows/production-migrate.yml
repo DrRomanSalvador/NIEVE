@@ -55,6 +55,7 @@ jobs:
           --health-retries 30
     env:
       DATABASE_URL_PROD: ${{ secrets.DATABASE_URL_PROD }}
+      REHEARSAL_ADMIN_URL: postgresql://postgres:rehearsal_password@127.0.0.1:5432/postgres
       REHEARSAL_DATABASE_URL: postgresql://postgres:rehearsal_password@127.0.0.1:5432/nieve_rehearsal
       NIEVE_READY_URL: https://nieve-production.up.railway.app/ready
     steps:
@@ -112,10 +113,12 @@ jobs:
           SERVER_MAJOR: ${{ steps.backup.outputs.server_major }}
           BASELINE_COUNTS: ${{ steps.backup.outputs.baseline_counts }}
         run: |
-          rehearsal_major="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT current_setting('server_version_num')::integer / 10000")"
+          rehearsal_major="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_ADMIN_URL" -XAt -c "SELECT current_setting('server_version_num')::integer / 10000")"
           test "$rehearsal_major" = "$SERVER_MAJOR"
-          postgis_available="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name='postgis')")"
-          test "$postgis_available" = "t"
+          production_postgis_version="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" psql "$DATABASE_URL_PROD" -XAt -c "SELECT extversion FROM pg_extension WHERE extname='postgis'")"
+          test -n "$production_postgis_version"
+          postgis_version_available="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_ADMIN_URL" -XAt -c "SELECT EXISTS (SELECT 1 FROM pg_available_extension_versions WHERE name='postgis' AND version='$production_postgis_version')")"
+          test "$postgis_version_available" = "t"
           docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" createdb -h 127.0.0.1 -U postgres nieve_rehearsal
           docker run --rm --network host -e PGPASSWORD=rehearsal_password -v "$RUNNER_TEMP:/backup" "postgres:$SERVER_MAJOR" pg_restore --no-owner --no-acl -d "$REHEARSAL_DATABASE_URL" /backup/nieve-production.dump
           restored_counts="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
@@ -144,10 +147,14 @@ jobs:
         run: |
           production_counts_before="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" psql "$DATABASE_URL_PROD" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
           test "$production_counts_before" = "$BASELINE_COUNTS"
+          production_schema_before="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" pg_dump --schema-only --table=public.resort --table=public.piste --table=public.forecast_run --table=public.piste_prediction --table=public.normalized_observation "$DATABASE_URL_PROD" | sha256sum | awk '{print $1}')"
           MIGRATE_CONFIRM=I_HAVE_A_BACKUP DATABASE_URL="$DATABASE_URL_PROD" python backend/app/migrate.py apply
           DATABASE_URL="$DATABASE_URL_PROD" python backend/app/migrate.py --verify
           production_counts_after="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" psql "$DATABASE_URL_PROD" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
           test "$production_counts_after" = "$BASELINE_COUNTS"
+          production_schema_after="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" pg_dump --schema-only --table=public.resort --table=public.piste --table=public.forecast_run --table=public.piste_prediction --table=public.normalized_observation "$DATABASE_URL_PROD" | sha256sum | awk '{print $1}')"
+          test "$production_schema_after" = "$production_schema_before"
           curl --fail --silent --show-error "$NIEVE_READY_URL" | python -c "import json,sys; d=json.load(sys.stdin); r=d.get('readiness',d); assert r.get('status') == 'ready', d; print('PRODUCTION_READY=ready; POSTGIS=' + str(r.get('postgis_version')))"
           echo "PRODUCTION_LEGACY_COUNTS=$production_counts_after"
+          echo "PRODUCTION_LEGACY_SCHEMA_SHA256=$production_schema_after"
           echo "OWNER_ACTION_REQUIRED: set only PERSISTENCE_AUTO_INIT=false in Railway after owner review; no Railway variable was changed by this workflow."

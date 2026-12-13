@@ -1,4 +1,12 @@
-from scripts.lint_migrations import lint_sql_text
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = spec_from_file_location("lint_migrations", ROOT / "scripts" / "lint_migrations.py")
+MODULE = module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(MODULE)
+lint_sql_text = MODULE.lint_sql_text
 
 
 def test_additive_idempotent_sql_passes():

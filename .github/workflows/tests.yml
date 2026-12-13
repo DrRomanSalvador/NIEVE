@@ -9,6 +9,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
+      - name: Lint canonical schema and versioned migrations for destructive SQL
+        run: python scripts/lint_migrations.py
       - run: cd backend && pytest -q
       - name: Validate frontend JavaScript syntax
         run: node --check frontend/app.js
@@ -143,6 +145,17 @@ jobs:
           done
           pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nivo_postgis_test
           exit "$test_status"
+      - name: Create isolated migration rehearsal databases
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_migration_sim TEMPLATE template0"
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_migration_partial TEMPLATE template0"
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_migration_sim" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_migration_partial" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+      - name: Rehearse versioned migration, verify, idempotency and legacy preservation
+        env:
+          MIGRATION_TEST_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nivo_migration_sim"
+          MIGRATION_PARTIAL_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nivo_migration_partial"
+        run: cd backend && pytest -q -m integration -k migration_preserves_legacy_tables_and_converges_partial_schema
 
   browser-e2e:
     runs-on: ubuntu-latest

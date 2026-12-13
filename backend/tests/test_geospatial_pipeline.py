@@ -142,9 +142,9 @@ def test_geojson_and_csv_tracks_are_parsed_with_required_metadata():
     points = _parse_track("track.geojson", json.dumps(geojson).encode(), _metadata())
     assert len(points) == 2
     csv_data = (
-        "lat,lon,ele,time\\n"
-        "42.75,-0.35,1800,2026-12-13T10:00:00Z\\n"
-        "42.75,-0.34,1810,2026-12-13T10:01:00Z\\n"
+        "lat,lon,ele,time\n"
+        "42.75,-0.35,1800,2026-12-13T10:00:00Z\n"
+        "42.75,-0.34,1810,2026-12-13T10:01:00Z\n"
     ).encode()
     csv_points = _parse_track("track.csv", csv_data, _metadata())
     assert len(csv_points) == 2

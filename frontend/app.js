@@ -294,7 +294,8 @@ async function loadGeographicSources(resort) {
     if (satellite) satellite.textContent = "Catálogo Sentinel no disponible (" + error.message + "). Sin capa satelital procesada.";
   }
 }
-\n
+
+
 function addUploadedTrackLayer(feature) {
   if (!state.geoMap || !window.L || !feature) return;
   if (state.trackLayer) state.geoMap.removeLayer(state.trackLayer);
@@ -401,7 +402,8 @@ async function processSentinel2() {
     output.textContent = "Procesamiento Sentinel-2 rechazado o no disponible: " + error.message;
   } finally { button.disabled = false; }
 }
-\n
+
+
 async function processSentinel1() {
   const vv = $("#s1-vv").files[0], vh = $("#s1-vh").files[0];
   const output = $("#s1-result"), button = $("#s1-process");
@@ -431,7 +433,8 @@ async function processSentinel1() {
     output.textContent = "Procesamiento Sentinel-1 rechazado o no disponible: " + error.message;
   } finally { button.disabled = false; }
 }
-\nfunction renderMap(payload) {
+
+function renderMap(payload) {
   $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
   const groups = new Map();
   for (const piste of state.rows) {
@@ -571,7 +574,10 @@ async function validatePilotFile() {
     button.disabled = false;
   }
 }
-$("#pilot-validate").addEventListener("click", validatePilotFile);\n$("#track-analyse").addEventListener("click", analyseTrackDem);\n$("#s2-process").addEventListener("click", processSentinel2);\n$("#s1-process").addEventListener("click", processSentinel1);
+$("#pilot-validate").addEventListener("click", validatePilotFile);
+$("#track-analyse").addEventListener("click", analyseTrackDem);
+$("#s2-process").addEventListener("click", processSentinel2);
+$("#s1-process").addEventListener("click", processSentinel1);
 function configurePolling() {
   if (state.pollTimer) window.clearInterval(state.pollTimer);
   state.pollTimer = null;

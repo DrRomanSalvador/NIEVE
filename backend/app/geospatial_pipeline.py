@@ -50,6 +50,13 @@ def _normal_name(value: Any) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
 
 
+def _validate_vertical_datum(value: Any, label: str) -> str:
+    datum = str(value or "").strip()
+    if _normal_name(datum) in ("", "declarar datum real", "unknown", "desconocido", "none", "null", "n a") or "placeholder" in datum.casefold():
+        raise ValueError(f"{label} requires an actual declared vertical datum, not a placeholder")
+    return datum
+
+
 def _catalog_match(name: str, resort: str) -> str | None:
     candidate = _normal_name(name)
     if not candidate:
@@ -206,6 +213,7 @@ def _parse_track(filename: str, content: bytes, metadata: dict[str, Any]) -> lis
         "crs": metadata.get("crs", "EPSG:4326"),
     }
     try:
+        common["vertical_datum"] = _validate_vertical_datum(common.get("vertical_datum"), "GNSS track")
         if suffix == "gpx":
             text = content.decode("utf-8-sig")
             if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
@@ -569,8 +577,9 @@ async def analyse_uploaded_track(
         dem_bytes = await _read_limited(dem_file, MAX_DEM_BYTES)
         try:
             dem_metadata = json.loads(dem_metadata_json or "{}")
-            if not isinstance(dem_metadata, dict) or not dem_metadata.get("vertical_datum"):
-                raise ValueError("DEM vertical_datum must be explicitly declared")
+            if not isinstance(dem_metadata, dict):
+                raise ValueError("DEM metadata must be a JSON object")
+            dem_metadata["vertical_datum"] = _validate_vertical_datum(dem_metadata.get("vertical_datum"), "DEM")
             import rasterio
             from rasterio.io import MemoryFile
             from rasterio.warp import transform as transform_coordinates

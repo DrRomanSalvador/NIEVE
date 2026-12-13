@@ -97,7 +97,8 @@ function renderList() {
        (alertState === "high" && alerts.some(item => item.severity === "high"))) &&
       (p.name + " " + p.sector).toLocaleLowerCase("es").includes(query);
   });
-  $("#count").textContent = filtered.length + " / " + state.rows.length;  $("#pistes").innerHTML = filtered.length ? filtered.map(p =>
+  $("#count").textContent = filtered.length + " / " + state.rows.length;
+  $("#pistes").innerHTML = filtered.length ? filtered.map(p =>
     '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
     '" data-id="' + escapeHTML(p.id) + '" aria-pressed="' + (state.selected === p.id) + '">' +
     '<strong>' + escapeHTML(p.name) + '</strong><small>' + escapeHTML(p.sector) + " · " +
@@ -196,7 +197,9 @@ function flattenCoordinates(value, out = []) {
   if (!Array.isArray(value)) return out;
   if (value.length >= 2 && Number.isFinite(Number(value[0])) && Number.isFinite(Number(value[1]))) out.push([Number(value[0]), Number(value[1])]);
   else value.forEach(child => flattenCoordinates(child, out));
-  return out;}
+  return out;
+}
+
 function renderExecutiveSummary() {
   const catalog = $("#summary-catalog"), alerts = $("#summary-alerts");
   const selection = $("#summary-selection"), horizon = $("#summary-horizon");
@@ -295,7 +298,8 @@ function renderGeographicLayer() {
     style: geoFeatureStyle,
     onEachFeature: (feature, layer) => {
       const props = feature.properties || {};
-      const id = props.catalog_piste_id;      const prediction = id ? state.schematicPredictions[id] : null;
+      const id = props.catalog_piste_id;
+      const prediction = id ? state.schematicPredictions[id] : null;
       const value = prediction?.horizons?.[state.selectedHorizon]?.physical_continuity_probability;
       const probability = value == null || !Number.isFinite(Number(value)) ? "No disponible" : Math.round(Number(value) * 100) + "%";
       const title = escapeHTML(props.name || "Pista OSM");
@@ -394,7 +398,8 @@ function addUploadedTrackLayer(feature, fixture = false) {
 }
 function addSentinelFootprint(geometry, productId, snowFraction, fixture = false) {
   if (!state.geoMap || !window.L || !geometry) return;
-  if (state.sentinelFootprintLayer) state.geoMap.removeLayer(state.sentinelFootprintLayer);  state.sentinelFootprintLayer = L.geoJSON({
+  if (state.sentinelFootprintLayer) state.geoMap.removeLayer(state.sentinelFootprintLayer);
+  state.sentinelFootprintLayer = L.geoJSON({
     type: "Feature",
     geometry,
     properties: { product_id: productId, snow_fraction: snowFraction, provenance: fixture ? "FIXTURE" : "CLIENT_PRODUCT" }
@@ -494,7 +499,8 @@ async function analyseTrackDem() {
       "/−" + metrics.cumulative_descent_gnss_m + " m. " + demLine +
       ". Pendiente DEM: " + JSON.stringify(raster.terrain_slope_degrees_per_track_point || []) +
       ". Orientación DEM: " + JSON.stringify(raster.terrain_aspect_degrees_clockwise_from_grid_north_per_track_point || []) +
-      ". No persistido; calibración no realizada.";    addUploadedTrackLayer(result.track_geojson);
+      ". No persistido; calibración no realizada.";
+    addUploadedTrackLayer(result.track_geojson);
   } catch (error) {
     output.textContent = "Análisis GNSS/DEM rechazado o no disponible: " + error.message;
   } finally { button.disabled = false; }
@@ -593,7 +599,9 @@ function renderMap(payload) {
   document.querySelectorAll("[data-schematic-id]").forEach(button => {
     button.addEventListener("click", () => selectPiste(button.dataset.schematicId));
   });
-  renderGeographicLayer();}
+  renderGeographicLayer();
+}
+
 function renderPrediction(payload) {
   state.currentPayload = payload;
   const data = payload.result || {};
@@ -692,7 +700,8 @@ async function validatePilotFile() {
       '<li>Registro ' + escapeHTML(item.record) + ': ' +
       escapeHTML((item.errors || []).map(error => [error.field, error.message].filter(Boolean).join(" — ")).join("; ")) + '</li>'
     ).join("");
-    output.innerHTML = '<strong>' + escapeHTML(result.status.toUpperCase()) + '</strong> · ' +      escapeHTML(result.accepted) + ' aceptados · ' + escapeHTML(result.rejected) + ' rechazados · ' +
+    output.innerHTML = '<strong>' + escapeHTML(result.status.toUpperCase()) + '</strong> · ' +
+      escapeHTML(result.accepted) + ' aceptados · ' + escapeHTML(result.rejected) + ' rechazados · ' +
       escapeHTML(result.record_count) + ' registros' +
       (errors ? '<ul>' + errors + '</ul>' : '') +
       '<p>' + escapeHTML(result.notice || "Validación completada.") + '</p>';
@@ -791,7 +800,8 @@ async function load() {
 
     state.rows = catalog;
     renderSectors();
-    renderList();    const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
+    renderList();
+    const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
       (state.rows[0] && state.rows[0].id);
     if (selected) {
       await selectPiste(selected, cycleId);

@@ -205,6 +205,18 @@
     <div id="s1-result" class="pilot-result" role="status" aria-live="polite">Pendiente de ráster Sentinel-1 RTC real.</div>
   </details>
 
+  <section class="panel ingestion-health" aria-labelledby="ingestion-health-title">
+    <div class="section-heading">
+      <div><span class="eyebrow">INGESTA AUTOMÁTICA · FUENTES PÚBLICAS</span><h2 id="ingestion-health-title">Salud y frescura de fuentes</h2></div>
+      <span id="ingestion-scheduler-state" class="count-pill">Consultando…</span>
+    </div>
+    <p class="model-warning">Los estados reflejan la última consulta del conector. Descubrir una escena no significa descargar ni procesar sus píxeles. Una fuente no configurada no se sustituye por datos inventados.</p>
+    <div id="ingestion-source-grid" class="ingestion-source-grid" aria-live="polite">
+      <p>Estado de conectores pendiente.</p>
+    </div>
+    <p class="source-footnote">Última actualización del panel: <time id="ingestion-status-updated">—</time>. La edad se calcula desde la fecha de observación o adquisición, no desde la consulta.</p>
+  </section>
+
   <footer>
     <span>Open-Meteo: previsión meteorológica; no es una observación de estación.</span>
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>

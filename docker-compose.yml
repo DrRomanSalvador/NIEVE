@@ -19,7 +19,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql://nivo:nivo_dev_password@db:5432/nivoformigal
-      MIGRATE_CONFIRM: I_HAVE_A_BACKUP
+      MIGRATE_ENV: development
     command: ["python", "-m", "app.migrate", "apply"]
     restart: "no"
     depends_on:

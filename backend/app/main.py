@@ -1,4 +1,11 @@
 import os
+import asyncio
+import contextvars
+import hashlib
+import json
+import logging
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
@@ -19,6 +26,76 @@ FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.di
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
+logger = logging.getLogger("nivo.performance")
+_REQUEST_TIMINGS = contextvars.ContextVar("request_timings", default=None)
+_TIMING_LOCK = threading.Lock()
+_RESULT_CACHE = OrderedDict()
+_RESULT_LOCKS = {}
+_RESULT_TTL_SECONDS = 300
+_RESULT_CACHE_MAX = 256
+_SIMULATION_SEMAPHORE = asyncio.Semaphore(2)
+
+
+def _record_timing(name, value):
+    timings = _REQUEST_TIMINGS.get()
+    if timings is not None:
+        with _TIMING_LOCK:
+            timings[name] = timings.get(name, 0.0) + float(value)
+
+
+def _simulate_cached(piste, weather, members, snow_observation):
+    relevant_weather = [
+        {key: row.get(key) for key in ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2")}
+        for row in weather
+    ]
+    payload = {
+        "piste": piste.id, "weather": relevant_weather, "members": members,
+        "snow_observation": snow_observation, "model_version": MODEL_VERSION,
+    }
+    key = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+    with _TIMING_LOCK:
+        lock = _RESULT_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        now = time.monotonic()
+        with _TIMING_LOCK:
+            cached = _RESULT_CACHE.get(key)
+            if cached and now < cached[0]:
+                _RESULT_CACHE.move_to_end(key)
+                return cached[1], True
+        result = simulate(piste, weather, members, initial_snow_observation=snow_observation)
+        with _TIMING_LOCK:
+            _RESULT_CACHE[key] = (time.monotonic() + _RESULT_TTL_SECONDS, result)
+            _RESULT_CACHE.move_to_end(key)
+            while len(_RESULT_CACHE) > _RESULT_CACHE_MAX:
+                _RESULT_CACHE.popitem(last=False)
+        return result, False
+
+
+@app.middleware("http")
+async def process_time_middleware(request, call_next):
+    timings = {}
+    token = _REQUEST_TIMINGS.set(timings)
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+        total_ms = (time.perf_counter() - started) * 1000
+        response.headers["X-Process-Time-Ms"] = f"{total_ms:.2f}"
+        server_timing = [f"total;dur={total_ms:.2f}"]
+        server_timing.extend(
+            f"{name.replace('_', '-')};dur={duration:.2f}"
+            for name, duration in timings.items()
+        )
+        response.headers["Server-Timing"] = ", ".join(server_timing)
+        logger.info(
+            "request_timing path=%s status=%s total_ms=%.2f source_timings=%s",
+            request.url.path, response.status_code, total_ms,
+            json.dumps(timings, sort_keys=True),
+        )
+        return response
+    finally:
+        _REQUEST_TIMINGS.reset(token)
+
+
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
@@ -34,18 +111,26 @@ def _piste(piste_id):
 
 
 async def _weather(resort, mode):
+    started = time.perf_counter()
     if mode not in ("demo", "open_meteo"):
         raise HTTPException(422, "mode must be demo or open_meteo")
     try:
-        return await forecast(*RESORTS[resort], mode)
+        result = await forecast(*RESORTS[resort], mode)
+        _record_timing("weather", (time.perf_counter() - started) * 1000)
+        return result
     except Exception as exc:
+        _record_timing("weather", (time.perf_counter() - started) * 1000)
         raise HTTPException(502, "Weather provider error: " + type(exc).__name__)
 
 
 async def _snow_report_safe():
+    started = time.perf_counter()
     try:
-        return await fetch_aramon_report()
+        result = await fetch_aramon_report()
+        _record_timing("aramon", (time.perf_counter() - started) * 1000)
+        return result
     except Exception as exc:
+        _record_timing("aramon", (time.perf_counter() - started) * 1000)
         return {
             "provider": "aramon",
             "source_url": ARAMON_URL,
@@ -57,13 +142,17 @@ async def _snow_report_safe():
         }
 
 
-def _result(piste, weather, snow_observation=None):
-    return simulate(
-        piste,
-        weather,
-        int(os.getenv("MONTE_CARLO_MEMBERS", "500")),
-        initial_snow_observation=snow_observation,
-    )
+async def _result(piste, weather, snow_observation=None):
+    async with _SIMULATION_SEMAPHORE:
+        started = time.perf_counter()
+        result, cache_hit = await asyncio.to_thread(
+            _simulate_cached, piste, weather,
+            int(os.getenv("MONTE_CARLO_MEMBERS", "500")), snow_observation,
+        )
+        _record_timing("simulation", (time.perf_counter() - started) * 1000)
+        if cache_hit:
+            _record_timing("simulation_cache_hits", 1)
+        return result
 
 
 @app.get("/api/health")
@@ -204,9 +293,11 @@ async def prediction(
 ):
     piste = _piste(piste_id)
     selected_mode = mode or MODE
-    weather = await _weather(piste.resort, selected_mode)
-    snow_report = await _snow_report_safe()
+    weather, snow_report = await asyncio.gather(
+        _weather(piste.resort, selected_mode), _snow_report_safe(),
+    )
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
+    result = await _result(piste, weather, snow_observation)
     return {
         "mode": selected_mode,
         "model": "NivoFusion-Pyrenees",
@@ -214,7 +305,7 @@ async def prediction(
         "forecast_provider": "Open-Meteo" if selected_mode == "open_meteo" else "synthetic_demo",
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
-        "result": _result(piste, weather, snow_observation),
+        "result": result,
     }
 
 
@@ -224,19 +315,21 @@ async def all_predictions(
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
 ):
     selected_mode = mode or MODE
-    weather = await _weather(resort, selected_mode)
+    weather, snow_report = await asyncio.gather(
+        _weather(resort, selected_mode), _snow_report_safe(),
+    )
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
-    snow_report = await _snow_report_safe()
+    results = await asyncio.gather(*(
+        _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
+        for p in pistes_for_resort
+    ))
     return {
         "resort": resort,
         "mode": selected_mode,
         "model_version": MODEL_VERSION,
         "count": len(pistes_for_resort),
         "snow_observation_status": snow_report.get("status"),
-        "items": [
-            _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
-            for p in pistes_for_resort
-        ],
+        "items": results,
     }
 
 
@@ -246,11 +339,16 @@ async def alerts(
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
 ):
     selected_mode = mode or MODE
-    weather = await _weather(resort, selected_mode)
-    snow_report = await _snow_report_safe()
+    weather, snow_report = await asyncio.gather(
+        _weather(resort, selected_mode), _snow_report_safe(),
+    )
+    pistes_for_resort = [p for p in PISTES if p.resort == resort]
+    results = await asyncio.gather(*(
+        _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
+        for p in pistes_for_resort
+    ))
     items = []
-    for piste in (p for p in PISTES if p.resort == resort):
-        result = _result(piste, weather, sector_observation(snow_report, piste.resort, piste.sector))
+    for piste, result in zip(pistes_for_resort, results):
         for horizon, values in result["horizons"].items():
             if values["ros_risk_probability"] >= 0.30:
                 items.append({

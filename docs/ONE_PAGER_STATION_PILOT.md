@@ -16,7 +16,7 @@ Las previsiones, los partes de nieve, la geometría de pistas y las observacione
 No es un predictor validado de apertura, transitabilidad o seguridad. No sustituye al equipo de pistas, partes oficiales, meteorólogos ni nivólogos. No calcula ni certifica estabilidad del manto o peligro de aludes. La salida actual no está calibrada contra una serie independiente de observaciones pista a pista.
 
 ## Trazabilidad meteorológica
-Cada captura meteorológica se identifica por el SHA-256 del contenido canónico y por un identificador de captura distinto. La interfaz separa la hora de captura registrada de la hora de referencia del pronóstico. Los datos sintéticos se etiquetan como tales. La persistencia PostgreSQL está implementada; su validación transaccional real en CI es una puerta de release pendiente hasta que el job de integración termine correctamente.
+Cada captura meteorológica se identifica por el SHA-256 del contenido canónico y por un identificador de captura distinto. La interfaz separa la hora de captura registrada de la hora de referencia del pronóstico. Los datos sintéticos se etiquetan como tales. La transacción de snapshots ha superado pruebas CI contra PostgreSQL 16 aislado para inserción de 336 filas, rollback, concurrencia con dos conexiones e idempotencia de filas horarias. El test no aplica el esquema PostGIS completo ni valida la base de producción.
 
 ## Piloto propuesto: 4–8 semanas
 1. Semana 1 — preparación: acordar pistas, variables, fuentes, permisos, unidades, sincronización horaria y protocolo de calidad.

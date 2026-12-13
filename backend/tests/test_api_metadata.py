@@ -32,3 +32,164 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     assert metadata["catalog_count"] == 147
     assert metadata["operational_status"] == "unknown_no_official_feed"
     assert metadata["ingestion"] == "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently"
+
+
+from types import SimpleNamespace
+
+import pytest
+
+from app.main import ALERT_HORIZONS, _build_alert_contract
+
+
+def _alert_fixture(ros_probability=0.30, severe_fraction=0.30, continuity=0.35):
+    values = {
+        "ros_risk_probability": ros_probability,
+        "ros_severe_member_fraction": severe_fraction,
+        "ros_severe_member_count": 150,
+        "ros_event_threshold_mm": {"p10": 5.0, "p50": 6.0, "p90": 7.0},
+        "ros_severe_threshold_mm": {"p10": 20.0, "p50": 22.0, "p90": 24.0},
+        "ros_rain_on_snow_mm": {"p10": 5.0, "p50": 8.0, "p90": 12.0},
+        "ros_source_rain_on_snow_mm": {"p10": 2.0, "p50": 4.0, "p90": 6.0},
+        "physical_continuity_probability": continuity,
+        "physical_depth_threshold_probability": 0.90,
+        "physical_swe_threshold_probability": 0.92,
+        "physical_ros_severe_exclusion_probability": 0.70,
+        "physical_continuity_counts": {
+            "depth_pass": 450, "swe_pass": 460, "ros_severe_excluded": 350,
+            "joint_pass": 175, "ensemble_members": 500,
+        },
+    }
+    return {
+        "piste_id": "piste-1",
+        "horizons": {horizon: dict(values) for horizon in ALERT_HORIZONS},
+    }
+
+
+def _alert_projection(result, weather=None, snow_report=None, snow_observation=None):
+    piste = SimpleNamespace(id="piste-1", name="Test piste", sector="Test sector")
+    return _build_alert_contract(
+        [piste], [result],
+        weather or {"synthetic": False, "stale": False},
+        snow_report or {"stale": False, "freshness": "fresh"},
+        {"piste-1": snow_observation if snow_observation is not None else {"observed_at": "2026-12-13T10:00:00Z"}},
+    )
+
+
+@pytest.mark.parametrize(
+    "fraction,expected",
+    [(0.299999, "low"), (0.30, "moderate"), (0.599999, "moderate"), (0.60, "high")],
+)
+def test_p3_ros_severity_uses_severe_member_fraction_boundaries(fraction, expected):
+    result = _alert_fixture(severe_fraction=fraction)
+    items, _ = _alert_projection(result)
+    ros = next(item for item in items if item["type"] == "ROS_RISK")
+    assert ros["value"] == ros["ros_event_probability"] == 0.30
+    assert ros["severity"] == expected
+    assert ros["severity_basis"] == "ros_severe_member_fraction"
+    assert ros["ros_severe_member_count"] == 150
+    assert ros["ros_event_threshold_mm"]["p50"] == 6.0
+    assert ros["ros_severe_threshold_mm"]["p50"] == 22.0
+    assert ros["ros_rain_on_snow_mm"]["p50"] == 8.0
+    assert ros["ros_source_rain_on_snow_mm"]["p50"] == 4.0
+
+
+def test_p3_ros_emission_boundary_is_inclusive_at_point_three():
+    items_at, _ = _alert_projection(_alert_fixture(ros_probability=0.30))
+    items_below, _ = _alert_projection(_alert_fixture(ros_probability=0.299999))
+    assert any(item["type"] == "ROS_RISK" for item in items_at)
+    assert not any(item["type"] == "ROS_RISK" for item in items_below)
+
+
+@pytest.mark.parametrize(
+    "continuity,expected",
+    [(0.350001, "low"), (0.35, "moderate"), (0.150001, "moderate"), (0.15, "high")],
+)
+def test_p3_continuity_severity_uses_failure_probability_boundaries(continuity, expected):
+    result = _alert_fixture(continuity=continuity)
+    items, _ = _alert_projection(result)
+    item = next(item for item in items if item["type"] == "LOW_PHYSICAL_CONTINUITY")
+    assert item["value"] == item["physical_continuity_probability"] == continuity
+    assert item["physical_continuity_failure_probability"] == pytest.approx(1.0 - continuity)
+    assert item["severity"] == expected
+    assert item["severity_basis"] == "physical_continuity_failure_probability"
+    assert item["physical_depth_threshold_probability"] == 0.90
+    assert item["physical_swe_threshold_probability"] == 0.92
+    assert item["physical_ros_severe_exclusion_probability"] == 0.70
+    assert item["physical_continuity_counts"]["ensemble_members"] == 500
+
+
+@pytest.mark.parametrize("bad_value", [None, float("nan"), float("inf"), -float("inf")])
+def test_p3_missing_or_nonfinite_primary_probability_is_unavailable_not_zero(bad_value):
+    result = _alert_fixture(ros_probability=bad_value, continuity=bad_value)
+    items, evaluations = _alert_projection(result)
+    assert items == []
+    assert all(item["status"] == "unavailable" for item in evaluations)
+    assert all("value" not in item for item in evaluations)
+
+
+def test_p3_missing_ros_severe_fraction_does_not_invent_severity():
+    result = _alert_fixture(severe_fraction=None)
+    items, _ = _alert_projection(result)
+    ros = next(item for item in items if item["type"] == "ROS_RISK")
+    assert ros["value"] == 0.30
+    assert ros["severity"] is None
+    assert ros["status"] == "unavailable"
+
+
+def test_p3_missing_p2_marginals_are_null_and_alert_is_degraded():
+    result = _alert_fixture()
+    result["horizons"]["24h"]["physical_depth_threshold_probability"] = None
+    items, evaluations = _alert_projection(result)
+    item = next(item for item in items if item["type"] == "LOW_PHYSICAL_CONTINUITY" and item["horizon"] == "24h")
+    assert item["physical_depth_threshold_probability"] is None
+    assert item["status"] == "degraded"
+    evaluation = next(item for item in evaluations if item["type"] == "LOW_PHYSICAL_CONTINUITY" and item["horizon"] == "24h")
+    assert evaluation["status"] == "degraded"
+
+
+@pytest.mark.parametrize(
+    "weather,snow_report,snow_observation",
+    [
+        ({"synthetic": True, "stale": False}, {"stale": False}, {"observed_at": "x"}),
+        ({"synthetic": False, "stale": True}, {"stale": False}, {"observed_at": "x"}),
+        ({"synthetic": False, "stale": False}, {"stale": True}, {"observed_at": "x"}),
+        ({"synthetic": False, "stale": False}, {"stale": False}, None),
+    ],
+)
+def test_p3_synthetic_or_stale_inputs_are_degraded(weather, snow_report, snow_observation):
+    result = _alert_fixture()
+    observations = {"piste-1": snow_observation} if snow_observation is not None else {}
+    piste = SimpleNamespace(id="piste-1", name="Test piste", sector="Test sector")
+    items, _ = _build_alert_contract([piste], [result], weather, snow_report, observations)
+    assert items
+    assert all(item["status"] == "degraded" for item in items)
+
+
+def test_p3_alerts_are_unique_and_sorted_by_piste_horizon_and_type():
+    result = _alert_fixture()
+    items, evaluations = _alert_projection(result)
+    keys = [(x["piste_id"], x["horizon"], x["type"]) for x in items]
+    assert len(keys) == len(set(keys))
+    assert [x["horizon"] for x in items[::2]] == list(ALERT_HORIZONS)
+    assert [x["type"] for x in items[:2]] == ["LOW_PHYSICAL_CONTINUITY", "ROS_RISK"]
+    assert len(evaluations) == 10
+
+
+def test_p3_duplicate_logical_alert_key_raises_integrity_error():
+    result = _alert_fixture()
+    piste = SimpleNamespace(id="piste-1", name="Test piste", sector="Test sector")
+    with pytest.raises(ValueError, match="duplicate logical alert key"):
+        _build_alert_contract(
+            [piste, piste], [result, result],
+            {"synthetic": False, "stale": False},
+            {"stale": False, "freshness": "fresh"},
+            {"piste-1": {"observed_at": "2026-12-13T10:00:00Z"}},
+        )
+
+
+def test_p3_prediction_and_alert_projection_share_identical_contract():
+    result = _alert_fixture()
+    first_items, first_evaluations = _alert_projection(result)
+    second_items, second_evaluations = _alert_projection(result)
+    assert first_items == second_items
+    assert first_evaluations == second_evaluations

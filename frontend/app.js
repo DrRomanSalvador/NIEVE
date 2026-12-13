@@ -327,61 +327,62 @@ async function load() {
   const cycleId = newCycleId();
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
 
-  // Keep catalog transport failures separate from prediction/alert failures.
-  // A downstream HTTP 503 must never be rendered as a catalog failure.
-  let catalog;
   try {
-    const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    catalog = await response.json();
-    if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
-  } catch (error) {
-    state.rows = [];
-    state.selected = null;
-    state.currentPayload = null;
-    state.alerts = [];
-    state.alertSummary = null;
+    // Catalog transport failures are isolated from prediction/alert failures.
+    let catalog;
+    try {
+      const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      catalog = await response.json();
+      if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
+    } catch (error) {
+      state.rows = [];
+      state.selected = null;
+      state.currentPayload = null;
+      state.alerts = [];
+      state.alertSummary = null;
+      renderSectors();
+      renderList();
+      $("#count").textContent = "—";
+      $("#pistes").textContent = "No se pudo cargar el catálogo (" + error.message + "). Reintenta la carga.";
+      $("#name").textContent = "—";
+      $("#sector-label").textContent = "—";
+      $("#difficulty").textContent = "—";
+      $("#prediction").textContent = "No se ha solicitado ninguna predicción porque el catálogo no está disponible.";
+      $("#alert-count").textContent = "—";
+      $("#alerts").textContent = "Alertas no disponibles: no se pudo cargar el catálogo.";
+      setConnection(false, "Catálogo no disponible");
+      return;
+    }
+
+    state.rows = catalog;
     renderSectors();
     renderList();
-    $("#count").textContent = "—";
-    $("#pistes").textContent = "No se pudo cargar el catálogo (" + error.message + "). Reintenta la carga.";
-    $("#name").textContent = "—";
-    $("#sector-label").textContent = "—";
-    $("#difficulty").textContent = "—";
-    $("#prediction").textContent = "No se ha solicitado ninguna predicción porque el catálogo no está disponible.";
-    $("#alert-count").textContent = "—";
-    $("#alerts").textContent = "Alertas no disponibles: no se pudo cargar el catálogo.";
-    setConnection(false, "Catálogo no disponible");
+    const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
+      (state.rows[0] && state.rows[0].id);
+    if (selected) {
+      await selectPiste(selected, cycleId);
+    } else {
+      state.selected = null;
+      state.currentPayload = null;
+      $("#name").textContent = "—";
+      $("#sector-label").textContent = "—";
+      $("#difficulty").textContent = "—";
+      $("#prediction").textContent = "No hay pistas para esta estación.";
+    }
+
+    // These loaders handle their own errors and preserve the catalog state.
+    state.alertError = null;
+    const alertsUpdated = await loadAlerts(resort, mode, cycleId);
+    if (!alertsUpdated) {
+      setConnection(false, state.alertError === "HTTP 503"
+        ? "Persistencia no disponible (503)"
+        : "Alertas no disponibles");
+    }
+  } finally {
     state.busy = false;
     $("#refresh").disabled = false;
-    return;
   }
-
-  state.rows = catalog;
-  renderSectors();
-  renderList();
-  const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
-    (state.rows[0] && state.rows[0].id);
-  if (selected) {
-    await selectPiste(selected, cycleId);
-  } else {
-    state.selected = null;
-    state.currentPayload = null;
-    $("#name").textContent = "—";
-    $("#sector-label").textContent = "—";
-    $("#difficulty").textContent = "—";
-    $("#prediction").textContent = "No hay pistas para esta estación.";
-  }
-
-  // These loaders handle their own errors and preserve the catalog state.
-  const alertsUpdated = await loadAlerts(resort, mode, cycleId);
-  if (!alertsUpdated) {
-    setConnection(false, state.alertError === "HTTP 503"
-      ? "Persistencia no disponible (503)"
-      : "Alertas no disponibles");
-  }
-  state.busy = false;
-  $("#refresh").disabled = false;
 }
 $("#refresh").addEventListener("click", load);
 $("#resort").addEventListener("change", () => { state.selected = null; load(); });

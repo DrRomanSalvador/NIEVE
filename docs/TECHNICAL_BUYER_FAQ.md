@@ -5,14 +5,14 @@ Cada respuesta separa la evidencia disponible del hueco no verificado.
 ## 1. ¿Qué es NivoFusion-Pyrenees?
 Prototipo experimental de exploración de escenarios meteorológicos y nivológicos simplificados para Formigal y Panticosa. [EVIDENCIA] backend/app/main.py; frontend/index.html; docs/SALES_DECK_8_SLIDES.md.
 
-## 2. ¿Predice apertura o cierre de pistas?
+## 2. ¿Se utiliza para decidir apertura o cierre de pistas?
 No. No produce una decisión operativa ni está validado para autorizar aperturas. [EVIDENCIA] docs/LEGAL_DISCLAIMER.md; docs/ONE_PAGER_STATION_PILOT.md.
 
 ## 3. ¿Qué previsión meteorológica utiliza?
 La integración disponible consulta Open-Meteo y mantiene un modo de demostración sintética. [EVIDENCIA] backend/app/weather.py; backend/app/main.py.
 
 ## 4. ¿Tiene mediciones de nieve por pista?
-No hay una serie independiente validada pista a pista. Puede mostrar observaciones sectoriales del parte público de Aramón cuando son utilizables. [EVIDENCIA] backend/app/snow_observations.py. [HUECO] No hay medición de campo individual por pista.
+No consta una serie independiente validada pista a pista. Puede mostrar observaciones sectoriales del parte público de Aramón cuando son utilizables. [EVIDENCIA] backend/app/snow_observations.py. [HUECO] No hay medición de campo individual por pista.
 
 ## 5. ¿Qué horizontes presenta?
 24 h, 48 h, 72 h, 7 días y 14 días. Son cinco horizontes discretos. [EVIDENCIA] backend/app/engine.py; frontend/app.js.

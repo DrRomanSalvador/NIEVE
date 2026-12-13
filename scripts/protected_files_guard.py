@@ -3,7 +3,7 @@ import subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "config/protected_files.sha1"
-CANONICAL = '''canonical = json.dumps(
+CANONICAL = '''    canonical = json.dumps(
         {"coordinates": coordinates, "hourly": rows},
         sort_keys=True, separators=(",", ":"), ensure_ascii=False,
     ).encode("utf-8")

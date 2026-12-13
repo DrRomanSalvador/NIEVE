@@ -224,3 +224,11 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
   .pilot-drawer summary .count-pill { white-space: normal; text-align: center; }
   .sector-nodes { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+
+/* Geographic base map: OSM cartography only; no unverified piste lines. */
+#piste-map.piste-map { height: min(58vh, 520px); min-height: 320px; padding: 0; border: 1px solid var(--line); background: #dce5e8; }
+#piste-map .leaflet-container { width: 100%; height: 100%; border-radius: 9px; background: #dce5e8; }
+.map-source-note { margin: 8px 0; color: var(--muted); font-size: .7rem; }
+.piste-schematic { display: grid; gap: 10px; }
+@media (max-width: 520px) { #piste-map.piste-map { min-height: 280px; height: 42vh; } }

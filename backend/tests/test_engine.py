@@ -208,3 +208,79 @@ def test_invalid_snow_depth_range_is_rejected():
     }
     with pytest.raises(ValueError, match="range is invalid"):
         simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)
+
+
+def _first_step_weather(temp, precip=0.0, rain=0.0, snow=0.0, radiation=0.0):
+    """Apply one controlled forcing step, then 335 dry steps."""
+    first = {"temperature_c": temp, "precip_mm": precip, "rain_mm": rain,
+             "snowfall_cm": snow, "radiation_wm2": radiation}
+    return [first] + _weather()[:335]
+
+
+def test_memberwise_mass_balance_is_checked_at_every_hour():
+    result = simulate(PISTES[0], _weather(temp=2, precip=7, rain=4, snow=5, radiation=120), 250, seed=33)
+    for horizon in result["horizons"].values():
+        assert horizon["mass_balance_max_abs_error_mm"] <= 1e-8
+
+
+def test_solid_volume_density_identity_is_reported_and_finite():
+    result = simulate(PISTES[0], _weather(temp=-3, precip=4, snow=4), 250, seed=34)
+    for horizon in result["horizons"].values():
+        assert set(horizon["snow_density_kg_l"]) == {"p10", "p50", "p90"}
+        assert set(horizon["solid_snow_volume_cm"]) == {"p10", "p50", "p90"}
+        assert all(value > 0 for value in horizon["snow_density_kg_l"].values())
+        assert all(value >= 0 for value in horizon["solid_snow_volume_cm"].values())
+
+
+def test_pure_rain_does_not_add_solid_swe_and_is_tracked_separately():
+    piste = PISTES[0]
+    dry = simulate(piste, _first_step_weather(10.0), 200, seed=41)
+    rain = simulate(piste, _first_step_weather(10.0, precip=10.0, rain=10.0), 200, seed=41)
+    dry_h = dry["horizons"]["24h"]
+    rain_h = rain["horizons"]["24h"]
+    assert rain_h["ice_swe_mm"] == dry_h["ice_swe_mm"]
+    assert rain_h["ros_source_rain_on_snow_mm"]["p50"] > 0
+    assert rain_h["ros_liquid_precipitation_on_snow_mm"]["p50"] >= rain_h["ros_source_rain_on_snow_mm"]["p50"]
+    assert rain_h["ros_rain_on_snow_mm"] == rain_h["ros_liquid_precipitation_on_snow_mm"]
+
+
+def test_pure_snow_adds_solid_mass_and_snow_volume():
+    piste = PISTES[0]
+    dry = simulate(piste, _first_step_weather(-8.0), 200, seed=42)
+    snow = simulate(piste, _first_step_weather(-8.0, precip=10.0, snow=10.0), 200, seed=42)
+    dry_h = dry["horizons"]["24h"]
+    snow_h = snow["horizons"]["24h"]
+    assert snow_h["ice_swe_mm"]["p50"] > dry_h["ice_swe_mm"]["p50"]
+    assert snow_h["solid_snow_volume_cm"]["p50"] > dry_h["solid_snow_volume_cm"]["p50"]
+
+
+def test_mixed_precipitation_separates_source_rain_from_liquid_phase():
+    result = simulate(PISTES[0], _first_step_weather(3.0, precip=10.0, rain=4.0, snow=6.0), 250, seed=43)
+    horizon = result["horizons"]["24h"]
+    assert horizon["ros_source_rain_on_snow_mm"]["p50"] <= 4.0 + 1e-8
+    assert horizon["ros_liquid_precipitation_on_snow_mm"]["p50"] >= horizon["ros_source_rain_on_snow_mm"]["p50"]
+    assert horizon["ros_rain_on_snow_mm"] == horizon["ros_liquid_precipitation_on_snow_mm"]
+
+
+def test_melt_is_not_counted_as_rain_on_snow():
+    result = simulate(PISTES[0], _weather(temp=5.0, radiation=500.0), 200, seed=44)
+    horizon = result["horizons"]["24h"]
+    assert horizon["melt_mm"]["p50"] > 0
+    assert horizon["ros_source_rain_on_snow_mm"]["p50"] == 0
+    assert horizon["ros_liquid_precipitation_on_snow_mm"]["p50"] == 0
+
+
+def test_refreezing_transfers_liquid_mass_to_solid_without_mass_creation():
+    result = simulate(PISTES[0], _first_step_weather(-15.0, precip=10.0, rain=10.0), 200, seed=45)
+    horizon = result["horizons"]["24h"]
+    assert horizon["mass_balance_max_abs_error_mm"] <= 1e-8
+    assert horizon["ice_swe_mm"]["p50"] > 0
+    assert horizon["ros_source_rain_on_snow_mm"]["p50"] > 0
+
+
+def test_heavy_rain_drains_only_excess_over_retention_capacity():
+    result = simulate(PISTES[0], _first_step_weather(10.0, precip=50.0, rain=50.0), 200, seed=46)
+    horizon = result["horizons"]["24h"]
+    assert horizon["liquid_water_drainage_mm"]["p50"] > 0
+    assert horizon["retained_liquid_water_mm"]["p50"] >= 0
+    assert horizon["mass_balance_max_abs_error_mm"] <= 1e-8

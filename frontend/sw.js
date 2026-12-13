@@ -11,7 +11,7 @@ const SHELL = [
   "/static/vendor/pmtiles/pmtiles.js"
 ];
 const DATA_CACHE = "nieve-last-snapshot-v1";
-const SNAPSHOT_PATHS = ["/api/v1/map/config", "/api/v1/map/pistes", "/api/v1/map/sectors", "/api/metadata"];
+const SNAPSHOT_PATHS = ["/api/v1/map/config", "/api/v1/map/pistes", "/api/v1/map/sectors", "/api/metadata", "/api/alerts"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_VERSION).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -23,7 +23,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   const url = new URL(request.url);
-  const isSnapshot = SNAPSHOT_PATHS.includes(url.pathname) || url.pathname === "/api/predictions";
+  const isSnapshot = SNAPSHOT_PATHS.includes(url.pathname) || url.pathname === "/api/predictions" || url.pathname.startsWith("/api/predictions/");
   if (isSnapshot) {
     event.respondWith((async () => {
       const cache = await caches.open(DATA_CACHE);

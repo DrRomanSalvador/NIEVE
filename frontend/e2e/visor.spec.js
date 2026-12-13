@@ -8,7 +8,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.getByRole("heading", { level: 1, name: "NivoFormigal" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
   await expect(page.getByLabel("Estación")).toBeVisible();
-  await expect(page.getByLabel("Datos")).toBeVisible();
+  await expect(page.locator("#source")).toBeVisible();
   await expect(page.locator("#persistence-banner")).toBeHidden();
   await expect(page.locator("#pistes .piste").first()).toBeVisible({ timeout: 30000 });
 

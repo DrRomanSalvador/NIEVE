@@ -229,6 +229,7 @@ jobs:
         run: |
           python scripts/claim_lint.py
           python scripts/s6_claim_lint.py
+          python scripts/s6_provenance_lint.py
           python scripts/provenance_lint.py
           python scripts/check_links.py
           python scripts/protected_files_guard.py
@@ -271,6 +272,20 @@ jobs:
           python -m pip install -r requirements-docs.txt -r backend/requirements.txt
       - name: Build language guides, PDFs, OpenAPI and partial release manifest
         run: python scripts/build_guide_pdfs.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bundle pinned MapLibre and PMTiles assets for the release site
+        run: |
+          mkdir -p /tmp/nieve-vendor release/site/vendor/maplibre release/site/vendor/pmtiles
+          cd /tmp/nieve-vendor
+          npm init -y
+          npm install --no-audit --no-fund --save-exact maplibre-gl@5.24.1 pmtiles@4.5.0
+          cp node_modules/maplibre-gl/dist/maplibre-gl.js "$GITHUB_WORKSPACE/release/site/vendor/maplibre/"
+          cp node_modules/maplibre-gl/dist/maplibre-gl.css "$GITHUB_WORKSPACE/release/site/vendor/maplibre/"
+          cp node_modules/pmtiles/dist/pmtiles.js "$GITHUB_WORKSPACE/release/site/vendor/pmtiles/"
+          cp package-lock.json "$GITHUB_WORKSPACE/release/site/vendor/npm-package-lock.json"
+          cp "$GITHUB_WORKSPACE/frontend/vendor/THIRD_PARTY_NOTICES.md" "$GITHUB_WORKSPACE/release/site/vendor/"
       - name: Verify all language PDFs and generated OpenAPI
         run: |
           test -s release/guide/es/NIEVE-Guide-es.pdf

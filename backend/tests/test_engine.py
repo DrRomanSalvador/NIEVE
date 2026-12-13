@@ -5,7 +5,8 @@ import pytest
 
 from app.catalog import PISTES
 from app.engine import (
-    simulate, HORIZONS, MODEL_VERSION, partition_precipitation, _quantiles
+    simulate, HORIZONS, MODEL_VERSION, partition_precipitation, _quantiles,
+    _physical_continuity_metrics
 )
 
 
@@ -458,3 +459,164 @@ def test_ros_liquid_quantiles_can_exceed_source_rain_when_phase_model_is_wetter(
 
     assert all(source[q] == pytest.approx(0.0) for q in ("p10", "p50", "p90"))
     assert all(liquid[q] > source[q] for q in ("p10", "p50", "p90"))
+
+
+# P2 — marginal and joint physical-continuity probabilities.
+def _continuity_metrics(depth, swe, ros, depth_min=10.0, swe_min=20.0, ros_severe=30.0):
+    return _physical_continuity_metrics(
+        np.asarray(depth, dtype=float),
+        np.asarray(swe, dtype=float),
+        depth_min,
+        swe_min,
+        np.asarray(ros, dtype=float),
+        np.asarray(ros_severe, dtype=float),
+    )
+
+
+def test_p2_all_probabilities_are_bounded_and_joint_is_below_each_marginal():
+    metrics = _continuity_metrics(
+        [11, 12, 9, 15], [21, 19, 25, 30], [10, 10, 35, 10]
+    )
+    marginal_keys = (
+        "physical_depth_threshold_probability",
+        "physical_swe_threshold_probability",
+        "physical_ros_severe_exclusion_probability",
+        "physical_continuity_probability",
+    )
+    for key in marginal_keys:
+        assert 0.0 <= metrics[key] <= 1.0
+    joint = metrics["physical_continuity_probability"]
+    assert joint <= metrics["physical_depth_threshold_probability"]
+    assert joint <= metrics["physical_swe_threshold_probability"]
+    assert joint <= metrics["physical_ros_severe_exclusion_probability"]
+
+
+def test_p2_empirical_frechet_bounds_hold_for_joint_probability():
+    metrics = _continuity_metrics(
+        [11, 11, 11, 9],
+        [21, 21, 19, 21],
+        [10, 35, 10, 10],
+    )
+    p_depth = metrics["physical_depth_threshold_probability"]
+    p_swe = metrics["physical_swe_threshold_probability"]
+    p_ros = metrics["physical_ros_severe_exclusion_probability"]
+    p_joint = metrics["physical_continuity_probability"]
+    assert p_joint <= min(p_depth, p_swe, p_ros)
+    assert p_joint >= max(0.0, p_depth + p_swe + p_ros - 2.0)
+    assert p_joint == pytest.approx(0.25)
+
+
+def test_p2_one_hundred_percent_joint_when_every_member_passes():
+    metrics = _continuity_metrics(
+        [10, 11, 12, 13], [20, 21, 22, 23], [0, 5, 10, 15]
+    )
+    assert metrics["physical_continuity_probability"] == 1.0
+    assert metrics["physical_continuity_counts"] == {
+        "depth_pass": 4,
+        "swe_pass": 4,
+        "ros_severe_excluded": 4,
+        "joint_pass": 4,
+        "ensemble_members": 4,
+    }
+
+
+def test_p2_zero_joint_due_to_severe_ros_despite_depth_and_swe_pass():
+    metrics = _continuity_metrics(
+        [12, 13, 14, 15], [25, 26, 27, 28], [30, 31, 32, 33],
+        depth_min=12, swe_min=25, ros_severe=30,
+    )
+    assert metrics["physical_depth_threshold_probability"] == 1.0
+    assert metrics["physical_swe_threshold_probability"] == 1.0
+    assert metrics["physical_ros_severe_exclusion_probability"] == 0.0
+    assert metrics["physical_continuity_probability"] == 0.0
+    assert metrics["physical_continuity_counts"]["joint_pass"] == 0
+
+
+@pytest.mark.parametrize(
+    "depth,swe",
+    [
+        ([9, 9, 9], [25, 25, 25]),
+        ([12, 12, 12], [19, 19, 19]),
+    ],
+)
+def test_p2_zero_joint_when_depth_or_swe_marginal_fails(depth, swe):
+    metrics = _continuity_metrics(depth, swe, [0, 0, 0])
+    assert metrics["physical_continuity_probability"] == 0.0
+    assert metrics["physical_continuity_counts"]["joint_pass"] == 0
+
+
+def test_p2_depth_and_swe_use_inclusive_thresholds_but_ros_exclusion_is_strict():
+    metrics = _continuity_metrics(
+        [10, 10, 10], [20, 20, 20], [29.999, 30.0, 30.001],
+        depth_min=10, swe_min=20, ros_severe=30,
+    )
+    assert metrics["physical_depth_threshold_probability"] == 1.0
+    assert metrics["physical_swe_threshold_probability"] == 1.0
+    assert metrics["physical_ros_severe_exclusion_probability"] == pytest.approx(1 / 3)
+    assert metrics["physical_continuity_counts"]["joint_pass"] == 1
+
+
+def test_p2_probabilities_and_counts_are_published_at_all_five_horizons():
+    result = simulate(PISTES[0], _weather(), members=500, seed=701)
+    assert set(result["horizons"]) == {"24h", "48h", "72h", "7d", "14d"}
+    for horizon in result["horizons"].values():
+        counts = horizon["physical_continuity_counts"]
+        n = counts["ensemble_members"] == 500
+        assert n
+        assert counts["joint_pass"] <= counts["depth_pass"]
+        assert counts["joint_pass"] <= counts["swe_pass"]
+        assert counts["joint_pass"] <= counts["ros_severe_excluded"]
+        assert horizon["physical_continuity_probability"] == pytest.approx(
+            counts["joint_pass"] / counts["ensemble_members"]
+        )
+        assert horizon["physical_depth_threshold_probability"] == pytest.approx(
+            counts["depth_pass"] / counts["ensemble_members"]
+        )
+        assert horizon["physical_swe_threshold_probability"] == pytest.approx(
+            counts["swe_pass"] / counts["ensemble_members"]
+        )
+        assert horizon["physical_ros_severe_exclusion_probability"] == pytest.approx(
+            counts["ros_severe_excluded"] / counts["ensemble_members"]
+        )
+        for key in (
+            "physical_depth_threshold_probability",
+            "physical_swe_threshold_probability",
+            "physical_ros_severe_exclusion_probability",
+            "physical_continuity_probability",
+        ):
+            assert 0.0 <= horizon[key] <= 1.0
+
+
+def test_p2_joint_probability_uses_memberwise_masks_not_marginal_quantiles():
+    # Identical marginal samples (and therefore identical marginal quantiles)
+    # can have different dependence structures and different joint frequencies.
+    depth = [11, 11, 9, 9]
+    swe = [21, 21, 19, 19]
+    ros_correlated = [0, 0, 40, 40]
+    ros_anticorrelated = [40, 40, 0, 0]
+    correlated = _continuity_metrics(depth, swe, ros_correlated)
+    anticorrelated = _continuity_metrics(depth, swe, ros_anticorrelated)
+
+    assert np.quantile(depth, [0.1, 0.5, 0.9]).tolist() == np.quantile(depth, [0.1, 0.5, 0.9]).tolist()
+    assert np.quantile(ros_correlated, [0.1, 0.5, 0.9]).tolist() == np.quantile(
+        ros_anticorrelated, [0.1, 0.5, 0.9]
+    ).tolist()
+    assert correlated["physical_depth_threshold_probability"] == anticorrelated["physical_depth_threshold_probability"]
+    assert correlated["physical_swe_threshold_probability"] == anticorrelated["physical_swe_threshold_probability"]
+    assert correlated["physical_ros_severe_exclusion_probability"] == anticorrelated["physical_ros_severe_exclusion_probability"]
+    assert correlated["physical_continuity_probability"] == 0.5
+    assert anticorrelated["physical_continuity_probability"] == 0.0
+
+
+def test_p2_metrics_are_reproducible_with_fixed_seed():
+    first = simulate(PISTES[0], _weather(temp=2, precip=4, rain=2), members=500, seed=702)
+    second = simulate(PISTES[0], _weather(temp=2, precip=4, rain=2), members=500, seed=702)
+    for horizon in HORIZONS:
+        for key in (
+            "physical_depth_threshold_probability",
+            "physical_swe_threshold_probability",
+            "physical_ros_severe_exclusion_probability",
+            "physical_continuity_probability",
+            "physical_continuity_counts",
+        ):
+            assert first["horizons"][horizon][key] == second["horizons"][horizon][key]

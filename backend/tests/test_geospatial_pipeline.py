@@ -9,9 +9,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from rasterio.transform import from_origin
 
+from app.catalog import PISTES
+from app import geospatial_pipeline
 from app.geospatial_pipeline import (
     _catalog_match, _normal_name, _parse_track, _track_metrics,
-    router,
+    fetch_osm_pistes, router,
 )
 
 
@@ -103,6 +105,8 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
     assert result["dem"]["missing_sample_indices_1based"] == [3]
     assert result["dem"]["elevation_samples_m"][2] is None
     assert result["dem"]["mask"].startswith("NoData samples retained as null")
+    assert result["dem"]["terrain_slope_degrees_per_track_point"][:2] == [0.0, 0.0]
+    assert result["dem"]["terrain_aspect_degrees_clockwise_from_north_per_track_point"][:2] == [None, None]
 
 
 def test_dem_requires_declared_vertical_datum():
@@ -127,3 +131,59 @@ def test_dem_requires_declared_vertical_datum():
     )
     assert response.status_code == 422
     assert "vertical_datum" in response.text
+
+
+def test_geojson_and_csv_tracks_are_parsed_with_required_metadata():
+    geojson = {
+        "type": "Feature",
+        "properties": {"times": ["2026-12-13T10:00:00Z", "2026-12-13T10:01:00Z"]},
+        "geometry": {"type": "LineString", "coordinates": [[-0.35, 42.75, 1800], [-0.34, 42.75, 1810]]},
+    }
+    points = _parse_track("track.geojson", json.dumps(geojson).encode(), _metadata())
+    assert len(points) == 2
+    csv_data = (
+        "lat,lon,ele,time\\n"
+        "42.75,-0.35,1800,2026-12-13T10:00:00Z\\n"
+        "42.75,-0.34,1810,2026-12-13T10:01:00Z\\n"
+    ).encode()
+    csv_points = _parse_track("track.csv", csv_data, _metadata())
+    assert len(csv_points) == 2
+    assert csv_points[1].elevation_m == 1810
+
+
+def test_live_osm_endpoint_marks_geometry_as_community_mapped(monkeypatch):
+    piste = next(item for item in PISTES if item.resort == "formigal")
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "elements": [{
+                    "type": "way",
+                    "id": 123,
+                    "geometry": [{"lon": -0.35, "lat": 42.75}, {"lon": -0.34, "lat": 42.76}],
+                    "tags": {"piste:type": "downhill", "name": piste.name, "piste:difficulty": "red"},
+                }]
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(geospatial_pipeline.httpx, "AsyncClient", FakeAsyncClient)
+    geospatial_pipeline._OSM_CACHE.clear()
+    result = __import__("asyncio").run(fetch_osm_pistes("formigal"))
+    assert result["source_status"] == "available"
+    assert result["features"][0]["properties"]["catalog_piste_id"] == piste.id
+    assert result["features"][0]["properties"]["geometry_status"] == "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED"

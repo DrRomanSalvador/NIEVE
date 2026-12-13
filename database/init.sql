@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS piste(
 ALTER TABLE piste ADD COLUMN IF NOT EXISTS cota_max_m integer;
 ALTER TABLE piste ADD COLUMN IF NOT EXISTS cota_min_m integer;
 ALTER TABLE piste ADD COLUMN IF NOT EXISTS length_m double precision;
+ALTER TABLE piste ALTER COLUMN length_m TYPE double precision USING length_m::double precision;
 ALTER TABLE piste ADD COLUMN IF NOT EXISTS elevation_source text;
 ALTER TABLE piste ADD COLUMN IF NOT EXISTS length_source text;
 ALTER TABLE piste ADD COLUMN IF NOT EXISTS geometry_source text NOT NULL DEFAULT 'not_available';

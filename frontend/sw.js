@@ -40,7 +40,11 @@ self.addEventListener("fetch", event => {
         const age = Number.isFinite(stored) ? Math.max(0, Math.floor((Date.now() - stored) / 1000)) : null;
         const headers = new Headers(cached.headers);
         headers.set("X-Nieve-Offline", "1");
-        if (age !== null) headers.set("X-Nieve-Offline-Age-Seconds", String(age));
+        if (age !== null) {
+          headers.set("X-Nieve-Offline-Age-Seconds", String(age));
+          const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+          clients.forEach(client => client.postMessage({ type: "offline_snapshot_age", age_seconds: age }));
+        }
         return new Response(await cached.arrayBuffer(), { status: cached.status, statusText: cached.statusText, headers });
       }
     })());

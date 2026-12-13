@@ -1,3 +1,4 @@
+# CI gates: Python tests, JavaScript syntax, Docker Compose validation and API image build.
 name: tests
 on: [push, pull_request]
 jobs:

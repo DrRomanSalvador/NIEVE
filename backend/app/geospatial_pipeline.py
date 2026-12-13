@@ -467,9 +467,9 @@ async def analyse_sentinel2_l2a(
         metadata = json.loads(metadata_json)
         if (not isinstance(metadata, dict) or not metadata.get("product_id") or
                 not metadata.get("acquired_at") or metadata.get("processing_level") != "L2A" or
-                metadata.get("radiometric_unit") != "scaled_reflectance" or
+                metadata.get("radiometric_unit") != "reflectance" or
                 not {"B03", "B11", "SCL"}.issubset(set(metadata.get("bands", [])))):
-            raise ValueError("metadata_json requires product_id, timezone-aware acquired_at, processing_level=L2A, radiometric_unit=scaled_reflectance and bands B03/B11/SCL")
+            raise ValueError("metadata_json requires product_id, timezone-aware acquired_at, processing_level=L2A, radiometric_unit=reflectance (physical surface reflectance 0-1.5) and bands B03/B11/SCL")
         acquired_at = datetime.fromisoformat(str(metadata["acquired_at"]).replace("Z", "+00:00"))
         if acquired_at.tzinfo is None or acquired_at.utcoffset() is None:
             raise ValueError("Sentinel-2 acquired_at must be timezone-aware")
@@ -490,12 +490,21 @@ async def analyse_sentinel2_l2a(
                     raise ValueError("Sentinel-2 raster exceeds 5,000,000 pixel processing limit")
                 if not green_ds.crs.is_projected or green_ds.crs.linear_units not in ("metre", "meter"):
                     raise ValueError("Sentinel-2 processing requires a projected CRS with metre units")
+                if abs(green_ds.res[0]) > 20 or abs(green_ds.res[1]) > 20:
+                    raise ValueError("Sentinel-2 rasters must share a grid no coarser than 20 m")
                 green = green_ds.read(1, masked=True).astype("float32")
                 swir = swir_ds.read(1, masked=True).astype("float32")
                 scl = scl_ds.read(1, masked=True)
                 total = int(green.size)
                 scl_data = np.asarray(scl.filled(0), dtype="uint8")
-                invalid_scl = ~np.isin(scl_data, [2, 4, 5, 6, 7, 11])
+                invalid_scl = ~np.isin(scl_data, [2, 4, 5, 6, 11])
+                green_values = np.asarray(green.filled(np.nan))
+                swir_values = np.asarray(swir.filled(np.nan))
+                green_valid_values = green_values[~np.ma.getmaskarray(green)]
+                swir_valid_values = swir_values[~np.ma.getmaskarray(swir)]
+                if (np.any((green_valid_values < 0) | (green_valid_values > 1.5)) or
+                    np.any((swir_valid_values < 0) | (swir_valid_values > 1.5))):
+                    raise ValueError("B03/B11 values must be physical surface reflectance in [0, 1.5], not scaled DN")
                 masked = (
                     np.ma.getmaskarray(green) |
                     np.ma.getmaskarray(swir) |
@@ -540,7 +549,7 @@ async def analyse_sentinel2_l2a(
                     "cloud_shadow_masked_fraction": cloud_shadow_count / total if total else 0,
                     "nodata_masked_pixel_count": int((np.ma.getmaskarray(green) | np.ma.getmaskarray(swir) | np.ma.getmaskarray(scl)).sum()),
                     "nodata_mask_applied": True,
-                    "scl_masked_classes": [0, 1, 3, 8, 9, 10],
+                    "scl_masked_classes": [0, 1, 3, 7, 8, 9, 10],
                     "scl_snow_ice_class": 11,
                     "scl_snow_ice_fraction_of_valid_pixels": snow_count / valid_count if valid_count else None,
                     "ndsi_valid_pixel_p10": float(np.percentile(values, 10)) if valid_count else None,

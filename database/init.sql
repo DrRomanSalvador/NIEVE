@@ -55,3 +55,34 @@ VALUES
     ('saih', 'saih', 'SAIH', NULL, 'Review basin/operator terms and station metadata', false),
     ('open-meteo', 'open_meteo', 'Open-Meteo', 'https://api.open-meteo.com/v1/forecast', 'https://open-meteo.com/en/terms', false)
 ON CONFLICT (id) DO NOTHING;
+
+
+-- Append-only landing table for future normalized observations.
+-- No provider is connected to this table in v0.5.0.
+CREATE TABLE IF NOT EXISTS normalized_observation (
+    id bigserial PRIMARY KEY,
+    source_family text NOT NULL CHECK (source_family IN ('aramon','aemet','saih','open_meteo','manual')),
+    source_id text NOT NULL,
+    source_record_id text NOT NULL,
+    resort_id text NOT NULL REFERENCES resort(id),
+    variable text NOT NULL CHECK (variable IN (
+        'snow_depth','snow_water_equivalent','air_temperature','precipitation',
+        'rain','snowfall','wind_speed','piste_open_status','lift_open_status'
+    )),
+    value jsonb NOT NULL,
+    unit text NOT NULL,
+    observed_at timestamptz NOT NULL,
+    valid_at timestamptz,
+    ingested_at timestamptz NOT NULL DEFAULT now(),
+    quality_flag text NOT NULL DEFAULT 'unchecked'
+        CHECK (quality_flag IN ('unchecked','accepted','suspect','rejected')),
+    license_or_terms text NOT NULL,
+    payload_sha256 char(64) NOT NULL CHECK (payload_sha256 ~ '^[0-9A-Fa-f]{64}$'),
+    UNIQUE (source_family, source_id, source_record_id)
+);
+CREATE INDEX IF NOT EXISTS normalized_observation_resort_time_idx
+    ON normalized_observation (resort_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS normalized_observation_variable_time_idx
+    ON normalized_observation (variable, observed_at DESC);
+CREATE INDEX IF NOT EXISTS normalized_observation_quality_idx
+    ON normalized_observation (quality_flag);

@@ -77,3 +77,46 @@ def test_status_endpoint_exposes_intervals_and_configuration(monkeypatch):
     assert payload["interval_seconds"]["satellite"] == 172800
     assert payload["aemet_api_key_configured"] is False
     assert payload["saih_feed_configured"] is False
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [{"time": now, "temperature_c": -2.0, "precip_mm": 0.0, "rain_mm": 0.0,
+             "snowfall_cm": 0.0, "wind_kmh": 12.0, "radiation_wm2": 0.0}
+            for _ in range(336)]
+    bundle = {"data": rows, "metadata": {"source": "open_meteo", "synthetic": False,
+              "stale": False, "fetched_at": now, "snapshot_id": "b" * 24,
+              "snapshot_sha256": "c" * 64, "capture_id": "capture-1"}}
+    persisted = []
+    async def fake_forecast(*args):
+        return {"data": list(rows), "metadata": dict(bundle["metadata"])}
+    async def fake_persist(payload):
+        persisted.append(payload)
+        return {"persistence_status": "persisted"}
+    async def fake_obs(items):
+        return {"persisted": True, "attempted": len(items)}
+    monkeypatch.setattr(scheduler, "forecast_bundle", fake_forecast)
+    monkeypatch.setattr(scheduler, "persist_weather_snapshot", fake_persist)
+    monkeypatch.setattr(scheduler, "persist_normalized_observations", fake_obs)
+    scheduler._state.clear()
+    result = await scheduler.ingest_open_meteo("formigal")
+    assert result["status"] == "ONLINE"
+    assert result["persisted"] is True
+    assert len(persisted[0]["data"]) == 336
+    assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "ONLINE"
+
+
+@pytest.mark.asyncio
+async def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
+    async def fake_forecast(*args):
+        return {"data": [{"time": "2026-12-14T00:00:00+00:00"}] * 336,
+                "metadata": {"source": "synthetic_demo", "synthetic": True}}
+    async def should_not_persist(_):
+        pytest.fail("synthetic bundle must not be persisted by scheduled ingestion")
+    monkeypatch.setattr(scheduler, "forecast_bundle", fake_forecast)
+    monkeypatch.setattr(scheduler, "persist_weather_snapshot", should_not_persist)
+    scheduler._state.clear()
+    result = await scheduler.ingest_open_meteo("formigal")
+    assert result["persisted"] is False
+    assert result["status"] == "UNAVAILABLE"

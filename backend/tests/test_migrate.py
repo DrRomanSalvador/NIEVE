@@ -282,3 +282,13 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
             sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(database_name))
         )
         admin.close()
+
+
+def test_local_development_migration_gate_only_accepts_local_database(monkeypatch):
+    from app.migrate import _local_development_migration_allowed
+    monkeypatch.setenv("MIGRATE_ENV", "development")
+    assert _local_development_migration_allowed("postgresql://nieve:pw@db:5432/nieve") is True
+    assert _local_development_migration_allowed("postgresql://nieve:pw@localhost:5432/nieve") is True
+    assert _local_development_migration_allowed("postgresql://nieve:pw@production.example:5432/nieve") is False
+    monkeypatch.delenv("MIGRATE_ENV")
+    assert _local_development_migration_allowed("postgresql://nieve:pw@db:5432/nieve") is False

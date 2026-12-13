@@ -59,17 +59,17 @@ function persistenceFailureText() {
 }
 function provenance(meta) {
   if (!meta) return "Procedencia meteorológica no informada.";
-  if (meta.synthetic || meta.source === "synthetic_demo") return "Datos sintéticos de demostración; no son observaciones reales.";
-  const source = meta.source === "open_meteo" ? "Open-Meteo · previsión horaria" : "Proveedor meteorológico";
+  if (meta.synthetic || meta.source === "synthetic_demo") return "FIXTURE · datos de demostración; no son observaciones reales.";
+  const source = meta.source === "open_meteo" ? "Open-Meteo · previsión horaria · MODELADO" : "Proveedor meteorológico · MODELADO";
   const freshness = meta.stale ? "caché desactualizada" : meta.served_from_cache ? "caché reciente" : "consulta al proveedor";
   return source + " · " + freshness + (meta.fetched_at ? " · " + meta.fetched_at : "");
 }
 function snowProvenance(payload) {
   const obs = payload.snow_observation;
-  if (obs) return "Aramón · rango sectorial " + obs.depth_min_cm + "–" + obs.depth_max_cm +
+  if (obs) return "MEDIDA_ESTACION_PUBLICA · Aramón · rango sectorial " + obs.depth_min_cm + "–" + obs.depth_max_cm +
     " cm · " + (obs.observed_at || "fecha no disponible") + ". No es una medición individual de esta pista.";
-  if (payload.snow_report_provenance?.stale) return "Parte de nieve desactualizado; no se usa en el cálculo. Estado inicial sintético.";
-  return "Sin observación sectorial fresca utilizable; SWE inicial estimado, no medido.";
+  if (payload.snow_report_provenance?.stale) return "MEDIDA_ESTACION_PUBLICA · parte desactualizado; no se usa. Estado inicial MODELADO.";
+  return "AUSENTE / NO VERIFICADO · sin observación sectorial fresca; SWE inicial MODELADO, no medido.";
 }
 function renderSectors() {
   const current = $("#sector").value;
@@ -115,7 +115,7 @@ function renderAlertRows() {
   const affected = new Set(filtered.map(item => item.sector || "Sector no identificado")).size;
   const highRecords = filtered.filter(item => item.severity === "high").length;
   const recordLabel = state.alertFilter === "all" ? totalRecords + " registros" : filtered.length + "/" + totalRecords + " registros";
-  $("#alert-count").textContent = recordLabel + " · " + affected + " sectores · " + highRecords + " señales altas";
+  $("#alert-count").textContent = recordLabel + " · " + affected + " sectores · " + highRecords + " señales altas · MODELADO";
   $("#alerts").innerHTML = grouped.length ? grouped.slice(0,24).map(group => {
     const title = group.type === "ROS_RISK" ? "Riesgo ROS" : "Continuidad física baja";
     const horizons = group.horizons.map(key => horizonLabels[key] || key).join(", ");
@@ -163,7 +163,7 @@ function selectedHorizonValue(payload = state.currentPayload) {
 }
 function renderSnapshotMeta(payload) {
   const meta = payload.weather_provenance || {};
-  const observed = payload.snow_observation ? "VERIFICADO · observación sectorial disponible" : "AUSENTE / NO VERIFICADO · sin observación sectorial utilizable";
+  const observed = payload.snow_observation ? "MEDIDA_ESTACION_PUBLICA · observación sectorial disponible; no individual" : "AUSENTE / NO VERIFICADO · sin observación sectorial utilizable";
   const provenanceStatus = meta.provenance_status || "desconocida";
   const updated = meta.ingested_at || meta.fetched_at || "no disponible";
   const snapshotAt = meta.snapshot_at || "no disponible";
@@ -342,11 +342,11 @@ async function refreshMap() {
         ? "Geometría con procedencia disponible; motor cartográfico no disponible en este navegador."
         : "No hay geometría aceptada para esta estación. No se representa cartografía sintética.";
     }
-    $("#map-evidence").textContent = geometryCount ? "GEOMETRÍA CON PROCEDENCIA" : "SIN GEOMETRÍA";
+    $("#map-evidence").textContent = geometryCount ? "OSM · GEOMETRÍA CON PROCEDENCIA" : "OSM · SIN GEOMETRÍA";
     const attribution = state.mapConfig.base_map?.attribution || "Atribución no disponible";
     const disclaimer = state.mapConfig.disclaimer || "Información experimental de cribado.";
     $("#map-status").textContent = "Base PMTiles: " + (state.mapConfig.base_map?.status || "no informada") +
-      " · Geometrías: " + geometryCount + " · Sectores: " + sectorCount +
+      " · Geometrías OSM: " + geometryCount + " · Sectores MODELADO: " + sectorCount +
       " · Geometría: " + (state.mapPistes.meta?.status || "no informada") +
       " · Sectores: " + (state.mapSectors.meta?.status || "no informados") +
       " · " + (state.mapPistes.meta?.reason || "sin metadatos") +
@@ -423,15 +423,15 @@ function renderPrediction(payload) {
     const drainage = drain.p50 != null ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
     const tone = continuity == null ? "unknown" : continuity <= 35 ? "low" : continuity < 65 ? "mid" : "good";
     return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
-      '<div class="continuity"><b>' + (continuity == null ? "—" : continuity + "%") + '</b><span>Continuidad física<br>estimada</span></div>' +
+      '<div class="continuity"><b>' + (continuity == null ? "—" : continuity + "%") + '</b><span>Continuidad física<br>estimada · MODELADO</span></div>' +
       '<div class="bar probability-' + tone + '" role="meter" aria-label="Continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + continuity + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity))) + '%"></i></div>' +
-      '<div class="metric-line"><span>SWE P10–P90</span><b>' + range(swe,0,"mm") + '</b></div>' +
-      '<div class="metric-line"><span>Espesor P10–P90</span><b>' + range(depth,1,"cm") + '</b></div>' +
-      '<div class="metric-line"><span>Agua drenada P50</span><b>' + drainage + '</b></div>' +
-      '<div class="metric-line"><span>Riesgo ROS modelado</span><b>' + (Number.isFinite(ros) ? Math.round(ros * 100) + "%" : "No disponible") + '</b></div>' +
-      '<p class="uncertainty">Incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
+      '<div class="metric-line"><span>SWE P10–P90 · MODELADO</span><b>' + range(swe,0,"mm") + '</b></div>' +
+      '<div class="metric-line"><span>Espesor P10–P90 · MODELADO</span><b>' + range(depth,1,"cm") + '</b></div>' +
+      '<div class="metric-line"><span>Agua drenada P50 · MODELADO</span><b>' + drainage + '</b></div>' +
+      '<div class="metric-line"><span>Riesgo ROS · MODELADO</span><b>' + (Number.isFinite(ros) ? Math.round(ros * 100) + "%" : "No disponible") + '</b></div>' +
+      '<p class="uncertainty">MODELADO · Incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
   }).join("");
-  const modeText = payload.mode === "demo" ? "Modo demo" : "Modo meteorológico";
+  const modeText = payload.mode === "demo" ? "Modo demo · FIXTURE" : "Modo meteorológico · MODELADO";
   const meta = payload.weather_provenance || {};
   $("#source-label").textContent = meta.synthetic ? "Fuente sintética" : (meta.source === "open_meteo" ? "Open-Meteo" : "Fuente no identificada");
   $("#horizon").value = state.selectedHorizon;

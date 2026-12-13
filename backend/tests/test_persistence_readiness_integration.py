@@ -19,8 +19,8 @@ def test_readiness_matches_real_postgres_extensions_and_schema():
             "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='postgis')"
         ).fetchone()[0]
         required = {
+            "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
             "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
-            "forecast_run", "piste_prediction", "normalized_observation",
         }
         present = {row[0] for row in conn.execute(
             "SELECT tablename FROM pg_tables WHERE schemaname='public'"

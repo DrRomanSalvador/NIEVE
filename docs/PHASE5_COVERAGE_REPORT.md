@@ -1,6 +1,6 @@
 # Fase 5 — cobertura y validación de fuentes
 
-Snapshot de evidencia: 13-12-2026. Último descubrimiento completado: workflow #52, run 49156685986, SHA `3122b7384d0d48027328f0be82ba6ae3877d0725`. Artefacto 16693923732, SHA-256 `df8ecef09a0645d17eb4f5a538de0f3cfd13bb58a9d7f366564548db62e50ae9`.
+Snapshot de evidencia: 13-12-2026. Último descubrimiento completado: workflow #53, run 49157480481, SHA `0add8f1192bafa75f2c9731025178ac16ebda4f0`. Artefacto 16694387768, SHA-256 `29de69583ad6bc1427fe4ed55f36efb7d77c2d53a5503b32401c4b514867698d`.
 
 ## Estado de las fuentes
 
@@ -17,11 +17,11 @@ Snapshot de evidencia: 13-12-2026. Último descubrimiento completado: workflow #
 
 ## Control OSM previo
 
-El resolver consulta primero Baqueira Beret como dominio de control conocido, con radio 15 km. Resultado: 831 elementos, 1 polígono landuse=winter_sports, 580 objetos aerialway y 250 objetos piste:type. Snapshot OSM: 2026-12-13T20:00:51Z. El control pasó porque devolvió al menos un polígono válido.
+El resolver consulta primero Baqueira Beret como dominio de control conocido, con radio 15 km. Resultado: 831 elementos, 1 polígono landuse=winter_sports, 580 objetos aerialway y 250 objetos piste:type. Snapshot OSM: 2026-12-13T20:06:51Z. El control pasó porque devolvió al menos un polígono válido.
 
 ## AOI objetivo
 
-Centro de búsqueda: 42.77 N, -0.36 W. Radio: 15,000 m. Fuente: OpenStreetMap Overpass API; snapshot OSM: 2026-12-13T20:01:49Z. Resultado: 1,433 elementos, 1,433 geometrías, 6 polígonos landuse=winter_sports, 688 objetos aerialway, 739 objetos piste:type y 590 features con nombre.
+Centro de búsqueda: 42.77 N, -0.36 W. Radio: 15,000 m. Fuente: OpenStreetMap Overpass API; snapshot OSM: 2026-12-13T20:06:51Z. Resultado: 1,433 elementos, 1,433 geometrías, 6 polígonos landuse=winter_sports, 688 objetos aerialway, 739 objetos piste:type y 590 features con nombre.
 
 | Nombre OSM | Objeto | Geometría | Vértices | Centroide geométrico (lat, lon) |
 |---|---|---|---:|---|
@@ -42,9 +42,9 @@ El producto está identificado como digital surface model. Los tags GeoTIFF sól
 
 ## Salidas reproducibles
 
-- Artefacto CI: 16693923732 (run 49156685986).
+- Artefacto CI: 16694387768 (run 49157480481).
 - GeoJSON OSM resolver: SHA-256 `ec83f1a9c2137efcc7c1f8395969dd333092618608b03c4c4f5c9ce79af3a3b6`.
-- Resumen JSON: SHA-256 `41fa3cd3f01fce19a7b30e2ec9812c79fec85eb8a6def8f1e279b04ccbcddc0f`.
+- Resumen JSON: SHA-256 `13378a3ad2e0784ae58a67f951ef9fe4a0b7d8cf1c35dd3409918e5694d818ec`.
 - DEM GeoTIFF: SHA-256 `8de22cc0acebb4d203bca3cdfe3735a201cae9f95bbc4b264f6da423c7dba130`.
 
 ## Dictamen de Fase 5

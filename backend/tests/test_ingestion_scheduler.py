@@ -38,7 +38,7 @@ def test_saih_without_verified_feed_is_unconfigured(monkeypatch):
     scheduler._state.clear()
     result = asyncio.run(scheduler.ingest_saih())
     assert result["status"] == "UNCONFIGURED"
-    assert "not guessed" in result["detail"]
+    assert result["detail"] == "SAIH_EBRO_FEED_URL not configured"
 
 
 def test_copernicus_no_scene_is_not_a_provider_failure(monkeypatch):

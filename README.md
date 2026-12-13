@@ -24,6 +24,10 @@ docker compose up --build
 
 Detener servicios: `docker compose down`. Borrar también el volumen persistente de PostgreSQL: `docker compose down -v`.
 
+
+
+**Estado del despliegue Railway comprobado por smoke test CI #270:** /api/health devuelve HTTP 200, pero informa persistence.state=degraded, mode=waiting_for_postgis y schema_ready=false. El despliegue está online, pero el flujo de predicción en Railway no debe considerarse disponible hasta resolver PostGIS. El Compose local usa postgis/postgis y supera la prueba E2E; no se ha modificado la base de producción.
+
 La base PostGIS se inicia mediante Docker Compose. La API incorpora persistencia PostgreSQL para snapshots meteorológicos (cabecera, 336 filas horarias y evento de captura) y persistencia de predicciones/observaciones normalizadas. La escritura del snapshot es transaccional y bloquea la simulación con HTTP 503 si la persistencia requerida no está disponible. **La transacción de snapshots se ha probado en CI contra PostgreSQL 16 real y aislado:** inserción de 336 filas, rollback inducido en la fila 168 sin registros huérfanos, concurrencia con dos conexiones independientes e idempotencia de filas horarias. Estas pruebas crean las tres tablas meteorológicas con las columnas y restricciones relevantes; no ejecutan el esquema PostGIS completo de database/init.sql. No equivalen a una prueba contra la base de producción ni a una validación de toda la capa de persistencia. PostGIS debe estar instalado para que la capa de persistencia se inicialice. Si ya existe un volumen `pgdata` de una versión anterior, los scripts de inicialización no se ejecutan otra vez automáticamente; para aplicar el esquema ampliado en ese entorno local, ejecuta `docker compose exec -T db psql -U nivo -d nivoformigal < database/init.sql`.
 
 ## Alcance del catálogo (Fase 2)

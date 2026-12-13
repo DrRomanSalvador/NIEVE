@@ -38,6 +38,22 @@ def health():
             "pistes_seeded": len(PISTES), "warning": "experimental; not for operational decisions"}
 
 
+@app.get("/api/metadata")
+def metadata():
+    return {
+        "catalog_count": len(PISTES),
+        "scope": ["formigal", "panticosa"],
+        "catalog_provenance": {
+            "names_and_difficulty": "Transcribed from the public Aramon snow report; verify against current operator publication.",
+            "elevation": "Unverified broad sector proxies retained only as model inputs; not documented piste elevations.",
+            "length": "not_available", "gps_geometry": "not_available"
+        },
+        "operational_status": "unknown_no_official_feed",
+        "model_confidence": "low_unvalidated",
+        "ingestion": "contracts_only_no_external_source_connected"
+    }
+
+
 @app.get("/api/stations")
 def stations():
     return [
@@ -58,8 +74,11 @@ def pistes(resort: str | None = None, sector: str | None = None):
     return [{"id": p.id, "resort": p.resort, "sector": p.sector, "name": p.name,
              "difficulty": p.difficulty, "upper_m_approx": p.upper_m,
              "lower_m_approx": p.lower_m, "length_m_approx": p.length_m,
-             "geometry_source": "synthetic_sector_proxy",
-             "elevation_source": "approximate_catalog_band"} for p in rows]
+             "name_source": "Aramon public snow report transcription",
+             "difficulty_source": "Aramon public snow report transcription",
+             "elevation_status": "unverified_sector_proxy_not_piste_survey",
+             "elevation_source": None,
+             "geometry_status": "not_available", "geometry_source": None} for p in rows]
 
 
 @app.get("/api/predictions/{piste_id}")

@@ -326,6 +326,7 @@ function setHorizon(key) {
     document.querySelectorAll(".horizon").forEach((card, index) => card.classList.toggle("selected", horizonKeys()[index] === key));
     renderMap(state.currentPayload);
   }
+  refreshMap();
 }
 async function refreshCurrent() {
   if (!state.selected || state.busy) return;

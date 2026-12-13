@@ -56,15 +56,28 @@ def main() -> int:
                 "datetime": item.get("properties", {}).get("datetime"),
                 "bbox": item.get("bbox"),
                 "cloud_cover": item.get("properties", {}).get("eo:cloud_cover"),
+                "bbox_contains_reference_point": (
+                    item.get("bbox") is not None
+                    and item["bbox"][0] <= LON <= item["bbox"][2]
+                    and item["bbox"][1] <= LAT <= item["bbox"][3]
+                ),
                 "assets": sorted((item.get("assets") or {}).keys()),
             } for item in features],
         }
+    all_collections = collections.json().get("collections", [])
     snow_collections = [
-        c["id"] for c in collections.json().get("collections", [])
+        {"id": c["id"], "title": c.get("title")}
+        for c in all_collections
         if any(term in (c.get("id", "") + " " + c.get("title", "")).lower()
                for term in ("snow", "hrsi", "high resolution snow"))
     ]
+    dem_collections = [
+        {"id": c["id"], "title": c.get("title")}
+        for c in all_collections
+        if "cop-dem" in (c.get("id", "") + " " + c.get("title", "")).lower()
+    ]
     results["catalog_collections"]["snow_related_candidates"] = snow_collections
+    results["catalog_collections"]["copernicus_dem_candidates"] = dem_collections
     out = ROOT / "data" / "copernicus_stac_discovery.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

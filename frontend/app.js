@@ -85,7 +85,7 @@ function renderList() {
     (!sector || p.sector === sector) &&
     (p.name + " " + p.sector).toLocaleLowerCase("es").includes(query)
   );
-  $("#count").textContent = filtered.length + " / " + state.rows.length;
+  $("#count").textContent = filtered.length + " / " + state.rows.length + " · MEDIDA_ESTACION_PUBLICA";
   $("#pistes").innerHTML = filtered.length ? filtered.map(p =>
     '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
     '" data-id="' + escapeHTML(p.id) + '" aria-pressed="' + (state.selected === p.id) + '">' +
@@ -174,6 +174,7 @@ function renderSnapshotMeta(payload) {
   const meta = payload.weather_provenance || {};
   const observed = payload.snow_observation ? "MEDIDA_ESTACION_PUBLICA · observación sectorial disponible; no individual" : "AUSENTE / NO VERIFICADO · sin observación sectorial utilizable";
   const provenanceStatus = meta.provenance_status || "desconocida";
+  const weatherEvidence = meta.synthetic || meta.source === "synthetic_demo" ? "FIXTURE" : "MODELADO";
   const updated = meta.ingested_at || meta.fetched_at || "no disponible";
   const snapshotAt = meta.snapshot_at || "no disponible";
   $("#snapshot-meta").innerHTML =

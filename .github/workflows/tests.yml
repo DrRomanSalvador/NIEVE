@@ -9,3 +9,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
       - run: cd backend && pytest -q
+      - name: Validate Docker Compose configuration
+        run: cp .env.example .env && docker compose config --quiet
+      - name: Build API image
+        run: docker build -f backend/Dockerfile -t nivoformigal:ci .

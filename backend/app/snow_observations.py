@@ -108,13 +108,14 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
 
     station_closed = bool(re.search(r"estacion\\s+cerrada", normalized))
     observations = {}
+    ambiguous_sectors = set()
     if freshness == "fresh":
         # The source label is mandatory. Generic fractions elsewhere in the page
         # (open pistes, lifts, km) are intentionally not interpreted as snow depth.
         pattern = re.compile(r"espesor\\s+de\\s+la\\s+nieve\\s*:?\\s*(\\d{1,3})\\s*/\\s*(\\d{1,3})")
         for match in pattern.finditer(normalized):
             sector_key = _sector_for_position(normalized, match.start())
-            if sector_key is None:
+            if sector_key is None or sector_key in ambiguous_sectors:
                 continue
             minimum, maximum = int(match.group(1)), int(match.group(2))
             if minimum < 0 or maximum < minimum or maximum > 1000:
@@ -123,6 +124,7 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
             # Multiple conflicting values for one sector make that sector unusable.
             if sector_key in observations:
                 observations.pop(sector_key, None)
+                ambiguous_sectors.add(sector_key)
                 continue
             observations[sector_key] = {
                 "resort": resort,

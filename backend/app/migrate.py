@@ -211,9 +211,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     if args.command != "apply":
         parser.error("select --dry-run, --verify, or apply")
-    database_url = _database_url()
-    if os.getenv("MIGRATE_CONFIRM") != "I_HAVE_A_BACKUP" and not _local_development_migration_allowed(database_url):
-        print("apply refused: verify backup and isolated restore, then set MIGRATE_CONFIRM=I_HAVE_A_BACKUP", file=sys.stderr)
+    database_url = os.getenv("DATABASE_URL")
+    if os.getenv("MIGRATE_CONFIRM") != "I_HAVE_A_BACKUP":
+        if not database_url or not _local_development_migration_allowed(database_url):
+            print("apply refused: verify backup and isolated restore, then set MIGRATE_CONFIRM=I_HAVE_A_BACKUP", file=sys.stderr)
+            return 2
+    if not database_url:
+        print("apply refused: DATABASE_URL is required", file=sys.stderr)
         return 2
     try:
         with psycopg.connect(database_url) as connection:

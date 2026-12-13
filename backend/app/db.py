@@ -265,6 +265,55 @@ def validate_weather_snapshot(bundle: dict) -> dict:
     }
 
 
+async def _persist_weather_snapshot_transaction(connection, snapshot: dict):
+    """Persist one validated snapshot using the caller's PostgreSQL connection."""
+    metadata = snapshot["metadata"]
+    async with connection.transaction():
+        await connection.execute(
+            """INSERT INTO weather_snapshot
+               (snapshot_sha256, snapshot_id, coordinates, hour_count, start_time, end_time)
+               VALUES (%s, %s, %s, 336, %s, %s)
+               ON CONFLICT (snapshot_sha256) DO NOTHING""",
+            (snapshot["digest"], snapshot["snapshot_id"], Jsonb(snapshot["coordinates"]),
+             snapshot["start_time"], snapshot["end_time"]),
+        )
+        async with connection.cursor() as cursor:
+            await cursor.executemany(
+                """INSERT INTO weather_snapshot_hourly
+                   (snapshot_sha256, hour_index, valid_at, temperature_c, precip_mm,
+                    rain_mm, snowfall_cm, wind_kmh, radiation_wm2)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (snapshot_sha256, hour_index) DO NOTHING""",
+                [(snapshot["digest"], i, _parse_snapshot_timestamp(row["time"], f"hourly[{i}].time"),
+                  float(row["temperature_c"]), float(row["precip_mm"]), float(row["rain_mm"]),
+                  float(row["snowfall_cm"]), float(row["wind_kmh"]), float(row["radiation_wm2"]))
+                 for i, row in enumerate(snapshot["rows"])],
+            )
+        cursor = await connection.execute(
+            "SELECT COUNT(*) FROM weather_snapshot_hourly WHERE snapshot_sha256 = %s",
+            (snapshot["digest"],),
+        )
+        hourly_count = int((await cursor.fetchone())[0])
+        if hourly_count != 336:
+            raise RuntimeError(f"weather snapshot hourly integrity failure: {hourly_count}/336")
+        cursor = await connection.execute(
+            """INSERT INTO weather_snapshot_capture
+               (capture_id, snapshot_sha256, fetched_at, snapshot_at, source, data_type,
+                provenance_status, stale, synthetic, served_from_cache, fallback_reason,
+                source_payload, source_payload_bytes, source_payload_sha256)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               RETURNING ingested_at""",
+            (snapshot["capture_id"], snapshot["digest"], snapshot["fetched_at"],
+             snapshot["snapshot_at"], str(metadata.get("source", "unknown")),
+             str(metadata.get("data_type", "unknown")), metadata["provenance_status"],
+             metadata.get("stale") is True, metadata.get("synthetic") is True,
+             metadata.get("served_from_cache") is True, metadata.get("fallback_reason"),
+             Jsonb(snapshot["raw_payload"]) if snapshot["raw_payload"] is not None else None,
+             snapshot["raw_payload_bytes"], snapshot["source_payload_sha256"]),
+        )
+        return (await cursor.fetchone())[0]
+
+
 async def persist_weather_snapshot(bundle: dict) -> dict:
     """Atomically persist content, all 336 hourly rows and its distinct capture event."""
     snapshot = validate_weather_snapshot(bundle)
@@ -276,50 +325,7 @@ async def persist_weather_snapshot(bundle: dict) -> dict:
             async with _LOCK:
                 if not await _initialize_locked():
                     raise RuntimeError("weather snapshot persistence unavailable: database not ready")
-                async with _CONNECTION.transaction():
-                    await _CONNECTION.execute(
-                        """INSERT INTO weather_snapshot
-                           (snapshot_sha256, snapshot_id, coordinates, hour_count, start_time, end_time)
-                           VALUES (%s, %s, %s, 336, %s, %s)
-                           ON CONFLICT (snapshot_sha256) DO NOTHING""",
-                        (snapshot["digest"], snapshot["snapshot_id"], Jsonb(snapshot["coordinates"]),
-                         snapshot["start_time"], snapshot["end_time"]),
-                    )
-                    async with _CONNECTION.cursor() as cursor:
-                        await cursor.executemany(
-                            """INSERT INTO weather_snapshot_hourly
-                               (snapshot_sha256, hour_index, valid_at, temperature_c, precip_mm,
-                                rain_mm, snowfall_cm, wind_kmh, radiation_wm2)
-                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                               ON CONFLICT (snapshot_sha256, hour_index) DO NOTHING""",
-                            [(snapshot["digest"], i, _parse_snapshot_timestamp(row["time"], f"hourly[{i}].time"),
-                              float(row["temperature_c"]), float(row["precip_mm"]), float(row["rain_mm"]),
-                              float(row["snowfall_cm"]), float(row["wind_kmh"]), float(row["radiation_wm2"]))
-                             for i, row in enumerate(snapshot["rows"])],
-                        )
-                    cursor = await _CONNECTION.execute(
-                        "SELECT COUNT(*) FROM weather_snapshot_hourly WHERE snapshot_sha256 = %s",
-                        (snapshot["digest"],),
-                    )
-                    hourly_count = int((await cursor.fetchone())[0])
-                    if hourly_count != 336:
-                        raise RuntimeError(f"weather snapshot hourly integrity failure: {hourly_count}/336")
-                    cursor = await _CONNECTION.execute(
-                        """INSERT INTO weather_snapshot_capture
-                           (capture_id, snapshot_sha256, fetched_at, snapshot_at, source, data_type,
-                            provenance_status, stale, synthetic, served_from_cache, fallback_reason,
-                            source_payload, source_payload_bytes, source_payload_sha256)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                           RETURNING ingested_at""",
-                        (snapshot["capture_id"], snapshot["digest"], snapshot["fetched_at"],
-                         snapshot["snapshot_at"], str(metadata.get("source", "unknown")),
-                         str(metadata.get("data_type", "unknown")), metadata["provenance_status"],
-                         metadata.get("stale") is True, metadata.get("synthetic") is True,
-                         metadata.get("served_from_cache") is True, metadata.get("fallback_reason"),
-                         Jsonb(snapshot["raw_payload"]) if snapshot["raw_payload"] is not None else None,
-                         snapshot["raw_payload_bytes"], snapshot["source_payload_sha256"]),
-                    )
-                    ingested_at = (await cursor.fetchone())[0]
+                ingested_at = await _persist_weather_snapshot_transaction(_CONNECTION, snapshot)
         _record_success()
         return {
             "snapshot_id": snapshot["snapshot_id"],

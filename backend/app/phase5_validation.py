@@ -20,7 +20,7 @@ MAX_CONTENT_CHARS = 5_000_000
 
 class ValidationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["gpx", "geojson", "snow_csv", "snow_json", "raster_metadata"]
+    kind: Literal["gpx", "geojson", "gps_csv", "snow_csv", "snow_json", "raster_metadata"]
     filename: str = Field(min_length=1, max_length=255)
     content: str = Field(max_length=MAX_CONTENT_CHARS)
     metadata: dict[str, Any] | None = None

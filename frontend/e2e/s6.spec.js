@@ -33,15 +33,26 @@ test("S6 map API returns explicit empty states without synthetic geometry", asyn
   }
 });
 
-test("S6 public pages render in all supported languages with draft labels", async ({ page }) => {
+test("S6 public pages render every page in all supported languages", async ({ page }) => {
   await fs.mkdir("artifacts", { recursive: true });
+  const pages = ["inicio", "producto", "funciona", "datos", "piloto", "guia", "legal", "contacto", "estado"];
   for (const lang of ["es", "en", "fr"]) {
+    for (const slug of pages) {
+      await page.goto("/site/" + lang + "/" + slug);
+      await expect(page.locator("h1")).not.toBeEmpty();
+      await expect(page.locator("footer")).toContainText(lang === "es" ? "Aviso:" : lang === "en" ? "Disclaimer:" : "Avertissement");
+      if (lang !== "es") await expect(page.locator("#draft")).toBeVisible();
+      else await expect(page.locator("#draft")).toBeHidden();
+    }
     await page.goto("/site/" + lang + "/inicio");
-    await expect(page.locator("h1")).toBeVisible();
-    await expect(page.locator("footer")).toContainText(lang === "es" ? "Aviso:" : lang === "en" ? "Disclaimer:" : "Avertissement");
-    if (lang !== "es") await expect(page.locator("#draft")).toBeVisible();
     await page.screenshot({ path: "artifacts/site-" + lang + "-" + test.info().project.name + ".png", fullPage: true });
   }
+  await expect(page.locator('script[src*="analytics"],script[src*="gtag"],script[src*="matomo"]')).toHaveCount(0);
+  const manifest = await page.request.get("/static/manifest.webmanifest");
+  expect(manifest.ok()).toBeTruthy();
+  const manifestJson = await manifest.json();
+  expect(manifestJson.display).toBe("standalone");
+  expect(manifestJson.icons.length).toBeGreaterThan(0);
 });
 
 test("S6 PWA caches shell and last map snapshot for offline use", async ({ page, context }) => {

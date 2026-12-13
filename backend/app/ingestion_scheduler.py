@@ -19,7 +19,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 
 from .weather import forecast_bundle
-from .db import persist_weather_snapshot, persist_predictions
+from .db import persist_weather_snapshot, persist_normalized_observations
 from .ingestion import build_normalized_observations
 
 logger = logging.getLogger("nivo.ingestion")
@@ -94,7 +94,8 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
         persisted = await persist_weather_snapshot(bundle)
         bundle["metadata"].update(persisted)
         records = build_normalized_observations(resort, bundle, {})
-        observations_persisted = await persist_predictions([], "open_meteo", observations=records) if records else True
+        observation_result = await persist_normalized_observations(records) if records else {"persisted": True, "attempted": 0}
+        observations_persisted = observation_result["persisted"]
         _set_status(
             f"open_meteo_{resort}", status="ONLINE" if observations_persisted else "DEGRADED",
             source_url="https://api.open-meteo.com/v1/forecast",
@@ -104,7 +105,8 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
         return {"status": "ONLINE" if observations_persisted else "DEGRADED",
                 "snapshot_id": meta.get("snapshot_id"), "snapshot_sha256": meta.get("snapshot_sha256"),
                 "capture_id": meta.get("capture_id"), "persisted": True,
-                "normalized_observations": len(records), "observations_persisted": observations_persisted}
+                "normalized_observations": len(records), "observations_persisted": observations_persisted,
+                "observation_persistence": observation_result}
     except Exception as exc:
         previous = _state.get(f"open_meteo_{resort}", {})
         _set_status(f"open_meteo_{resort}", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",

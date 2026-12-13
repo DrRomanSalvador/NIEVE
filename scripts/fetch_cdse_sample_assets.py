@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+import yaml
 
 API = "https://stac.dataspace.copernicus.eu/v1"
 TOKEN_URL = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
@@ -45,7 +46,11 @@ def main() -> int:
         response.raise_for_status()
         features = response.json().get("features", [])
         candidates = sorted(features, key=lambda x: x.get("properties", {}).get("datetime", ""), reverse=True)
-        selected = next((item for item in candidates if asset_key in (item.get("assets") or {})), None)
+        def bbox_covers_reference(item):
+            bbox = item.get("bbox")
+            return bool(bbox and bbox[0] <= LON <= bbox[2] and bbox[1] <= LAT <= bbox[3])
+        selected = next((item for item in candidates
+                         if asset_key in (item.get("assets") or {}) and bbox_covers_reference(item)), None)
         if selected is None:
             results["assets"].append({"collection": collection, "status": "ASSET_NOT_FOUND", "asset_key": asset_key})
             continue
@@ -79,6 +84,16 @@ def main() -> int:
         })
     summary = outdir / "download_summary.json"
     summary.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    manifest_path = Path("data/MANIFEST.yaml")
+    manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    for dataset_id, collection in (("sentinel1_grd", "sentinel-1-grd"), ("sentinel2_l2a", "sentinel-2-l2a")):
+        dataset = next((item for item in manifest["datasets"] if item["dataset_id"] == dataset_id), None)
+        if dataset is not None:
+            dataset["candidate_downloads"] = [
+                item for item in results["assets"] if item.get("collection") == collection
+            ]
+            dataset["status"] = "NO_INTEGRADA"
+    manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True), encoding="utf-8")
     print(json.dumps(results, ensure_ascii=False, indent=2))
     print("NO_INTEGRADA: inspect GeoTIFF CRS, raster bounds, nodata, calibration and quality masks before pixel processing.")
     return 0

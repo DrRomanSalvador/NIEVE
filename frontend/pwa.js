@@ -20,6 +20,7 @@
     status.textContent = parts.join(" · ");
     banner.dataset.offline = String(!online);
     banner.dataset.demo = String(demo);
+    document.body.dataset.demo = String(demo);
   }
 
   async function checkReady() {

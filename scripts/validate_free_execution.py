@@ -53,11 +53,11 @@ def main() -> int:
         for error in errors:
             print(f"FAIL: {error}")
         return 1
-    if "push:\\n    branches: [main]" not in text or "  pull_request:" not in text:
+    if "push:\n    branches: [main]" not in text or "  pull_request:" not in text:
         errors.append("free policy workflow must run on pull requests and main pushes only")
     if TEST_WORKFLOW.is_file():
         test_text = TEST_WORKFLOW.read_text(encoding="utf-8")
-        if "on: [push, pull_request]" in test_text or "push:\\n  pull_request:" in test_text:
+        if "on: [push, pull_request]" in test_text or "push:\n  pull_request:" in test_text:
             errors.append("tests workflow must not run twice for every pull request branch push")
     if PRODUCTION_WORKFLOW.is_file():
         production_text = PRODUCTION_WORKFLOW.read_text(encoding="utf-8").lower()

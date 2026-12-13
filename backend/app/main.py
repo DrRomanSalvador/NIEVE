@@ -13,7 +13,7 @@ app = FastAPI(
     version=MODEL_VERSION,
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
-MODE = os.getenv("DATA_MODE", "demo")
+MODE = os.getenv("DATA_MODE", "demo")\nFRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 
 
@@ -211,7 +211,7 @@ async def alerts(
 
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(os.getenv("FRONTEND_DIR", "/app/frontend"), "index.html"))
+    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
 
 
-app.mount("/static", StaticFiles(directory=os.getenv("FRONTEND_DIR", "/app/frontend")), name="static")
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")

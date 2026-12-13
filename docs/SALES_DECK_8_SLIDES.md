@@ -8,7 +8,7 @@ Las previsiones, los partes de nieve, la geometría de pistas y las observacione
 ## 2. Qué es NivoFusion-Pyrenees
 Prototipo de exploración de escenarios meteorológicos y nivológicos simplificados para Formigal y Panticosa. Combina previsión horaria, catálogo sectorial, ensemble Monte Carlo e interfaz temporal.
 
-**Estado:** código 0.6.1 desplegado; el smoke test actual de Railway devuelve HTTP 200 pero persistencia degraded por waiting_for_postgis. El servicio no está listo para predicciones en vivo. E2E local con PostGIS aprobado. Validación científica y de datos reales pendiente.
+**Estado:** código 0.6.1 desplegado; /api/health devuelve HTTP 200. La persistencia aparece en estado inicial degraded/waiting_for_postgis, con last_checked_at nulo; esto no prueba fallo ni disponibilidad de PostGIS. La readiness real de la base de producción no está verificada. E2E local con PostGIS aprobado. Validación científica y de datos reales pendiente.
 
 ## 3. Qué hace
 - Presenta cinco horizontes discretos.

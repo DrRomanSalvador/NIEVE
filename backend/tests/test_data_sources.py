@@ -1,0 +1,113 @@
+import asyncio
+from datetime import datetime, timezone
+
+import pytest
+
+from app import weather, snow_observations
+from app.ingestion import build_normalized_observations
+
+
+def _open_meteo_payload():
+    times = [f"2026-12-13T{hour:02d}:00" for hour in range(24)] * 14
+    return {"hourly": {
+        "time": times,
+        "temperature_2m": [-3.0] * 336,
+        "precipitation": [1.0] * 336,
+        "rain": [0.0] * 336,
+        "snowfall": [1.0] * 336,
+        "wind_speed_10m": [15.0] * 336,
+        "shortwave_radiation": [0.0] * 336,
+    }}
+
+
+def test_weather_live_provider_is_explicitly_forecast_and_cached(monkeypatch):
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return _open_meteo_payload()
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def get(self, *args, **kwargs): return Response()
+    monkeypatch.setattr(weather.httpx, "AsyncClient", Client)
+    weather._cache.clear()
+    result = asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
+    assert len(result["data"]) == 336
+    assert result["metadata"]["source"] == "open_meteo"
+    assert result["metadata"]["data_type"] == "forecast"
+    assert result["metadata"]["is_live"] is True
+    assert result["metadata"]["synthetic"] is False
+    cached = asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
+    assert cached["metadata"]["served_from_cache"] is True
+
+
+def test_weather_provider_failure_falls_back_to_synthetic_not_http_error(monkeypatch):
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def get(self, *args, **kwargs): raise TimeoutError()
+    monkeypatch.setattr(weather.httpx, "AsyncClient", Client)
+    weather._cache.clear()
+    result = asyncio.run(weather.forecast_bundle(1.0, 2.0, "open_meteo"))
+    assert len(result["data"]) == 336
+    assert result["metadata"]["source"] == "synthetic_demo"
+    assert result["metadata"]["synthetic"] is True
+    assert result["metadata"]["fallback_reason"] == "TimeoutError"
+
+
+def test_normalizer_persists_only_real_forecasts_and_fresh_sector_reports():
+    rows = _open_meteo_payload()["hourly"]
+    data = [{
+        "time": rows["time"][0], "temperature_c": -3.0, "precip_mm": 1.0,
+        "rain_mm": 0.0, "snowfall_cm": 1.0, "wind_kmh": 15.0,
+        "radiation_wm2": 0.0,
+    }]
+    bundle = {"data": data, "metadata": {
+        "source": "open_meteo", "fetched_at": "2026-12-13T10:00:00+00:00",
+        "is_live": True, "synthetic": False, "stale": False,
+    }}
+    snow = {
+        "freshness": "fresh", "stale": False, "payload_sha256": "a" * 64,
+        "observations": {"anayet": {
+            "resort": "formigal", "source_id": "aramon_public_daily_snow_report",
+            "source_record_id": "2026-12-13T09:00:00+00:00:anayet",
+            "observed_at": "2026-12-13T09:00:00+00:00",
+            "depth_min_cm": 20, "depth_max_cm": 40,
+        }},
+    }
+    records = build_normalized_observations("formigal", bundle, snow)
+    assert len(records) == 6
+    assert {r["source_family"] for r in records} == {"open_meteo", "aramon"}
+    assert any(r["variable"] == "snow_depth" and r["value"]["kind"] == "observed" for r in records)
+    assert all(r["quality_flag"] == "unchecked" for r in records)
+
+
+def test_normalizer_does_not_persist_synthetic_or_stale_records():
+    bundle = {"data": [], "metadata": {
+        "source": "synthetic_demo", "fetched_at": "2026-12-13T10:00:00+00:00",
+        "synthetic": True,
+    }}
+    snow = {"freshness": "stale_cache", "stale": True, "observations": {}}
+    assert build_normalized_observations("formigal", bundle, snow) == []
+
+
+def test_aramon_timeout_uses_cached_report_as_stale(monkeypatch):
+    snow_observations._cache.update({
+        "expires": 0.0,
+        "stored_at": 0.0,
+        "value": {
+            "provider": "aramon", "report_issued_at": datetime.now(timezone.utc).isoformat(),
+            "freshness": "fresh", "observations": {"anayet": {"resort": "formigal"}},
+        },
+    })
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def get(self, *args, **kwargs): raise TimeoutError()
+    monkeypatch.setattr(snow_observations.httpx, "AsyncClient", Client)
+    result = asyncio.run(snow_observations.fetch_aramon_report(force_refresh=True))
+    assert result["stale"] is True
+    assert result["is_live"] is False
+    assert result["status"] == "stale_cache_source_unavailable"

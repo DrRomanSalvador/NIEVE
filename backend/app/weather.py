@@ -1,4 +1,4 @@
-"""Forecast adapters with process-local TTL caching and per-key request coalescing."""
+"""Resilient forecast adapters with TTL cache and per-key request coalescing."""
 import asyncio
 import math
 import os
@@ -8,63 +8,148 @@ from datetime import datetime, timezone, timedelta
 import httpx
 
 _CACHE_TTL_SECONDS = 300
+_STALE_MAX_SECONDS = 6 * 60 * 60
+_REQUEST_TIMEOUT_SECONDS = 8.0
 _cache = {}
 _locks = {}
 _locks_guard = asyncio.Lock()
 
 
-async def forecast(lat, lon, mode="demo"):
+def _synthetic(lat, lon, *, reason=None):
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    rows = []
+    for hour in range(336):
+        phase = (hour % 96) / 96 * 2 * math.pi
+        temperature = -3 + 4 * math.sin(phase - math.pi / 2) - 0.025 * hour / 24
+        precipitation = (1 + 1.5 * math.sin(hour / 11)) if hour % 73 < 9 else 0
+        temperature += 2.5 if precipitation else 0
+        rows.append({
+            "time": (now + timedelta(hours=hour)).isoformat(),
+            "temperature_c": temperature,
+            "precip_mm": precipitation,
+            "rain_mm": precipitation if temperature > 1 else 0,
+            "snowfall_cm": precipitation * 1.1 if temperature <= 1 else 0,
+            "wind_kmh": 18 + 12 * abs(math.sin(hour / 17)),
+            "radiation_wm2": max(0, 180 * math.sin(phase)),
+        })
+    return {
+        "data": rows,
+        "metadata": {
+            "source": "synthetic_demo",
+            "data_type": "synthetic_estimate",
+            "fetched_at": now.isoformat(),
+            "is_live": False,
+            "stale": False,
+            "synthetic": True,
+            "served_from_cache": False,
+            "fallback_reason": reason,
+        },
+    }
+
+
+def _validate_open_meteo(raw):
+    required = ("time", "temperature_2m", "precipitation", "rain", "snowfall",
+                "wind_speed_10m", "shortwave_radiation")
+    if any(key not in raw for key in required):
+        raise ValueError("Open-Meteo response is missing required hourly fields")
+    count = min(len(raw["time"]), 336)
+    if count < 336 or any(len(raw[key]) < count for key in required[1:]):
+        raise ValueError("Open-Meteo response has fewer than 336 complete hourly steps")
+    rows = []
+    for i in range(count):
+        values = [raw[key][i] for key in required[1:]]
+        if any(value is None or not math.isfinite(float(value)) for value in values):
+            raise ValueError("Open-Meteo response contains a missing or non-finite value")
+        rows.append({
+            "time": raw["time"][i],
+            "temperature_c": float(values[0]),
+            "precip_mm": float(values[1]),
+            "rain_mm": float(values[2]),
+            "snowfall_cm": float(values[3]),
+            "wind_kmh": float(values[4]),
+            "radiation_wm2": float(values[5]),
+        })
+    return rows
+
+
+async def forecast_bundle(lat, lon, mode="demo"):
+    """Return forecast rows plus explicit provider/freshness provenance."""
     if mode not in ("demo", "open_meteo"):
         raise ValueError("mode must be demo or open_meteo")
-    key = (round(float(lat), 4), round(float(lon), 4), mode)
+    if mode == "demo":
+        return _synthetic(lat, lon, reason="demo_mode_requested")
+
+    key = (round(float(lat), 4), round(float(lon), 4), "open_meteo")
     cached = _cache.get(key)
-    if cached and time.monotonic() < cached[0]:
-        return cached[1]
+    now_mono = time.monotonic()
+    if cached and now_mono < cached["expires"]:
+        return {
+            "data": cached["data"],
+            "metadata": {
+                "source": "open_meteo", "data_type": "forecast",
+                "fetched_at": cached["fetched_at"], "is_live": True,
+                "stale": False, "synthetic": False, "served_from_cache": True,
+            },
+        }
+
     async with _locks_guard:
         lock = _locks.setdefault(key, asyncio.Lock())
     async with lock:
         cached = _cache.get(key)
-        if cached and time.monotonic() < cached[0]:
-            return cached[1]
-        if mode == "open_meteo":
+        now_mono = time.monotonic()
+        if cached and now_mono < cached["expires"]:
+            return {
+                "data": cached["data"],
+                "metadata": {
+                    "source": "open_meteo", "data_type": "forecast",
+                    "fetched_at": cached["fetched_at"], "is_live": True,
+                    "stale": False, "synthetic": False, "served_from_cache": True,
+                },
+            }
+        try:
             url = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
             params = {
                 "latitude": lat, "longitude": lon,
                 "hourly": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,shortwave_radiation",
                 "forecast_days": 14, "timezone": "UTC",
             }
-            async with httpx.AsyncClient(timeout=25) as client:
-                response = await client.get(url, params=params)
-                response.raise_for_status()
-                raw = response.json()["hourly"]
-            result = [
-                {
-                    "time": stamp,
-                    "temperature_c": raw["temperature_2m"][i],
-                    "precip_mm": raw["precipitation"][i],
-                    "rain_mm": raw["rain"][i],
-                    "snowfall_cm": raw["snowfall"][i],
-                    "wind_kmh": raw["wind_speed_10m"][i],
-                    "radiation_wm2": raw["shortwave_radiation"][i],
+            async with asyncio.timeout(_REQUEST_TIMEOUT_SECONDS):
+                async with httpx.AsyncClient(timeout=7.0) as client:
+                    response = await client.get(url, params=params)
+                    response.raise_for_status()
+                    raw = response.json()["hourly"]
+            rows = _validate_open_meteo(raw)
+            fetched_at = datetime.now(timezone.utc).isoformat()
+            _cache[key] = {
+                "data": rows, "fetched_at": fetched_at,
+                "expires": time.monotonic() + _CACHE_TTL_SECONDS,
+            }
+            return {
+                "data": rows,
+                "metadata": {
+                    "source": "open_meteo", "data_type": "forecast",
+                    "fetched_at": fetched_at, "is_live": True,
+                    "stale": False, "synthetic": False,
+                    "served_from_cache": False,
+                },
+            }
+        except Exception as exc:
+            cached = _cache.get(key)
+            age = None if not cached else max(0.0, time.monotonic() - (cached["expires"] - _CACHE_TTL_SECONDS))
+            if cached and age is not None and age <= _STALE_MAX_SECONDS:
+                return {
+                    "data": cached["data"],
+                    "metadata": {
+                        "source": "open_meteo", "data_type": "forecast",
+                        "fetched_at": cached["fetched_at"], "is_live": False,
+                        "stale": True, "synthetic": False,
+                        "served_from_cache": True, "cache_age_seconds": round(age),
+                        "fallback_reason": type(exc).__name__,
+                    },
                 }
-                for i, stamp in enumerate(raw["time"])
-            ]
-        else:
-            now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-            result = []
-            for hour in range(336):
-                phase = (hour % 96) / 96 * 2 * math.pi
-                temperature = -3 + 4 * math.sin(phase - math.pi / 2) - 0.025 * hour / 24
-                precipitation = (1 + 1.5 * math.sin(hour / 11)) if hour % 73 < 9 else 0
-                temperature += 2.5 if precipitation else 0
-                result.append({
-                    "time": (now + timedelta(hours=hour)).isoformat(),
-                    "temperature_c": temperature,
-                    "precip_mm": precipitation,
-                    "rain_mm": precipitation if temperature > 1 else 0,
-                    "snowfall_cm": precipitation * 1.1 if temperature <= 1 else 0,
-                    "wind_kmh": 18 + 12 * abs(math.sin(hour / 17)),
-                    "radiation_wm2": max(0, 180 * math.sin(phase)),
-                })
-        _cache[key] = (time.monotonic() + _CACHE_TTL_SECONDS, result)
-        return result
+            return _synthetic(lat, lon, reason=type(exc).__name__)
+
+
+async def forecast(lat, lon, mode="demo"):
+    """Backward-compatible rows-only adapter."""
+    return (await forecast_bundle(lat, lon, mode))["data"]

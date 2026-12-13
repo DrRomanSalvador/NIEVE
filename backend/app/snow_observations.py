@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 import asyncio
+import copy
 import hashlib
 import re
 import time
@@ -20,6 +21,7 @@ import httpx
 ARAMON_URL = "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0"
 MAX_AGE = timedelta(hours=36)
 CACHE_TTL_SECONDS = 600
+REQUEST_TIMEOUT_SECONDS = 8.0
 MADRID = ZoneInfo("Europe/Madrid")
 
 SECTORS = {
@@ -80,6 +82,7 @@ def _issued_at(text: str) -> datetime | None:
     except ValueError:
         return None
 
+
 def _sector_for_position(text: str, position: int) -> str | None:
     preceding = text[max(0, position - 700):position]
     candidates = []
@@ -88,13 +91,10 @@ def _sector_for_position(text: str, position: int) -> str | None:
             idx = preceding.rfind(alias)
             if idx >= 0:
                 candidates.append((idx, key))
-    if not candidates:
-        return None
-    return max(candidates)[1]
+    return max(candidates)[1] if candidates else None
 
 
 def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
-    """Parse current public HTML; accept only fresh, sector-attributed numeric ranges."""
     parser = _VisibleText()
     parser.feed(html)
     visible = parser.text()
@@ -118,8 +118,6 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
     observations = {}
     ambiguous_sectors = set()
     if freshness == "fresh":
-        # The source label is mandatory. Generic fractions elsewhere in the page
-        # (open pistes, lifts, km) are intentionally not interpreted as snow depth.
         pattern = re.compile(r"espesor\s+de\s+la\s+nieve\s*:?\s*(\d{1,3})\s*/\s*(\d{1,3})")
         for match in pattern.finditer(normalized):
             sector_key = _sector_for_position(normalized, match.start())
@@ -129,18 +127,14 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
             if minimum < 0 or maximum < minimum or maximum > 1000:
                 continue
             resort, sector, _ = SECTORS[sector_key]
-            # Multiple conflicting values for one sector make that sector unusable.
             if sector_key in observations:
                 observations.pop(sector_key, None)
                 ambiguous_sectors.add(sector_key)
                 continue
             observations[sector_key] = {
-                "resort": resort,
-                "sector": sector,
-                "depth_min_cm": minimum,
-                "depth_max_cm": maximum,
-                "unit": "cm",
-                "observed_at": issued_at.isoformat(),
+                "resort": resort, "sector": sector,
+                "depth_min_cm": minimum, "depth_max_cm": maximum,
+                "unit": "cm", "observed_at": issued_at.isoformat(),
                 "source_id": "aramon_public_daily_snow_report",
                 "source_record_id": f"{issued_at.isoformat()}:{sector_key}",
                 "source_url": ARAMON_URL,
@@ -149,24 +143,19 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
             }
 
     payload_hash = hashlib.sha256(html.encode("utf-8")).hexdigest()
-    if freshness != "fresh":
-        status = freshness
-    elif observations:
-        status = "fresh_sector_depth_observations"
-    else:
-        status = "fresh_report_without_usable_sector_depths"
-
+    status = freshness
+    if freshness == "fresh":
+        status = "fresh_sector_depth_observations" if observations else "fresh_report_without_usable_sector_depths"
     return {
-        "provider": "aramon",
+        "provider": "aramon", "source": "aramon_public_daily_snow_report",
         "source_url": ARAMON_URL,
         "report_issued_at": None if issued_at is None else issued_at.isoformat(),
         "fetched_at": now.astimezone(timezone.utc).isoformat(),
-        "age_hours": age_hours,
-        "freshness": freshness,
-        "station_closed": station_closed,
-        "status": status,
-        "observations": observations,
-        "payload_sha256": payload_hash,
+        "age_hours": age_hours, "freshness": freshness,
+        "is_live": freshness == "fresh", "stale": freshness == "stale",
+        "synthetic": False, "served_from_cache": False,
+        "station_closed": station_closed, "status": status,
+        "observations": observations, "payload_sha256": payload_hash,
         "limitations": [
             "station_sector_report_not_piste_measurement",
             "depth_range_not_snow_water_equivalent",
@@ -176,34 +165,64 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
     }
 
 
-_cache = {"expires": 0.0, "value": None}
+_cache = {"expires": 0.0, "value": None, "stored_at": 0.0}
 _fetch_lock = asyncio.Lock()
 
 
+def _stale_cached_report(cached: dict, error: Exception) -> dict:
+    result = copy.deepcopy(cached)
+    issued = result.get("report_issued_at")
+    issued_at = datetime.fromisoformat(issued) if issued else None
+    age = None if issued_at is None else max(0.0, (datetime.now(timezone.utc) - issued_at).total_seconds() / 3600)
+    still_within_source_limit = age is not None and age <= MAX_AGE.total_seconds() / 3600
+    result.update({
+        "freshness": "stale_cache" if still_within_source_limit else "stale",
+        "status": "stale_cache_source_unavailable",
+        "is_live": False, "stale": True, "served_from_cache": True,
+        "cache_age_seconds": round(max(0.0, time.monotonic() - _cache["stored_at"])),
+        "fetch_error": type(error).__name__,
+        "age_hours": None if age is None else round(age, 2),
+    })
+    if not still_within_source_limit:
+        result["observations"] = {}
+    return result
+
+
 async def fetch_aramon_report(*, force_refresh: bool = False, now: datetime | None = None) -> dict:
-    """Fetch Aramon with TTL cache and single-flight refresh; errors fail closed."""
+    """Fetch Aramon with an 8-second bound, TTL cache and stale-cache fallback."""
     current = time.monotonic()
     if not force_refresh and _cache["value"] is not None and current < _cache["expires"]:
-        return _cache["value"]
+        result = copy.deepcopy(_cache["value"])
+        result["served_from_cache"] = True
+        return result
     async with _fetch_lock:
         current = time.monotonic()
         if not force_refresh and _cache["value"] is not None and current < _cache["expires"]:
-            return _cache["value"]
-        async with httpx.AsyncClient(
-            timeout=20, follow_redirects=True,
-            headers={"User-Agent": "NivoFormigal/0.7.0 (public-data research)"},
-        ) as client:
-            response = await client.get(ARAMON_URL)
-            response.raise_for_status()
-            parsed = parse_aramon_report(response.text, now=now)
-        _cache["value"] = parsed
-        _cache["expires"] = time.monotonic() + CACHE_TTL_SECONDS
-        return parsed
+            result = copy.deepcopy(_cache["value"])
+            result["served_from_cache"] = True
+            return result
+        try:
+            async with asyncio.timeout(REQUEST_TIMEOUT_SECONDS):
+                async with httpx.AsyncClient(
+                    timeout=7.0, follow_redirects=True,
+                    headers={"User-Agent": "NivoFormigal/0.8.0 (public-data research)"},
+                ) as client:
+                    response = await client.get(ARAMON_URL)
+                    response.raise_for_status()
+                    parsed = parse_aramon_report(response.text, now=now)
+            _cache["value"] = parsed
+            _cache["expires"] = time.monotonic() + CACHE_TTL_SECONDS
+            _cache["stored_at"] = time.monotonic()
+            return copy.deepcopy(parsed)
+        except Exception as exc:
+            if _cache["value"] is not None:
+                return _stale_cached_report(_cache["value"], exc)
+            raise
 
 
 def sector_observation(report: dict | None, resort: str, sector: str) -> dict | None:
-    """Return only an observation explicitly attributed to this resort-sector."""
-    if not report or report.get("freshness") != "fresh":
+    """Return only fresh, explicitly attributed sector observations."""
+    if not report or report.get("freshness") != "fresh" or report.get("stale"):
         return None
     for item in report.get("observations", {}).values():
         if item.get("resort") == resort and item.get("sector") == sector:

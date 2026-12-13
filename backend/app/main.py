@@ -13,10 +13,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
 
 from .catalog import PISTES
-from .weather import forecast
+from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
 from .db import persist_predictions, persistence_status
+from .ingestion import build_normalized_observations
 
 app = FastAPI(
     title="NivoFormigal API",
@@ -117,12 +118,14 @@ async def _weather(resort, mode):
     if mode not in ("demo", "open_meteo"):
         raise HTTPException(422, "mode must be demo or open_meteo")
     try:
-        result = await forecast(*RESORTS[resort], mode)
+        result = await forecast_bundle(*RESORTS[resort], mode)
         _record_timing("weather", (time.perf_counter() - started) * 1000)
         return result
     except Exception as exc:
         _record_timing("weather", (time.perf_counter() - started) * 1000)
-        raise HTTPException(502, "Weather provider error: " + type(exc).__name__)
+        logger.warning("weather_fallback_unexpected resort=%s error=%s", resort, type(exc).__name__)
+        from .weather import _synthetic
+        return _synthetic(*RESORTS[resort], reason=type(exc).__name__)
 
 
 async def _snow_report_safe():
@@ -200,13 +203,17 @@ def metadata():
 def sources():
     return {
         "open_meteo": {
-            "kind": "forecast",
-            "status": "implemented",
+            "kind": "hourly_forecast_not_station_observation",
+            "status": "implemented_with_ttl_stale_cache_and_synthetic_fallback",
+            "request_timeout_seconds": 8,
+            "cache_ttl_seconds": 300,
             "url": "https://open-meteo.com/en/docs",
         },
         "aramon_snow_report": {
             "kind": "sector_snow_depth_observation",
-            "status": "implemented_live_fetch_parser_fail_closed",
+            "status": "implemented_live_fetch_parser_fail_closed_with_stale_cache_fallback",
+            "request_timeout_seconds": 8,
+            "cache_ttl_seconds": 600,
             "url": ARAMON_URL,
             "scope": "sector_level_only_not_piste_level",
             "freshness_limit_hours": 36,
@@ -296,12 +303,14 @@ async def prediction(
 ):
     piste = _piste(piste_id)
     selected_mode = mode or MODE
-    weather, snow_report = await asyncio.gather(
+    weather_bundle, snow_report = await asyncio.gather(
         _weather(piste.resort, selected_mode), _snow_report_safe(),
     )
+    weather = weather_bundle["data"]
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
     result = await _result(piste, weather, snow_observation)
-    await persist_predictions([(piste, result)], selected_mode)
+    normalized = build_normalized_observations(piste.resort, weather_bundle, snow_report)
+    await persist_predictions([(piste, result)], selected_mode, normalized)
     return {
         "mode": selected_mode,
         "model": "NivoFusion-Pyrenees",
@@ -309,6 +318,19 @@ async def prediction(
         "forecast_provider": "Open-Meteo" if selected_mode == "open_meteo" else "synthetic_demo",
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
+        "weather_provenance": weather_bundle["metadata"],
+        "snow_report_provenance": {
+            "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+            "report_issued_at": snow_report.get("report_issued_at"),
+            "fetched_at": snow_report.get("fetched_at"),
+            "freshness": snow_report.get("freshness"),
+            "is_live": snow_report.get("is_live", False),
+            "stale": snow_report.get("stale", False),
+            "synthetic": False,
+            "served_from_cache": snow_report.get("served_from_cache", False),
+            "spatial_scope": "sector_level_not_individual_piste",
+        },
+        "snow_observation": snow_observation,
         "result": result,
     }
 
@@ -319,21 +341,32 @@ async def all_predictions(
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
 ):
     selected_mode = mode or MODE
-    weather, snow_report = await asyncio.gather(
+    weather_bundle, snow_report = await asyncio.gather(
         _weather(resort, selected_mode), _snow_report_safe(),
     )
+    weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
     results = await asyncio.gather(*(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
         for p in pistes_for_resort
     ))
-    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode)
+    normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
     return {
         "resort": resort,
         "mode": selected_mode,
         "model_version": MODEL_VERSION,
         "count": len(pistes_for_resort),
         "snow_observation_status": snow_report.get("status"),
+        "weather_provenance": weather_bundle["metadata"],
+        "snow_report_provenance": {
+            "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+            "report_issued_at": snow_report.get("report_issued_at"),
+            "freshness": snow_report.get("freshness"),
+            "is_live": snow_report.get("is_live", False),
+            "stale": snow_report.get("stale", False),
+            "served_from_cache": snow_report.get("served_from_cache", False),
+        },
         "items": results,
     }
 
@@ -382,6 +415,15 @@ async def alerts(
         "count": len(items),
         "items": items,
         "snow_observation_status": snow_report.get("status"),
+        "weather_provenance": weather_bundle["metadata"],
+        "snow_report_provenance": {
+            "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+            "report_issued_at": snow_report.get("report_issued_at"),
+            "freshness": snow_report.get("freshness"),
+            "is_live": snow_report.get("is_live", False),
+            "stale": snow_report.get("stale", False),
+            "served_from_cache": snow_report.get("served_from_cache", False),
+        },
         "notice": "Model-derived screening alerts only; not official station alerts.",
     }
 

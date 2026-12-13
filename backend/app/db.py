@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from .engine import HORIZONS, MODEL_VERSION
 
@@ -80,9 +81,11 @@ async def _close_connection():
 
 
 async def _initialize_locked() -> bool:
-    global _CONNECTION, _SCHEMA_READY, _STATE, _RETRY_AFTER
+    global _CONNECTION, _SCHEMA_READY, _STATE, _RETRY_AFTER, _LAST_ERROR, _LAST_CHECKED_AT
     if not _DATABASE_URL:
         _STATE = "disabled"
+        _LAST_ERROR = "DATABASE_URL not configured"
+        _LAST_CHECKED_AT = _utc_now()
         return False
     if _SCHEMA_READY and _CONNECTION is not None and not _CONNECTION.closed:
         _record_success()
@@ -91,9 +94,7 @@ async def _initialize_locked() -> bool:
         return False
     try:
         _CONNECTION = await psycopg.AsyncConnection.connect(
-            _DATABASE_URL,
-            connect_timeout=_CONNECT_TIMEOUT_SECONDS,
-            autocommit=True,
+            _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=True,
         )
         cursor = await _CONNECTION.execute(
             "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')"
@@ -144,13 +145,12 @@ async def _initialize_locked() -> bool:
         return False
 
 
-async def persist_predictions(entries, mode: str) -> bool:
-    """Persist model outputs; database failures never fail the API response."""
-    global _STATE, _RETRY_AFTER, _LAST_ERROR, _LAST_CHECKED_AT
+async def persist_predictions(entries, mode: str, observations=None) -> bool:
+    """Persist forecasts and normalized source records in one bounded DB operation."""
     if not _DATABASE_URL:
-        _STATE = "disabled"
-        _LAST_ERROR = "DATABASE_URL not configured"
+        _record_failure(RuntimeError("DATABASE_URL not configured"), phase="disabled")
         return False
+    observations = observations or []
     try:
         async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
             async with _LOCK:
@@ -182,10 +182,25 @@ async def persist_predictions(entries, mode: str) -> bool:
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                         rows,
                     )
+                    if observations:
+                        await cursor.executemany(
+                            """INSERT INTO normalized_observation
+                           (source_family, source_id, source_record_id, resort_id,
+                            variable, value, unit, observed_at, valid_at, quality_flag,
+                            license_or_terms, payload_sha256)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                           ON CONFLICT (source_family, source_id, source_record_id) DO NOTHING""",
+                            [(
+                                item["source_family"], item["source_id"], item["source_record_id"],
+                                item["resort"], item["variable"], Jsonb(item["value"]), item["unit"],
+                                item["observed_at"], item.get("valid_at"), item["quality_flag"],
+                                item["license_or_terms"], item["payload_sha256"],
+                            ) for item in observations],
+                        )
         _record_success()
         logger.info(
-            "persistence_write_ok run_id=%s piste_count=%s prediction_rows=%s",
-            run_id, len(entries), len(rows),
+            "persistence_write_ok run_id=%s piste_count=%s prediction_rows=%s normalized_observation_attempted=%s",
+            run_id, len(entries), len(rows), len(observations),
         )
         return True
     except Exception as exc:

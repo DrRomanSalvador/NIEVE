@@ -111,3 +111,20 @@ def test_aramon_timeout_uses_cached_report_as_stale(monkeypatch):
     assert result["stale"] is True
     assert result["is_live"] is False
     assert result["status"] == "stale_cache_source_unavailable"
+
+
+
+def test_normalized_observations_are_buffered_when_database_is_disabled(monkeypatch):
+    from app import db
+
+    monkeypatch.setattr(db, "_DATABASE_URL", None)
+    db._MEMORY_OBSERVATIONS.clear()
+    item = {
+        "source_family": "aramon",
+        "source_id": "aramon_public_daily_snow_report",
+        "source_record_id": "2026-12-13T09:00:00+00:00:anayet",
+    }
+    result = asyncio.run(db.persist_predictions([], "demo", [item]))
+    assert result is False
+    assert len(db._MEMORY_OBSERVATIONS) == 1
+    assert db.persistence_status()["memory_observation_count"] == 1

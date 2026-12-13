@@ -24,9 +24,10 @@ function provenanceLabel(meta){
   const freshness=meta.synthetic?'SINTÉTICO / NO REAL':meta.stale?'CACHÉ CADUCADA / DESACTUALIZADA':meta.served_from_cache?'CACHÉ RECIENTE':'CONSULTA RECIENTE AL PROVEEDOR';
   return '<b>'+source+'</b> · '+freshness+' · '+(meta.fetched_at||'fecha no disponible');
 }
-function snowLabel(obs,meta){
+function snowLabel(obs,meta,state){
   if(obs)return 'Aramón · espesor observado por sector: '+obs.depth_min_cm+'–'+obs.depth_max_cm+' cm · '+obs.observed_at+' · no es una medición de esta pista.';
-  if(meta&&meta.stale)return 'Parte Aramón caducado: no se incorpora al cálculo.';
+  if(meta&&meta.stale)return 'Parte Aramón caducado: no se incorpora al cálculo. SWE inicial sintético.';
+  if(state&&state.synthetic)return 'Sin observación nivológica fresca: SWE inicial sintético/estimado por el modelo, no medido.';
   return 'Sin espesor sectorial fresco utilizable; el estado inicial del manto es estimado por el modelo.';
 }
 async function select(id){
@@ -38,7 +39,7 @@ async function select(id){
     if(!res.ok)throw new Error('HTTP '+res.status);
     const payload=await res.json(),data=payload.result,obs=payload.snow_observation;
     const weather=payload.weather_provenance||{};
-    const snowState=snowLabel(obs,payload.snow_report_provenance);
+    snowState=snowLabel(obs,payload.snow_report_provenance,payload.snow_initial_state);
     let html='<div class="model-meta">Modelo '+payload.model_version+' · confianza global baja / no validada</div>';
     html+='<div class="confidence-panel"><b>Procedencia de datos</b><p>'+provenanceLabel(weather)+'</p><p>'+snowState+'</p>';
     html+='<p>Los datos meteorológicos de Open-Meteo son pronósticos, no mediciones de una estación local. El parte Aramón aporta rangos sectoriales cuando están fechados y disponibles.</p>';

@@ -344,6 +344,14 @@ async def prediction(
             "spatial_scope": "sector_level_not_individual_piste",
         },
         "snow_observation": snow_observation,
+        "snow_initial_state": {
+            "source": "aramon_public_daily_snow_report" if snow_observation else "synthetic_model_prior",
+            "data_type": "observed_sector_depth_range" if snow_observation else "synthetic_estimate",
+            "observed_at": snow_observation.get("observed_at") if snow_observation else None,
+            "is_live": bool(snow_observation),
+            "stale": bool(snow_report.get("stale", False)),
+            "synthetic": not bool(snow_observation),
+        },
         "result": result,
     }
 

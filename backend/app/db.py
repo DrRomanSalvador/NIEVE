@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from collections import OrderedDict
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -26,6 +27,24 @@ _RETRY_AFTER = 0.0
 _RETRY_SECONDS = 20.0
 _PERSISTENCE_TIMEOUT_SECONDS = 1.8
 _CONNECT_TIMEOUT_SECONDS = 1.0
+_MEMORY_OBSERVATIONS = OrderedDict()
+_MEMORY_OBSERVATIONS_MAX = 5000
+_MEMORY_FLUSH_BATCH = 2000
+
+
+
+
+def _observation_key(item):
+    return (item["source_family"], item["source_id"], item["source_record_id"])
+
+
+def _buffer_observations(items) -> None:
+    for item in items or []:
+        key = _observation_key(item)
+        _MEMORY_OBSERVATIONS[key] = item
+        _MEMORY_OBSERVATIONS.move_to_end(key)
+    while len(_MEMORY_OBSERVATIONS) > _MEMORY_OBSERVATIONS_MAX:
+        _MEMORY_OBSERVATIONS.popitem(last=False)
 
 
 def _utc_now() -> str:
@@ -66,6 +85,7 @@ def persistence_status() -> dict:
         "schema_ready": _SCHEMA_READY,
         "last_error": _LAST_ERROR,
         "last_checked_at": _LAST_CHECKED_AT,
+        "memory_observation_count": len(_MEMORY_OBSERVATIONS),
     }
 
 
@@ -147,14 +167,20 @@ async def _initialize_locked() -> bool:
 
 async def persist_predictions(entries, mode: str, observations=None) -> bool:
     """Persist forecasts and normalized source records in one bounded DB operation."""
+    observations = observations or []
     if not _DATABASE_URL:
+        _buffer_observations(observations)
         _record_failure(RuntimeError("DATABASE_URL not configured"), phase="disabled")
         return False
-    observations = observations or []
+    pending = OrderedDict(_MEMORY_OBSERVATIONS)
+    for item in observations:
+        pending[_observation_key(item)] = item
+    pending_observations = list(pending.values())[:_MEMORY_FLUSH_BATCH]
     try:
         async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
             async with _LOCK:
                 if not await _initialize_locked():
+                    _buffer_observations(observations)
                     return False
                 now = datetime.now(timezone.utc)
                 provider = (
@@ -186,7 +212,7 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                         rows,
                     )
-                    if observations:
+                    if pending_observations:
                         await cursor.executemany(
                             """INSERT INTO normalized_observation
                            (source_family, source_id, source_record_id, resort_id,
@@ -199,15 +225,18 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
                                 item["resort"], item["variable"], Jsonb(item["value"]), item["unit"],
                                 item["observed_at"], item.get("valid_at"), item["quality_flag"],
                                 item["license_or_terms"], item["payload_sha256"],
-                            ) for item in observations],
+                            ) for item in pending_observations],
                         )
+        for item in pending_observations:
+            _MEMORY_OBSERVATIONS.pop(_observation_key(item), None)
         _record_success()
         logger.info(
             "persistence_write_ok run_id=%s piste_count=%s prediction_rows=%s normalized_observation_attempted=%s",
-            run_id, len(entries), len(rows), len(observations),
+            run_id, len(entries), len(rows), len(pending_observations),
         )
         return True
     except Exception as exc:
+        _buffer_observations(observations)
         _record_failure(exc, phase="write")
         await _close_connection()
         return False
@@ -219,6 +248,7 @@ async def normalized_observation_status() -> dict:
     if not _DATABASE_URL:
         return {
             "available": False, "total": None, "by_source_and_variable": [],
+            "memory_fallback_count": len(_MEMORY_OBSERVATIONS),
             "persistence": persistence_status(),
         }
     try:
@@ -227,6 +257,7 @@ async def normalized_observation_status() -> dict:
                 if not await _initialize_locked():
                     return {
                         "available": False, "total": None, "by_source_and_variable": [],
+                        "memory_fallback_count": len(_MEMORY_OBSERVATIONS),
                         "persistence": persistence_status(),
                     }
                 cursor = await _CONNECTION.execute(
@@ -244,6 +275,7 @@ async def normalized_observation_status() -> dict:
         return {
             "available": True,
             "total": sum(item["count"] for item in grouped),
+            "memory_fallback_count": len(_MEMORY_OBSERVATIONS),
             "by_source_and_variable": grouped,
             "persistence": persistence_status(),
         }

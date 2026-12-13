@@ -1,0 +1,228 @@
+state_version: "2.0"
+project: "NivoFusion-Pyrenees"
+repository: "DrRomanSalvador/NIEVE"
+audit_timestamp_utc: "2026-12-13T18:15:00Z"
+terminal_state: "BLOCKED"
+main:
+  branch: "main"
+  sha: "29dc5e73c6c6ef6df5d031bcae952efa2fd7006b"
+  model_version: "0.6.1"
+  pr11:
+    number: 11
+    state: "closed"
+    merged: true
+    head_sha: "45e03f771fe246de76dc561a320cb1d818200d4d"
+    merge_sha: "29dc5e73c6c6ef6df5d031bcae952efa2fd7006b"
+  pr16:
+    number: 16
+    state: "open"
+    head_sha: "51f80d87ffee1fdb106a105d7ca38a7bcbf2d147"
+    purpose: "read-only readiness contract and /ready"
+    ci_for_current_head: "NOT_RECORDED"
+ci:
+  main_run:
+    id: 49144472527
+    number: 415
+    sha: "29dc5e73c6c6ef6df5d031bcae952efa2fd7006b"
+    status: "COMPLETED_SUCCESS"
+    jobs:
+      test: "SUCCESS; 142 passed, 5 skipped, 1 warning"
+      postgres_integration: "SUCCESS; 7 passed, 140 deselected, 1 warning"
+      postgis_schema_integration: "SUCCESS; init.sql twice; 7 passed, 140 deselected, 1 warning"
+      browser_e2e: "SUCCESS; 1 passed in 17.4s"
+      railway_readonly_health: "SUCCESS; /api/health HTTP 200; /health HTTP 200"
+  pr16_prior_head_run:
+    id: 49145293039
+    number: 425
+    tested_sha: "0281b6ad501bd282ed024127c2c6b5cff23482dc"
+    status: "FAILED"
+    test_job: "SUCCESS; 145 passed, 6 skipped, 1 warning"
+    postgis_schema_integration: "FAILED"
+    failure_cause: "The default database in postgis/postgis:16-3.4 already had PostGIS installed (3.4.3), so the test expected postgis_not_enabled but observed schema_missing."
+    correction_commit: "51f80d87ffee1fdb106a105d7ca38a7bcbf2d147"
+    correction_description: "Create a separate empty database before testing postgis_not_enabled."
+    corrected_head_ci: "NOT_RECORDED"
+railway:
+  project: "tranquil-wholeness"
+  project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
+  environment: "production"
+  environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
+  nieve_service_id: "0f8b972f-afe8-4598-8159-85d8be65a15f"
+  postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
+  deployment:
+    id: "808ce57a-c39e-4347-8bf6-53f72156412e"
+    status: "SUCCESS"
+    sha: "29dc5e73c6c6ef6df5d031bcae952efa2fd7006b"
+    region: "sfo"
+  service_state:
+    nieve: "online; 1/1 replicas"
+    postgres: "online; 1/1 replicas"
+    pending_work: 0
+    forks: 0
+  issue_summary:
+    has_issues: true
+    warning_count: 0
+    critical_count: 0
+    recent_failures: 1
+    recent_failed_deployment_id: "6cbb16ba-b2fa-46ee-9af8-20d10d206f16"
+  production_health:
+    api_health_http: 200
+    health_alias_http: 200
+    persistence_state: "schema_missing"
+    missing_tables:
+      - "weather_snapshot"
+      - "weather_snapshot_hourly"
+      - "weather_snapshot_capture"
+    evidence_run_id: 49144472527
+  postgis:
+    image: "ghcr.io/railwayapp-templates/postgres-ssl:18"
+    server_version_num: 180007
+    installed_version: "3.7.0"
+    available_default_version: "3.7.0"
+    evidence: "Railway read-only database extension inventory"
+  table_inventory:
+    source: "Railway describe_database stats"
+    schema_reported: "public"
+    visible_application_tables:
+      - "piste_prediction"
+      - "normalized_observation"
+      - "piste"
+      - "forecast_run"
+      - "resort"
+    spatial_ref_sys_present: true
+    missing_weather_snapshot_tables:
+      - "weather_snapshot"
+      - "weather_snapshot_hourly"
+      - "weather_snapshot_capture"
+    prior_inventory_sql: "NOT_AVAILABLE"
+reconciliation:
+  previous_handoff_main_sha: "c8a7552017f17fcab5ff9db155b622dfdd80c427"
+  current_main_sha: "29dc5e73c6c6ef6df5d031bcae952efa2fd7006b"
+  postgis_contradiction: "RESOLVED; installed and available 3.7.0 according to Railway read-only extension inventory; postgres-ssl:18 image string alone is not proof."
+  table_inventory_contradiction: "CURRENT INVENTORY CONFIRMS three missing weather snapshot tables in public; prior SQL text and schema-selection details were not available."
+  railway_issue_flag: "MATCHES failed deployment 6cbb16ba-b2fa-46ee-9af8-20d10d206f16; raw counters remain hasIssues=true, warnings=0, criticals=0, recentFailures=1."
+readiness_probe:
+  main_deployed_code:
+    status: "PARTIAL"
+    implemented_states: ["not_checked", "connection_error", "no_postgis_available", "schema_missing", "ready"]
+    postgis_not_enabled: "NOT_DISTINCT; currently reported as schema_missing"
+    read_only_transaction_enforced: false
+    statement_timeout: false
+    cache_15s: false
+    postgis_version_returned: false
+    ready_route: false
+    health_routes_do_not_call_initialize_locked: true
+  pr16_candidate:
+    head_sha: "51f80d87ffee1fdb106a105d7ca38a7bcbf2d147"
+    includes: ["BEGIN READ ONLY", "SET LOCAL statement_timeout", "15s cache", "postgis_not_enabled", "postgis_version", "/ready"]
+    unit_tests_on_prior_sha: "145 passed, 6 skipped"
+    staged_postgis_states: "FAILED on prior fixture; fixture corrected on current head but CI not recorded"
+    merged: false
+postgis_ci:
+  init_sql_double_execution: "VERIFIED on main SHA 29dc5e73c6c6ef6df5d031bcae952efa2fd7006b"
+  schema_validator: "SUCCESS on main CI run 415"
+  p4_postgres_integration: "7 passed on isolated PostgreSQL/PostGIS CI"
+  readiness_state_transitions: "PARTIAL; no_postgis_available and ready covered on main CI; postgis_not_enabled fixture failed in PR16 run 425 and was corrected but not re-run"
+migration:
+  dry_run: "ABSENT"
+  verify: "ABSENT"
+  runbook: "ABSENT"
+  schema_migrations: "ABSENT"
+  persistence_auto_init_flag: "ABSENT"
+data_sources:
+  - id: "osm_pistes_formigal_panticosa"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "ign_cnig_mdt02_mdt05_pnoa_lidar"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "copernicus_dem_glo30"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "sentinel2_l2a"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "sentinel1_grd"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "copernicus_hrsi_snow"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "era5_land"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "aemet_public_stations"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "saih_che_public_stations"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "meteo_france_s2m"
+    state: "NO_INTEGRADA"
+    hash: null
+  - id: "station_snow_observations"
+    state: "AUSENTE"
+    hash: null
+overpass:
+  control_test: "NOT_VERIFIED"
+  queries: "Discovery CI reports a provisional 15 km reference-point AOI; full query/endpoint/raw response manifest not inspected in this audit."
+  element_counts: "0 valid piste geometries reported in docs/PHASE5_COVERAGE_REPORT.md"
+stac:
+  collections_listed: "PARTIAL"
+  pagination_complete: false
+  items: "100 returned by capped searches; no assets downloaded"
+backtest:
+  period: null
+  metrics: []
+  admitted_layers: []
+  rejected_layers: []
+  status: "NOT_IMPLEMENTED_WITH_VERIFIED_DATA"
+commercial_artifacts:
+  markdown_sources:
+    - "docs/ONE_PAGER_STATION_PILOT.md"
+    - "docs/SALES_DECK_8_SLIDES.md"
+    - "docs/LEGAL_DISCLAIMER.md"
+    - "docs/DEMO_SCRIPT_10_MIN.md"
+    - "docs/PHASE5_DATA_REQUEST.md"
+  pptx: "ABSENT"
+  pdf: "ABSENT"
+  ci_artifact: "Only browser E2E report/screenshots; no commercial binary package"
+  release_manifest_sha256: "ABSENT"
+  changelog: "ABSENT"
+  claim_lint: "ABSENT"
+  evidence_ledger: "ABSENT"
+  sbom_secret_scan_dependency_audit: "NOT_VERIFIED"
+owner_actions_pending:
+  - "Approve and execute the production schema migration only after reviewing the prepared runbook; migration tooling is not yet prepared."
+  - "Set PERSISTENCE_AUTO_INIT=false after migration once the flag exists and is deployed; do not change Railway config through this agent."
+  - "Confirm station identity and official bounding box; 42.77N,-0.36W remains a reference point only."
+  - "Provide authorized station geometries and timestamped snow observations with units, methods, and uncertainty."
+  - "Provide CDS/AEMET credentials through approved secret channels if those sources are to be downloaded."
+  - "Review the legal disclaimer and pilot agreement with counsel and set commercial terms."
+release_gates:
+  S1_ci_green_main_sha: true
+  S2_clean_clone_single_command_measured: false
+  S3_playwright_e2e: "partial; one happy/error path test passed, not all requested readiness states"
+  S4_postgis_schema_and_p4: true
+  S5_readiness_probe: false
+  S6_ui_persistence_state_and_demo_banner: false
+  S7_commercial_binary_package: false
+  S8_claim_lint: false
+  S9_secret_scan_dependency_audit: "NOT_VERIFIED"
+  S10_readme_changelog_current: false
+  S11_tag_v062: false
+  S12_adversarial_review: false
+invariants:
+  production_writes_by_agent: false
+  production_fault_injection: false
+  railway_configuration_modified: false
+  manual_deployment: false
+  protected_files_modified: false
+  thresholds_modified: false
+  canonical_sha256_modified: false
+  canonical_serialization_modified: false
+  automatic_lazy_init_on_prediction_request: true
+  lazy_init_call_path: "main._result -> persist_weather_snapshot -> _initialize_locked -> database/init.sql DDL and catalog seeding"
+closure:
+  overall_status: "BLOCKED"
+  blocking_reason: "P0: normal prediction requests can invoke lazy DDL/DML in production without owner approval; production schema remains missing three weather snapshot tables; W1 readiness contract is incomplete on deployed main."

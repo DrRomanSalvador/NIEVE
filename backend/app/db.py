@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
+import math
 import logging
 import os
 from collections import OrderedDict
@@ -179,6 +182,152 @@ async def _initialize_locked() -> bool:
         await _close_connection()
         _record_failure(exc, phase="initialization")
         return False
+
+
+def _parse_snapshot_timestamp(value, field):
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"snapshot {field} is required")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError(f"snapshot {field} must be timezone-aware")
+    return parsed.astimezone(timezone.utc)
+
+
+def validate_weather_snapshot(bundle: dict) -> dict:
+    """Validate the immutable 336-hour payload and recompute its unchanged canonical digest."""
+    if not isinstance(bundle, dict) or not isinstance(bundle.get("data"), list):
+        raise ValueError("weather snapshot bundle/data is invalid")
+    rows = bundle["data"]
+    if len(rows) != 336:
+        raise ValueError("weather snapshot must contain exactly 336 hourly rows")
+    metadata = bundle.get("metadata")
+    if not isinstance(metadata, dict):
+        raise ValueError("weather snapshot metadata is required")
+    coordinates = metadata.get("coordinates")
+    if not isinstance(coordinates, dict) or set(coordinates) != {"latitude", "longitude"}:
+        raise ValueError("weather snapshot coordinates are invalid")
+    canonical = json.dumps(
+        {"coordinates": coordinates, "hourly": rows},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()
+    if metadata.get("snapshot_sha256") != digest or metadata.get("snapshot_id") != digest[:24]:
+        raise ValueError("weather snapshot canonical identity mismatch")
+    if metadata.get("provenance_status") not in ("valid", "degraded", "unavailable"):
+        raise ValueError("weather snapshot provenance_status is invalid")
+    times = []
+    numeric_fields = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "wind_kmh", "radiation_wm2")
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError(f"weather snapshot row {index} is invalid")
+        stamp = _parse_snapshot_timestamp(row.get("time"), f"hourly[{index}].time")
+        if times and stamp - times[-1] != timedelta(hours=1):
+            raise ValueError("weather snapshot hours must be unique, ordered and consecutive")
+        for field in numeric_fields:
+            value = row.get(field)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise ValueError(f"weather snapshot {field} at hour {index} is invalid")
+        times.append(stamp)
+    capture_id = metadata.get("capture_id")
+    try:
+        from uuid import UUID
+        UUID(str(capture_id))
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ValueError("weather snapshot capture_id must be a UUID") from exc
+    raw_payload = bundle.get("raw_payload_bytes")
+    synthetic = metadata.get("synthetic") is True
+    payload = None
+    payload_sha256 = None
+    if synthetic:
+        if raw_payload is not None:
+            raise ValueError("synthetic snapshot must not carry an external source payload")
+    else:
+        if not isinstance(raw_payload, bytes) or not raw_payload:
+            raise ValueError("external snapshot requires original source payload bytes")
+        payload = json.loads(raw_payload.decode("utf-8"))
+        payload_sha256 = hashlib.sha256(raw_payload).hexdigest()
+    fetched_at = metadata.get("fetched_at")
+    return {
+        "rows": rows, "coordinates": coordinates, "digest": digest,
+        "snapshot_id": digest[:24], "start_time": times[0], "end_time": times[-1],
+        "metadata": metadata, "capture_id": str(capture_id),
+        "fetched_at": _parse_snapshot_timestamp(fetched_at, "fetched_at") if fetched_at else None,
+        "snapshot_at": _parse_snapshot_timestamp(metadata.get("snapshot_at"), "snapshot_at"),
+        "raw_payload": payload, "raw_payload_bytes": raw_payload,
+        "source_payload_sha256": payload_sha256,
+    }
+
+
+async def persist_weather_snapshot(bundle: dict) -> dict:
+    """Atomically persist content, all 336 hourly rows and its distinct capture event."""
+    snapshot = validate_weather_snapshot(bundle)
+    if not _DATABASE_URL:
+        raise RuntimeError("weather snapshot persistence unavailable: DATABASE_URL not configured")
+    metadata = snapshot["metadata"]
+    try:
+        async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    raise RuntimeError("weather snapshot persistence unavailable: database not ready")
+                async with _CONNECTION.transaction():
+                    await _CONNECTION.execute(
+                        """INSERT INTO weather_snapshot
+                           (snapshot_sha256, snapshot_id, coordinates, hour_count, start_time, end_time)
+                           VALUES (%s, %s, %s, 336, %s, %s)
+                           ON CONFLICT (snapshot_sha256) DO NOTHING""",
+                        (snapshot["digest"], snapshot["snapshot_id"], Jsonb(snapshot["coordinates"]),
+                         snapshot["start_time"], snapshot["end_time"]),
+                    )
+                    async with _CONNECTION.cursor() as cursor:
+                        await cursor.executemany(
+                            """INSERT INTO weather_snapshot_hourly
+                               (snapshot_sha256, hour_index, valid_at, temperature_c, precip_mm,
+                                rain_mm, snowfall_cm, wind_kmh, radiation_wm2)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                               ON CONFLICT (snapshot_sha256, hour_index) DO NOTHING""",
+                            [(snapshot["digest"], i, _parse_snapshot_timestamp(row["time"], f"hourly[{i}].time"),
+                              float(row["temperature_c"]), float(row["precip_mm"]), float(row["rain_mm"]),
+                              float(row["snowfall_cm"]), float(row["wind_kmh"]), float(row["radiation_wm2"]))
+                             for i, row in enumerate(snapshot["rows"])],
+                        )
+                    cursor = await _CONNECTION.execute(
+                        "SELECT COUNT(*) FROM weather_snapshot_hourly WHERE snapshot_sha256 = %s",
+                        (snapshot["digest"],),
+                    )
+                    hourly_count = int((await cursor.fetchone())[0])
+                    if hourly_count != 336:
+                        raise RuntimeError(f"weather snapshot hourly integrity failure: {hourly_count}/336")
+                    cursor = await _CONNECTION.execute(
+                        """INSERT INTO weather_snapshot_capture
+                           (capture_id, snapshot_sha256, fetched_at, snapshot_at, source, data_type,
+                            provenance_status, stale, synthetic, served_from_cache, fallback_reason,
+                            source_payload, source_payload_bytes, source_payload_sha256)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                           RETURNING ingested_at""",
+                        (snapshot["capture_id"], snapshot["digest"], snapshot["fetched_at"],
+                         snapshot["snapshot_at"], str(metadata.get("source", "unknown")),
+                         str(metadata.get("data_type", "unknown")), metadata["provenance_status"],
+                         metadata.get("stale") is True, metadata.get("synthetic") is True,
+                         metadata.get("served_from_cache") is True, metadata.get("fallback_reason"),
+                         Jsonb(snapshot["raw_payload"]) if snapshot["raw_payload"] is not None else None,
+                         snapshot["raw_payload_bytes"], snapshot["source_payload_sha256"]),
+                    )
+                    ingested_at = (await cursor.fetchone())[0]
+        _record_success()
+        return {
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_sha256": snapshot["digest"],
+            "capture_id": snapshot["capture_id"],
+            "fetched_at": metadata.get("fetched_at"),
+            "snapshot_at": metadata["snapshot_at"],
+            "ingested_at": ingested_at.isoformat(),
+            "provenance_status": metadata["provenance_status"],
+            "persistence_status": "persisted",
+        }
+    except Exception as exc:
+        _record_failure(exc, phase="weather_snapshot_write")
+        await _close_connection()
+        raise RuntimeError("weather snapshot persistence failed; simulation was not started") from exc
 
 
 async def persist_predictions(entries, mode: str, observations=None) -> bool:

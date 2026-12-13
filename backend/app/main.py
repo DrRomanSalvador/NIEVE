@@ -33,3 +33,13 @@ async def all_predictions(resort:str=Query(pattern='^(formigal|panticosa)$'),mod
 @app.get('/')
 def index(): return FileResponse(os.path.join(os.getenv('FRONTEND_DIR','/app/frontend'),'index.html'))
 app.mount('/static',StaticFiles(directory=os.getenv('FRONTEND_DIR','/app/frontend')),name='static')
+
+@app.get('/api/alerts')
+async def alerts(resort:str=Query(pattern='^(formigal|panticosa)$'),mode:str|None=None):
+ ps=[p for p in PISTES if p.resort==resort];items=[]
+ for p in ps:
+  result=(await prediction(p.id,mode))['result']
+  for horizon,values in result['horizons'].items():
+   if values['ros_risk_index']>=0.60: items.append({'piste_id':p.id,'piste':p.name,'sector':p.sector,'horizon':horizon,'type':'ROS_RISK','value':values['ros_risk_index'],'severity':'high' if values['ros_risk_index']>=0.8 else 'moderate'})
+   if values['physical_continuity_probability']<=0.35: items.append({'piste_id':p.id,'piste':p.name,'sector':p.sector,'horizon':horizon,'type':'LOW_CONTINUITY','value':values['physical_continuity_probability'],'severity':'high' if values['physical_continuity_probability']<=0.15 else 'moderate'})
+ return {'mode':mode or MODE,'count':len(items),'items':items,'notice':'Model-derived screening alerts only; not official station alerts.'}

@@ -102,3 +102,86 @@ class RasterAssetMetadata(BaseModel):
 
     def admission_status(self) -> str:
         return "metadata_validated_pixels_not_inspected_or_calibrated"
+
+
+GEOMETRY_SOURCE_VALUES = (
+    "OFICIAL_ESTACION", "OSM", "DIGITALIZADA_ORTOFOTO",
+    "DIGITALIZADA_PLANO_OFICIAL", "BORRADOR_ALGORITMICO",
+)
+GEOMETRY_STATUS_VALUES = (
+    "STATION_OFFICIAL", "OSM_COMMUNITY", "DIGITIZED_REVIEWED", "DIGITIZED_UNREVIEWED",
+)
+CLIENT_VISIBLE_GEOMETRY_STATUSES = frozenset({
+    "OSM_COMMUNITY", "STATION_OFFICIAL", "DIGITIZED_REVIEWED",
+})
+
+
+class PisteGeometryMetadata(BaseModel):
+    """Provenance and client-visibility contract for a piste geometry."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    geometry_source: Literal[
+        "OFICIAL_ESTACION", "OSM", "DIGITALIZADA_ORTOFOTO",
+        "DIGITALIZADA_PLANO_OFICIAL", "BORRADOR_ALGORITMICO",
+    ]
+    geometry_status: Literal[
+        "STATION_OFFICIAL", "OSM_COMMUNITY", "DIGITIZED_REVIEWED", "DIGITIZED_UNREVIEWED",
+    ]
+    license: str = Field(min_length=1, max_length=200)
+    attribution: str = Field(min_length=1, max_length=500)
+    fetched_at: datetime
+    sha256: str = Field(pattern=r"^[a-fA-F0-9]{64}$")
+    method: str = Field(min_length=1, max_length=1000)
+    positional_accuracy_m: float | None = Field(default=None, ge=0)
+    reviewer: str | None = Field(default=None, max_length=200)
+    reviewed_at: datetime | None = None
+
+    @field_validator("fetched_at", "reviewed_at")
+    @classmethod
+    def geometry_timestamps_utc(cls, value):
+        if value is not None:
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("geometry timestamps must be timezone-aware")
+            return value.astimezone(timezone.utc)
+        return value
+
+    @field_validator("positional_accuracy_m")
+    @classmethod
+    def finite_positional_accuracy(cls, value):
+        if value is not None and not math.isfinite(float(value)):
+            raise ValueError("positional accuracy must be finite")
+        return value
+
+    @model_validator(mode="after")
+    def enforce_source_status_pairing(self):
+        allowed = {
+            "OFICIAL_ESTACION": {"STATION_OFFICIAL"},
+            "OSM": {"OSM_COMMUNITY"},
+            "DIGITALIZADA_ORTOFOTO": {"DIGITIZED_REVIEWED", "DIGITIZED_UNREVIEWED"},
+            "DIGITALIZADA_PLANO_OFICIAL": {"DIGITIZED_REVIEWED", "DIGITIZED_UNREVIEWED"},
+            "BORRADOR_ALGORITMICO": {"DIGITIZED_UNREVIEWED"},
+        }
+        if self.geometry_status not in allowed[self.geometry_source]:
+            raise ValueError("geometry source/status combination is not permitted")
+        if self.geometry_status == "OSM_COMMUNITY":
+            if self.license != "ODbL-1.0" or "OpenStreetMap" not in self.attribution:
+                raise ValueError("OSM community geometry requires ODbL-1.0 and OpenStreetMap attribution")
+        if self.geometry_status == "DIGITIZED_REVIEWED":
+            if not self.reviewer or self.reviewed_at is None:
+                raise ValueError("reviewed geometry requires reviewer and reviewed_at")
+        return self
+
+    @property
+    def client_visible(self) -> bool:
+        return self.geometry_status in CLIENT_VISIBLE_GEOMETRY_STATUSES
+
+
+def client_visible_geometry_records(records):
+    """Fail closed: only the three explicitly admitted statuses are exposed."""
+    visible = []
+    for record in records:
+        metadata = record if isinstance(record, PisteGeometryMetadata) else PisteGeometryMetadata.model_validate(record)
+        if metadata.client_visible:
+            visible.append(record)
+    return visible

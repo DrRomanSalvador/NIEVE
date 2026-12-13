@@ -68,3 +68,48 @@ def test_valid_dem_metadata_is_not_claimed_as_pixel_or_snow_validation():
         valid_pixel_fraction=0.98, vertical_datum="EGM2008",
     )
     assert asset.admission_status() == "metadata_validated_pixels_not_inspected_or_calibrated"
+
+
+def test_geometry_provenance_contract_and_client_visibility():
+    from app.geospatial import PisteGeometryMetadata, client_visible_geometry_records
+    common = {
+        "license": "ODbL-1.0",
+        "attribution": "© OpenStreetMap contributors",
+        "fetched_at": "2026-12-13T12:00:00Z",
+        "sha256": "a" * 64,
+        "method": "Overpass OSM vector geometry",
+    }
+    osm = PisteGeometryMetadata(
+        geometry_source="OSM", geometry_status="OSM_COMMUNITY", **common
+    )
+    draft = PisteGeometryMetadata(
+        geometry_source="BORRADOR_ALGORITMICO",
+        geometry_status="DIGITIZED_UNREVIEWED",
+        license="internal", attribution="internal",
+        fetched_at="2026-12-13T12:00:00Z", sha256="b" * 64,
+        method="algorithmic draft",
+    )
+    reviewed = PisteGeometryMetadata(
+        geometry_source="DIGITALIZADA_ORTOFOTO",
+        geometry_status="DIGITIZED_REVIEWED",
+        license="written permission", attribution="owner attribution",
+        fetched_at="2026-12-13T12:00:00Z", sha256="c" * 64,
+        method="permitted digitization", reviewer="reviewer-1",
+        reviewed_at="2026-12-13T13:00:00Z",
+    )
+    assert osm.client_visible is True
+    assert draft.client_visible is False
+    assert reviewed.client_visible is True
+    assert len(client_visible_geometry_records([osm, draft, reviewed])) == 2
+
+
+def test_osm_geometry_requires_odbl_attribution():
+    from pydantic import ValidationError
+    from app.geospatial import PisteGeometryMetadata
+    with pytest.raises(ValidationError, match="ODbL-1.0"):
+        PisteGeometryMetadata(
+            geometry_source="OSM", geometry_status="OSM_COMMUNITY",
+            license="unknown", attribution="unknown",
+            fetched_at="2026-12-13T12:00:00Z", sha256="a" * 64,
+            method="Overpass",
+        )

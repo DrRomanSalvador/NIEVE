@@ -14,7 +14,14 @@ from pathlib import Path
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[2]
+def _project_root() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "database" / "migrations").is_dir():
+            return parent
+    raise RuntimeError("project root with database/migrations not found")
+
+
+ROOT = _project_root()
 MIGRATIONS_DIR = ROOT / "database" / "migrations"
 SCHEMA_MIGRATIONS_DDL = """
 CREATE TABLE IF NOT EXISTS schema_migrations (

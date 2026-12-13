@@ -110,7 +110,8 @@ test("adversarial map popup escapes untrusted feature properties", async ({ page
   await page.goto("/");
   await expect(page.locator("#map-status")).toContainText("Geometrías: 1");
   await expect(page.locator("#map-empty")).toBeHidden();
-  await page.locator("#maplibre-map canvas").click({ position: { x: 180, y: 160 } });
+  await page.waitForTimeout(400);
+  await page.locator("#maplibre-map canvas").click();
   await expect(page.locator(".maplibregl-popup")).toBeVisible();
   await expect(page.locator(".maplibregl-popup img")).toHaveCount(0);
   expect(await page.evaluate(() => window.__nieveXss === true)).toBeFalsy();

@@ -156,19 +156,19 @@ def _physical_continuity_metrics(
     depth_pass = depth >= depth_threshold
     swe_pass = swe >= swe_threshold
     ros_severe_excluded = ros_liquid < severe_threshold
-    joint_pass = depth_pass & swe_pass & ros_severe_excluded
+    physical_ok = depth_pass & swe_pass & ros_severe_excluded
     members = int(depth.size)
 
     return {
         "physical_depth_threshold_probability": float(np.mean(depth_pass)),
         "physical_swe_threshold_probability": float(np.mean(swe_pass)),
         "physical_ros_severe_exclusion_probability": float(np.mean(ros_severe_excluded)),
-        "physical_continuity_probability": float(np.mean(joint_pass)),
+        "physical_continuity_probability": float(np.mean(physical_ok)),
         "physical_continuity_counts": {
             "depth_pass": int(np.count_nonzero(depth_pass)),
             "swe_pass": int(np.count_nonzero(swe_pass)),
             "ros_severe_excluded": int(np.count_nonzero(ros_severe_excluded)),
-            "joint_pass": int(np.count_nonzero(joint_pass)),
+            "joint_pass": int(np.count_nonzero(physical_ok)),
             "ensemble_members": members,
         },
     }

@@ -125,8 +125,10 @@ async def _weather(resort, mode):
     except Exception as exc:
         _record_timing("weather", (time.perf_counter() - started) * 1000)
         logger.warning("weather_fallback_unexpected resort=%s error=%s", resort, type(exc).__name__)
-        from .weather import _synthetic
-        return _synthetic(*RESORTS[resort], reason=type(exc).__name__)
+        from .weather import _synthetic, _attach_snapshot
+        return _attach_snapshot(
+            _synthetic(*RESORTS[resort], reason=type(exc).__name__), *RESORTS[resort]
+        )
 
 
 async def _snow_report_safe():

@@ -244,6 +244,12 @@ async function refreshMap() {
       await state.mapReady;
       const map = state.mapInstance;
       map.setCenter(resort === "panticosa" ? [-0.28, 42.70] : [-0.36, 42.77]);
+      const base = state.mapConfig.base_map || {};
+      if (base.url && base.style && window.pmtiles?.Protocol && !state.pmtilesProtocol) {
+        state.pmtilesProtocol = new pmtiles.Protocol();
+        maplibregl.addProtocol("pmtiles", state.pmtilesProtocol.tile);
+        map.setStyle(base.style);
+      }
       const pisteData = state.mapPistes;
       if (!map.getSource("nieve-pistes")) {
         map.addSource("nieve-pistes", { type: "geojson", data: pisteData });

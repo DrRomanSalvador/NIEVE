@@ -20,11 +20,15 @@ class FakeConnection:
         self.available = available
         self.missing = missing or []
         self.closed = False
+        self.statements = []
     async def execute(self, query, params=None):
+        self.statements.append(query)
+        if query.startswith("BEGIN READ ONLY") or query.startswith("SET LOCAL"):
+            return Cursor()
         if query == "SELECT 1":
             return Cursor((1,))
         if "pg_extension" in query and "pg_available_extensions" in query:
-            return Cursor((self.installed, self.available))
+            return Cursor((self.installed, self.available, "3.7.0" if self.installed else None))
         if "to_regclass" in query:
             return Cursor(many=[(name,) for name in self.missing])
         raise AssertionError(f"Unexpected readiness query: {query}")
@@ -36,7 +40,7 @@ class FakeConnection:
     ("installed", "available", "missing", "expected"),
     [
         (False, False, [], "no_postgis_available"),
-        (False, True, [], "schema_missing"),
+        (False, True, [], "postgis_not_enabled"),
         (True, True, ["piste_prediction"], "schema_missing"),
         (True, True, [], "ready"),
     ],
@@ -46,12 +50,18 @@ def test_readiness_states_are_explicit_and_read_only(monkeypatch, installed, ava
     async def connect(*args, **kwargs):
         return connection
     monkeypatch.setattr(db, "_DATABASE_URL", "postgresql://test.invalid/db")
+    db._READINESS_CACHE.clear()
     monkeypatch.setattr(db.psycopg.AsyncConnection, "connect", connect)
     result = asyncio.run(db.persistence_readiness())
     assert result["status"] == expected
     assert result["last_checked_at"]
     assert "test.invalid" not in str(result)
     assert connection.closed
+    assert connection.statements[0] == "BEGIN READ ONLY"
+    assert connection.statements[1].startswith("SET LOCAL statement_timeout")
+    assert all(q == "SELECT 1" or q.startswith("SELECT ") or q == "BEGIN READ ONLY" or q.startswith("SET LOCAL") for q in connection.statements)
+    if expected == "ready":
+        assert result["postgis_version"] == "3.7.0"
 
 
 def test_readiness_not_checked_without_database_url(monkeypatch):
@@ -66,6 +76,7 @@ def test_readiness_connection_error_does_not_expose_exception(monkeypatch):
     async def connect(*args, **kwargs):
         raise RuntimeError("password=do-not-leak")
     monkeypatch.setattr(db, "_DATABASE_URL", "postgresql://secret.invalid/db")
+    db._READINESS_CACHE.clear()
     monkeypatch.setattr(db.psycopg.AsyncConnection, "connect", connect)
     result = asyncio.run(db.persistence_readiness())
     assert result["status"] == "connection_error"
@@ -88,3 +99,14 @@ def test_health_routes_expose_explicit_readiness_without_secrets(monkeypatch):
         persistence = response.json()["persistence"]
         assert persistence["state"] == "schema_missing"
         assert persistence["readiness"]["missing_tables"] == ["piste_prediction"]
+
+
+def test_readiness_connection_error_is_explicit(monkeypatch):
+    async def connect(*args, **kwargs):
+        raise OSError("database unavailable")
+    monkeypatch.setattr(db, "_DATABASE_URL", "postgresql://down.invalid/db")
+    db._READINESS_CACHE.clear()
+    monkeypatch.setattr(db.psycopg.AsyncConnection, "connect", connect)
+    result = asyncio.run(db.persistence_readiness())
+    assert result["status"] == "connection_error"
+    assert result["postgis_version"] is None

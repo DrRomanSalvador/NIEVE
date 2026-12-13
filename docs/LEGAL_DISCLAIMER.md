@@ -1,4 +1,4 @@
-# Aviso legal y limitación de uso
+# BORRADOR PARA REVISIÓN JURÍDICA
 
 NivoFusion-Pyrenees es un prototipo experimental de exploración de escenarios y evaluación en modo sombra.
 

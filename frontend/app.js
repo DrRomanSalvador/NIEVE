@@ -100,32 +100,34 @@ function renderAlertRows() {
   const filtered = state.alerts.filter(item => state.alertFilter === "all" || item.type === state.alertFilter);
   const groups = new Map();
   for (const item of filtered) {
-    const key = item.piste_id + "|" + item.type;
-    if (!groups.has(key)) groups.set(key, { ...item, horizons: [], highCount: 0 });
+    const sector = item.sector || "Sector no identificado";
+    const key = sector + "|" + item.type;
+    if (!groups.has(key)) groups.set(key, { ...item, sector, horizons: [], highCount: 0 });
     const group = groups.get(key);
     group.horizons.push(item.horizon);
+    group.value = Math.max(Number(group.value) || 0, Number(item.value) || 0);
     if (item.severity === "high") group.highCount += 1;
   }
   const grouped = [...groups.values()].map(group => ({ ...group, horizons: [...new Set(group.horizons)] }));
   grouped.sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
-    Number(b.value) - Number(a.value) || a.piste.localeCompare(b.piste,"es"));
+    Number(b.value) - Number(a.value) || a.sector.localeCompare(b.sector,"es"));
   const totalRecords = state.alertSummary?.total_alert_records ?? state.alerts.length;
-  const affected = new Set(filtered.map(item => item.piste_id)).size;
+  const affected = new Set(filtered.map(item => item.sector || "Sector no identificado")).size;
   const highRecords = filtered.filter(item => item.severity === "high").length;
   const recordLabel = state.alertFilter === "all" ? totalRecords + " registros" : filtered.length + "/" + totalRecords + " registros";
-  $("#alert-count").textContent = recordLabel + " · " + affected + " pistas · " + highRecords + " altas";
+  $("#alert-count").textContent = recordLabel + " · " + affected + " sectores · " + highRecords + " señales altas";
   $("#alerts").innerHTML = grouped.length ? grouped.slice(0,24).map(group => {
     const title = group.type === "ROS_RISK" ? "Riesgo ROS" : "Continuidad física baja";
     const horizons = group.horizons.map(key => horizonLabels[key] || key).join(", ");
     const percent = Math.round(Number(group.value) * 100);
-    return '<article class="alert-row"><div><strong>' + escapeHTML(group.piste) +
-      '</strong><small>' + escapeHTML(group.sector) + " · " + title + " · " + escapeHTML(horizons) +
+    return '<article class="alert-row"><div><strong>Sector que podría requerir revisión: ' + escapeHTML(group.sector) +
+      '</strong><small>' + title + " · " + escapeHTML(horizons) +
       '</small></div><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
-      (group.highCount ? group.highCount + " altas" : "MODERADA") + " · " + percent + '%</span></article>';
-  }).join("") : '<p class="muted">No hay alertas para este filtro y estación.</p>';
+      (group.highCount ? group.highCount + " señales altas" : "SEÑAL MODERADA") + " · " + percent + '%</span></article>';
+  }).join("") : '<p class="muted">No hay sectores que requieran revisión para este filtro y estación.</p>';
 }
 async function loadAlerts(resort, mode, cycleId = newCycleId()) {
-  $("#alerts").textContent = "Calculando alertas…";
+  $("#alerts").textContent = "Consultando sectores…";
   try {
     const response = await fetch("/api/alerts?resort=" + encodeURIComponent(resort) + "&mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
@@ -140,8 +142,8 @@ async function loadAlerts(resort, mode, cycleId = newCycleId()) {
     state.alertSummary = null;
     $("#alert-count").textContent = "—";
     $("#alerts").textContent = error.message === "HTTP 503"
-      ? persistenceFailureText() + " Las alertas no se han actualizado."
-      : "No se pudieron cargar las alertas.";
+      ? persistenceFailureText() + " Los sectores no se han actualizado."
+      : "No se pudieron consultar los sectores.";
     return false;
   }
 }

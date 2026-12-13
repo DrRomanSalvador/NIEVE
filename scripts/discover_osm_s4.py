@@ -80,7 +80,7 @@ def named_polys(p):
  return out
 def aoi(polys):
  if not polys:return None
- g=unary_union([x[1] for x in polys]);m=transform(P.transform,g);buf=m.buffer(1000);b=transform(Q.transform,buf)
+ g=unary_union([x[1] for x in polys]);m=transform(P.transform,g);buf=m.buffer(1000,quad_segs=64);b=transform(Q.transform,buf)
  if not g.is_valid or not m.is_valid or not buf.is_valid:raise ValueError("invalid_polygon_or_buffer")
  w,s,e,n=b.bounds
  return g,m,buf,b,(w,s,e,n),(s,w,n,e)

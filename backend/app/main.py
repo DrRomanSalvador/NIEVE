@@ -4,6 +4,7 @@ import contextvars
 import hashlib
 import json
 import logging
+import math
 import threading
 import time
 from collections import OrderedDict
@@ -430,6 +431,140 @@ async def all_predictions(
     }
 
 
+ALERT_HORIZONS = ("24h", "48h", "72h", "7d", "14d")
+ALERT_TYPES = ("ROS_RISK", "LOW_PHYSICAL_CONTINUITY")
+
+
+def _finite_number(value):
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _alert_input_quality(weather_metadata, snow_report, snow_observation):
+    reasons = []
+    if weather_metadata.get("synthetic") is True:
+        reasons.append("synthetic_weather_forecast")
+    if weather_metadata.get("stale") is True:
+        reasons.append("stale_weather_forecast")
+    if snow_report.get("stale") is True or snow_report.get("freshness") in ("stale", "unavailable"):
+        reasons.append("stale_or_unavailable_snow_report")
+    if not snow_observation:
+        reasons.append("synthetic_snow_initial_state")
+    return ("degraded" if reasons else "valid"), reasons
+
+
+def _severity(value, moderate_at, high_at):
+    if value is None:
+        return None
+    if value < moderate_at:
+        return "low"
+    if value < high_at:
+        return "moderate"
+    return "high"
+
+
+def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_observations=None):
+    """Single deterministic alert projection shared by predictions and alerts."""
+    snow_observations = snow_observations or {}
+    items, evaluations, seen = [], [], set()
+    horizon_order = {name: index for index, name in enumerate(ALERT_HORIZONS)}
+
+    for piste, result in zip(pistes, results):
+        base_status, base_reasons = _alert_input_quality(
+            weather_metadata, snow_report, snow_observations.get(piste.id)
+        )
+        horizons = result.get("horizons") if isinstance(result, dict) else None
+        for horizon in ALERT_HORIZONS:
+            values = horizons.get(horizon) if isinstance(horizons, dict) else None
+            if not isinstance(values, dict):
+                values = {}
+            common = {
+                "piste_id": piste.id, "piste": piste.name, "sector": piste.sector,
+                "horizon": horizon,
+            }
+            ros_probability = _finite_number(values.get("ros_risk_probability"))
+            severe_fraction = _finite_number(values.get("ros_severe_member_fraction"))
+            ros_count = values.get("ros_severe_member_count")
+            if not isinstance(ros_count, int) or isinstance(ros_count, bool) or ros_count < 0:
+                ros_count = None
+            ros_fields = {
+                "ros_event_probability": ros_probability,
+                "ros_severe_member_fraction": severe_fraction,
+                "ros_severe_member_count": ros_count,
+                "ros_event_threshold_mm": values.get("ros_event_threshold_mm"),
+                "ros_severe_threshold_mm": values.get("ros_severe_threshold_mm"),
+                "ros_rain_on_snow_mm": values.get("ros_rain_on_snow_mm"),
+                "ros_source_rain_on_snow_mm": values.get("ros_source_rain_on_snow_mm"),
+            }
+            ros_missing = [key for key, value in ros_fields.items() if value is None]
+            ros_status = "unavailable" if ros_probability is None else (
+                "degraded" if base_status == "degraded" or ros_missing else "valid"
+            )
+            evaluations.append({**common, "type": "ROS_RISK", "status": ros_status,
+                                "reasons": base_reasons + (["missing_or_invalid_ros_fields"] if ros_missing else [])})
+            if ros_probability is not None and ros_probability >= 0.30:
+                severity = _severity(severe_fraction, 0.30, 0.60)
+                items.append({
+                    **common, "type": "ROS_RISK", "value": ros_probability,
+                    **ros_fields, "severity": severity,
+                    "severity_basis": "ros_severe_member_fraction",
+                    "status": "unavailable" if severe_fraction is None else ros_status,
+                    "status_reasons": base_reasons + (["ros_severe_member_fraction_missing"] if severe_fraction is None else []),
+                })
+
+            continuity = _finite_number(values.get("physical_continuity_probability"))
+            failure = None if continuity is None else 1.0 - continuity
+            depth_p = _finite_number(values.get("physical_depth_threshold_probability"))
+            swe_p = _finite_number(values.get("physical_swe_threshold_probability"))
+            ros_exclusion_p = _finite_number(values.get("physical_ros_severe_exclusion_probability"))
+            counts = values.get("physical_continuity_counts")
+            if not isinstance(counts, dict):
+                counts = None
+            continuity_fields = {
+                "physical_depth_threshold_probability": depth_p,
+                "physical_swe_threshold_probability": swe_p,
+                "physical_ros_severe_exclusion_probability": ros_exclusion_p,
+                "physical_continuity_counts": counts,
+            }
+            continuity_missing = [key for key, value in continuity_fields.items() if value is None]
+            continuity_status = "unavailable" if continuity is None else (
+                "degraded" if base_status == "degraded" or continuity_missing else "valid"
+            )
+            evaluations.append({**common, "type": "LOW_PHYSICAL_CONTINUITY",
+                                "status": continuity_status,
+                                "reasons": base_reasons + (["missing_or_invalid_p2_fields"] if continuity_missing else [])})
+            if continuity is not None and continuity <= 0.35:
+                items.append({
+                    **common, "type": "LOW_PHYSICAL_CONTINUITY",
+                    "value": continuity,
+                    "physical_continuity_probability": continuity,
+                    "physical_continuity_failure_probability": failure,
+                    **continuity_fields,
+                    "severity": _severity(failure, 0.65, 0.85),
+                    "severity_basis": "physical_continuity_failure_probability",
+                    "status": continuity_status,
+                    "status_reasons": base_reasons + (["missing_or_invalid_p2_fields"] if continuity_missing else []),
+                })
+
+    for record in items:
+        key = (record["piste_id"], record["horizon"], record["type"])
+        if key in seen:
+            raise ValueError(f"duplicate logical alert key: {key}")
+        seen.add(key)
+    items.sort(key=lambda item: (
+        item["piste_id"], horizon_order[item["horizon"]], item["type"]
+    ))
+    evaluations.sort(key=lambda item: (
+        item["piste_id"], horizon_order[item["horizon"]], item["type"]
+    ))
+    return items, evaluations
+
+
 @app.get("/api/alerts")
 async def alerts(
     resort: str = Query(pattern="^(formigal|panticosa)$"),
@@ -447,37 +582,14 @@ async def alerts(
     ))
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
     await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
-    items = []
-    for piste, result in zip(pistes_for_resort, results):
-        for horizon, values in result["horizons"].items():
-            if values["ros_risk_probability"] >= 0.30:
-                items.append({
-                    "piste_id": piste.id,
-                    "piste": piste.name,
-                    "sector": piste.sector,
-                    "horizon": horizon,
-                    "type": "ROS_RISK",
-                    "value": values["ros_risk_probability"],
-                    "severity": "high" if values["ros_risk_probability"] >= 0.60 else "moderate",
-                    "ros_rain_on_snow_mm": values.get("ros_rain_on_snow_mm"),
-                    "ros_event_threshold_mm": values.get("ros_event_threshold_mm"),
-                    "ros_severe_threshold_mm": values.get("ros_severe_threshold_mm"),
-                    "ros_severe_member_fraction": values.get("ros_severe_member_fraction"),
-                })
-            if values["physical_continuity_probability"] <= 0.35:
-                items.append({
-                    "piste_id": piste.id,
-                    "piste": piste.name,
-                    "sector": piste.sector,
-                    "horizon": horizon,
-                    "type": "LOW_PHYSICAL_CONTINUITY",
-                    "value": values["physical_continuity_probability"],
-                    "severity": "high" if values["physical_continuity_probability"] <= 0.15 else "moderate",
-                    "ros_rain_on_snow_mm": values.get("ros_rain_on_snow_mm"),
-                    "ros_event_threshold_mm": values.get("ros_event_threshold_mm"),
-                    "ros_severe_threshold_mm": values.get("ros_severe_threshold_mm"),
-                    "ros_severe_member_fraction": values.get("ros_severe_member_fraction"),
-                })
+    snow_observations = {
+        piste.id: sector_observation(snow_report, piste.resort, piste.sector)
+        for piste in pistes_for_resort
+    }
+    items, evaluations = _build_alert_contract(
+        pistes_for_resort, results, weather_bundle["metadata"], snow_report,
+        snow_observations,
+    )
     return {
         "mode": selected_mode,
         "model_version": MODEL_VERSION,
@@ -486,6 +598,7 @@ async def alerts(
         "affected_pistes": len({item["piste_id"] for item in items}),
         "high_severity_records": sum(1 for item in items if item["severity"] == "high"),
         "items": items,
+        "evaluations": evaluations,
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),

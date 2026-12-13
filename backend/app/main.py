@@ -2,7 +2,7 @@ import os
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from .catalog import PISTES
 from .weather import forecast
@@ -18,6 +18,12 @@ MODE = os.getenv("DATA_MODE", "demo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#102b3f"/><path d="M8 46 25 17l10 17 7-11 14 23H8Z" fill="#d9efff"/><path d="m25 17 5 9-5-3-5 3 5-9Zm17 6 3 6-3-2-3 2 3-6Z" fill="#fff"/><path d="M8 48h48" stroke="#71c7d8" stroke-width="3" stroke-linecap="round"/></svg>"""
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 def _piste(piste_id):

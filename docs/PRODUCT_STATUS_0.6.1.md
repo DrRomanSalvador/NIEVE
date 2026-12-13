@@ -86,7 +86,7 @@ Un piloto inicial debe limitarse a evaluación retrospectiva y modo sombra, sin 
 - Estado global: MVP técnico desplegado; transacción de snapshots validada en PostgreSQL 16 aislado a nivel de tablas meteorológicas; validación PostGIS integral, científica y geoespacial pendiente.
 
 
-## Disponibilidad del despliegue Railway — comprobación posterior
-**[VERIFICADO por CI #270, smoke read-only]** El endpoint público /api/health responde HTTP 200 y declara modelo 0.6.1 con 147 pistas, pero el estado de persistencia devuelto es degraded, modo waiting_for_postgis y schema_ready=false. El HTTP 200 representa respuesta de salud/liveness; no equivale a readiness para predicciones. La persistencia requerida no está lista en Railway y el código bloquea la simulación con HTTP 503 cuando no puede guardar el snapshot.
+## Estado del endpoint Railway — comprobación posterior
+**[VERIFICADO por CI #277, smoke read-only]** El endpoint público /api/health responde HTTP 200 y devuelve modelo 0.6.1, 147 pistas, persistence.state=degraded, mode=waiting_for_postgis, schema_ready=false y last_checked_at=null. En db.py, waiting_for_postgis es también el estado inicial antes de intentar inicializar la conexión. Por tanto, esta respuesta no demuestra que falte PostGIS ni que la persistencia esté rota.
 
-**Consecuencia comercial:** la instancia Railway actual no debe usarse para una demo de predicciones en vivo ni presentarse como operativa. El flujo Docker Compose local, con postgis/postgis, sí superó el E2E en CI. No se instaló PostGIS ni se modificó configuración o base de producción.
+**[AUSENTE / NO VERIFICADO]** No se ha comprobado si la conexión de Railway puede inicializar PostGIS. Una petición de predicción podría insertar una captura real; no se ha usado como prueba en producción. Los logs recientes consultados no contienen eventos persistence_ready ni persistence_waiting. El Compose local con postgis/postgis sí completó el E2E, aunque la primera consulta de salud también muestra el estado previo a inicialización.

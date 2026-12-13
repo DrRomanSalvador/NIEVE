@@ -87,4 +87,5 @@ def test_health_routes_expose_explicit_readiness_without_secrets(monkeypatch):
         assert response.status_code == 200
         persistence = response.json()["persistence"]
         assert persistence["state"] == "schema_missing"
+        assert persistence["mode"] == "schema_missing"
         assert persistence["readiness"]["missing_tables"] == ["piste_prediction"]

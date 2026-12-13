@@ -455,6 +455,11 @@ def _finite_number(value):
     return number if math.isfinite(number) else None
 
 
+def _probability(value):
+    number = _finite_number(value)
+    return number if number is not None and 0.0 <= number <= 1.0 else None
+
+
 def _alert_input_quality(weather_metadata, snow_report, snow_observation):
     reasons = []
     if weather_metadata.get("synthetic") is True:
@@ -497,8 +502,8 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
                 "piste_id": piste.id, "piste": piste.name, "sector": piste.sector,
                 "horizon": horizon,
             }
-            ros_probability = _finite_number(values.get("ros_risk_probability"))
-            severe_fraction = _finite_number(values.get("ros_severe_member_fraction"))
+            ros_probability = _probability(values.get("ros_risk_probability"))
+            severe_fraction = _probability(values.get("ros_severe_member_fraction"))
             ros_count = values.get("ros_severe_member_count")
             if not isinstance(ros_count, int) or isinstance(ros_count, bool) or ros_count < 0:
                 ros_count = None
@@ -527,11 +532,11 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
                     "status_reasons": base_reasons + (["ros_severe_member_fraction_missing"] if severe_fraction is None else []),
                 })
 
-            continuity = _finite_number(values.get("physical_continuity_probability"))
+            continuity = _probability(values.get("physical_continuity_probability"))
             failure = None if continuity is None else 1.0 - continuity
-            depth_p = _finite_number(values.get("physical_depth_threshold_probability"))
-            swe_p = _finite_number(values.get("physical_swe_threshold_probability"))
-            ros_exclusion_p = _finite_number(values.get("physical_ros_severe_exclusion_probability"))
+            depth_p = _probability(values.get("physical_depth_threshold_probability"))
+            swe_p = _probability(values.get("physical_swe_threshold_probability"))
+            ros_exclusion_p = _probability(values.get("physical_ros_severe_exclusion_probability"))
             counts = values.get("physical_continuity_counts")
             if not isinstance(counts, dict):
                 counts = None

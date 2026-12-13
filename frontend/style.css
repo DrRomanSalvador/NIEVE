@@ -1,238 +1,294 @@
-:root {
-  color-scheme: dark;
-  --bg: #091722; --panel: #102331; --panel-2: #142c3d;
-  --line: #294354; --muted: #a7bac7; --ice: #9cdef0;
-  --white: #eff6fa; --amber: #f0d39a; --red: #ffaaa0;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-}
-* { box-sizing: border-box; }
-html { min-height: 100%; background: var(--bg); -webkit-text-size-adjust: 100%; }
-body {
-  min-height: 100vh; margin: 0; overflow-x: hidden;
-  padding-left: var(--safe-left); padding-right: var(--safe-right);
-  background: linear-gradient(155deg,#08141e,#102b3b 70%,#0b1c29);
-  color: var(--white); font: 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
-button,select,input { font: inherit; }
-button,select,input { min-height: 46px; }
-.app-header, main, footer { width: 100%; max-width: 1080px; margin-inline: auto; padding-inline: clamp(14px,3vw,26px); }
-.app-header {
-  padding-top: calc(12px + var(--safe-top)); padding-bottom: 14px;
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.brand { min-width: 0; }
-.eyebrow { color: var(--ice); font-size: .68rem; font-weight: 800; letter-spacing: .13em; }
-h1 { margin: 1px 0 0; font-size: clamp(1.45rem,5vw,2rem); line-height: 1.15; letter-spacing: -.045em; }
-.brand p { margin: 3px 0 0; color: var(--muted); font-size: .8rem; }
-.connection { flex: 0 0 auto; display: grid; grid-template-columns: 9px auto; align-items: center; column-gap: 7px; font-size: .76rem; font-weight: 700; text-align: right; }
-.connection small { grid-column: 1 / -1; color: var(--muted); font-size: .67rem; font-weight: 500; }
-.connection-dot { width: 8px; height: 8px; border-radius: 50%; background: #d7ad60; }
-.connection-dot.online { background: #69d6a0; box-shadow: 0 0 0 3px #69d6a022; }
-.connection-dot.offline { background: #f08078; }
-main { padding-top: 14px; padding-bottom: 22px; display: grid; gap: 12px; }
-.toolbar { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; align-items: end; }
-.toolbar label { display: grid; min-width: 0; gap: 4px; color: var(--muted); font-size: .72rem; font-weight: 650; }
-.toolbar select,.toolbar input {
-  width: 100%; min-width: 0; padding: 0 10px; border: 1px solid var(--line);
-  border-radius: 10px; color: var(--white); background: #0b1c28;
-}
-.toolbar button { width: 100%; border: 0; border-radius: 10px; background: #17637c; color: white; font-weight: 750; padding: 0 14px; }
-.search-label { grid-column: span 2; }
-.safety-note { margin: 0; padding: 10px 12px; border: 1px solid #6b5834; border-radius: 10px; background: #2a281e; color: var(--amber); font-size: .76rem; }
-.panel { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: #0e202d; }
-.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-h2 { margin: 2px 0 0; font-size: 1.12rem; line-height: 1.2; letter-spacing: -.02em; }
-.count-pill,.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 3px 9px; border: 1px solid #3b7086; border-radius: 99px; color: var(--ice); font-size: .7rem; white-space: nowrap; }
-.alert-filters { display: flex; gap: 7px; overflow-x: auto; padding: 10px 0 8px; scrollbar-width: none; }
-.alert-filters::-webkit-scrollbar { display: none; }
-.filter-chip { flex: 0 0 auto; min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: #102635; color: var(--muted); font-size: .75rem; }
-.filter-chip.active { border-color: var(--ice); background: #17384a; color: var(--white); }
-.alert-list { display: grid; gap: 6px; }
-.alert-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #122838; font-size: .78rem; }
-.alert-row strong { display: block; font-size: .84rem; }
-.alert-row small { display: block; color: var(--muted); margin-top: 2px; }
-.alert-tag { align-self: center; padding: 4px 7px; border-radius: 6px; background: #493d26; color: var(--amber); font-size: .68rem; font-weight: 750; white-space: nowrap; }
-.alert-tag.high { background: #512e30; color: var(--red); }
-.catalog .section-heading { margin-bottom: 9px; }
-.piste-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
-.piste { display: block; min-width: 0; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #102635; color: var(--white); text-align: left; cursor: pointer; }
-.piste.active { border-color: var(--ice); background: #17394b; }
-.piste strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
-.piste small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; color: var(--muted); font-size: .68rem; }
-.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.detail-head h2 { font-size: 1.25rem; }
-.detail-head .eyebrow { overflow-wrap: anywhere; }
-.empty,.muted { color: var(--muted); }
-.empty { padding: 22px 8px; text-align: center; font-size: .88rem; }
-.model-meta { margin: 0 0 10px; color: var(--muted); font-size: .72rem; }
-.data-status { margin-bottom: 12px; padding: 10px 11px; border: 1px solid #5b5037; border-radius: 9px; background: #28271e; color: #ead9b5; font-size: .75rem; }
-.data-status p { margin: 3px 0; }
-.geo-meta { margin: 10px 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-size: .74rem; }
-.horizons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.horizon { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
-.horizon:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.horizon > small { color: var(--ice); font-size: .72rem; font-weight: 800; }
-.continuity { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin: 6px 0; }
-.continuity b { font-size: 1.55rem; line-height: 1; letter-spacing: -.04em; }
-.continuity span { color: var(--muted); font-size: .68rem; text-align: right; }
-.bar { height: 5px; overflow: hidden; border-radius: 9px; background: #304757; }
-.bar i { display: block; height: 100%; border-radius: inherit; background: #7bcadd; }
-.bar.probability-good i { background: #62c995; }
-.bar.probability-mid i { background: #e4bd67; }
-.bar.probability-low i { background: #ef8178; }
-.bar.probability-unknown i { background: #9aabb7; }
-.metric-line { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: .72rem; }
-.metric-line span { color: var(--muted); }
-.metric-line b { text-align: right; font-variant-numeric: tabular-nums; }
-.horizon .uncertainty { margin: 8px 0 0; color: var(--muted); font-size: .65rem; }
-.model-warning { margin-top: 10px; color: var(--muted); font-size: .72rem; }
-footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + var(--safe-bottom)); color: var(--muted); font-size: .68rem; }
-@media (min-width: 760px) {
-  main { grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; }
-  .toolbar,.safety-note,.detail { grid-column: 1 / -1; }
-  .alerts { grid-column: 1; grid-row: 3; }
-  .catalog { grid-column: 2; grid-row: 3; }
-  .piste-list { grid-template-columns: repeat(2,minmax(0,1fr)); max-height: 390px; }
-  .horizons { grid-template-columns: repeat(3,minmax(0,1fr)); }
-}
-@media (max-width: 520px) {
-  .app-header,main,footer { padding-inline: 12px; }
-  .app-header { padding-top: calc(9px + var(--safe-top)); }
-  .brand p { font-size: .73rem; }
-  .connection { font-size: .7rem; }
-  .toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-  .search-label { grid-column: span 2; }
-  .toolbar label { font-size: .7rem; }
-  .toolbar select,.toolbar input { font-size: .8rem; }
-  .toolbar button { grid-column: span 2; }
-  .panel { padding: 11px; }
-  .piste-list { grid-template-columns: repeat(2,minmax(0,1fr)); max-height: 235px; }
-  .horizons { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  button,.piste { transition: background-color .12s ease,border-color .12s ease; }
-}
+"""Scheduled, provenance-first ingestion of official public providers.
+
+The scheduler is deliberately conservative: only Open-Meteo weather snapshots are
+persisted as model input; AEMET/SIAH/Copernicus are source-discovery or observation
+connectors and never manufacture missing measurements.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, Header, HTTPException
+
+from .weather import forecast_bundle
+from .db import persist_weather_snapshot, persist_predictions
+from .ingestion import build_normalized_observations
+
+logger = logging.getLogger("nivo.ingestion")
+router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
+
+LAT, LON = 42.77, -0.36
+RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
+STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search"
+AEMET_BASE = "https://opendata.aemet.es/opendata/api"
+SAIH_URL = os.getenv("SAIH_EBRO_FEED_URL")
+WEATHER_INTERVAL = 3 * 60 * 60
+SATELLITE_INTERVAL = 48 * 60 * 60
+TIMEOUT = httpx.Timeout(15.0, connect=5.0)
+
+_state: dict[str, dict[str, Any]] = {}
+_cycle_lock = asyncio.Lock()
+_worker_task: asyncio.Task | None = None
+_stop_event: asyncio.Event | None = None
 
 
-.map-panel,.timeline { grid-column: 1 / -1; }
-.piste-map { min-height: 210px; display: grid; place-items: center; margin-top: 10px; overflow: hidden; border: 1px dashed var(--line); border-radius: 10px; background: radial-gradient(ellipse at center,#183344,#0b1c28 72%); }
-.piste-map .empty { max-width: 460px; }
-.track-map { width: 100%; max-height: 310px; }
-.map-grid { fill: none; stroke: #315064; stroke-width: 1; stroke-dasharray: 4 7; opacity: .55; }
-.track-line { fill: none; stroke: #b7c8d2; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.track-map.continuity-good .track-line { stroke: #62c995; }
-.track-map.continuity-mid .track-line { stroke: #e4bd67; }
-.track-map.continuity-low .track-line { stroke: #ef8178; }
-.track-map.continuity-unknown .track-line { stroke: #9aabb7; }
-.map-caption { margin: 0; padding: 0 10px 10px; color: var(--muted); font-size: .68rem; text-align: center; }
-.map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding-top: 10px; color: var(--muted); font-size: .7rem; }
-.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend-dot { width: 9px; height: 9px; display: inline-block; border-radius: 50%; }
-.continuity-good { background: #62c995; } .continuity-mid { background: #e4bd67; } .continuity-low { background: #ef8178; }
-.timeline-controls { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; align-items: end; margin-top: 12px; }
-.timeline-controls label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: .7rem; }
-.timeline-controls select,.timeline-controls input { width: 100%; min-width: 0; min-height: 42px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px; color: var(--white); background: #0b1c28; }
-.timeline-controls button { min-height: 42px; border: 1px solid #3b7086; border-radius: 9px; color: var(--white); background: #17394b; font-size: .76rem; font-weight: 700; }
-.scrubber-label { grid-column: span 2; }
-.timeline-controls input[type="range"] { padding: 0; accent-color: #9cdef0; }
-.snapshot-meta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 12px; margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-size: .7rem; overflow-wrap: anywhere; }
-.snapshot-meta strong { color: var(--white); }
-.provenance-pill { display: inline-block; padding: 2px 7px; border-radius: 99px; background: #35414a; color: var(--white); }
-.provenance-valid { background: #1d513d; color: #b8f1d0; }
-.provenance-degraded { background: #5a4928; color: #ffe0a0; }
-.provenance-unavailable { background: #542f32; color: #ffc0bc; }
-.horizon.selected { border-color: var(--ice); box-shadow: inset 0 0 0 1px #9cdef044; }
-@media (max-width: 600px) {
-  .timeline-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .scrubber-label { grid-column: span 2; }
-  .snapshot-meta { grid-template-columns: 1fr; }
-}
-
-.evidence-layers { grid-column: 1 / -1; }
-.layer-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
-.layer-item { display: grid; gap: 5px; align-content: start; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0b1c28; }
-.layer-tag { width: fit-content; max-width: 100%; padding: 3px 6px; border-radius: 5px; background: #243b4a; color: #d7e8f0; font-size: .62rem; font-weight: 800; overflow-wrap: anywhere; }
-.layer-item strong { color: var(--white); font-size: .78rem; }
-.layer-item small { color: var(--muted); font-size: .68rem; line-height: 1.4; }
-@media (max-width: 760px) { .layer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 380px) { .layer-grid { grid-template-columns: 1fr; } }
-
-.persistence-banner { position: sticky; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #a97936; background: #3a2b17; color: #ffe2ad; font-size: .78rem; line-height: 1.35; }
-.persistence-banner[hidden] { display: none; }
-.persistence-banner strong { font-weight: 800; }
-.persistence-banner[data-state="connection_error"] { border-color: #b65b5b; background: #402326; color: #ffd1ce; }
-.persistence-banner[data-state="schema_missing"] { border-color: #a97936; background: #3a2b17; color: #ffe2ad; }
-.persistence-banner span { overflow-wrap: anywhere; }
-@media (max-width: 520px) { .persistence-banner { padding: 9px 12px; font-size: .72rem; } }
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
-/* Commercial summary, sector schematic and station pilot drawer. */
-.executive-summary { grid-column: 1 / -1; }
-.summary-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
-.summary-item { min-width: 0; display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0b1c28; }
-.summary-item small { color: var(--muted); font-size: .68rem; }
-.summary-item strong { overflow-wrap: anywhere; font-size: .95rem; font-variant-numeric: tabular-nums; }
-.catalog-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0 0 10px; }
-.catalog-filters label,.pilot-form label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: .7rem; font-weight: 650; }
-.catalog-filters select,.pilot-form select,.pilot-form input,.pilot-form textarea {
-  width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line);
-  border-radius: 9px; color: var(--white); background: #0b1c28; font: inherit;
-}
-.piste-map { display: block; min-height: 160px; padding: 10px; }
-.schematic-board { display: grid; gap: 12px; width: 100%; }
-.sector-board { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #0b1c28; }
-.sector-board-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.sector-board-heading h3 { margin: 0; color: var(--ice); font-size: .84rem; }
-.sector-board-heading span { color: var(--muted); font-size: .67rem; white-space: nowrap; }
-.sector-nodes { display: grid; grid-template-columns: repeat(auto-fill,minmax(128px,1fr)); gap: 6px; }
-.schematic-node { display: grid; gap: 4px; min-width: 0; min-height: 48px; padding: 7px 8px; border: 1px solid #52616a; border-radius: 8px; background: #26333c; color: var(--white); text-align: left; cursor: pointer; }
-.schematic-node strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
-.schematic-node small { color: inherit; opacity: .9; font-size: .66rem; font-variant-numeric: tabular-nums; }
-.schematic-node.continuity-good { border-color: #3c8767; background: #173c30; }
-.schematic-node.continuity-mid { border-color: #8d7440; background: #40371f; }
-.schematic-node.continuity-low { border-color: #92504d; background: #49292b; }
-.schematic-node.continuity-unknown { border-color: #52616a; background: #26333c; }
-.schematic-node.selected { outline: 2px solid var(--ice); outline-offset: 1px; }
-.continuity-unknown { background: #9aabb7; }
-.schematic-notice { margin: 8px 0 0; color: var(--amber); font-size: .72rem; }
-.pilot-drawer { grid-column: 1 / -1; }
-.pilot-drawer summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
-.pilot-drawer summary::-webkit-details-marker { display: none; }
-.pilot-drawer summary > span:first-child { display: grid; gap: 3px; }
-.pilot-drawer summary strong { font-size: .94rem; }
-.pilot-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 12px; }
-.pilot-form .pilot-metadata { grid-column: 1 / -1; }
-.pilot-form textarea { min-height: 110px; resize: vertical; font-family: ui-monospace,SFMono-Regular,monospace; font-size: .72rem; }
-.pilot-form button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: #17637c; color: white; font-weight: 750; }
-.pilot-form button:disabled { opacity: .55; cursor: wait; }
-.pilot-result { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0b1c28; color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
-.pilot-result strong { color: var(--ice); }
-.pilot-result ul { margin: 8px 0; padding-left: 20px; }
-.pilot-result li { margin: 3px 0; }
-.pilot-result p { margin: 8px 0 0; }
-@media (max-width: 760px) {
-  .summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
-@media (max-width: 520px) {
-  .catalog-filters,.pilot-form { grid-template-columns: 1fr; }
-  .pilot-form .pilot-metadata { grid-column: auto; }
-  .pilot-drawer summary { align-items: flex-start; }
-  .pilot-drawer summary .count-pill { white-space: normal; text-align: center; }
-  .sector-nodes { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
-
-.geo-map { width:100%; height:440px; margin-top:10px; overflow:hidden; border:1px solid var(--line); border-radius:10px; background:#dce7ed; z-index:0; }
-.geo-source-status { margin-top:8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:.72rem; overflow-wrap:anywhere; }
-.geo-popup { min-width:180px; color:#152b38; font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-.geo-popup strong { display:block; margin-bottom:4px; }
-@media (max-width:600px) { .geo-map { height:360px; } }
+def _fingerprint(value: Any) -> str:
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
 
 
-.geo-demo-controls { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
-.geo-demo-controls button { min-height:40px; padding:7px 12px; border:1px solid #6b5834; border-radius:8px; background:#29271f; color:#f0d39a; font-weight:700; font-size:.76rem; }
-.geo-demo-controls button:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
-#clear-geospatial-demo { border-color:var(--line); background:#102635; color:var(--muted); }
+def _set_status(name: str, *, status: str, source_url: str | None = None,
+                product_id: str | None = None, observed_at: str | None = None,
+                fetched_at: str | None = None, digest: str | None = None,
+                error: str | None = None, detail: str | None = None) -> None:
+    old = _state.get(name, {})
+    _state[name] = {
+        "source": name,
+        "status": status,
+        "source_url": source_url,
+        "product_id": product_id,
+        "last_success_at": fetched_at if status in {"ONLINE", "NO_NEW_SCENE"} else old.get("last_success_at"),
+        "observed_at": observed_at,
+        "fetched_at": fetched_at,
+        "staleness_seconds": None if not observed_at else max(0, int((_now() - datetime.fromisoformat(observed_at.replace("Z", "+00:00"))).total_seconds())),
+        "payload_sha256": digest,
+        "error_type": error,
+        "detail": detail,
+    }
+
+
+def _snapshot_status() -> dict:
+    result = {}
+    for key, value in _state.items():
+        item = dict(value)
+        item["staleness_seconds"] = (
+            None if not item.get("observed_at")
+            else max(0, int((_now() - datetime.fromisoformat(item["observed_at"].replace("Z", "+00:00"))).total_seconds()))
+        )
+        result[key] = item
+    return result
+
+
+async def ingest_open_meteo(resort: str = "formigal") -> dict:
+    lat, lon = RESORTS[resort]
+    try:
+        bundle = await forecast_bundle(lat, lon, "open_meteo")
+        meta = bundle.get("metadata", {})
+        if meta.get("synthetic") or meta.get("source") != "open_meteo":
+            raise RuntimeError("provider_returned_non_live_or_synthetic_bundle")
+        if len(bundle.get("data", [])) != 336:
+            raise ValueError("expected_exactly_336_hourly_rows")
+        persisted = await persist_weather_snapshot(bundle)
+        bundle["metadata"].update(persisted)
+        records = build_normalized_observations(resort, bundle, {})
+        observations_persisted = await persist_predictions([], "open_meteo", observations=records) if records else True
+        _set_status(
+            f"open_meteo_{resort}", status="ONLINE" if observations_persisted else "DEGRADED",
+            source_url="https://api.open-meteo.com/v1/forecast",
+            observed_at=meta.get("fetched_at"), fetched_at=_now().isoformat(),
+            digest=meta.get("snapshot_sha256"), detail=f"snapshot_id={meta.get('snapshot_id')}; rows=336; normalized_records={len(records)}",
+        )
+        return {"status": "ONLINE" if observations_persisted else "DEGRADED",
+                "snapshot_id": meta.get("snapshot_id"), "snapshot_sha256": meta.get("snapshot_sha256"),
+                "capture_id": meta.get("capture_id"), "persisted": True,
+                "normalized_observations": len(records), "observations_persisted": observations_persisted}
+    except Exception as exc:
+        previous = _state.get(f"open_meteo_{resort}", {})
+        _set_status(f"open_meteo_{resort}", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
+                    source_url="https://api.open-meteo.com/v1/forecast", error=type(exc).__name__)
+        logger.warning("ingestion_open_meteo_failed resort=%s error=%s", resort, type(exc).__name__)
+        return {"status": _state[f"open_meteo_{resort}"]["status"], "persisted": False, "error_type": type(exc).__name__}
+
+
+async def _aemet_get_json(client: httpx.AsyncClient, path: str, api_key: str) -> Any:
+    response = await client.get(f"{AEMET_BASE}/{path.lstrip('/')}", params={"api_key": api_key})
+    response.raise_for_status()
+    payload = response.json()
+    if isinstance(payload, dict) and payload.get("estado") == 200 and payload.get("datos"):
+        data_response = await client.get(payload["datos"])
+        data_response.raise_for_status()
+        return data_response.json()
+    return payload
+
+
+async def ingest_aemet() -> dict:
+    api_key = os.getenv("AEMET_API_KEY")
+    if not api_key:
+        _set_status("aemet", status="UNCONFIGURED", source_url="https://opendata.aemet.es/opendata/api",
+                    detail="UNCONFIGURED_API_KEY")
+        return {"status": "UNCONFIGURED", "detail": "UNCONFIGURED_API_KEY"}
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
+            # AEMET official mountain snow forecast for the Aragonese Pyrenees.
+            bpa = await _aemet_get_json(client, "prediccion/especifica/nivologica/arn1", api_key)
+            digest = _fingerprint(bpa)
+        _set_status("aemet_bpa", status="ONLINE", source_url=f"{AEMET_BASE}/prediccion/especifica/nivologica/arn1",
+                    fetched_at=_now().isoformat(), observed_at=None, digest=digest,
+                    detail="AEMET BPA JSON retrieved; schema extraction is intentionally not inferred.")
+        return {"status": "ONLINE", "bpa_sha256": digest, "records_extracted": 0,
+                "detail": "raw BPA retrieved; structured fields not yet mapped to a validated schema"}
+    except Exception as exc:
+        old = _state.get("aemet_bpa", {})
+        _set_status("aemet_bpa", status="DEGRADED" if old.get("last_success_at") else "UNAVAILABLE",
+                    source_url=f"{AEMET_BASE}/prediccion/especifica/nivologica/arn1", error=type(exc).__name__)
+        return {"status": _state["aemet_bpa"]["status"], "error_type": type(exc).__name__}
+
+
+async def ingest_saih() -> dict:
+    if not SAIH_URL:
+        _set_status("saih_ebro", status="UNCONFIGURED", detail="No verified public feed URL configured; no endpoint guessed.")
+        return {"status": "UNCONFIGURED", "detail": "SAIH_EBRO_FEED_URL not configured"}
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
+            response = await client.get(SAIH_URL)
+            response.raise_for_status()
+            payload = response.json()
+        digest = _fingerprint(payload)
+        _set_status("saih_ebro", status="ONLINE", source_url=SAIH_URL, fetched_at=_now().isoformat(),
+                    digest=digest, detail="feed fetched; station schema and units not yet mapped")
+        return {"status": "ONLINE", "payload_sha256": digest, "records_extracted": 0}
+    except Exception as exc:
+        old = _state.get("saih_ebro", {})
+        _set_status("saih_ebro", status="DEGRADED" if old.get("last_success_at") else "UNAVAILABLE",
+                    source_url=SAIH_URL, error=type(exc).__name__)
+        return {"status": _state["saih_ebro"]["status"], "error_type": type(exc).__name__}
+
+
+async def discover_copernicus(collection: str, resort: str = "formigal") -> dict:
+    lat, lon = RESORTS[resort]
+    bbox = [lon - 0.12, lat - 0.08, lon + 0.12, lat + 0.08]
+    since = (_now() - timedelta(days=8)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    until = _now().replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    body: dict[str, Any] = {"collections": [collection], "bbox": bbox,
+                            "datetime": f"{since}/{until}", "limit": 20,
+                            "sortby": [{"field": "properties.datetime", "direction": "desc"}]}
+    if collection == "sentinel-2-l2a":
+        body["query"] = {"eo:cloud_cover": {"lte": 40}}
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
+            response = await client.post(STAC_URL, json=body)
+            response.raise_for_status()
+            payload = response.json()
+        features = payload.get("features", [])
+        if not features:
+            _set_status(collection, status="NO_NEW_SCENE", source_url=STAC_URL, fetched_at=_now().isoformat(),
+                        detail="No matching scene in the queried interval.")
+            return {"status": "NO_NEW_SCENE", "items": 0}
+        item = features[0]
+        props = item.get("properties", {})
+        product_id = item.get("id")
+        acquired = props.get("datetime") or props.get("start_datetime")
+        digest = _fingerprint({"id": product_id, "properties": props, "assets": sorted(item.get("assets", {}))})
+        _set_status(collection, status="ONLINE", source_url=STAC_URL, product_id=product_id,
+                    observed_at=acquired, fetched_at=_now().isoformat(), digest=digest,
+                    detail=f"catalogue_items={len(features)}; discovery_only=true; raster_download=false")
+        return {"status": "ONLINE", "items": len(features), "latest_product_id": product_id,
+                "acquired_at": acquired, "assets": sorted(item.get("assets", {})),
+                "downloaded": False, "processed": False}
+    except Exception as exc:
+        old = _state.get(collection, {})
+        _set_status(collection, status="DEGRADED" if old.get("last_success_at") else "UNAVAILABLE",
+                    source_url=STAC_URL, error=type(exc).__name__)
+        return {"status": _state[collection]["status"], "error_type": type(exc).__name__}
+
+
+async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
+    async with _cycle_lock:
+        tasks = [
+            ingest_open_meteo("formigal"), ingest_open_meteo("panticosa"),
+            ingest_aemet(), ingest_saih(),
+        ]
+        if include_satellite:
+            tasks.extend([discover_copernicus("sentinel-2-l2a"), discover_copernicus("sentinel-1-grd")])
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        return {"started_at": _now().isoformat(),
+                "results": [({"status": "DEGRADED", "error_type": type(x).__name__} if isinstance(x, Exception) else x) for x in results],
+                "sources": _snapshot_status()}
+
+
+async def _worker_loop() -> None:
+    last_weather = 0.0
+    last_satellite = 0.0
+    while _stop_event is not None and not _stop_event.is_set():
+        now = time.monotonic()
+        if now - last_weather >= WEATHER_INTERVAL:
+            try:
+                await run_ingestion_cycle(include_satellite=(now - last_satellite >= SATELLITE_INTERVAL))
+                last_weather = now
+                if now - last_satellite >= SATELLITE_INTERVAL:
+                    last_satellite = now
+            except Exception:
+                logger.exception("ingestion_cycle_unexpected_failure")
+        try:
+            await asyncio.wait_for(_stop_event.wait(), timeout=60.0)
+        except asyncio.TimeoutError:
+            pass
+
+
+async def start_scheduler() -> None:
+    global _worker_task, _stop_event
+    if os.getenv("INGESTION_SCHEDULER_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
+        logger.info("ingestion_scheduler_disabled")
+        return
+    if _worker_task is not None and not _worker_task.done():
+        return
+    _stop_event = asyncio.Event()
+    _worker_task = asyncio.create_task(_worker_loop(), name="nivo-official-ingestion")
+
+
+async def stop_scheduler() -> None:
+    global _worker_task, _stop_event
+    if _stop_event is not None:
+        _stop_event.set()
+    if _worker_task is not None:
+        try:
+            await asyncio.wait_for(_worker_task, timeout=5.0)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            _worker_task.cancel()
+    _worker_task = None
+    _stop_event = None
+
+
+def _authorized(authorization: str | None) -> bool:
+    token = os.getenv("INGESTION_ADMIN_TOKEN")
+    return bool(token and authorization and authorization == f"Bearer {token}")
+
+
+@router.get("/status")
+async def ingestion_status():
+    return {"scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
+            "interval_seconds": {"weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
+            "sources": _snapshot_status(),
+            "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),
+            "saih_feed_configured": bool(SAIH_URL)}
+
+
+@router.post("/run")
+async def ingestion_run(authorization: str | None = Header(default=None)):
+    if not _authorized(authorization):
+        raise HTTPException(status_code=403, detail="Ingestion trigger is disabled or unauthorized.")
+    return await run_ingestion_cycle(include_satellite=True)
+
+.ingestion-health { margin: 18px 0; padding: 18px; }
+.ingestion-health h2 { margin: 4px 0 0; font-size: 1.15rem; }
+.ingestion-source-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; margin-top:12px; }
+.ingestion-source-card { min-width:0; border:1px solid var(--line); border-radius:10px; padding:12px; background:rgba(8,24,36,.55); }
+.ingestion-source-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.ingestion-source-card p,.ingestion-source-card small { display:block; margin:7px 0 0; color:var(--muted); font-size:.78rem; overflow-wrap:anywhere; }
+.source-state { display:inline-flex; border:1px solid var(--line); border-radius:999px; padding:3px 7px; font-size:.66rem; font-weight:800; white-space:nowrap; }
+.state-online { color:#8ee0b1; border-color:#397e5b; }
+.state-degraded,.state-no_new_scene { color:#f0d39a; border-color:#8b6a37; }
+.state-unconfigured,.state-unavailable { color:#b6c1ca; }
+.source-footnote { color:var(--muted); font-size:.72rem; }

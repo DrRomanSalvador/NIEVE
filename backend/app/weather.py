@@ -64,8 +64,17 @@ def _validate_open_meteo(raw):
         values = [raw[key][i] for key in required[1:]]
         if any(value is None or not math.isfinite(float(value)) for value in values):
             raise ValueError("Open-Meteo response contains a missing or non-finite value")
+        # Open-Meteo's ISO8601 examples for timezone=UTC use naive strings
+        # such as "2026-12-13T04:00". The request explicitly fixes the
+        # provider timezone to UTC, so attach UTC rather than rejecting them
+        # downstream as timezone-naive timestamps.
+        timestamp = datetime.fromisoformat(str(raw["time"][i]).replace("Z", "+00:00"))
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        else:
+            timestamp = timestamp.astimezone(timezone.utc)
         rows.append({
-            "time": raw["time"][i],
+            "time": timestamp.isoformat(),
             "temperature_c": float(values[0]),
             "precip_mm": float(values[1]),
             "rain_mm": float(values[2]),

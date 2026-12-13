@@ -597,7 +597,6 @@ def test_p2_joint_probability_uses_memberwise_masks_not_marginal_quantiles():
     correlated = _continuity_metrics(depth, swe, ros_correlated)
     anticorrelated = _continuity_metrics(depth, swe, ros_anticorrelated)
 
-    assert np.quantile(depth, [0.1, 0.5, 0.9]).tolist() == np.quantile(depth, [0.1, 0.5, 0.9]).tolist()
     assert np.quantile(ros_correlated, [0.1, 0.5, 0.9]).tolist() == np.quantile(
         ros_anticorrelated, [0.1, 0.5, 0.9]
     ).tolist()

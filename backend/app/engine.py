@@ -149,6 +149,7 @@ def simulate(piste, weather, members=500, seed=17):
             / np.maximum(combined_depth, 1e-6), 0.12, 0.55
         )
         ice_swe += solid_input
+        pack_ice_during_precipitation = ice_swe.copy()
 
         # Degree-day and shortwave melt proxy. Rain heat is deliberately omitted:
         # without rain temperature/energy observations it would add an unverified term.
@@ -160,8 +161,7 @@ def simulate(piste, weather, members=500, seed=17):
 
         # Explicit liquid reservoir: rain on snow and melt enter as liquid; refreezing
         # transfers mass to ice; excess above a small retention capacity drains.
-        pack_ice_before_liquid = ice_swe.copy()
-        rain_on_snow = np.where(pack_ice_before_liquid >= 5.0, liquid_input, 0.0)
+        rain_on_snow = np.where(pack_ice_during_precipitation >= 5.0, liquid_input, 0.0)
         ros_rain_cum += rain_on_snow
         liquid_storage += rain_on_snow + melt
         refreeze_fraction = np.clip(np.maximum(-air_temp, 0.0) * 0.035, 0.0, 0.45)

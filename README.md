@@ -7,7 +7,7 @@ NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indi
 
 ## Estado real de producción — 13 diciembre 2026, 19:42 UTC
 
-- Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas.
+- Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas. [Repositorio](https://github.com/DrRomanSalvador/NIEVE) · [Readiness GET /ready](https://nieve-production.up.railway.app/ready) · [Health GET /api/health](https://nieve-production.up.railway.app/api/health).
 - El entorno informa 0 warnings, 0 criticals y un fallo histórico reciente: 6cbb16ba-b2fa-46ee-9af8-20d10d206f16. No hay trabajo pendiente en el último estado consultado.
 - La variable Railway PERSISTENCE_AUTO_INIT no está configurada; el valor por defecto del código es true.
 - El job de solo lectura del CI main #505 consultó /api/health, /health y /ready a las 19:41:40 UTC. Los tres devolvieron HTTP 200; /ready indicó ready, schema_ready=true, missing_tables=[] y PostGIS 3.7.0.

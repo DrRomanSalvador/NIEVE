@@ -25,3 +25,5 @@
 - No se generó ni descargó ningún dump de producción; no se leyó ni imprimió DATABASE_URL_PROD.
 - No hubo escrituras de base de datos en producción ni cambios de variables Railway.
 - Los nuevos hechos VERIFICADO se incorporan al evidence ledger con sus hashes de salida.
+
+- [VERIFICADO] CI #509 (run 49155326498) completó tests, PostgreSQL, PostGIS, browser E2E, health y commercial-package; governance falló únicamente en lychee porque encontró cero enlaces con failIfEmpty=true. Se corrige añadiendo enlaces verificables al README; no se deshabilita el control. Evidencia: ci-pr17-509-link-check-fail.

@@ -1,0 +1,58 @@
+"""Fail-closed policy check for the zero-cost GitHub Actions workflow.
+
+Uses only the Python standard library. It validates the workflow contract; it
+does not execute deployments, contact external services, or read credentials.
+"""
+from pathlib import Path
+import sys
+
+WORKFLOW = Path(".github/workflows/free-execution.yml")
+FORBIDDEN = (
+    "secrets.",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "RAILWAY_TOKEN",
+    "RAILWAY_API_TOKEN",
+    "railway up",
+    "railway deploy",
+    "environment:",
+    "schedule:",
+)
+ALLOWED_ACTIONS = {"actions/checkout@v4"}
+
+
+def main() -> int:
+    if not WORKFLOW.is_file():
+        print(f"FAIL: missing {WORKFLOW}")
+        return 1
+    text = WORKFLOW.read_text(encoding="utf-8")
+    errors = []
+    for token in FORBIDDEN:
+        if token.lower() in text.lower():
+            errors.append(f"forbidden workflow token: {token}")
+    if "permissions:\n  contents: read" not in text:
+        errors.append("workflow must grant only contents: read")
+    if "runs-on: ubuntu-latest" not in text:
+        errors.append("workflow must use the standard ubuntu-latest runner")
+    if "timeout-minutes: 5" not in text:
+        errors.append("workflow must set timeout-minutes: 5")
+    if "concurrency:" not in text or "cancel-in-progress: true" not in text:
+        errors.append("workflow must cancel superseded runs")
+    actions = {
+        line.strip().split("uses:", 1)[1].strip()
+        for line in text.splitlines()
+        if "uses:" in line
+    }
+    unexpected = actions - ALLOWED_ACTIONS
+    if unexpected:
+        errors.append("unapproved actions: " + ", ".join(sorted(unexpected)))
+    if errors:
+        for error in errors:
+            print(f"FAIL: {error}")
+        return 1
+    print("PASS: free-execution workflow is read-only, bounded, and has no paid/deploy integration")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

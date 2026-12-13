@@ -253,7 +253,7 @@ def test_p3_missing_source_provenance_marks_computed_alerts_degraded():
     [
         ("valid", "valid", []),
         ("degraded", "degraded", ["weather_provenance_degraded"]),
-        ("unavailable", "degraded", ["weather_provenance_unavailable"]),
+        ("unavailable", "unavailable", ["weather_provenance_unavailable"]),
         ("unknown", "degraded", ["weather_provenance_status_missing_or_invalid"]),
         (None, "degraded", ["weather_provenance_status_missing_or_invalid"]),
     ],
@@ -281,3 +281,15 @@ def test_valid_provenance_with_contradictory_synthetic_flag_is_degraded():
     )
     assert quality == "degraded"
     assert "synthetic_weather_forecast" in reasons
+
+
+def test_unavailable_weather_provenance_makes_alert_evaluations_unavailable():
+    items, evaluations = _alert_projection(
+        _alert_fixture(),
+        weather={"provenance_status": "unavailable", "synthetic": False, "stale": False},
+        snow_report={"stale": False, "freshness": "fresh"},
+        snow_observation={"observed_at": "2026-12-13T10:00:00Z"},
+    )
+    assert items
+    assert all(item["status"] == "unavailable" for item in items)
+    assert all(item["status"] == "unavailable" for item in evaluations)

@@ -492,7 +492,8 @@ def _alert_input_quality(weather_metadata, snow_report, snow_observation):
         reasons.append("stale_or_unavailable_snow_report")
     if not snow_observation:
         reasons.append("synthetic_snow_initial_state")
-    return ("degraded" if reasons else "valid"), reasons
+    quality_status = "unavailable" if provenance_status == "unavailable" else ("degraded" if reasons else "valid")
+    return quality_status, reasons
 
 
 def _severity(value, moderate_at, high_at):
@@ -539,7 +540,7 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
                 "ros_source_rain_on_snow_mm": values.get("ros_source_rain_on_snow_mm"),
             }
             ros_missing = [key for key, value in ros_fields.items() if value is None]
-            ros_status = "unavailable" if ros_probability is None else (
+            ros_status = "unavailable" if ros_probability is None or base_status == "unavailable" else (
                 "degraded" if base_status == "degraded" or ros_missing else "valid"
             )
             evaluations.append({**common, "type": "ROS_RISK", "status": ros_status,
@@ -569,7 +570,7 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
                 "physical_continuity_counts": counts,
             }
             continuity_missing = [key for key, value in continuity_fields.items() if value is None]
-            continuity_status = "unavailable" if continuity is None else (
+            continuity_status = "unavailable" if continuity is None or base_status == "unavailable" else (
                 "degraded" if base_status == "degraded" or continuity_missing else "valid"
             )
             evaluations.append({**common, "type": "LOW_PHYSICAL_CONTINUITY",

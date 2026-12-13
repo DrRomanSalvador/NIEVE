@@ -1,0 +1,44 @@
+name: phase5-public-data-discovery
+on:
+  push:
+    branches: [release/v0.6.2-prep]
+  workflow_dispatch:
+jobs:
+  public-discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install geospatial discovery dependencies
+        run: pip install -r scripts/requirements-phase5.txt
+      - name: Download candidate OSM piste geometries
+        run: python scripts/fetch_osm_pistes.py
+      - name: Query current Copernicus STAC catalogue
+        run: python scripts/discover_copernicus_stac.py
+      - name: Optional authenticated Sentinel COG sample download
+        env:
+          CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
+          CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
+        run: python scripts/fetch_cdse_sample_assets.py
+      - name: Optional ERA5-Land point retrieval
+        env:
+          CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+          ERA5_DATE: ${{ vars.ERA5_DATE }}
+        run: |
+          pip install -r scripts/requirements-era5.txt
+          python scripts/fetch_era5land.py
+      - name: Upload discovery results and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-phase5-discovery
+          path: |
+            data/MANIFEST.yaml
+            data/*.geojson
+            data/*.json
+            data/era5_land/
+            data/cdse/
+          if-no-files-found: warn

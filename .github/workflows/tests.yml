@@ -16,3 +16,112 @@ jobs:
         run: cp .env.example .env && docker compose config --quiet
       - name: Build API image
         run: docker build -f backend/Dockerfile -t nivoformigal:ci .
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nivo_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nivo_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nivo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r backend/requirements.txt
+      - name: Run real PostgreSQL integration tests
+        run: cd backend && pytest -q -m integration
+
+
+  postgis-schema-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: nivo_postgis_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nivo_postgis_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nivo_postgis_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r backend/requirements.txt
+      - name: Apply the complete schema twice (idempotency gate)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Validate tables, indexes, constraints and geometry typmod
+        run: python scripts/validate_postgis_schema.py
+      - name: Run P4 PostgreSQL integration and PostGIS readiness tests
+        run: cd backend && pytest -q -m integration
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the application with Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          for i in $(seq 1 60); do
+            if curl --fail http://127.0.0.1:8000/health; then break; fi
+            sleep 5
+          done
+          curl --fail http://127.0.0.1:8000/health
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run browser E2E tests
+        run: npx playwright test
+      - name: Upload browser screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-browser-e2e
+          path: |
+            artifacts/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+      - name: Stop Docker Compose
+        if: always()
+        run: docker compose down -v
+
+  railway-readonly-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the deployed production health endpoint (read-only GET)
+        run: |
+          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/api/health)
+          printf '%s\n' "$response"
+          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ok', data"
+      - name: Record production /health alias availability (read-only GET)
+        run: |
+          code=$(curl --silent --show-error --output /tmp/nieve-health-body --write-out '%{http_code}' https://nieve-production.up.railway.app/health)
+          echo "production /health HTTP $code"
+          cat /tmp/nieve-health-body

@@ -18,7 +18,7 @@ from .catalog import PISTES
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
-from .db import (persist_predictions, persist_weather_snapshot, persistence_status, normalized_observation_status,
+from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
                  get_piste_geospatial, geospatial_integrity_status)
 from .ingestion import build_normalized_observations
 
@@ -216,14 +216,21 @@ async def _result(piste, weather, snow_observation=None):
         return result
 
 
+@app.get("/health", include_in_schema=False)
 @app.get("/api/health")
-def health():
+async def health():
     return {
         "status": "ok",
         "mode": MODE,
         "model_version": MODEL_VERSION,
         "pistes_seeded": len(PISTES),
-        "persistence": persistence_status(),
+        "persistence": {
+            **persistence_status(),
+            "state": (readiness := await persistence_readiness())["status"],
+            "detail": readiness["detail"],
+            "last_checked_at": readiness["last_checked_at"],
+            "readiness": readiness,
+        },
         "warning": "experimental; not for operational decisions",
     }
 

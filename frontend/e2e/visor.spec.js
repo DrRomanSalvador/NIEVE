@@ -4,6 +4,51 @@ const path = require("node:path");
 
 test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
+  const horizons = Object.fromEntries(["24h","48h","72h","7d","14d"].map(key => [key, {
+    physical_continuity_probability: 0.9, ros_risk_probability: 0.1,
+    swe_mm: { p10: 100, p90: 120 }, snow_depth_cm: { p10: 50, p90: 60 },
+    liquid_water_drainage_mm: { p50: 0 }, uncertainty: "fixture", ensemble_members: 500
+  }]));
+  const predictionPayload = {
+    mode: "demo", model_version: "0.6.1", forecast_provider: "synthetic_demo",
+    weather_provenance: {
+      source: "open_meteo", provenance_status: "valid",
+      ingested_at: "2026-12-13T10:00:00Z", snapshot_at: "2026-12-13T10:00:00Z",
+      snapshot_id: "fixture-snapshot", capture_id: "fixture-capture"
+    },
+    weather_snapshot_id: "fixture-snapshot", snow_observation: null,
+    piste_geospatial: { geometry_status: "SIN_GEOMETRIA_VERIFICADA" },
+    result: { model_version: "0.6.1", horizons }
+  };
+  await page.route("**/ready**", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ status: "ready" })
+  }));
+  await page.route("**/api/pistes**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify([{ id: "for-001", resort: "formigal", sector: "Tres Hombres–Sextas",
+      name: "Pista de prueba", difficulty: "blue" }])
+  }));
+  await page.route("**/api/predictions/**", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(predictionPayload)
+  }));
+  await page.route("**/api/alerts**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ items: [], total_alert_records: 0,
+      piste_predictions: [{ piste_id: "for-001", horizons }] })
+  }));
+  await page.route("**/api/geospatial/pistes**", route => route.fulfill({
+    status: 200, contentType: "application/geo+json",
+    body: JSON.stringify({ type: "FeatureCollection", retrieved_at: "2026-12-13T10:00:00Z",
+      features: [{ type: "Feature", id: "osm-way-1",
+        geometry: { type: "LineString", coordinates: [[-0.36,42.77],[-0.35,42.78]] },
+        properties: { name: "OSM fixture piste", source: "OpenStreetMap", catalog_piste_id: null,
+          geometry_status: "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED" } }] })
+  }));
+  await page.route("**/api/geospatial/satellite/catalogue**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ sentinel1_grd: { count: 1, items: [{ datetime: "2026-12-12T10:00:00Z" }] },
+      sentinel2_l2a: { count: 2, items: [] }, processing_status: "CATALOGUE_METADATA_ONLY_NO_PIXELS_PROCESSED" })
+  }));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "NivoFormigal" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
@@ -41,11 +86,16 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#snapshot-meta")).toContainText("Procedencia:");
   await expect(page.locator("#snapshot-meta")).toContainText("Hora de referencia del pronóstico:");
   await expect(page.locator("#snapshot-meta")).toContainText("AUSENTE / NO VERIFICADO");
-  await expect(page.locator("#summary-catalog")).toContainText("101 pistas");
+  await expect(page.locator("#summary-catalog")).toContainText("1 pista");
   await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");
   await expect(page.locator("#piste-map .schematic-node").first()).toBeVisible();
-  await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
-  await expect(page.locator(".schematic-notice")).toContainText("sin trazado GPS verificado");
+  await expect(page.locator("#geo-map")).toHaveClass(/leaflet-container/, { timeout: 15000 });
+  await expect(page.locator("#geo-source-status")).toContainText("OpenStreetMap");
+  await expect(page.locator("#satellite-status")).toContainText("Sentinel-1 GRD: 1");
+  await expect(page.locator("#dem-source-status")).toContainText("CNIG");
+  await expect(page.locator("#geo-map svg path").first()).toBeVisible();
+  await expect(page.locator("#map-evidence")).toContainText("OSM");
+  await expect(page.locator(".schematic-notice")).toContainText("no son tracks GNSS");
 
   // The station pilot drawer validates a client fixture against the API schema only.
   await page.locator("#pilot-drawer summary").click();
@@ -65,6 +115,55 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#pilot-result")).toContainText("1 aceptados");
   await expect(page.locator("#pilot-result")).toContainText("No se ha guardado");
 
+  await page.route("**/api/geospatial/track/analyse", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      track: { point_count: 2, horizontal_length_m: 850, cumulative_ascent_gnss_m: 12, cumulative_descent_gnss_m: 0 },
+      track_geojson: { type: "Feature", geometry: { type: "LineString", coordinates: [[-0.36,42.77,1800],[-0.35,42.78,1812]] }, properties: {} },
+      dem: { status: "AUSENTE_NO_VERIFICADO", sample_count: 0 }, persisted: false
+    })
+  }));
+  await page.locator("#geospatial-processing summary").click();
+  await page.locator("#track-file").setInputFiles({
+    name: "track.gpx", mimeType: "application/gpx+xml",
+    buffer: Buffer.from("<gpx><trk><trkseg><trkpt lat='42.7' lon='-0.3'><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt></trkseg></trk></gpx>")
+  });
+  await page.locator("#track-analyse").click();
+  await expect(page.locator("#track-result")).toContainText("850 m");
+  await expect(page.locator("#track-result")).toContainText("No persistido");
+
+  await page.route("**/api/geospatial/sentinel2/analyse", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      product_id: "S2-E2E", pixel_count: 100, valid_pixel_fraction: 0.8,
+      cloud_shadow_masked_fraction: 0.1, scl_snow_ice_fraction_of_valid_pixels: 0.5,
+      ndsi_valid_pixel_median: 0.42,
+      footprint_geojson: { type: "Polygon", coordinates: [[[-0.4,42.7],[-0.3,42.7],[-0.3,42.8],[-0.4,42.8],[-0.4,42.7]]] },
+      processing_status: "PIXELS_PROCESSED_IN_MEMORY"
+    })
+  }));
+  await page.locator("#sentinel2-processing summary").click();
+  for (const id of ["#s2-b03","#s2-b11","#s2-scl"]) {
+    await page.locator(id).setInputFiles({ name: id.slice(1)+".tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
+  }
+  await page.locator("#s2-process").click();
+  await expect(page.locator("#s2-result")).toContainText("SCL 11 entre válidos");
+  await expect(page.locator("#geo-map .leaflet-overlay-pane path")).toHaveCount(3);
+  await page.route("**/api/geospatial/sentinel1/analyse", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      product_id: "S1-RTC-E2E", orbit_direction: "ascending", incidence_angle_deg: 37.5,
+      vv: { median_db: -12 }, vh: { median_db: -19 },
+      footprint_geojson: { type: "Polygon", coordinates: [[[-0.4,42.7],[-0.3,42.7],[-0.3,42.8],[-0.4,42.8],[-0.4,42.7]]] },
+      snow_state_inference: "NOT_PERFORMED"
+    })
+  }));
+  await page.locator("#sentinel1-processing summary").click();
+  await page.locator("#s1-vv").setInputFiles({ name: "VV.tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
+  await page.locator("#s1-vh").setInputFiles({ name: "VH.tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
+  await page.locator("#s1-process").click();
+  await expect(page.locator("#s1-result")).toContainText("Inferencia de estado de nieve: NO REALIZADA");
+
   await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.
@@ -83,7 +182,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
 
 test("readiness schema_missing and connection_error stay visible and explain HTTP 503", async ({ page }) => {
   let readinessState = "schema_missing";
-  await page.route("**/ready", route => route.fulfill({
+  await page.route("**/ready**", route => route.fulfill({
     status: 503,
     contentType: "application/json",
     body: JSON.stringify({ detail: { persistence: {

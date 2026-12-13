@@ -15,6 +15,7 @@ from .geospatial import GPSPoint, RasterAssetMetadata
 from .phase5_schema import StationObservation
 
 router = APIRouter(prefix="/api/phase5", tags=["phase5-pilot"])
+geo_router = APIRouter(prefix="/api/geospatial", tags=["geospatial"])
 MAX_CONTENT_CHARS = 5_000_000
 
 
@@ -252,7 +253,7 @@ def _track_result(points: list[dict[str, Any]], filename: str, kind: str) -> dic
     }
 
 
-@router.post("/validate-track")
+@geo_router.post("/validate-track")
 def validate_geospatial_track(request: ValidationRequest):
     """Validate GPX, GeoJSON or CSV track and derive geometry metrics; no persistence."""
     if request.kind not in ("gpx", "geojson", "gps_csv"):
@@ -272,7 +273,7 @@ def validate_geospatial_track(request: ValidationRequest):
                 "persisted": False, "errors": [_error(1, exc)]}
 
 
-@router.get("/sources")
+@geo_router.get("/sources")
 def geospatial_sources():
     return {
         "dem": {"provider": "CNIG/IGN", "catalogue": "https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones",

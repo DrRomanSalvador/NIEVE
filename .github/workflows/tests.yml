@@ -250,6 +250,32 @@ jobs:
           path: release/
           if-no-files-found: error
 
+  guide-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned PDF and application dependencies
+        run: |
+          python -m pip install -r requirements-docs.txt -r backend/requirements.txt
+      - name: Build language guides, PDFs, OpenAPI and partial release manifest
+        run: python scripts/build_guide_pdfs.py
+      - name: Verify all language PDFs and generated OpenAPI
+        run: |
+          test -s release/guide/es/NIEVE-Guide-es.pdf
+          test -s release/guide/en/NIEVE-Guide-en.pdf
+          test -s release/guide/fr/NIEVE-Guide-fr.pdf
+          test -s release/openapi.json
+          test -s release/MANIFEST_RELEASE.sha256
+          test -s release/STATUS.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nieve-guide-and-partial-release
+          path: release/
+          if-no-files-found: error
+
   railway-readonly-health:
     runs-on: ubuntu-latest
     steps:

@@ -11,4 +11,10 @@ document.getElementById("disclaimer").textContent=lang==="es"?"Aviso: informaci�
 const nav=document.getElementById("nav");nav.innerHTML=slugs.map((s,i)=>'<a href="/site/'+lang+'/'+s+'">'+labels[lang][i]+'</a>').join("");
 document.querySelectorAll("[data-lang]").forEach(a=>a.href="/site/"+a.dataset.lang+"/"+page);
 document.title="NivoFusion-Pyrenees · "+data[0];
+const canonical=document.querySelector("link[rel=canonical]");if(canonical)canonical.href=location.origin+"/site/"+lang+"/"+page;
+const description=document.querySelector("meta[name=description]");if(description)description.content=data[1];
+document.querySelectorAll("link[rel=alternate]").forEach(link=>{const target=link.hreflang;if(["es","en","fr"].includes(target))link.href=location.origin+"/site/"+target+"/"+page;});
+const ogTitle=document.querySelector("meta[property=\"og:title\"]");if(ogTitle)ogTitle.content="NivoFusion-Pyrenees · "+data[0];
+const ogDescription=document.querySelector("meta[property=\"og:description\"]");if(ogDescription)ogDescription.content=data[1];
+const ogUrl=document.querySelector("meta[property=\"og:url\"]");if(ogUrl)ogUrl.content=location.origin+"/site/"+lang+"/"+page;
 })();

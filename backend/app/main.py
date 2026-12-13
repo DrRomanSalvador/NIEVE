@@ -227,6 +227,7 @@ async def health():
         "persistence": {
             **persistence_status(),
             "state": (readiness := await persistence_readiness())["status"],
+            "mode": readiness["status"],
             "detail": readiness["detail"],
             "last_checked_at": readiness["last_checked_at"],
             "readiness": readiness,

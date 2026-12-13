@@ -211,10 +211,12 @@ def test_invalid_snow_depth_range_is_rejected():
 
 
 def _first_step_weather(temp, precip=0.0, rain=0.0, snow=0.0, radiation=0.0):
-    """Apply one controlled forcing step, then 335 dry steps."""
+    """Apply one controlled forcing step, then dry steps at the same temperature."""
     first = {"temperature_c": temp, "precip_mm": precip, "rain_mm": rain,
              "snowfall_cm": snow, "radiation_wm2": radiation}
-    return [first] + _weather()[:335]
+    dry = {"temperature_c": temp, "precip_mm": 0.0, "rain_mm": 0.0,
+           "snowfall_cm": 0.0, "radiation_wm2": 0.0}
+    return [first] + [dry.copy() for _ in range(335)]
 
 
 def test_memberwise_mass_balance_is_checked_at_every_hour():

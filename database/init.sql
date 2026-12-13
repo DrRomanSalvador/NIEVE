@@ -8,10 +8,10 @@ INSERT INTO resort(id,name) VALUES('formigal','Formigal'),('panticosa','Panticos
 
 
 -- Append-only landing table for future normalized observations.
--- No provider is connected to this table in v0.5.0.
+-- Aramon is read live; the API does not yet persist normalized observations. Infonieve backfill is pending.
 CREATE TABLE IF NOT EXISTS normalized_observation (
     id bigserial PRIMARY KEY,
-    source_family text NOT NULL CHECK (source_family IN ('aramon','aemet','saih','open_meteo','manual')),
+    source_family text NOT NULL CHECK (source_family IN ('aramon','infonieve','aemet','saih','open_meteo','manual')),
     source_id text NOT NULL,
     source_record_id text NOT NULL,
     resort_id text NOT NULL REFERENCES resort(id),

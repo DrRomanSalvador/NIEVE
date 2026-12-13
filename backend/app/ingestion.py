@@ -1,7 +1,7 @@
-"""Stable contracts for future external observations.
+"""Provenance contract for public snow and weather observations.
 
-No provider adapter is implemented here. These models validate normalized records
-before a separately reviewed ingestion pipeline persists or uses them.
+Aramon has a live read-only sector-depth adapter. Infonieve is registered for
+future historical backfill; normalized observations are not yet persisted.
 """
 from datetime import datetime
 from typing import Literal, Protocol
@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ResortId = Literal["formigal", "panticosa"]
-SourceFamily = Literal["aramon", "aemet", "saih", "open_meteo", "manual"]
+SourceFamily = Literal["aramon", "infonieve", "aemet", "saih", "open_meteo", "manual"]
 Variable = Literal[
     "snow_depth", "snow_water_equivalent", "air_temperature",
     "precipitation", "rain", "snowfall", "wind_speed",

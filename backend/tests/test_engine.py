@@ -30,7 +30,7 @@ def test_catalog_is_official_sector_inventory_and_scope():
 def test_five_horizons_and_operational_separation():
     result = simulate(PISTES[0], _weather(), 120)
     assert set(result["horizons"]) == set(HORIZONS)
-    assert result["model_version"] == MODEL_VERSION == "0.5.0"
+    assert result["model_version"] == MODEL_VERSION == "0.6.0"
     assert result["operational_open_probability"] is None
     assert result["operational_status"] == "unknown_no_official_feed"
     for horizon in result["horizons"].values():
@@ -139,7 +139,7 @@ def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
 
     client = TestClient(app)
     metadata = client.get("/api/metadata").json()
-    assert metadata["model_version"] == "0.5.0"
+    assert metadata["model_version"] == "0.6.0"
     assert metadata["catalog_count"] == 147
     assert metadata["catalog_provenance"]["gps_geometry"] == "not_available"
     assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["minimum"] == 1145
@@ -158,7 +158,7 @@ def test_api_sources_reports_unconnected_sources_explicitly():
 
     sources = TestClient(app).get("/api/sources").json()
     assert sources["open_meteo"]["status"] == "implemented"
-    for source in ("aramon_opening", "aemet", "saih", "opening_history", "snow_observations"):
+    for source in ("aramon_opening", "aemet", "saih", "opening_history"):
         assert sources[source]["status"] == "not_connected"
 
 
@@ -168,3 +168,42 @@ def test_unknown_piste_length_uses_explicit_internal_1000m_proxy():
     assert PISTES[0].length_m is None
     assert result["model_length_proxy_m"] == 1000.0
     assert result["model_length_proxy_status"] == "assumed_1000m_when_length_missing"
+
+
+
+def test_fresh_sector_depth_observation_initializes_swe_with_density_prior():
+    observation = {
+        "resort": PISTES[0].resort,
+        "sector": PISTES[0].sector,
+        "depth_min_cm": 30,
+        "depth_max_cm": 50,
+        "observed_at": "2026-12-13T09:00:00+00:00",
+        "source_id": "aramon_public_daily_snow_report",
+        "source_record_id": "report-1:sector-1",
+        "source_url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+    }
+    result = simulate(PISTES[0], _weather(), 100, initial_snow_observation=observation)
+    assert result["initial_swe_status"] == "derived_from_fresh_aramon_sector_depth_range"
+    assert result["initial_snow_observation"]["depth_min_cm"] == 30
+    assert result["initial_snow_observation"]["depth_max_cm"] == 50
+    assert result["initial_snow_depth_cm"]["p10"] >= 30
+    assert result["initial_snow_depth_cm"]["p90"] <= 50
+    assert result["initial_snow_observation"]["swe_conversion"].startswith("estimated_from_depth")
+
+
+def test_snow_observation_cannot_be_applied_to_another_sector():
+    observation = {
+        "resort": "panticosa", "sector": "Petrosos",
+        "depth_min_cm": 20, "depth_max_cm": 30,
+    }
+    with pytest.raises(ValueError, match="must match the piste"):
+        simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)
+
+
+def test_invalid_snow_depth_range_is_rejected():
+    observation = {
+        "resort": PISTES[0].resort, "sector": PISTES[0].sector,
+        "depth_min_cm": 40, "depth_max_cm": 20,
+    }
+    with pytest.raises(ValueError, match="range is invalid"):
+        simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)

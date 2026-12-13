@@ -184,7 +184,8 @@ def metadata():
             "elevation": "No verified individual-piste elevations are held in this catalogue.",
             "legacy_model_altitude": "Unverified internal proxy; not published as piste elevation.",
             "length": "not_available",
-            "gps_geometry": "OpenStreetMap/OpenSnowMap may provide community traces; no verified per-piste import is currently present in this catalogue.",
+            "gps_geometry": "not_available",
+            "gps_geometry_external_source": "OpenStreetMap/OpenSnowMap community piste data (ODbL); not yet matched and imported per catalogue piste.",
             "resort_domain_altitude_m": {
                 "minimum": 1145,
                 "maximum": 2265,

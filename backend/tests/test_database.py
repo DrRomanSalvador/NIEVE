@@ -6,6 +6,7 @@ os.environ.setdefault("FRONTEND_DIR", str(Path(__file__).resolve().parents[2] / 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import main, db
 
 client = TestClient(app)
 

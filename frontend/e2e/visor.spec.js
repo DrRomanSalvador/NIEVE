@@ -21,7 +21,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
     await expect(page.locator("#horizon-label")).toHaveText(label);
   }
 
-  await page.locator("#horizon-scrubber").fill("2");
+  await page.locator("#horizon-scrubber").evaluate(el => { el.value = "2"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await expect(page.locator("#horizon-label")).toHaveText("72 horas");
   await page.locator("#play-timeline").click();
   await expect(page.locator("#play-timeline")).toHaveAttribute("aria-pressed", "true");

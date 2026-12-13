@@ -242,8 +242,7 @@ jobs:
       - name: Enumerate Markdown inputs for Lychee
         run: |
           mkdir -p release
-          find . -type f \\( -iname '*.md' -o -iname '*.markdown' -o -iname '*.mdx' \\) \\
-            -not -path './.git/*' -not -path './.venv/*' -print | sort > release/lychee-inputs.txt
+          find . -type f \( -iname '*.md' -o -iname '*.markdown' -o -iname '*.mdx' \) -not -path './.git/*' -not -path './.venv/*' -print | sort > release/lychee-inputs.txt
           test -s release/lychee-inputs.txt
       # HTTP 503 is never accepted as valid. Lychee performs one initial request;
       # the classifier records 503 and rechecks with exponential backoff.

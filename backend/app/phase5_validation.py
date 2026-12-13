@@ -175,3 +175,113 @@ def validate_upload(request: ValidationRequest) -> dict[str, Any]:
 @router.post("/validate")
 def validate_phase5_upload(request: ValidationRequest):
     return validate_upload(request)
+
+
+def _gps_csv_points(request: ValidationRequest) -> list[dict[str, Any]]:
+    reader = csv.DictReader(io.StringIO(request.content))
+    required = {"latitude", "longitude", "elevation_m", "time"}
+    if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+        raise ValueError("GPS CSV requires latitude, longitude, elevation_m and time columns")
+    metadata = _gps_metadata(request)
+    points = []
+    for index, row in enumerate(reader, 1):
+        points.append({
+            **metadata,
+            "latitude": row.get("latitude"),
+            "longitude": row.get("longitude"),
+            "elevation_m": row.get("elevation_m"),
+            "time": row.get("time"),
+            "track_id": row.get("track_id") or metadata.get("track_id") or Path(request.filename).stem,
+            "source": row.get("source") or metadata.get("source"),
+            "horizontal_accuracy_m": row.get("horizontal_accuracy_m") or metadata.get("horizontal_accuracy_m"),
+            "vertical_accuracy_m": row.get("vertical_accuracy_m") or metadata.get("vertical_accuracy_m"),
+            "vertical_datum": row.get("vertical_datum") or metadata.get("vertical_datum"),
+        })
+    if not points:
+        raise ValueError("GPS CSV contains no records")
+    return points
+
+
+def _haversine_m(a: GPSPoint, b: GPSPoint) -> float:
+    from math import asin, cos, radians, sin, sqrt
+    radius = 6371008.8
+    lat1, lat2 = radians(a.latitude), radians(b.latitude)
+    dlat = lat2 - lat1
+    dlon = radians(b.longitude - a.longitude)
+    value = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+    return 2 * radius * asin(min(1.0, sqrt(value)))
+
+
+def _track_result(points: list[dict[str, Any]], filename: str, kind: str) -> dict[str, Any]:
+    validated = [GPSPoint.model_validate(point) for point in points]
+    if len(validated) < 2:
+        raise ValueError("A track requires at least two valid positions")
+    for previous, current in zip(validated, validated[1:]):
+        if current.time <= previous.time:
+            raise ValueError("Track timestamps must be strictly increasing")
+    distances = [_haversine_m(a, b) for a, b in zip(validated, validated[1:])]
+    ascent = sum(max(0.0, b.elevation_m - a.elevation_m) for a, b in zip(validated, validated[1:]))
+    descent = sum(max(0.0, a.elevation_m - b.elevation_m) for a, b in zip(validated, validated[1:]))
+    horizontal = sum(distances)
+    delta = validated[-1].elevation_m - validated[0].elevation_m
+    grade = (delta / horizontal * 100.0) if horizontal > 0 else None
+    coordinates = [[point.longitude, point.latitude, point.elevation_m] for point in validated]
+    return {
+        "status": "valid",
+        "filename": filename,
+        "kind": kind,
+        "record_count": len(validated),
+        "accepted": len(validated),
+        "rejected": 0,
+        "geometry_status": "submitted_track_schema_validated_not_source_authenticated",
+        "geometry": {"type": "LineString", "coordinates": coordinates},
+        "metrics": {
+            "horizontal_length_m": round(horizontal, 2),
+            "ascent_m": round(ascent, 2),
+            "descent_m": round(descent, 2),
+            "net_elevation_change_m": round(delta, 2),
+            "mean_net_grade_percent": round(grade, 3) if grade is not None else None,
+            "grade_source": "submitted_GNSS_elevation_only",
+            "vertical_datum": validated[0].vertical_datum,
+            "point_count": len(validated),
+        },
+        "timestamps_utc": [point.time.isoformat() for point in validated],
+        "provenance": "USER_SUBMITTED_GNSS_TRACE",
+        "persisted": False,
+        "notice": "La geometría procede del fichero enviado y ha superado validación de esquema; no se ha autenticado el dispositivo ni contrastado con control geodésico. Las cotas y pendientes proceden del GNSS, no de un DEM.",
+    }
+
+
+@router.post("/validate-track")
+def validate_geospatial_track(request: ValidationRequest):
+    """Validate GPX, GeoJSON or CSV track and derive geometry metrics; no persistence."""
+    if request.kind not in ("gpx", "geojson", "gps_csv"):
+        raise ValueError("kind must be gpx, geojson or gps_csv")
+    if len(request.content) > MAX_CONTENT_CHARS:
+        return {"status": "rejected", "persisted": False, "errors": [{"field": "file", "message": "File exceeds 5 MB text limit"}]}
+    try:
+        if request.kind == "gpx":
+            points = _gpx_points(request)
+        elif request.kind == "geojson":
+            points = _geojson_points(request)
+        else:
+            points = _gps_csv_points(request)
+        return _track_result(points, request.filename, request.kind)
+    except (ValueError, ValidationError, TypeError, json.JSONDecodeError, ET.ParseError) as exc:
+        return {"status": "rejected", "filename": request.filename, "kind": request.kind,
+                "persisted": False, "errors": [_error(1, exc)]}
+
+
+@router.get("/sources")
+def geospatial_sources():
+    return {
+        "dem": {"provider": "CNIG/IGN", "catalogue": "https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones",
+                "available_products": ["MDT02_COG_2m", "MDT50cm_COG"], "status": "catalogue_available_pixels_not_loaded"},
+        "sentinel": {"provider": "Copernicus Data Space Ecosystem", "stac": "https://stac.dataspace.copernicus.eu/v1/",
+                     "status": "catalogue_available_products_not_loaded"},
+        "basemap": {"provider": "OpenStreetMap", "tiles": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    "status": "community_basemap_not_piste_track_verification"},
+        "gps": {"status": "awaiting_user_or_station_track"},
+        "raster_processing": {"status": "metadata_validation_only_pixels_not_processed"},
+        "field_calibration": {"status": "absent_not_verified"},
+    }

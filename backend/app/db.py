@@ -1,12 +1,15 @@
 """Optional PostgreSQL persistence with bounded latency and memory fallback."""
 from __future__ import annotations
+
 import asyncio
 import logging
 import os
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
 import psycopg
+
 from .engine import HORIZONS, MODEL_VERSION
 
 logger = logging.getLogger("nivo.persistence")
@@ -16,11 +19,54 @@ _LOCK = asyncio.Lock()
 _CONNECTION = None
 _SCHEMA_READY = False
 _STATE = "disabled" if not _DATABASE_URL else "waiting_for_postgis"
+_LAST_ERROR = None if _DATABASE_URL else "DATABASE_URL not configured"
+_LAST_CHECKED_AT = None
 _RETRY_AFTER = 0.0
 _RETRY_SECONDS = 20.0
+_PERSISTENCE_TIMEOUT_SECONDS = 1.8
+_CONNECT_TIMEOUT_SECONDS = 1.0
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _record_failure(exc: Exception, *, phase: str = "database") -> None:
+    global _STATE, _LAST_ERROR, _LAST_CHECKED_AT, _RETRY_AFTER
+    detail = str(exc).replace(_DATABASE_URL or "", "[redacted]").strip()
+    if len(detail) > 240:
+        detail = detail[:237] + "..."
+    _LAST_ERROR = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+    _LAST_CHECKED_AT = _utc_now()
+    _STATE = "unavailable"
+    _RETRY_AFTER = time.monotonic() + _RETRY_SECONDS
+    logger.warning("persistence_%s_failed error=%s", phase, type(exc).__name__)
+
+
+def _record_success() -> None:
+    global _STATE, _LAST_ERROR, _LAST_CHECKED_AT, _RETRY_AFTER
+    _STATE = "connected"
+    _LAST_ERROR = None
+    _LAST_CHECKED_AT = _utc_now()
+    _RETRY_AFTER = 0.0
+
 
 def persistence_status() -> dict:
-    return {"mode": _STATE, "enabled": bool(_DATABASE_URL), "schema_ready": _SCHEMA_READY}
+    connected = (
+        _STATE == "connected"
+        and _SCHEMA_READY
+        and _CONNECTION is not None
+        and not _CONNECTION.closed
+    )
+    return {
+        "state": "connected" if connected else "degraded",
+        "mode": _STATE,
+        "enabled": bool(_DATABASE_URL),
+        "schema_ready": _SCHEMA_READY,
+        "last_error": _LAST_ERROR,
+        "last_checked_at": _LAST_CHECKED_AT,
+    }
+
 
 async def _close_connection():
     global _CONNECTION, _SCHEMA_READY
@@ -32,18 +78,22 @@ async def _close_connection():
         except Exception:
             pass
 
+
 async def _initialize_locked() -> bool:
     global _CONNECTION, _SCHEMA_READY, _STATE, _RETRY_AFTER
     if not _DATABASE_URL:
         _STATE = "disabled"
         return False
     if _SCHEMA_READY and _CONNECTION is not None and not _CONNECTION.closed:
+        _record_success()
         return True
     if time.monotonic() < _RETRY_AFTER:
         return False
     try:
         _CONNECTION = await psycopg.AsyncConnection.connect(
-            _DATABASE_URL, connect_timeout=2, autocommit=True
+            _DATABASE_URL,
+            connect_timeout=_CONNECT_TIMEOUT_SECONDS,
+            autocommit=True,
         )
         cursor = await _CONNECTION.execute(
             "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')"
@@ -52,6 +102,8 @@ async def _initialize_locked() -> bool:
         if not row or not row[0]:
             await _close_connection()
             _STATE = "waiting_for_postgis"
+            _LAST_ERROR = "PostGIS extension not installed"
+            _LAST_CHECKED_AT = _utc_now()
             _RETRY_AFTER = time.monotonic() + _RETRY_SECONDS
             logger.warning("persistence_waiting reason=postgis_extension_not_installed")
             return False
@@ -83,24 +135,24 @@ async def _initialize_locked() -> bool:
                 [(p.id, p.resort, p.sector, p.name, p.difficulty) for p in PISTES],
             )
         _SCHEMA_READY = True
-        _STATE = "connected"
-        _RETRY_AFTER = 0.0
+        _record_success()
         logger.info("persistence_ready schema=database/init.sql pistes_seeded=%s", len(PISTES))
         return True
     except Exception as exc:
         await _close_connection()
-        _STATE = "unavailable"
-        _RETRY_AFTER = time.monotonic() + _RETRY_SECONDS
-        logger.warning("persistence_unavailable error=%s", type(exc).__name__)
+        _record_failure(exc, phase="initialization")
         return False
 
+
 async def persist_predictions(entries, mode: str) -> bool:
-    """Persist a batch of model outputs; database errors never fail the API."""
-    global _STATE, _RETRY_AFTER
+    """Persist model outputs; database failures never fail the API response."""
+    global _STATE, _RETRY_AFTER, _LAST_ERROR, _LAST_CHECKED_AT
     if not _DATABASE_URL:
+        _STATE = "disabled"
+        _LAST_ERROR = "DATABASE_URL not configured"
         return False
     try:
-        async with asyncio.timeout(1.8):
+        async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
             async with _LOCK:
                 if not await _initialize_locked():
                     return False
@@ -130,14 +182,13 @@ async def persist_predictions(entries, mode: str) -> bool:
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                         rows,
                     )
-        _STATE = "connected"
-        logger.info("persistence_write_ok run_id=%s piste_count=%s prediction_rows=%s",
-                    run_id, len(entries), len(rows))
+        _record_success()
+        logger.info(
+            "persistence_write_ok run_id=%s piste_count=%s prediction_rows=%s",
+            run_id, len(entries), len(rows),
+        )
         return True
     except Exception as exc:
-        _STATE = "unavailable"
-        _RETRY_AFTER = time.monotonic() + _RETRY_SECONDS
-        logger.warning("persistence_write_failed error=%s; serving_from_memory=true",
-                       type(exc).__name__)
+        _record_failure(exc, phase="write")
         await _close_connection()
         return False

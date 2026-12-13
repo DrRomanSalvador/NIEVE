@@ -303,7 +303,7 @@ def _track_metrics(points: list[GPSPoint]) -> dict[str, Any]:
         "point_count": len(points),
         "time_start_utc": min(p.time for p in points).isoformat(),
         "time_end_utc": max(p.time for p in points).isoformat(),
-        "measurement_status": "CLIENT_GNSS_TRACK_VALIDATED_NOT_INDEPENDENTLY_SURVEYED",
+        "measurement_status": "CLIENT_TRACK_SCHEMA_VALIDATED_SOURCE_NOT_AUTHENTICATED",
     }
 
 
@@ -585,7 +585,7 @@ async def analyse_uploaded_track(
             "type": "Feature",
             "geometry": {"type": "LineString", "coordinates": [[p.longitude, p.latitude, p.elevation_m] for p in points]},
             "properties": {"track_id": points[0].track_id, "source": points[0].source,
-                           "geometry_status": "CLIENT_UPLOADED_GNSS_TRACK_VALIDATED",
+                           "geometry_status": "CLIENT_UPLOADED_TRACK_SCHEMA_VALIDATED_NOT_AUTHENTICATED",
                            "vertical_datum": points[0].vertical_datum},
         },
         "dem": {"status": "AUSENTE_NO_VERIFICADO", "sample_count": 0},

@@ -11,7 +11,7 @@ from .engine import HORIZONS, MODEL_VERSION
 
 logger = logging.getLogger("nivo.persistence")
 _DATABASE_URL = os.getenv("DATABASE_URL")
-_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "database" / "init.sql"
+_SCHEMA_PATH = Path(__file__).resolve().parents[1] / "database" / "init.sql"
 _LOCK = asyncio.Lock()
 _CONNECTION = None
 _SCHEMA_READY = False

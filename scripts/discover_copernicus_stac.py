@@ -24,12 +24,23 @@ def main() -> int:
         "datetime": f"{(now - timedelta(days=365)).date().isoformat()}T00:00:00Z/{now.date().isoformat()}T23:59:59Z",
         "limit": 100,
     }
+    candidate_urls = {
+        "ign_pnoa_lidar": "https://pnoa.ign.es/web/portal/pnoa-lidar/productos-a-descarga",
+        "cnig_download_centre": "https://centrodedescargas.cnig.es/CentroDescargas/",
+        "copernicus_dem": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+        "clms_snow": "https://land.copernicus.eu/en/products/snow",
+        "aemet_opendata": "https://www.aemet.es/es/datos_abiertos/AEMET_OpenData",
+        "era5_land": "https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land",
+        "saih_ebro": "https://www.chebro.es/",
+        "meteo_france_open_data": "https://meteo.data.gouv.fr/",
+    }
     results = {
         "queried_at": now.isoformat(),
         "endpoint": API,
         "reference_point": {"longitude": LON, "latitude": LAT},
         "bbox": BBOX,
         "catalog_collections": {},
+        "candidate_url_checks": {},
         "items": {},
         "ingestion_status": "NO_INTEGRADA",
         "note": "Catalog discovery only. No raster assets downloaded, checksum verified, CRS inspected or pixel masks processed.",
@@ -39,6 +50,22 @@ def main() -> int:
                   status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset({"GET", "POST"}))
     session.mount("https://", HTTPAdapter(max_retries=retry))
     session.headers.update({"User-Agent": "NivoFusion-Pyrenees-Phase5/0.1"})
+    for label, url in candidate_urls.items():
+        try:
+            checked = session.get(url, timeout=45, allow_redirects=True)
+            results["candidate_url_checks"][label] = {
+                "requested_url": url,
+                "final_url": checked.url,
+                "http_status": checked.status_code,
+                "reachable": checked.ok,
+                "content_type": checked.headers.get("content-type"),
+            }
+        except requests.RequestException as exc:
+            results["candidate_url_checks"][label] = {
+                "requested_url": url,
+                "reachable": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
     collection_listing = session.get(f"{API}/collections", timeout=45)
     collection_listing.raise_for_status()
     listed = {c["id"] for c in collection_listing.json().get("collections", [])}

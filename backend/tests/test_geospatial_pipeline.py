@@ -90,7 +90,7 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
         "/api/geospatial/track/analyse",
         data={
             "metadata_json": json.dumps(_metadata()),
-            "dem_metadata_json": json.dumps({"product_id": "client-dem", "vertical_datum": "EGM2008"}),
+            "dem_metadata_json": json.dumps({"product_id": "client-dem", "source": "fixture-only", "acquired_at": "2026-12-13T10:00:00Z", "vertical_datum": "EGM2008"}),
         },
         files={
             "track_file": ("track.gpx", gpx_with_nodata, "application/gpx+xml"),

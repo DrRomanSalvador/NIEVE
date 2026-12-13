@@ -39,6 +39,14 @@ def public_site_page(lang: str, page: str):
     if lang not in {"es", "en", "fr"} or page not in {"inicio", "producto", "funciona", "datos", "piloto", "guia", "legal", "contacto", "estado"}:
         raise HTTPException(status_code=404, detail="Page not found")
     return FileResponse(os.path.join(FRONTEND_DIR, "site", "index.html"), media_type="text/html")
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    return FileResponse(os.path.join(FRONTEND_DIR, "site", "robots.txt"), media_type="text/plain")
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml():
+    return FileResponse(os.path.join(FRONTEND_DIR, "site", "sitemap.xml"), media_type="application/xml")
 MODE = os.getenv("DATA_MODE", "open_meteo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}

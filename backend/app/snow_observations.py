@@ -56,8 +56,8 @@ def _normalise(value: str) -> str:
 
 def _issued_at(text: str) -> datetime | None:
     normalized = _normalise(text)
-    time_match = re.search(r"emitido\\s+a\\s+las\\s+(\\d{1,2}):(\\d{2})", normalized)
-    date_match = re.search(r"del\\s+(\\d{1,2})\\s+de\\s+([a-z]+)\\s+de\\s+(\\d{4})", normalized)
+    time_match = re.search(r"emitido\s+a\s+las\s+(\d{1,2}):(\d{2})", normalized)
+    date_match = re.search(r"del\s+(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4})", normalized)
     if not time_match or not date_match:
         return None
     hour, minute = time_match.groups()

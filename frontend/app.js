@@ -2,6 +2,13 @@ const $ = (selector) => document.querySelector(selector);
 const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
+function newCycleId() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+    const random = Math.random() * 16 | 0;
+    return (char === "x" ? random : (random & 3 | 8)).toString(16);
+  });
+}
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
@@ -79,20 +86,25 @@ function renderAlertRows() {
       (group.highCount ? group.highCount + " altas" : "MODERADA") + " · " + percent + '%</span></article>';
   }).join("") : '<p class="muted">No hay alertas para este filtro y estación.</p>';
 }
-async function loadAlerts(resort, mode) {
+async function loadAlerts(resort, mode, cycleId = newCycleId()) {
   $("#alerts").textContent = "Calculando alertas…";
   try {
-    const response = await fetch("/api/alerts?resort=" + encodeURIComponent(resort) + "&mode=" + encodeURIComponent(mode), { cache: "no-store" });
+    const response = await fetch("/api/alerts?resort=" + encodeURIComponent(resort) + "&mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     state.alerts = Array.isArray(payload.items) ? payload.items : [];
     state.alertSummary = { total_alert_records: payload.total_alert_records ?? payload.count ?? state.alerts.length };
     renderAlertRows();
-  } catch {
+    return true;
+  } catch (error) {
+    state.alertError = error.message;
     state.alerts = [];
     state.alertSummary = null;
     $("#alert-count").textContent = "—";
-    $("#alerts").textContent = "No se pudieron cargar las alertas.";
+    $("#alerts").textContent = error.message === "HTTP 503"
+      ? "Persistencia no disponible (HTTP 503). Las alertas no se han actualizado."
+      : "No se pudieron cargar las alertas.";
+    return false;
   }
 }
 function renderGeospatial(meta) {
@@ -167,9 +179,10 @@ function renderPrediction(payload) {
     const range = (metric, digits, unit) => metric && Number.isFinite(Number(metric.p10)) && Number.isFinite(Number(metric.p90))
       ? Number(metric.p10).toFixed(digits) + "–" + Number(metric.p90).toFixed(digits) + " " + unit : "No disponible";
     const drainage = drain.p50 != null ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
+    const tone = continuity == null ? "unknown" : continuity <= 35 ? "low" : continuity < 65 ? "mid" : "good";
     return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
       '<div class="continuity"><b>' + (continuity == null ? "—" : continuity + "%") + '</b><span>Continuidad física<br>estimada</span></div>' +
-      '<div class="bar" role="meter" aria-label="Continuidad física" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + continuity + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity))) + '%"></i></div>' +
+      '<div class="bar probability-' + tone + '" role="meter" aria-label="Continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + continuity + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity))) + '%"></i></div>' +
       '<div class="metric-line"><span>SWE P10–P90</span><b>' + range(swe,0,"mm") + '</b></div>' +
       '<div class="metric-line"><span>Espesor P10–P90</span><b>' + range(depth,1,"cm") + '</b></div>' +
       '<div class="metric-line"><span>Agua drenada P50</span><b>' + drainage + '</b></div>' +
@@ -205,13 +218,15 @@ function setHorizon(key) {
 async function refreshCurrent() {
   if (!state.selected || state.busy) return;
   const id = state.selected, resort = $("#resort").value, mode = $("#source").value;
+  const cycleId = newCycleId();
   try {
-    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent(mode), { cache: "no-store" });
+    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     if (state.selected !== id) return;
     renderPrediction(payload);
-    await loadAlerts(resort, mode);
+    const alertsUpdated = await loadAlerts(resort, mode, cycleId);
+    if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
     setConnection(true, "Actualizado", $("#source-label").textContent);
   } catch (error) {
     setConnection(false, error.message === "HTTP 503" ? "Persistencia no disponible (503)" : "Sin conexión API");
@@ -236,7 +251,7 @@ function toggleTimeline() {
     setHorizon(keys[next]);
   }, 1400);
 }
-async function selectPiste(id) {
+async function selectPiste(id, cycleId = newCycleId()) {
   state.selected = id;
   renderList();
   const piste = state.rows.find(row => row.id === id);
@@ -246,7 +261,7 @@ async function selectPiste(id) {
   $("#difficulty").textContent = piste.difficulty || "—";
   $("#prediction").textContent = "Calculando horizontes…";
   try {
-    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value), { cache: "no-store" });
+    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     if (state.selected !== id) return;
@@ -262,6 +277,7 @@ async function load() {
   state.busy = true;
   $("#refresh").disabled = true;
   const resort = $("#resort").value, mode = $("#source").value;
+  const cycleId = newCycleId();
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
   try {
     const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
@@ -271,12 +287,13 @@ async function load() {
     renderList();
     const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
       (state.rows[0] && state.rows[0].id);
-    if (selected) await selectPiste(selected);
+    if (selected) await selectPiste(selected, cycleId);
     else {
       $("#prediction").textContent = "No hay pistas para esta estación.";
       setConnection(true, "Conectado", "Catálogo vacío");
     }
-    await loadAlerts(resort, mode);
+    const alertsUpdated = await loadAlerts(resort, mode, cycleId);
+    if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
   } catch {
     $("#pistes").textContent = "No se pudo cargar el catálogo.";
     $("#prediction").textContent = "Servicio temporalmente no disponible.";

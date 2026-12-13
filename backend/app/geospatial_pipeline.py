@@ -358,6 +358,9 @@ async def analyse_sentinel1_rtc(
         acquired_at = datetime.fromisoformat(str(metadata.get("acquired_at", "")).replace("Z", "+00:00"))
         if acquired_at.tzinfo is None or acquired_at.utcoffset() is None:
             raise ValueError("Sentinel-1 acquired_at must be timezone-aware")
+        incidence_angle = float(metadata["incidence_angle_deg"])
+        if not math.isfinite(incidence_angle) or not 0 <= incidence_angle <= 90:
+            raise ValueError("Sentinel-1 incidence_angle_deg must be finite and between 0 and 90")
         import rasterio
         from rasterio.io import MemoryFile
         from rasterio.warp import transform_bounds
@@ -409,7 +412,7 @@ async def analyse_sentinel1_rtc(
                     "dimensions": [vv_ds.width, vv_ds.height],
                     "footprint_geojson": {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
                     "orbit_direction": metadata["orbit_direction"],
-                    "incidence_angle_deg": float(metadata["incidence_angle_deg"]),
+                    "incidence_angle_deg": incidence_angle,
                     "polarizations": metadata["polarizations"],
                     "radiometric_quantity": "gamma0_db",
                     "terrain_correction_applied": True,

@@ -423,7 +423,7 @@ async def analyse_uploaded_track(
                         "elevation_max_m": max(valid) if valid else None,
                         "elevation_samples_m": dem_values,
                         "terrain_slope_degrees_per_track_point": terrain_slope,
-                        "terrain_aspect_degrees_clockwise_from_north_per_track_point": terrain_aspect,
+                        "terrain_aspect_degrees_clockwise_from_grid_north_per_track_point": terrain_aspect,
                         "terrain_derivative_status": "3x3_local_gradient_only_where_all_pixels_are_valid",
                         "source_status": "CLIENT_SUPPLIED_DEM_FILE_METADATA_DECLARED_NOT_AUTHENTICATED",
                     }

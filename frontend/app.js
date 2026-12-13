@@ -199,6 +199,7 @@ function flattenCoordinates(value, out = []) {
   else value.forEach(child => flattenCoordinates(child, out));
   return out;
 }
+
 function renderExecutiveSummary() {
   const catalog = $("#summary-catalog"), alerts = $("#summary-alerts");
   const selection = $("#summary-selection"), horizon = $("#summary-horizon");
@@ -277,8 +278,10 @@ function syncGeoLayerControl() {
   const baseLayers = state.baseMapLayer ? { "IGN PNOA": state.baseMapLayer } : {};
   const overlays = {};
   if (state.geoLayer) overlays["OSM comunitario · no certificado"] = state.geoLayer;
-  if (state.trackLayer) overlays["Track GNSS · cliente/FIXTURE"] = state.trackLayer;
-  if (state.sentinelFootprintLayer) overlays["Huella Sentinel-2 · cliente/FIXTURE"] = state.sentinelFootprintLayer;
+  if (state.trackLayer) overlays["Track GNSS · cliente"] = state.trackLayer;
+  if (state.sentinelFootprintLayer) overlays["Huella Sentinel-2 · cliente"] = state.sentinelFootprintLayer;
+  if (state.demoFixtureTrackLayer) overlays["Track GNSS · FIXTURE"] = state.demoFixtureTrackLayer;
+  if (state.demoFixtureSentinelLayer) overlays["Huella Sentinel-2 · FIXTURE"] = state.demoFixtureSentinelLayer;
   if (state.satelliteCatalogueLayer) overlays["Huella catálogo Sentinel · metadatos"] = state.satelliteCatalogueLayer;
   state.geoLayerControl = L.control.layers(baseLayers, overlays, { collapsed: false, position: "topright" }).addTo(state.geoMap);
 }
@@ -430,17 +433,35 @@ function loadGeospatialDemoFixture() {
     type: "Polygon",
     coordinates: [[[-0.405,42.748],[-0.345,42.748],[-0.345,42.790],[-0.405,42.790],[-0.405,42.748]]]
   };
-  addUploadedTrackLayer(track, true);
-  addSentinelFootprint(rasterFootprint, "FIXTURE-S2-L2A-NO-REAL-PRODUCT", null, true);
+  if (state.demoFixtureTrackLayer) state.geoMap.removeLayer(state.demoFixtureTrackLayer);
+  if (state.demoFixtureSentinelLayer) state.geoMap.removeLayer(state.demoFixtureSentinelLayer);
+  state.demoFixtureTrackLayer = L.geoJSON(track, {
+    style: { color: "#e28b36", weight: 5, opacity: 0.95, dashArray: "5 5" },
+    onEachFeature: (item, layer) => layer.bindPopup(
+      '<div class="geo-popup"><strong>FIXTURE · track GNSS sintético</strong><div>Geometría ficticia para demostración visual.</div><div>No procede de una estación ni de una medición de campo.</div></div>'
+    )
+  }).addTo(state.geoMap);
+  state.demoFixtureSentinelLayer = L.geoJSON({
+    type: "Feature", geometry: rasterFootprint,
+    properties: { provenance: "FIXTURE", product_id: "FIXTURE-S2-L2A-NO-REAL-PRODUCT" }
+  }, {
+    style: { color: "#e28b36", weight: 2, dashArray: "7 5", fillOpacity: 0.06 },
+    onEachFeature: (item, layer) => layer.bindPopup(
+      '<div class="geo-popup"><strong>FIXTURE · huella ráster Sentinel-2</strong><div>Polígono sintético; no es una escena Copernicus ni contiene píxeles reales.</div></div>'
+    )
+  }).addTo(state.geoMap);
+  const bounds = state.demoFixtureTrackLayer.getBounds().extend(state.demoFixtureSentinelLayer.getBounds());
+  if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 13 });
+  syncGeoLayerControl();
   output.textContent = "FIXTURE / DEMO NO VERIFICADO EN CAMPO · track GNSS y huella ráster sintéticos superpuestos. DEM: solo huella ilustrativa; no hay GeoTIFF, píxeles, elevaciones ni pendiente calculados. Sentinel-2: polígono ilustrativo; no hay escena ni NDSI/SCL procesados. No se ha llamado a la API, no se ha guardado ni persistido ningún dato.";
 }
 function clearGeospatialDemoFixture() {
-  if (state.trackLayer && state.geoMap) state.geoMap.removeLayer(state.trackLayer);
-  if (state.sentinelFootprintLayer && state.geoMap) state.geoMap.removeLayer(state.sentinelFootprintLayer);
-  state.trackLayer = null;
-  state.sentinelFootprintLayer = null;
+  if (state.demoFixtureTrackLayer && state.geoMap) state.geoMap.removeLayer(state.demoFixtureTrackLayer);
+  if (state.demoFixtureSentinelLayer && state.geoMap) state.geoMap.removeLayer(state.demoFixtureSentinelLayer);
+  state.demoFixtureTrackLayer = null;
+  state.demoFixtureSentinelLayer = null;
   syncGeoLayerControl();
-  $("#geospatial-demo-status").textContent = "Fixture retirada. No se han modificado datos reales ni persistencia.";
+  $("#geospatial-demo-status").textContent = "Fixture retirada. Las capas aportadas por cliente no se modifican; no hay cambios de persistencia.";
 }
 async function analyseTrackDem() {
   const track = $("#track-file").files[0], dem = $("#dem-file").files[0], output = $("#track-result");
@@ -580,6 +601,7 @@ function renderMap(payload) {
   });
   renderGeographicLayer();
 }
+
 function renderPrediction(payload) {
   state.currentPayload = payload;
   const data = payload.result || {};

@@ -1,0 +1,153 @@
+name: production-migrate
+
+on:
+  workflow_dispatch:
+    inputs:
+      owner_name:
+        description: "Nombre del propietario (sin corchetes)"
+        required: true
+        type: string
+      authorization_date:
+        description: "Fecha G0 YYYY-MM-DD"
+        required: true
+        type: string
+      authorization_expiry:
+        description: "Caducidad G0 YYYY-MM-DD (fecha + 7 días)"
+        required: true
+        type: string
+      mode:
+        description: "Modo G0"
+        required: true
+        type: choice
+        options:
+          - APROBACION_1_CLIC
+          - AUTONOMO
+      station:
+        description: "Estación o estaciones confirmadas (sin corchetes)"
+        required: true
+        type: string
+      postgis_image:
+        description: "Imagen oficial PostGIS compatible con la versión mayor de PostgreSQL de producción"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  production-migrate:
+    # Configure the GitHub Environment 'production' with required reviewers in repository Settings.
+    environment: production
+    runs-on: ubuntu-latest
+    services:
+      postgis-rehearsal:
+        image: ${{ inputs.postgis_image }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: rehearsal_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL_PROD: ${{ secrets.DATABASE_URL_PROD }}
+      REHEARSAL_DATABASE_URL: postgresql://postgres:rehearsal_password@127.0.0.1:5432/nieve_rehearsal
+      NIEVE_READY_URL: https://nieve-production.up.railway.app/ready
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate G0 inputs before accessing production
+        env:
+          OWNER_NAME: ${{ inputs.owner_name }}
+          AUTHORIZATION_DATE: ${{ inputs.authorization_date }}
+          AUTHORIZATION_EXPIRY: ${{ inputs.authorization_expiry }}
+          AUTHORIZATION_MODE: ${{ inputs.mode }}
+          STATION_NAME: ${{ inputs.station }}
+        run: |
+          python - <<'PY'
+          import datetime, os, sys
+          values = [os.environ[k].strip() for k in ("OWNER_NAME", "AUTHORIZATION_DATE", "AUTHORIZATION_EXPIRY", "AUTHORIZATION_MODE", "STATION_NAME")]
+          if any(not value or "[" in value or "]" in value for value in values):
+              sys.exit("G0_INVALID: empty value or unresolved bracket placeholder")
+          owner, start_text, expiry_text, mode, station = values
+          if mode not in {"APROBACION_1_CLIC", "AUTONOMO"}:
+              sys.exit("G0_INVALID: unsupported mode")
+          start = datetime.date.fromisoformat(start_text)
+          expiry = datetime.date.fromisoformat(expiry_text)
+          today = datetime.date.today()
+          if expiry != start + datetime.timedelta(days=7) or start > today or today > expiry:
+              sys.exit("G0_INVALID: authorization date/expiry is not current and exactly seven days")
+          print("G0_VALID: owner supplied; authorization window current; station supplied")
+          PY
+          test -n "$DATABASE_URL_PROD"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install migration client
+        run: pip install -r backend/requirements.txt
+
+      - name: Job 1 — backup custom format and capture baseline
+        id: backup
+        run: |
+          server_version="$(docker run --rm --network host -e DATABASE_URL_PROD postgres:16 psql "$DATABASE_URL_PROD" -XAt -c "SELECT version()")"
+          server_major="$(printf '%s' "$server_version" | sed -E 's/.*PostgreSQL ([0-9]+)\..*/\1/')"
+          test -n "$server_major"
+          echo "server_major=$server_major" >> "$GITHUB_OUTPUT"
+          docker run --rm --network host -e DATABASE_URL_PROD -v "$RUNNER_TEMP:/backup" "postgres:$server_major" pg_dump --format=custom --no-owner --no-acl --file=/backup/nieve-production.dump "$DATABASE_URL_PROD"
+          backup_sha256="$(sha256sum "$RUNNER_TEMP/nieve-production.dump" | awk '{print $1}')"
+          echo "backup_sha256=$backup_sha256" >> "$GITHUB_OUTPUT"
+          counts="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$server_major" psql "$DATABASE_URL_PROD" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
+          echo "baseline_counts=$counts" >> "$GITHUB_OUTPUT"
+          echo "BACKUP_SHA256=$backup_sha256"
+          echo "SERVER_MAJOR=$server_major"
+          echo "LEGACY_ROW_COUNTS=$counts"
+
+      - name: Job 2 — restore into isolated PostGIS and rehearse
+        env:
+          SERVER_MAJOR: ${{ steps.backup.outputs.server_major }}
+          BASELINE_COUNTS: ${{ steps.backup.outputs.baseline_counts }}
+        run: |
+          rehearsal_major="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT current_setting('server_version_num')::integer / 10000")"
+          test "$rehearsal_major" = "$SERVER_MAJOR"
+          postgis_available="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name='postgis')")"
+          test "$postgis_available" = "t"
+          docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" createdb -h 127.0.0.1 -U postgres nieve_rehearsal
+          docker run --rm --network host -e PGPASSWORD=rehearsal_password -v "$RUNNER_TEMP:/backup" "postgres:$SERVER_MAJOR" pg_restore --no-owner --no-acl -d "$REHEARSAL_DATABASE_URL" /backup/nieve-production.dump
+          restored_counts="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
+          test "$restored_counts" = "$BASELINE_COUNTS"
+          rehearsal_schema_before="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" pg_dump --schema-only --table=public.resort --table=public.piste --table=public.forecast_run --table=public.piste_prediction --table=public.normalized_observation "$REHEARSAL_DATABASE_URL" | sha256sum | awk '{print $1}')"
+          DATABASE_URL="$REHEARSAL_DATABASE_URL" python backend/app/migrate.py --dry-run > "$RUNNER_TEMP/migration-dry-run.sql"
+          if DATABASE_URL="$REHEARSAL_DATABASE_URL" python backend/app/migrate.py --verify; then
+            echo "Expected pre-migration verify to fail"
+            exit 1
+          fi
+          MIGRATE_CONFIRM=I_HAVE_A_BACKUP DATABASE_URL="$REHEARSAL_DATABASE_URL" python backend/app/migrate.py apply
+          MIGRATE_CONFIRM=I_HAVE_A_BACKUP DATABASE_URL="$REHEARSAL_DATABASE_URL" python backend/app/migrate.py apply
+          DATABASE_URL="$REHEARSAL_DATABASE_URL" python backend/app/migrate.py --verify
+          restored_counts_after="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
+          rehearsal_schema_after="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" pg_dump --schema-only --table=public.resort --table=public.piste --table=public.forecast_run --table=public.piste_prediction --table=public.normalized_observation "$REHEARSAL_DATABASE_URL" | sha256sum | awk '{print $1}')"
+          test "$restored_counts_after" = "$BASELINE_COUNTS"
+          test "$rehearsal_schema_after" = "$rehearsal_schema_before"
+          echo "RESTORE_COUNTS=$restored_counts"
+          echo "REHEARSAL_COUNTS=$restored_counts_after"
+          echo "LEGACY_SCHEMA_SHA256=$rehearsal_schema_after"
+
+      - name: Job 3 — production apply after rehearsal and Environment approval
+        env:
+          SERVER_MAJOR: ${{ steps.backup.outputs.server_major }}
+          BASELINE_COUNTS: ${{ steps.backup.outputs.baseline_counts }}
+        run: |
+          production_counts_before="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" psql "$DATABASE_URL_PROD" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
+          test "$production_counts_before" = "$BASELINE_COUNTS"
+          MIGRATE_CONFIRM=I_HAVE_A_BACKUP DATABASE_URL="$DATABASE_URL_PROD" python backend/app/migrate.py apply
+          DATABASE_URL="$DATABASE_URL_PROD" python backend/app/migrate.py --verify
+          production_counts_after="$(docker run --rm --network host -e DATABASE_URL_PROD "postgres:$SERVER_MAJOR" psql "$DATABASE_URL_PROD" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
+          test "$production_counts_after" = "$BASELINE_COUNTS"
+          curl --fail --silent --show-error "$NIEVE_READY_URL" | python -c "import json,sys; d=json.load(sys.stdin); r=d.get('readiness',d); assert r.get('status') == 'ready', d; print('PRODUCTION_READY=ready; POSTGIS=' + str(r.get('postgis_version')))"
+          echo "PRODUCTION_LEGACY_COUNTS=$production_counts_after"
+          echo "OWNER_ACTION_REQUIRED: set only PERSISTENCE_AUTO_INIT=false in Railway after owner review; no Railway variable was changed by this workflow."

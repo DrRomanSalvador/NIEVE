@@ -147,9 +147,10 @@ def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
 
     rows = client.get("/api/pistes?resort=formigal").json()
     assert len(rows) == 101
-    assert all(row["upper_m_approx"] is None for row in rows)
-    assert all(row["lower_m_approx"] is None for row in rows)
-    assert all(row["elevation_status"] == "not_documented_for_individual_piste" for row in rows)
+    assert all(row["cota_max_m"] is None and row["cota_min_m"] is None for row in rows)
+    assert all(row["length_m"] is None and row["geometry_geojson"] is None for row in rows)
+    assert all(row["elevation_status"] == "unverified_proxy" for row in rows)
+    assert all(row["provenance_status"] == "unverified_proxy" for row in rows)
 
 
 def test_api_sources_reports_unconnected_sources_explicitly():

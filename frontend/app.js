@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", busy: false };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function escapeHTML(value) {
@@ -53,18 +53,29 @@ function renderList() {
 }
 function renderAlertRows() {
   const filtered = state.alerts.filter(item => state.alertFilter === "all" || item.type === state.alertFilter);
-  const severityRank = value => value === "high" ? 0 : 1;
-  filtered.sort((a,b) => severityRank(a.severity) - severityRank(b.severity) || Number(b.value) - Number(a.value));
-  $("#alert-count").textContent = filtered.length + " alertas";
-  $("#alerts").innerHTML = filtered.length ? filtered.slice(0,24).map(item => {
-    const isRos = item.type === "ROS_RISK";
-    const title = isRos ? "Riesgo ROS" : "Continuidad física baja";
-    const percent = Math.round(Number(item.value) * 100);
-    return '<article class="alert-row"><div><strong>' + escapeHTML(item.piste) +
-      '</strong><small>' + escapeHTML(item.sector) + " · " +
-      escapeHTML(horizonLabels[item.horizon] || item.horizon) + " · " + title +
-      '</small></div><span class="alert-tag ' + (item.severity === "high" ? "high" : "") + '">' +
-      escapeHTML(item.severity === "high" ? "ALTA" : "MODERADA") + " · " + percent + '%</span></article>';
+  const groups = new Map();
+  for (const item of filtered) {
+    const key = item.piste_id + "|" + item.type;
+    if (!groups.has(key)) groups.set(key, { ...item, horizons: [], highCount: 0 });
+    const group = groups.get(key);
+    group.horizons.push(item.horizon);
+    if (item.severity === "high") group.highCount += 1;
+  }
+  const grouped = [...groups.values()].map(group => ({ ...group, horizons: [...new Set(group.horizons)] }));
+  grouped.sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
+    Number(b.value) - Number(a.value) || a.piste.localeCompare(b.piste,"es"));
+  const totalRecords = state.alertSummary?.total_alert_records ?? state.alerts.length;
+  const affected = new Set(filtered.map(item => item.piste_id)).size;
+  const highRecords = filtered.filter(item => item.severity === "high").length;
+  $("#alert-count").textContent = totalRecords + " registros · " + affected + " pistas · " + highRecords + " altas";
+  $("#alerts").innerHTML = grouped.length ? grouped.slice(0,24).map(group => {
+    const title = group.type === "ROS_RISK" ? "Riesgo ROS" : "Continuidad física baja";
+    const horizons = group.horizons.map(key => horizonLabels[key] || key).join(", ");
+    const percent = Math.round(Number(group.value) * 100);
+    return '<article class="alert-row"><div><strong>' + escapeHTML(group.piste) +
+      '</strong><small>' + escapeHTML(group.sector) + " · " + title + " · " + escapeHTML(horizons) +
+      '</small></div><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
+      (group.highCount ? group.highCount + " altas" : "MODERADA") + " · " + percent + '%</span></article>';
   }).join("") : '<p class="muted">No hay alertas para este filtro y estación.</p>';
 }
 async function loadAlerts(resort, mode) {
@@ -74,9 +85,11 @@ async function loadAlerts(resort, mode) {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     state.alerts = Array.isArray(payload.items) ? payload.items : [];
+    state.alertSummary = { total_alert_records: payload.total_alert_records ?? payload.count ?? state.alerts.length };
     renderAlertRows();
   } catch {
     state.alerts = [];
+    state.alertSummary = null;
     $("#alert-count").textContent = "—";
     $("#alerts").textContent = "No se pudieron cargar las alertas.";
   }

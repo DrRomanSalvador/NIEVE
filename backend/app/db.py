@@ -85,8 +85,8 @@ async def persistence_readiness() -> dict:
             "last_checked_at": checked_at, "missing_tables": [],
         }
     required_tables = (
+        "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
         "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
-        "forecast_run", "piste_prediction", "normalized_observation",
     )
     connection = None
     try:

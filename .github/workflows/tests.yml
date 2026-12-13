@@ -42,3 +42,39 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Run real PostgreSQL integration tests
         run: cd backend && pytest -q -m integration
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the application with Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          for i in $(seq 1 60); do
+            if curl --fail http://127.0.0.1:8000/api/health; then break; fi
+            sleep 5
+          done
+          curl --fail http://127.0.0.1:8000/api/health
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run browser E2E tests
+        run: npx playwright test
+      - name: Upload browser screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-browser-e2e
+          path: |
+            artifacts/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+      - name: Stop Docker Compose
+        if: always()
+        run: docker compose down -v

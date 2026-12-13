@@ -148,13 +148,22 @@ async function loadAlerts(resort, mode, cycleId = newCycleId()) {
   }
 }
 function renderGeospatial(meta) {
-  if (!meta) return '<div class="geo-meta">Cartografía y cotas individuales: no verificadas.</div>';
-  const bits = [];
+  if (!meta) return '<div class="geo-meta">AUSENTE / NO VERIFICADO · cartografía y cotas individuales no disponibles.</div>';
+  const rawSource = String(meta.provenance || meta.geometry_source || meta.source || "").toUpperCase();
+  const geometryStatus = String(meta.geometry_status || "").toUpperCase();
+  const evidence = rawSource.includes("OSM") || geometryStatus === "OSM_COMMUNITY" ? "OSM"
+    : rawSource.includes("SATELITE") || rawSource.includes("SATELLITE") ? "SATELITE"
+    : rawSource.includes("STATION_OFFICIAL") || geometryStatus === "STATION_OFFICIAL" ? "MEDIDA_ESTACION_PUBLICA"
+    : "AUSENTE / NO VERIFICADO";
+  const bits = [evidence];
   if (meta.cota_max_m != null && meta.cota_min_m != null) bits.push("Cotas " + meta.cota_min_m + "–" + meta.cota_max_m + " m");
   if (meta.length_m != null) bits.push("Longitud " + Number(meta.length_m).toLocaleString("es-ES",{maximumFractionDigits:0}) + " m");
-  if (meta.geometry_geojson && meta.geometry_is_valid) bits.push("Geometría GPS disponible con metadatos declarados");
-  else bits.push("GPS no disponible");
-  if (!bits.length) bits.push("Cotas y longitud no verificadas");
+  if (meta.geometry_geojson && meta.geometry_is_valid) bits.push("Geometría con metadatos declarados");
+  else bits.push("Geometría no disponible");
+  if (meta.license) bits.push("Licencia " + meta.license);
+  if (meta.positional_accuracy_m != null) bits.push("Incertidumbre posicional " + meta.positional_accuracy_m + " m");
+  if (meta.fetched_at) bits.push("Captura " + meta.fetched_at);
+  if (meta.sha256) bits.push("SHA-256 " + meta.sha256);
   return '<div class="geo-meta">' + bits.map(escapeHTML).join(" · ") + '</div>';
 }
 function horizonKeys() { return ["24h", "48h", "72h", "7d", "14d"]; }

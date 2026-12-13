@@ -560,6 +560,7 @@ async function refreshCurrent() {
     renderPrediction(payload);
     const alertsUpdated = await loadAlerts(resort, mode, cycleId);
     if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
+    loadGeographicSources(resort);
     setConnection(true, "Actualizado", $("#source-label").textContent);
   } catch (error) {
     if (error.message === "HTTP 503") $("#prediction").textContent = persistenceFailureText();

@@ -54,18 +54,19 @@ def _set_status(name: str, *, status: str, source_url: str | None = None,
                 fetched_at: str | None = None, digest: str | None = None,
                 error: str | None = None, detail: str | None = None) -> None:
     old = _state.get(name, {})
+    retained_observed = observed_at or old.get("observed_at")
     _state[name] = {
         "source": name,
         "status": status,
-        "source_url": source_url,
-        "product_id": product_id,
+        "source_url": source_url or old.get("source_url"),
+        "product_id": product_id or old.get("product_id"),
         "last_success_at": fetched_at if status in {"ONLINE", "NO_NEW_SCENE"} else old.get("last_success_at"),
-        "observed_at": observed_at,
-        "fetched_at": fetched_at,
-        "staleness_seconds": None if not observed_at else max(0, int((_now() - datetime.fromisoformat(observed_at.replace("Z", "+00:00"))).total_seconds())),
-        "payload_sha256": digest,
+        "observed_at": retained_observed,
+        "fetched_at": fetched_at or old.get("fetched_at"),
+        "staleness_seconds": None if not retained_observed else max(0, int((_now() - datetime.fromisoformat(retained_observed.replace("Z", "+00:00"))).total_seconds())),
+        "payload_sha256": digest or old.get("payload_sha256"),
         "error_type": error,
-        "detail": detail,
+        "detail": detail or old.get("detail"),
     }
 
 
@@ -221,6 +222,12 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
 async def _worker_loop() -> None:
     last_weather = 0.0
     last_satellite = 0.0
+    # Startup grace period avoids coupling application readiness to remote providers.
+    if _stop_event is not None:
+        try:
+            await asyncio.wait_for(_stop_event.wait(), timeout=60.0)
+        except asyncio.TimeoutError:
+            pass
     while _stop_event is not None and not _stop_event.is_set():
         now = time.monotonic()
         if now - last_weather >= WEATHER_INTERVAL:

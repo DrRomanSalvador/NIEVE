@@ -444,10 +444,11 @@ async def prediction(
 async def all_predictions(
     resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    cycle_id: uuid.UUID | None = Query(default=None),
 ):
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(resort, selected_mode), _snow_report_safe(),
+        _weather(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]

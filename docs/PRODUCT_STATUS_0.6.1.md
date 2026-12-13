@@ -84,3 +84,9 @@ Un piloto inicial debe limitarse a evaluación retrospectiva y modo sombra, sin 
 - PRs integradas: #6, #7, #8 y #9.
 - Despliegue Railway: servicio API en una réplica; PostgreSQL separado y online.
 - Estado global: MVP técnico desplegado; transacción de snapshots validada en PostgreSQL 16 aislado a nivel de tablas meteorológicas; validación PostGIS integral, científica y geoespacial pendiente.
+
+
+## Disponibilidad del despliegue Railway — comprobación posterior
+**[VERIFICADO por CI #270, smoke read-only]** El endpoint público /api/health responde HTTP 200 y declara modelo 0.6.1 con 147 pistas, pero el estado de persistencia devuelto es degraded, modo waiting_for_postgis y schema_ready=false. El HTTP 200 representa respuesta de salud/liveness; no equivale a readiness para predicciones. La persistencia requerida no está lista en Railway y el código bloquea la simulación con HTTP 503 cuando no puede guardar el snapshot.
+
+**Consecuencia comercial:** la instancia Railway actual no debe usarse para una demo de predicciones en vivo ni presentarse como operativa. El flujo Docker Compose local, con postgis/postgis, sí superó el E2E en CI. No se instaló PostGIS ni se modificó configuración o base de producción.

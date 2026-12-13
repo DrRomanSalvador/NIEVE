@@ -5,7 +5,10 @@ const SHELL = [
   "/static/app.js",
   "/static/pwa.js",
   "/static/manifest.webmanifest",
-  "/static/icon.svg"
+  "/static/icon.svg",
+  "/static/vendor/maplibre/maplibre-gl.js",
+  "/static/vendor/maplibre/maplibre-gl.css",
+  "/static/vendor/pmtiles/pmtiles.js"
 ];
 const DATA_CACHE = "nieve-last-snapshot-v1";
 const SNAPSHOT_PATHS = ["/api/v1/map/config", "/api/v1/map/pistes", "/api/v1/map/sectors", "/api/metadata"];
@@ -48,6 +51,13 @@ self.addEventListener("fetch", event => {
         return new Response(await cached.arrayBuffer(), { status: cached.status, statusText: cached.statusText, headers });
       }
     })());
+    return;
+  }
+  if (url.pathname.startsWith("/static/tiles/")) {
+    event.respondWith(caches.open(DATA_CACHE).then(async cache => {
+      try { const response = await fetch(request); if (response.ok) await cache.put(request, response.clone()); return response; }
+      catch { return (await cache.match(request)) || new Response("Tile not cached", { status: 503 }); }
+    }));
     return;
   }
   if (SHELL.includes(url.pathname) || url.pathname === "/") {

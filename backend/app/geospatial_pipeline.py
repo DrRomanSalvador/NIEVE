@@ -354,40 +354,64 @@ async def analyse_uploaded_track(
 
             with MemoryFile(dem_bytes) as memory_file:
                 with memory_file.open() as dataset:
-                    if dataset.crs is None:
-                        raise ValueError("DEM has no CRS/EPSG")
+                    if dataset.crs is None or dataset.crs.to_epsg() is None:
+                        raise ValueError("DEM must declare a resolvable CRS/EPSG")
                     if dataset.count < 1:
                         raise ValueError("DEM has no raster bands")
                     if dataset.nodata is None:
                         raise ValueError("DEM must declare NoData; zero is not treated as NoData")
-                    if dataset.units and dataset.units[0] not in ("m", "metre", "meter", "meters"):
-                        raise ValueError("DEM band units must be metres")
+                    band_units = dataset.units[0] if dataset.units else dem_metadata.get("units")
+                    if band_units not in ("m", "metre", "meter", "meters"):
+                        raise ValueError("DEM band units must explicitly be metres")
+                    if not dataset.crs.is_projected or dataset.crs.linear_units not in ("metre", "meter"):
+                        raise ValueError("DEM must use a projected CRS with metre units to derive terrain slope/aspect")
                     xs, ys = transform_coordinates(
                         "EPSG:4326", dataset.crs,
                         [p.longitude for p in points], [p.latitude for p in points],
                     )
                     samples = list(dataset.sample(zip(xs, ys), indexes=1, masked=True))
-                    dem_values, sample_errors = [], []
-                    for index, sample in enumerate(samples):
+                    dem_values, sample_errors, terrain_slope, terrain_aspect = [], [], [], []
+                    from rasterio.windows import Window
+                    for index, (sample, x, y) in enumerate(zip(samples, xs, ys)):
                         if np.ma.is_masked(sample[0]):
                             dem_values.append(None)
                             sample_errors.append(index + 1)
-                        else:
-                            value = float(sample[0])
-                            if not math.isfinite(value) or value == dataset.nodata:
-                                dem_values.append(None)
-                                sample_errors.append(index + 1)
-                            else:
-                                dem_values.append(value)
+                            terrain_slope.append(None)
+                            terrain_aspect.append(None)
+                            continue
+                        value = float(sample[0])
+                        if not math.isfinite(value) or value == dataset.nodata:
+                            dem_values.append(None)
+                            sample_errors.append(index + 1)
+                            terrain_slope.append(None)
+                            terrain_aspect.append(None)
+                            continue
+                        dem_values.append(value)
+                        col, row = dataset.index(x, y)
+                        window = Window(col - 1, row - 1, 3, 3)
+                        neighborhood = dataset.read(1, window=window, masked=True, boundless=False)
+                        if neighborhood.shape != (3, 3) or np.ma.getmaskarray(neighborhood).any():
+                            terrain_slope.append(None)
+                            terrain_aspect.append(None)
+                            continue
+                        z = np.asarray(neighborhood, dtype="float64")
+                        dz_drow, dz_dcol = np.gradient(z, abs(float(dataset.res[1])), abs(float(dataset.res[0])))
+                        dz_dn = -float(dz_drow[1, 1])
+                        dz_de = float(dz_dcol[1, 1])
+                        gradient = math.hypot(dz_de, dz_dn)
+                        terrain_slope.append(round(math.degrees(math.atan(gradient)), 3))
+                        # Aspect is downslope azimuth clockwise from true/grid north.
+                        terrain_aspect.append(round((math.degrees(math.atan2(-dz_de, dz_dn)) + 360.0) % 360.0, 2))
                     valid = [value for value in dem_values if value is not None]
                     dem_result = {
                         "status": "sampled" if valid else "no_valid_coverage",
                         "product_id": dem_metadata.get("product_id", dem_file.filename),
                         "crs": dataset.crs.to_string(),
+                        "epsg": dataset.crs.to_epsg(),
                         "resolution_x_m": abs(float(dataset.res[0])),
                         "resolution_y_m": abs(float(dataset.res[1])),
                         "vertical_datum": dem_metadata["vertical_datum"],
-                        "units": dataset.units[0] if dataset.units else dem_metadata.get("units"),
+                        "units": band_units,
                         "nodata": dataset.nodata,
                         "mask": "NoData samples retained as null; never replaced by zero",
                         "sample_count": len(valid),
@@ -395,6 +419,9 @@ async def analyse_uploaded_track(
                         "elevation_min_m": min(valid) if valid else None,
                         "elevation_max_m": max(valid) if valid else None,
                         "elevation_samples_m": dem_values,
+                        "terrain_slope_degrees_per_track_point": terrain_slope,
+                        "terrain_aspect_degrees_clockwise_from_north_per_track_point": terrain_aspect,
+                        "terrain_derivative_status": "3x3_local_gradient_only_where_all_pixels_are_valid",
                         "source_status": "CLIENT_SUPPLIED_DEM_FILE_METADATA_DECLARED_NOT_AUTHENTICATED",
                     }
                     result["dem"] = dem_result

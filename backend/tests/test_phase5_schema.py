@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
-from scripts.validate_station_observations import StationObservation
+from app.phase5_schema import StationObservation
 
 def fixture_record():
     return {

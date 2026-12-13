@@ -116,3 +116,41 @@ def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
     result = asyncio.run(scheduler.ingest_open_meteo("formigal"))
     assert result["persisted"] is False
     assert result["status"] == "UNAVAILABLE"
+
+
+def test_stale_open_meteo_bundle_is_not_persisted_as_new_capture(monkeypatch):
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [{"time": now, "temperature_c": -2.0, "precip_mm": 0.0, "rain_mm": 0.0,
+             "snowfall_cm": 0.0, "wind_kmh": 12.0, "radiation_wm2": 0.0}
+            for _ in range(336)]
+    async def fake_forecast(*args):
+        return {"data": rows, "metadata": {"source": "open_meteo", "synthetic": False,
+                "stale": True, "fetched_at": now, "snapshot_id": "d" * 24,
+                "snapshot_sha256": "e" * 64}}
+    async def should_not_persist(_):
+        pytest.fail("stale provider cache must not create a new persisted capture")
+    monkeypatch.setattr(scheduler, "forecast_bundle", fake_forecast)
+    monkeypatch.setattr(scheduler, "persist_weather_snapshot", should_not_persist)
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_open_meteo("formigal"))
+    assert result["status"] == "DEGRADED"
+    assert result["persisted"] is False
+    assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "DEGRADED"
+
+
+def test_copernicus_unchanged_latest_item_reports_no_new_scene(monkeypatch):
+    class Response:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"features": [{"id": "S2A_FIXED_ITEM", "properties": {"datetime": "2026-12-13T10:00:00Z"},
+                                  "assets": {"B03": {}, "B11": {}, "SCL": {}}}]}
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def post(self, *args, **kwargs): return Response()
+    monkeypatch.setattr(scheduler.httpx, "AsyncClient", Client)
+    scheduler._state.clear()
+    asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
+    second = asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
+    assert second["status"] == "NO_NEW_SCENE"

@@ -366,3 +366,33 @@ def test_p4_freshness_and_provider_are_required_for_valid_provenance():
     bundle["metadata"]["provenance_status"] = "valid"
     with pytest.raises(ValueError, match="fresh external Open-Meteo"):
         validate_weather_snapshot(bundle)
+
+
+def test_open_meteo_naive_utc_hourly_times_are_normalized_before_snapshot_validation():
+    from app.weather import _validate_open_meteo
+
+    start = datetime(2026, 12, 13, tzinfo=timezone.utc)
+    raw = {
+        "time": [(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(336)],
+        "temperature_2m": [-2.0] * 336,
+        "precipitation": [0.1] * 336,
+        "rain": [0.0] * 336,
+        "snowfall": [0.2] * 336,
+        "wind_speed_10m": [8.0] * 336,
+        "shortwave_radiation": [10.0] * 336,
+    }
+    rows = _validate_open_meteo(raw)
+    assert rows[0]["time"] == "2026-12-13T00:00:00+00:00"
+    bundle = _attach_snapshot({
+        "data": rows,
+        "metadata": {
+            "source": "open_meteo", "data_type": "forecast",
+            "fetched_at": "2026-12-13T00:00:00+00:00",
+            "is_live": True, "stale": False, "synthetic": False,
+            "served_from_cache": False,
+        },
+        "raw_payload_bytes": json.dumps({"hourly": raw}).encode("utf-8"),
+    }, 42.77, -0.36)
+    validated = validate_weather_snapshot(bundle)
+    assert len(validated["rows"]) == 336
+    assert validated["rows"][0]["time"].endswith("+00:00")

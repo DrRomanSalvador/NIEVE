@@ -27,9 +27,10 @@ Este perfil elimina dependencias de facturacion de la automatizacion del reposit
 2. Usa un runner estandar de GitHub, contents: read, un unico checkout y un timeout corto.
 3. No lee secretos, no solicita permisos de escritura, no despliega y no llama a Railway.
 4. El control de coste falla cerrado si se introduce una credencial, un entorno, un paso de despliegue o una accion externa no aprobada.
-5. La automatizacion no puede fusionar PR, modificar protecciones, ejecutar SQL de produccion ni alterar servicios.
-6. Las pruebas de integracion usan servicios efimeros dentro del runner. No deben apuntar a bases de datos reales.
-7. Los conectores de datos publicos solo se activan en workflows separados, con cuotas/limites documentados y sin credenciales pagadas.
+5. El CI automatizado no consulta endpoints de produccion Railway: incluso un GET puede despertar un servicio medido por uso.
+6. La automatizacion no puede fusionar PR, modificar protecciones, ejecutar SQL de produccion ni alterar servicios.
+7. Las pruebas de integracion usan servicios efimeros dentro del runner. No deben apuntar a bases de datos reales.
+8. Los conectores de datos publicos solo se activan en workflows separados, con cuotas/limites documentados y sin credenciales pagadas.
 
 ## Garantia que si se puede afirmar
 

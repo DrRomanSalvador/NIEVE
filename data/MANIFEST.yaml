@@ -1,153 +1,36 @@
-schema_version: "1.0"
-reference_point:
-  latitude: 42.77
-  longitude: -0.36
-  crs: EPSG:4326
-policy:
-  initial_status: NO_INTEGRADA
-  verified_requires:
-    - actual_download
-    - sha256
-    - declared_and_checked_crs
-    - coverage_check_including_reference_point
-    - source_and_license_recorded
-  missing_data_policy: AUSENTE
-datasets:
-  - dataset_id: osm_pistes_formigal_panticosa
-    source: OpenStreetMap Overpass API
-    url: https://overpass-api.de/api/interpreter
-    license: ODbL-1.0
-    attribution: "© OpenStreetMap contributors"
-    data_type: piste_geometry
-    status: NO_INTEGRADA
-    crs: EPSG:4326
-    target_crs: EPSG:25830
-    resolution: vector
-    coverage: "15 km reference-point discovery AOI only; official resort boundary not established"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-    notes: "Prefer official resort GPX/GeoJSON over OSM when supplied. CI uses a provisional 15 km radius around the reference point for discovery only; official station boundary and piste-to-catalog matching are still required."
-  - dataset_id: ign_cnig_mdt02_mdt05_pnoa_lidar
-    source: IGN/CNIG PNOA LiDAR
-    url: https://centrodedescargas.cnig.es/CentroDescargas/
-    license: "Verify per product and download terms"
-    data_type: terrain_dtm
-    status: NO_INTEGRADA
-    crs: "Product-specific ETRS89 / UTM zone 30N; verify metadata"
-    resolution: "MDT02 2 m; MDT05 5 m; coverage/product vintage vary"
-    coverage: "Formigal/Panticosa tile coverage not downloaded or checked"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: copernicus_dem_glo30
-    source: Copernicus Data Space Ecosystem
-    url: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
-    license: "Copernicus DEM licence; verify current product terms"
-    data_type: digital_surface_model
-    status: NO_INTEGRADA
-    crs: "Must be read from downloaded product metadata"
-    resolution: "30 m nominal"
-    coverage: "Reference-point coverage not checked against a downloaded raster"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-    notes: "DSM, not bare-earth DTM; do not treat as equivalent to IGN MDT."
-  - dataset_id: sentinel2_l2a
-    source: Copernicus Data Space Ecosystem STAC
-    url: https://stac.dataspace.copernicus.eu/v1/
-    license: "Copernicus Sentinel data terms"
-    data_type: optical_satellite
-    status: NO_INTEGRADA
-    crs: "Per product tile; inspect downloaded product metadata"
-    resolution: "Band-dependent; no raster ingested"
-    coverage: "No product downloaded or pixel/cloud mask checked"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: sentinel1_grd
-    source: Copernicus Data Space Ecosystem STAC
-    url: https://stac.dataspace.copernicus.eu/v1/
-    license: "Copernicus Sentinel data terms"
-    data_type: sar_satellite
-    status: NO_INTEGRADA
-    crs: "Per product; inspect downloaded product metadata"
-    resolution: "Product/mode-dependent; no raster ingested"
-    coverage: "No product downloaded or calibrated"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: copernicus_hrsi_snow
-    source: Copernicus Land Monitoring Service HR-S&I
-    url: https://land.copernicus.eu/en/products/snow-and-ice
-    license: "Verify product-specific terms"
-    data_type: snow_cover_and_wet_snow
-    status: NO_INTEGRADA
-    crs: "Product-specific; not checked"
-    resolution: "Product-specific; not checked"
-    coverage: "No product downloaded"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: era5_land
-    source: Copernicus Climate Data Store
-    url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land
-    license: CC-BY-4.0
-    data_type: meteorological_reanalysis
-    status: NO_INTEGRADA
-    crs: "Regular latitude-longitude grid"
-    resolution: "Native approximately 9 km; hourly"
-    coverage: "Reference-point time series not downloaded"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: aemet_public_stations
-    source: AEMET OpenData
-    url: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData
-    license: "AEMET OpenData terms; verify dataset-specific conditions"
-    data_type: public_station_observations
-    status: NO_INTEGRADA
-    crs: EPSG:4326
-    resolution: "Station-specific"
-    coverage: "Station metadata and time series not retrieved"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: saih_che_public_stations
-    source: SAIH Ebro / Confederación Hidrográfica del Ebro
-    url: https://www.chebro.es/
-    license: "Verify dataset-specific access and reuse terms"
-    data_type: public_hydrometeorological_observations
-    status: NO_INTEGRADA
-    crs: "Station-specific; verify"
-    resolution: "Station-specific"
-    coverage: "No station metadata/time series retrieved"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: meteo_france_s2m
-    source: Météo-France / SAFRAN-S2M
-    url: https://meteo.data.gouv.fr/
-    license: "Verify dataset-specific licence and access"
-    data_type: mountain_meteorological_reanalysis
-    status: NO_INTEGRADA
-    crs: "Dataset-specific; verify"
-    resolution: "Dataset-specific"
-    coverage: "No point/grid series retrieved"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-  - dataset_id: station_snow_observations
-    source: Station-provided measurements
-    url: null
-    license: "Written station authorization required"
-    data_type: field_snow_observations
-    status: NO_INTEGRADA
-    crs: EPSG:4326
-    resolution: "Per piste and sampling site; station-defined"
-    coverage: "No station data supplied"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-    required_variables: [snow_depth_cm, snow_density_kg_m3, liquid_water_content]
-    required_time_fields: [observed_at, timezone]
+schema_version: 1
+project: NivoFusion-Pyrenees
+resorts:
+  - formigal
+  - panticosa
+map_base:
+  format: PMTiles
+  source: OpenStreetMap
+  acquisition_status: NOT_ACQUIRED
+  license: ODbL-1.0
+  attribution: "© OpenStreetMap contributors"
+  copyright_url: "https://www.openstreetmap.org/copyright"
+  attribution_guidance_url: "https://osmfoundation.org/wiki/Licence/Attribution_Guidelines"
+  public_osm_tile_servers_in_production: false
+  bbox: null
+  fetched_at: null
+  sha256: null
+  reason: "Accepted resort bbox and source extract are not yet available; no tile archive has been generated."
+third_party_libraries:
+  - name: maplibre-gl
+    version: 5.24.1
+    license: BSD-3-Clause
+    distribution: "locally bundled at Docker image build"
+    runtime_cdn: false
+  - name: pmtiles
+    version: 4.5.0
+    license: BSD-3-Clause
+    distribution: "locally bundled at Docker image build"
+    runtime_cdn: false
+evidence_classes:
+  - MODELADO
+  - SATELITE
+  - MEDIDA_ESTACION_PUBLICA
+  - MEDIDA_ESTACION_CLIENTE
+  - OSM
+  - FIXTURE

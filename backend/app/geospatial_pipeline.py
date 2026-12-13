@@ -59,6 +59,13 @@ def _validate_vertical_datum(value: Any, label: str) -> str:
     return datum
 
 
+def _validate_product_identifier(value: Any, label: str) -> str:
+    identifier = str(value or "").strip()
+    if not identifier or _normal_name(identifier).startswith("reemplazar") or "placeholder" in identifier.casefold():
+        raise ValueError(f"{label} product_id must be an actual product identifier, not a placeholder")
+    return identifier
+
+
 def _catalog_match(name: str, resort: str) -> str | None:
     candidate = _normal_name(name)
     if not candidate:
@@ -356,6 +363,7 @@ async def analyse_sentinel1_rtc(
         )
         if not required or (vh_bytes is not None and "VH" not in metadata.get("polarizations", [])):
             raise ValueError("Require product_id, processing_level=RTC, gamma0_db, terrain_correction_applied=true, orbit, incidence angle and matching VV/VH polarization declarations")
+        metadata["product_id"] = _validate_product_identifier(metadata.get("product_id"), "Sentinel-1")
         acquired_at = datetime.fromisoformat(str(metadata.get("acquired_at", "")).replace("Z", "+00:00"))
         if acquired_at.tzinfo is None or acquired_at.utcoffset() is None:
             raise ValueError("Sentinel-1 acquired_at must be timezone-aware")
@@ -471,6 +479,7 @@ async def analyse_sentinel2_l2a(
                 metadata.get("radiometric_unit") != "reflectance" or
                 not {"B03", "B11", "SCL"}.issubset(set(metadata.get("bands", [])))):
             raise ValueError("metadata_json requires product_id, timezone-aware acquired_at, processing_level=L2A, radiometric_unit=reflectance (physical surface reflectance 0-1.5) and bands B03/B11/SCL")
+        metadata["product_id"] = _validate_product_identifier(metadata.get("product_id"), "Sentinel-2")
         acquired_at = datetime.fromisoformat(str(metadata["acquired_at"]).replace("Z", "+00:00"))
         if acquired_at.tzinfo is None or acquired_at.utcoffset() is None:
             raise ValueError("Sentinel-2 acquired_at must be timezone-aware")
@@ -612,8 +621,10 @@ async def analyse_uploaded_track(
             if not isinstance(dem_metadata, dict):
                 raise ValueError("DEM metadata must be a JSON object")
             dem_metadata["vertical_datum"] = _validate_vertical_datum(dem_metadata.get("vertical_datum"), "DEM")
-            if not dem_metadata.get("product_id") or not dem_metadata.get("source") or not dem_metadata.get("acquired_at"):
-                raise ValueError("DEM metadata requires product_id, source and acquired_at")
+            dem_metadata["product_id"] = _validate_product_identifier(dem_metadata.get("product_id"), "DEM")
+            dem_metadata["source"] = _validate_product_identifier(dem_metadata.get("source"), "DEM source")
+            if not dem_metadata.get("acquired_at"):
+                raise ValueError("DEM metadata requires acquired_at")
             dem_acquired_at = datetime.fromisoformat(str(dem_metadata["acquired_at"]).replace("Z", "+00:00"))
             if dem_acquired_at.tzinfo is None or dem_acquired_at.utcoffset() is None:
                 raise ValueError("DEM acquired_at must be timezone-aware")

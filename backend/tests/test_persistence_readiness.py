@@ -188,8 +188,11 @@ def test_health_exposes_auto_init_and_readiness_mode(monkeypatch):
     import app.main as main_module
     monkeypatch.setattr(db, "_PERSISTENCE_AUTO_INIT", False)
     async def missing():
-        return {"status": "schema_missing", "detail": "required_tables_missing",
-                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"]}
+        return {"status": "schema_missing", "state": "schema_missing", "mode": "schema_missing",
+                "schema_ready": False, "auto_init": False,
+                "detail": "required_tables_missing",
+                "last_checked_at": "2026-12-13T00:00:00+00:00",
+                "missing_tables": ["weather_snapshot"], "postgis_version": "3.7.0"}
     monkeypatch.setattr(main_module, "persistence_readiness", missing)
     response = TestClient(main_module.app).get("/health")
     assert response.status_code == 200

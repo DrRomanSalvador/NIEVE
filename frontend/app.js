@@ -125,9 +125,11 @@ function renderSnapshotMeta(payload) {
   const meta = payload.weather_provenance || {};
   const observed = payload.snow_observation ? "VERIFICADO · observación sectorial disponible" : "AUSENTE / NO VERIFICADO · sin observación sectorial utilizable";
   const provenanceStatus = meta.provenance_status || "desconocida";
-  const updated = meta.snapshot_at || meta.fetched_at || "no disponible";
+  const updated = meta.ingested_at || meta.fetched_at || "no disponible";
+  const snapshotAt = meta.snapshot_at || "no disponible";
   $("#snapshot-meta").innerHTML =
-    '<div><strong>Última actualización:</strong> ' + escapeHTML(updated) + '</div>' +
+    '<div><strong>Última captura registrada:</strong> ' + escapeHTML(updated) + '</div>' +
+    '<div><strong>Hora de referencia del pronóstico:</strong> ' + escapeHTML(snapshotAt) + '</div>' +
     '<div><strong>snapshot_id:</strong> ' + escapeHTML(meta.snapshot_id || "no disponible") + '</div>' +
     '<div><strong>capture_id:</strong> ' + escapeHTML(meta.capture_id || "no disponible") + '</div>' +
     '<div><strong>Procedencia:</strong> <span class="provenance-pill provenance-' + escapeHTML(provenanceStatus) + '">' + escapeHTML(provenanceStatus) + '</span></div>' +

@@ -19,6 +19,10 @@ jobs:
         env:
           OSM_BBOX: 42.64,-0.48,42.84,-0.20
         run: python scripts/fetch_osm_pistes.py
+      - name: Download and inspect Copernicus GLO-30 DSM tile
+        env:
+          OSM_BBOX: 42.64,-0.48,42.84,-0.20
+        run: python scripts/fetch_copernicus_dem.py
       - name: Query current Copernicus STAC catalogue
         run: python scripts/discover_copernicus_stac.py
       - name: Optional authenticated Sentinel COG sample download
@@ -46,4 +50,5 @@ jobs:
             data/*.txt
             data/era5_land/
             data/cdse/
+            data/dem/
           if-no-files-found: warn

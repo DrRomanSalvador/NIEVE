@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /site/
+Allow: /health
+Allow: /ready
+Disallow: /api/
+Sitemap: https://nieve-production.up.railway.app/sitemap.xml

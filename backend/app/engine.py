@@ -262,8 +262,12 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         "operational_open_probability": None,
         "operational_status": "unknown_no_official_feed",
         "limitations": [
-            "single_layer_degree_day_model", "synthetic_initial_swe",
-            "no_piste_gps_geometry", "no_local_snow_observations",
-            "no_local_probability_calibration"
-        ]
+            "single_layer_degree_day_model",
+            "no_piste_gps_geometry",
+            "no_local_probability_calibration",
+        ] + (
+            ["sector_report_not_piste_measurement", "swe_derived_using_density_prior"]
+            if initial_observation_metadata
+            else ["synthetic_initial_swe", "no_fresh_sector_depth_observation"]
+        )
     }

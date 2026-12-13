@@ -287,11 +287,6 @@ def test_p4_database_writes_are_one_explicit_transaction_and_concurrent_captures
 
     first = _external_bundle()
     second = _external_bundle()
-    results = asyncio.run(asyncio.gather(
-        db_module.persist_weather_snapshot(first),
-        db_module.persist_weather_snapshot(second),
-    )) if False else None
-
     async def run_concurrently():
         return await asyncio.gather(
             db_module.persist_weather_snapshot(first),

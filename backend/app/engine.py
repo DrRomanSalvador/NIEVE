@@ -41,7 +41,6 @@ def simulate(piste, weather, members=500, seed=17):
     swe = initial_swe.copy()
     density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)  # kg/L
     ros_rain_cum = np.zeros(members)
-    ros_water_cum = np.zeros(members)
     melt_cum = np.zeros(members)
     drained_cum = np.zeros(members)
     # AR(1) temperature forecast-error component; uncertainty grows with lead time.
@@ -73,8 +72,10 @@ def simulate(piste, weather, members=500, seed=17):
             phase_from_snow = np.clip(snow_swe_signal / precip, 0.0, 1.0)
             phase_from_temp = _sigmoid((1.0 - air_temp) * 1.55)
             solid_fraction = np.clip(0.65 * phase_from_temp + 0.35 * phase_from_snow, 0.0, 1.0)
-            solid_input = precip * solid_fraction
-            liquid_input = np.maximum(precip - solid_input, np.minimum(rain_obs, precip))
+            # Keep the two precipitation phases mass-conserving and bounded by total precip.
+            observed_rain = min(rain_obs, precip)
+            solid_input = np.minimum(precip - observed_rain, precip * solid_fraction)
+            liquid_input = precip - solid_input
         else:
             solid_input = np.full(members, snow_swe_signal)
             liquid_input = np.zeros(members)
@@ -98,7 +99,6 @@ def simulate(piste, weather, members=500, seed=17):
         pack_before_water = np.maximum(0.0, swe + solid_input - melt)
         rain_on_snow = np.where(pack_before_water >= 5.0, liquid_input, 0.0)
         ros_rain_cum += rain_on_snow
-        ros_water_cum += rain_on_snow + melt
 
         # Simple liquid-water retention/refreezing/drainage reservoir.
         liquid_pool = rain_on_snow + melt
@@ -107,7 +107,7 @@ def simulate(piste, weather, members=500, seed=17):
         retention_capacity = 0.05 * pack_before_water
         retained = np.minimum(liquid_pool - refrozen, retention_capacity)
         drained = np.maximum(0.0, liquid_pool - refrozen - retained)
-        swe = np.maximum(0.0, swe + solid_input - melt + refrozen)
+        swe = np.maximum(0.0, swe + solid_input - melt + refrozen + retained)
         melt_cum += melt
         drained_cum += drained
 

@@ -275,5 +275,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - name: Install backend test dependencies
+        run: pip install -r backend/requirements.txt
       - name: Enforce guarded persistence initialization with AST
         run: cd backend && pytest -q tests/test_no_unguarded_init.py

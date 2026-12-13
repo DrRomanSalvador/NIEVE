@@ -63,7 +63,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#dem-source-status")).toContainText("CNIG");
   await expect(page.locator("#geo-map svg path").first()).toBeVisible();
   await expect(page.locator("#map-evidence")).toContainText("OSM");
-  await expect(page.locator(".schematic-notice")).toContainText("sin trazado GPS verificado");
+  await expect(page.locator(".schematic-notice")).toContainText("no son tracks GNSS");
 
   // The station pilot drawer validates a client fixture against the API schema only.
   await page.locator("#pilot-drawer summary").click();

@@ -207,3 +207,46 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
         _record_failure(exc, phase="write")
         await _close_connection()
         return False
+
+
+
+async def normalized_observation_status() -> dict:
+    """Return bounded read-only counts from normalized_observation."""
+    if not _DATABASE_URL:
+        return {
+            "available": False, "total": None, "by_source_and_variable": [],
+            "persistence": persistence_status(),
+        }
+    try:
+        async with asyncio.timeout(1.0):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    return {
+                        "available": False, "total": None, "by_source_and_variable": [],
+                        "persistence": persistence_status(),
+                    }
+                cursor = await _CONNECTION.execute(
+                    """SELECT source_family, variable, COUNT(*)
+                       FROM normalized_observation
+                       GROUP BY source_family, variable
+                       ORDER BY source_family, variable"""
+                )
+                rows = await cursor.fetchall()
+        _record_success()
+        grouped = [
+            {"source_family": row[0], "variable": row[1], "count": int(row[2])}
+            for row in rows
+        ]
+        return {
+            "available": True,
+            "total": sum(item["count"] for item in grouped),
+            "by_source_and_variable": grouped,
+            "persistence": persistence_status(),
+        }
+    except Exception as exc:
+        _record_failure(exc, phase="observation_status")
+        await _close_connection()
+        return {
+            "available": False, "total": None, "by_source_and_variable": [],
+            "persistence": persistence_status(),
+        }

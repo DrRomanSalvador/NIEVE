@@ -16,7 +16,7 @@ from .catalog import PISTES
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
-from .db import persist_predictions, persistence_status
+from .db import persist_predictions, persistence_status, normalized_observation_status
 from .ingestion import build_normalized_observations
 
 app = FastAPI(
@@ -24,7 +24,7 @@ app = FastAPI(
     version=MODEL_VERSION,
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
-MODE = os.getenv("DATA_MODE", "demo")
+MODE = os.getenv("DATA_MODE", "open_meteo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
@@ -195,7 +195,9 @@ def metadata():
         "model_confidence": "low_unvalidated",
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
         "historical_observation_adapter": "infonieve_catalogued_not_ingested",
-        "ingestion": "aramon_live_sector_depth_adapter_fail_closed_infonieve_history_pending",
+        "ingestion": "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently",
+        "normalized_observation": "live_persistence_enabled_when_postgresql_connected",
+
     }
 
 
@@ -296,6 +298,12 @@ def pistes(resort: str | None = None, sector: str | None = None):
 async def latest_snow_observations():
     """Return parsed Aramon sector depth observations and their freshness."""
     return await _snow_report_safe()
+
+
+@app.get("/api/observations/status")
+async def observation_storage_status():
+    """Read-only PostgreSQL counts for normalized source records."""
+    return await normalized_observation_status()
 
 
 @app.get("/api/predictions/{piste_id}")

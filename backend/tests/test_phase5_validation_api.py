@@ -1,0 +1,49 @@
+"""Read-only Phase 5 pilot upload validation tests; fixtures are not field data."""
+import json
+
+from app.phase5_validation import ValidationRequest, validate_upload
+
+
+def test_snow_csv_is_validated_without_persistence():
+    content = (
+        "observation_id,piste_id,sample_site_id,observed_at,latitude,longitude,"
+        "snow_depth_cm,measurement_method,quality_flag,operator_or_source\n"
+        "fixture-1,for-001,site-1,2026-12-13T10:00:00Z,42.7,-0.3,25,manual,unchecked,fixture\n"
+    )
+    result = validate_upload(ValidationRequest(kind="snow_csv", filename="fixture.csv", content=content))
+    assert result["status"] == "valid"
+    assert result["accepted"] == 1
+    assert result["persisted"] is False
+
+
+def test_snow_json_rejects_timezone_naive_records():
+    record = {
+        "observation_id": "fixture-1", "piste_id": "for-001", "sample_site_id": "site-1",
+        "observed_at": "2026-12-13T10:00:00", "latitude": 42.7, "longitude": -0.3,
+        "snow_depth_cm": 25, "measurement_method": "manual", "quality_flag": "unchecked",
+        "operator_or_source": "fixture",
+    }
+    result = validate_upload(ValidationRequest(kind="snow_json", filename="fixture.json", content=json.dumps(record)))
+    assert result["status"] == "rejected"
+    assert result["rejected"] == 1
+    assert result["persisted"] is False
+
+
+def test_raster_metadata_requires_declared_dem_vertical_datum():
+    record = {
+        "asset_type": "dem", "product_id": "fixture-dem", "processing_level": "COG",
+        "acquired_at": "2026-12-13T10:00:00Z", "crs": "EPSG:25830",
+        "width": 100, "height": 100, "resolution_x_m": 10, "resolution_y_m": 10,
+        "geotransform": [0, 10, 0, 0, 0, -10], "nodata": -9999,
+        "nodata_mask_applied": True, "units": "m", "valid_pixel_fraction": 0.98,
+    }
+    result = validate_upload(ValidationRequest(kind="raster_metadata", filename="dem.json", content=json.dumps(record)))
+    assert result["status"] == "rejected"
+    assert "vertical datum" in result["errors"][0]["errors"][0]["message"]
+
+
+def test_gpx_requires_explicit_accuracy_and_vertical_datum_metadata():
+    content = '<gpx><trk><trkseg><trkpt lat="42.7" lon="-0.3"><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt></trkseg></trk></gpx>'
+    result = validate_upload(ValidationRequest(kind="gpx", filename="track.gpx", content=content))
+    assert result["status"] == "rejected"
+    assert result["persisted"] is False

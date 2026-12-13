@@ -530,12 +530,12 @@ async def persist_normalized_observations(observations) -> dict:
     """Persist source records independently of forecast-run creation; idempotent by source key."""
     items = list(observations or [])
     if not items:
-        return {"persisted": True, "attempted": 0, "inserted": 0}
+        return {"persisted": True, "attempted": 0}
     _buffer_observations(items)
     pending = list(_MEMORY_OBSERVATIONS.values())[:_MEMORY_FLUSH_BATCH]
     if not _DATABASE_URL:
         _record_failure(RuntimeError("DATABASE_URL not configured"), phase="observation_disabled")
-        return {"persisted": False, "attempted": len(items), "inserted": 0}
+        return {"persisted": False, "attempted": len(items)}
     try:
         async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
             async with _LOCK:
@@ -559,12 +559,12 @@ async def persist_normalized_observations(observations) -> dict:
         for item in pending:
             _MEMORY_OBSERVATIONS.pop(_observation_key(item), None)
         _record_success()
-        return {"persisted": True, "attempted": len(items), "inserted": len(pending)}
+        return {"persisted": True, "attempted": len(pending)}
     except Exception as exc:
         _buffer_observations(items)
         _record_failure(exc, phase="normalized_observation_write")
         await _close_connection()
-        return {"persisted": False, "attempted": len(items), "inserted": 0,
+        return {"persisted": False, "attempted": len(items),
                 "error_type": type(exc).__name__}
 
 

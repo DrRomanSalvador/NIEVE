@@ -19,6 +19,8 @@ FORBIDDEN = (
     "schedule:",
 )
 ALLOWED_ACTIONS = {"actions/checkout@v4"}
+PRODUCTION_WORKFLOW = Path(".github/workflows/tests.yml")
+PRODUCTION_PROBES = ("nieve-production.up.railway.app", "railway-readonly-health")
 
 
 def main() -> int:
@@ -50,7 +52,16 @@ def main() -> int:
         for error in errors:
             print(f"FAIL: {error}")
         return 1
-    print("PASS: free-execution workflow is read-only, bounded, and has no paid/deploy integration")
+    if PRODUCTION_WORKFLOW.is_file():
+        production_text = PRODUCTION_WORKFLOW.read_text(encoding="utf-8").lower()
+        for token in PRODUCTION_PROBES:
+            if token in production_text:
+                errors.append(f"production probe found in automated CI: {token}")
+    if errors:
+        for error in errors:
+            print(f"FAIL: {error}")
+        return 1
+    print("PASS: free workflow is bounded; automated CI contains no Railway production health probes")
     return 0
 
 

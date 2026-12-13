@@ -32,7 +32,10 @@ def test_prediction_api_degrades_to_memory_when_postgres_connection_fails(monkey
         raise OSError("simulated PostgreSQL outage")
 
     async def fake_weather(_resort, _mode):
-        return []
+        return {"data": [], "metadata": {
+            "source": "synthetic_demo", "data_type": "synthetic_estimate",
+            "fetched_at": "2026-12-13T10:00:00+00:00", "synthetic": True,
+        }}
 
     async def fake_snow_report():
         return {"status": "source_unavailable", "observations": {}}

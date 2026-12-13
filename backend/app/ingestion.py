@@ -91,6 +91,8 @@ def build_normalized_observations(resort: ResortId, weather_bundle: dict, snow_r
         )
         for row in weather_bundle.get("data", []):
             valid_at = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
+            if valid_at.tzinfo is None:
+                valid_at = valid_at.replace(tzinfo=timezone.utc)
             for variable, key, unit in fields:
                 value = row.get(key)
                 if value is None or not math.isfinite(float(value)):

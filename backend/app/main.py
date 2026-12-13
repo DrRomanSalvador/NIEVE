@@ -204,14 +204,16 @@ def sources():
     return {
         "open_meteo": {
             "kind": "hourly_forecast_not_station_observation",
-            "status": "implemented_with_ttl_stale_cache_and_synthetic_fallback",
+            "status": "implemented",
+            "resilience": "8s_timeout_300s_ttl_6h_stale_cache_then_synthetic_fallback",
             "request_timeout_seconds": 8,
             "cache_ttl_seconds": 300,
             "url": "https://open-meteo.com/en/docs",
         },
         "aramon_snow_report": {
             "kind": "sector_snow_depth_observation",
-            "status": "implemented_live_fetch_parser_fail_closed_with_stale_cache_fallback",
+            "status": "implemented_live_fetch_parser_fail_closed",
+            "resilience": "8s_timeout_600s_ttl_stale_cache_fallback",
             "request_timeout_seconds": 8,
             "cache_ttl_seconds": 600,
             "url": ARAMON_URL,
@@ -377,15 +379,17 @@ async def alerts(
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
 ):
     selected_mode = mode or MODE
-    weather, snow_report = await asyncio.gather(
+    weather_bundle, snow_report = await asyncio.gather(
         _weather(resort, selected_mode), _snow_report_safe(),
     )
+    weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
     results = await asyncio.gather(*(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
         for p in pistes_for_resort
     ))
-    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode)
+    normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
     items = []
     for piste, result in zip(pistes_for_resort, results):
         for horizon, values in result["horizons"].items():

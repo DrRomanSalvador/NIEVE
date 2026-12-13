@@ -78,3 +78,41 @@ test("S6 axe accessibility audit reports no serious or critical violations", asy
   await fs.writeFile("artifacts/axe-" + test.info().project.name + ".json", JSON.stringify(report, null, 2));
   expect(results.violations.filter(item => ["serious", "critical"].includes(item.impact))).toEqual([]);
 });
+
+test("adversarial map popup escapes untrusted feature properties", async ({ page }) => {
+  const malicious = '<img src=x onerror="window.__nieveXss=true">';
+  const featureCollection = {
+    type: "FeatureCollection",
+    features: [{
+      type: "Feature",
+      geometry: { type: "LineString", coordinates: [[-0.361, 42.769], [-0.359, 42.771]] },
+      properties: {
+        name: malicious,
+        provenance: "OSM",
+        license: "ODbL-1.0",
+        fetched_at: "2026-12-13T00:00:00Z",
+        sha256: "a".repeat(64),
+        geometry_status: "OSM_COMMUNITY",
+        positional_accuracy_m: 8
+      }
+    }],
+    meta: { status: "available", reason: null }
+  };
+  await page.route(/\/api\/v1\/map\/pistes\?resort=formigal/, route =>
+    route.fulfill({ status: 200, contentType: "application/geo+json", body: JSON.stringify(featureCollection) })
+  );
+  const externalRequests = [];
+  page.on("request", request => {
+    if (!request.url().startsWith("http://127.0.0.1:8000") && !request.url().startsWith("http://localhost:8000")) {
+      externalRequests.push(request.url());
+    }
+  });
+  await page.goto("/");
+  await expect(page.locator("#map-status")).toContainText("Geometrías: 1");
+  await expect(page.locator("#map-empty")).toBeHidden();
+  await page.locator("#maplibre-map canvas").click({ position: { x: 180, y: 160 } });
+  await expect(page.locator(".maplibregl-popup")).toBeVisible();
+  await expect(page.locator(".maplibregl-popup img")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__nieveXss === true)).toBeFalsy();
+  expect(externalRequests).toEqual([]);
+});

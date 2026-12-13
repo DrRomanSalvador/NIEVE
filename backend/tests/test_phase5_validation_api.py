@@ -47,3 +47,33 @@ def test_gpx_requires_explicit_accuracy_and_vertical_datum_metadata():
     result = validate_upload(ValidationRequest(kind="gpx", filename="track.gpx", content=content))
     assert result["status"] == "rejected"
     assert result["persisted"] is False
+
+
+def test_geojson_track_uses_declared_gps_metadata_and_times():
+    payload = {
+        "type": "Feature",
+        "properties": {"track_id": "track-1", "source": "GNSS", "horizontal_accuracy_m": 2.5,
+                       "vertical_accuracy_m": 4.0, "vertical_datum": "EGM2008",
+                       "times": ["2026-12-13T10:00:00Z", "2026-12-13T10:01:00Z"],
+                       "display_name": "not-a-contract-field"},
+        "geometry": {"type": "LineString", "coordinates": [[-0.3, 42.7, 1800], [-0.31, 42.71, 1810]]},
+    }
+    result = validate_upload(ValidationRequest(kind="geojson", filename="track.geojson", content=json.dumps(payload)))
+    assert result["status"] == "valid"
+    assert result["accepted"] == 2
+    assert result["persisted"] is False
+
+
+def test_geojson_rejects_non_feature_root_without_server_error():
+    result = validate_upload(ValidationRequest(kind="geojson", filename="bad.geojson", content="[]"))
+    assert result["status"] == "rejected"
+    assert result["persisted"] is False
+
+
+def test_gpx_accepts_track_only_with_explicit_quality_metadata():
+    content = '<gpx><trk><trkseg><trkpt lat="42.7" lon="-0.3"><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt></trkseg></trk></gpx>'
+    metadata = {"track_id": "track-1", "source": "GNSS", "horizontal_accuracy_m": 2.5,
+                "vertical_accuracy_m": 4.0, "vertical_datum": "EGM2008"}
+    result = validate_upload(ValidationRequest(kind="gpx", filename="track.gpx", content=content, metadata=metadata))
+    assert result["status"] == "valid"
+    assert result["accepted"] == 1

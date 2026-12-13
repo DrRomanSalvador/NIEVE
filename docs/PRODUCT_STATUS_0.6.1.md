@@ -55,16 +55,16 @@ No deben interpretarse las alertas como avisos oficiales, ni los colores como es
 
 ## Persistencia y estado de validación
 
-La capa de persistencia implementa una transacción para el snapshot, sus 336 filas horarias y el evento de captura. Los tests del repositorio utilizan conexiones simuladas. El CI confirma las pruebas automatizadas, pero **no demuestra** atomicidad, rollback real, prevención de huérfanos, concurrencia o idempotencia en PostgreSQL real.
+La capa de persistencia implementa una transacción para el snapshot, sus 336 filas horarias y el evento de captura. **[VERIFICADO en CI #264, SHA f66a95e379b400186a47c833042d89bd50c7364d]** Se ejecutaron seis pruebas contra un servicio PostgreSQL 16 aislado: inserción de 336 filas; fallo inducido en la fila 168 con rollback completo y cero filas huérfanas; concurrencia con dos conexiones independientes; idempotencia de las filas horarias con dos eventos de captura; bloqueo HTTP 503 antes de simulación; y endpoint /health. Resultado: 6 passed, 130 deselected, 1 warning. La prueba de rollback registra el error inducido como parte esperada del test. **Límite:** el job crea las tres tablas de snapshot con las columnas y restricciones relevantes; no aplica el esquema PostGIS completo database/init.sql ni prueba las tablas de predicciones/observaciones.
 
 El despliegue actual tiene una réplica de la API. Tanto la caché meteorológica (`cycle_id`, TTL 60 s) como la caché de resultados de simulación (TTL 300 s) y sus locks son locales al proceso. Con varias réplicas, cada proceso mantendría entradas y exclusiones independientes: será necesario coordinar entre procesos la adquisición de un lease/single-flight, la publicación del resultado, la expiración y la recuperación ante fallos. Redis u otro almacén compartido podría proporcionar esas primitivas; su elección e implementación no están realizadas ni validadas. Una caché compartida sin protocolo de coordinación no garantiza exclusión mutua ni idempotencia.
 
 ## Pruebas existentes y pendientes
 
-**Comprobado por CI en el SHA de cierre 0.6.1:** 130 pruebas aprobadas y un warning; validación sintáctica JavaScript; validación de Docker Compose; build de la imagen API. Las pruebas incluyen contratos de snapshot, 336 filas, digest canónico, orden de persistencia antes de simulación y HTTP 503 previo a simulación, además de pruebas de transacción con dobles/fakes.
+**Comprobado por CI #264 en el SHA f66a95e379b400186a47c833042d89bd50c7364d:** suite general 132 passed, 4 skipped, 1 warning en 3.18 s; PostgreSQL 16 aislado 6 passed, 130 deselected, 1 warning en 2.13 s; navegador Playwright 1 passed en 9.0 s; JavaScript, Docker Compose y build de imagen API correctos. Artefacto de navegador: nieve-browser-e2e (ID 16687830472), con capturas y reporte. La prueba de digest canónico permanece en la suite general.
 
 **Pendiente de evidencia independiente:**
-1. Ejecutar integración transaccional en PostgreSQL/PostGIS aislado: inserción atómica, rollback real, ausencia de filas huérfanas, concurrencia e idempotencia con distintos `capture_id`.
+1. Aplicar database/init.sql en PostgreSQL/PostGIS aislado y ampliar la integración a la inicialización completa, tablas de predicciones y observaciones.
 2. Añadir pruebas de navegador para timestamps, procedencia, HTTP 503 y estados sin geometría.
 3. Incorporar geometrías GPS y DEM con procedencia/licencia y validación topográfica.
 4. Incorporar observaciones de campo sincronizadas e independientes.
@@ -83,4 +83,4 @@ Un piloto inicial debe limitarse a evaluación retrospectiva y modo sombra, sin 
 - Cierre de código de referencia: `a663370a530ac053b4e3841eef64faffa18b59a8`.
 - PRs integradas: #6, #7, #8 y #9.
 - Despliegue Railway: servicio API en una réplica; PostgreSQL separado y online.
-- Estado global: MVP técnico desplegado; validación PostgreSQL real, científica y geoespacial pendiente.
+- Estado global: MVP técnico desplegado; transacción de snapshots validada en PostgreSQL 16 aislado a nivel de tablas meteorológicas; validación PostGIS integral, científica y geoespacial pendiente.

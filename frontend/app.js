@@ -239,8 +239,12 @@ function initGeographicMap() {
       script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
       script.crossOrigin = "anonymous";
       script.onload = () => {
-        state.leafletLoading = false;
-        initGeographicMap();
+        if (window.L) {
+          state.leafletLoading = false;
+          initGeographicMap();
+        } else {
+          loadSource(index + 1);
+        }
       };
       script.onerror = () => loadSource(index + 1);
       document.head.appendChild(script);

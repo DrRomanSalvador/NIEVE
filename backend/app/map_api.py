@@ -45,6 +45,7 @@ def map_config():
             "format": "pmtiles",
             "status": "unavailable",
             "url": None,
+            "style": None,
             "bbox": None,
             "attribution": "© OpenStreetMap contributors",
             "license": "ODbL-1.0",

@@ -109,6 +109,18 @@ def _assert_mass_balance(expected_total, actual_total):
         )
     return float(np.max(np.abs(residual))) if residual.size else 0.0
 
+def _assert_solid_state(ice_swe, solid_volume_cm, density):
+    """Check member-wise identity SWE = 10 * density * snow depth."""
+    if (np.any(ice_swe < 0) or np.any(solid_volume_cm < 0)
+            or np.any(density <= 0) or not np.all(np.isfinite(density))):
+        raise ArithmeticError("solid snow state must be finite and non-negative")
+    occupied = solid_volume_cm > _VOLUME_ATOL_CM
+    if np.any((~occupied) & (ice_swe > _MASS_BALANCE_ATOL_MM)):
+        raise ArithmeticError("positive solid SWE cannot have zero solid volume")
+    residual = ice_swe[occupied] - 10.0 * density[occupied] * solid_volume_cm[occupied]
+    if not np.all(np.isfinite(residual)) or np.any(np.abs(residual) > _MASS_BALANCE_ATOL_MM):
+        raise ArithmeticError("member-wise SWE/volume/density identity failed")
+
 
 def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None):
     """Simulate hourly ensemble trajectories and return physical, not operational, metrics.
@@ -250,9 +262,17 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         refreeze_fraction = np.clip(np.maximum(-air_temp, 0.0) * 0.035, 0.0, 0.45)
         refrozen = np.minimum(liquid_storage, liquid_storage * refreeze_fraction)
         liquid_storage -= refrozen
+        # If no solid skeleton remains, there is no pore space to fill: initialize
+        # volume for the newly refrozen mass at the last effective bulk density.
+        empty_solid_pack = solid_volume_cm <= _VOLUME_ATOL_CM
+        refrozen_volume_cm = np.zeros(members, dtype=float)
+        refrozen_volume_cm[empty_solid_pack] = (
+            refrozen[empty_solid_pack] / (10.0 * density[empty_solid_pack])
+        )
+        solid_volume_cm += refrozen_volume_cm
         ice_swe += refrozen
-        # Explicit closure: refrozen water fills existing pore space (no added
-        # external snowpack volume); bulk density therefore rises at fixed volume.
+        # Otherwise refrozen water fills existing pore space (no added external
+        # snowpack volume); bulk density therefore rises at fixed volume.
         density = _derive_density(ice_swe, solid_volume_cm, density)
 
         retention_capacity = 0.05 * ice_swe
@@ -266,13 +286,10 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         occupied = solid_volume_cm > _VOLUME_ATOL_CM
         solid_volume_cm[occupied] = ice_swe[occupied] / (10.0 * compacted_density[occupied])
         density = np.where(occupied, compacted_density, density)
+        _assert_solid_state(ice_swe, solid_volume_cm, density)
 
-        if (np.any(ice_swe < 0) or np.any(liquid_storage < 0)
-                or np.any(solid_volume_cm < 0)
-                or not np.all(np.isfinite(ice_swe))
-                or not np.all(np.isfinite(liquid_storage))
-                or not np.all(np.isfinite(solid_volume_cm))):
-            raise ArithmeticError("snowpack state became negative or non-finite")
+        if (np.any(liquid_storage < 0) or not np.all(np.isfinite(liquid_storage))):
+            raise ArithmeticError("liquid water state became negative or non-finite")
 
         expected_total = mass_before_step + solid_input + liquid_precip_on_snow - drained
         actual_total = ice_swe + liquid_storage

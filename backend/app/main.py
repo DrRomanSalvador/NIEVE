@@ -729,6 +729,10 @@ async def alerts(
         "high_severity_records": sum(1 for item in items if item["severity"] == "high"),
         "items": items,
         "evaluations": evaluations,
+        "piste_predictions": [
+            {"piste_id": piste.id, "horizons": result.get("horizons", {})}
+            for piste, result in zip(pistes_for_resort, results)
+        ],
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),

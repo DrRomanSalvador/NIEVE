@@ -1,4 +1,4 @@
-# NivoFormigal — NivoFusion-Pyrenees 0.3.0
+# NivoFormigal — NivoFusion-Pyrenees 0.4.0
 
 Aplicación experimental para estimar la evolución física del manto y la continuidad potencial de las pistas de **Formigal y Panticosa**. Incluye API FastAPI, interfaz web, catálogo sectorial, simulación Monte Carlo y modo meteorológico demo/Open-Meteo.
 
@@ -21,7 +21,7 @@ docker compose up --build
 
 Para detener: `docker compose down`. Para borrar también los datos persistidos de Postgres: `docker compose down -v`.
 
-## Cambios de la versión 0.3.0
+## Cambios de la versión 0.4.0\n\n### Endurecimiento del motor (Fase 1)\n\n- Validación estricta de las 336 entradas horarias: campos requeridos, tipos numéricos, valores finitos y no negatividad de precipitación/nevada/radiación. Los datos ausentes o corruptos ya no se convierten silenciosamente en cero.\n- Estado del manto separado en SWE de hielo y agua líquida retenida. La lluvia sobre nieve y el agua de fusión alimentan un reservorio líquido explícito; la recongelación transfiere masa a hielo y el exceso sobre la capacidad de retención drena.\n- Conservación de masa en la partición sólido/líquido, con la lluvia observada como límite inferior de la fase líquida y sin superar la precipitación total.\n- ROS se contabiliza sobre el manto presente durante la precipitación, incluso si la fusión de esa misma hora reduce después el hielo.\n- Se elimina el término simplificado de calor sensible de lluvia en la fusión, al no disponer de temperatura/energía de lluvia que lo sustente.\n- Cuantiles calculados con interpolación lineal y rechazo de ensembles vacíos/no finitos; semillas reproducibles y validación explícita del número de miembros.\n- Se añade salida separada para SWE total, SWE de hielo y agua líquida retenida.\n\nEl reservorio y el balance siguen siendo aproximaciones de una capa; esta mejora corrige la contabilidad interna, pero no convierte el modelo en un modelo físico multicapa ni valida sus parámetros.\n\n## Cambios heredados de la versión 0.3.0
 
 ### Motor NivoFusion-Pyrenees
 
@@ -102,7 +102,7 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-Las pruebas cubren alcance y recuento del catálogo, cinco horizontes, separación operativa, cuantiles, respuesta del indicador ROS y validaciones básicas. No equivalen a validación científica del modelo ni a un test de integración Docker completo.
+Las pruebas cubren alcance y recuento del catálogo, cinco horizontes, separación operativa, cuantiles, reproducibilidad, partición de precipitación, retención/drenaje, ROS y rechazo de datos meteorológicos inválidos. No equivalen a validación científica del modelo ni a un test de integración Docker completo.
 
 ## Siguiente trabajo necesario para una versión operativa
 

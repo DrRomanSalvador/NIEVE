@@ -353,3 +353,12 @@ def test_p4_transaction_rolls_back_if_capture_insert_fails(monkeypatch):
         asyncio.run(db_module.persist_weather_snapshot(_external_bundle()))
     assert fake.transactions == 1
     assert fake.rollbacks == 1
+
+
+def test_p4_freshness_and_provider_are_required_for_valid_provenance():
+    bundle = _external_bundle()
+    bundle["metadata"]["source"] = "synthetic_demo"
+    bundle["metadata"]["synthetic"] = True
+    bundle["metadata"]["provenance_status"] = "valid"
+    with pytest.raises(ValueError, match="fresh external Open-Meteo"):
+        validate_weather_snapshot(bundle)

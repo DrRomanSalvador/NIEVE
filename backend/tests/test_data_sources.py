@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -22,6 +23,7 @@ def _open_meteo_payload():
 
 def test_weather_live_provider_is_explicitly_forecast_and_cached(monkeypatch):
     class Response:
+        def __init__(self): self.content = json.dumps(_open_meteo_payload()).encode('utf-8')
         def raise_for_status(self): pass
         def json(self): return _open_meteo_payload()
     class Client:

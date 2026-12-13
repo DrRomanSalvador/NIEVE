@@ -110,11 +110,10 @@ def main() -> None:
     site_target = OUT / "site"
     if site_target.exists():
         shutil.rmtree(site_target)
-    shutil.copytree(ROOT / "frontend" / "site", site_target)
-    for name in ("index.html", "app.js", "style.css", "pwa.js", "sw.js", "manifest.webmanifest", "icon.svg"):
-        source = ROOT / "frontend" / name
-        if source.exists():
-            shutil.copy2(source, site_target / name)
+    shutil.copytree(ROOT / "frontend", site_target)
+    manifest_source = ROOT / "data" / "MANIFEST.yaml"
+    if manifest_source.exists():
+        shutil.copy2(manifest_source, OUT / "MANIFEST.yaml")
 
     status = """# Release status — partial build
 

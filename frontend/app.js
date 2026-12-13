@@ -1,64 +1,192 @@
-const $=s=>document.querySelector(s);
-let rows=[],selected=null;
-const labels={'24h':'24 horas','48h':'48 horas','72h':'72 horas','7d':'7 días','14d':'14 días'};
-async function load(){
-  const resort=$('#resort').value,mode=$('#source').value;
-  $('#mode').textContent=mode==='demo'?'DEMO SINTÉTICA':'OPEN-METEO';
-  try{
-    const r=await fetch('/api/pistes?resort='+resort);
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    rows=await r.json();$('#count').textContent=rows.length;renderList();
-    if(rows.length) await select(rows[0].id);
-    await loadAlerts(resort,mode);
-  }catch(e){$('#pistes').textContent='No se pudo cargar el catálogo.';$('#prediction').textContent='Servicio temporalmente no disponible.'}
+const $ = (selector) => document.querySelector(selector);
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", busy: false };
+const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
 }
-function renderList(){
-  const q=$('#filter').value.toLowerCase();
-  const filtered=rows.filter(p=>(p.name+' '+p.sector).toLowerCase().includes(q));
-  $('#pistes').innerHTML=filtered.map(p=>'<div class="piste '+(selected===p.id?'active':'')+'" data-id="'+p.id+'"><b>'+p.name+'</b><small>'+p.sector+' · '+p.difficulty+' · sin cotas verificadas</small></div>').join('');
-  document.querySelectorAll('.piste').forEach(el=>el.onclick=()=>select(el.dataset.id));
+function setConnection(online, label, source = "") {
+  $("#connection-dot").className = "connection-dot " + (online ? "online" : "offline");
+  $("#connection-label").textContent = label;
+  $("#source-label").textContent = source;
 }
-function provenanceLabel(meta){
-  if(!meta)return 'Procedencia meteorológica no informada.';
-  const source=meta.source==='open_meteo'?'Open-Meteo · pronóstico horario':meta.source==='synthetic_demo'?'Datos sintéticos de demostración':'Fuente no identificada';
-  const freshness=meta.synthetic?'SINTÉTICO / NO REAL':meta.stale?'CACHÉ CADUCADA / DESACTUALIZADA':meta.served_from_cache?'CACHÉ RECIENTE':'CONSULTA RECIENTE AL PROVEEDOR';
-  return '<b>'+source+'</b> · '+freshness+' · '+(meta.fetched_at||'fecha no disponible');
+function provenance(meta) {
+  if (!meta) return "Procedencia meteorológica no informada.";
+  if (meta.synthetic || meta.source === "synthetic_demo") return "Datos sintéticos de demostración; no son observaciones reales.";
+  const source = meta.source === "open_meteo" ? "Open-Meteo · previsión horaria" : "Proveedor meteorológico";
+  const freshness = meta.stale ? "caché desactualizada" : meta.served_from_cache ? "caché reciente" : "consulta al proveedor";
+  return source + " · " + freshness + (meta.fetched_at ? " · " + meta.fetched_at : "");
 }
-function snowLabel(obs,meta,state){
-  if(obs)return 'Aramón · espesor observado por sector: '+obs.depth_min_cm+'–'+obs.depth_max_cm+' cm · '+obs.observed_at+' · no es una medición de esta pista.';
-  if(meta&&meta.stale)return 'Parte Aramón caducado: no se incorpora al cálculo. SWE inicial sintético.';
-  if(state&&state.synthetic)return 'Sin observación nivológica fresca: SWE inicial sintético/estimado por el modelo, no medido.';
-  return 'Sin espesor sectorial fresco utilizable; el estado inicial del manto es estimado por el modelo.';
+function snowProvenance(payload) {
+  const obs = payload.snow_observation;
+  if (obs) return "Aramón · rango sectorial " + obs.depth_min_cm + "–" + obs.depth_max_cm +
+    " cm · " + (obs.observed_at || "fecha no disponible") + ". No es una medición individual de esta pista.";
+  if (payload.snow_report_provenance?.stale) return "Parte de nieve desactualizado; no se usa en el cálculo. Estado inicial sintético.";
+  return "Sin observación sectorial fresca utilizable; SWE inicial estimado, no medido.";
 }
-async function select(id){
-  selected=id;renderList();const p=rows.find(x=>x.id===id);
-  $('#name').textContent=p.name;$('#sector').textContent=p.resort.toUpperCase()+' · '+p.sector;
-  $('#difficulty').textContent=p.difficulty;$('#prediction').textContent='Calculando…';
-  try{
-    const res=await fetch('/api/predictions/'+id+'?mode='+$('#source').value);
-    if(!res.ok)throw new Error('HTTP '+res.status);
-    const payload=await res.json(),data=payload.result,obs=payload.snow_observation;
-    const weather=payload.weather_provenance||{};
-    snowState=snowLabel(obs,payload.snow_report_provenance,payload.snow_initial_state);
-    let html='<div class="model-meta">Modelo '+payload.model_version+' · confianza global baja / no validada</div>';
-    html+='<div class="confidence-panel"><b>Procedencia de datos</b><p>'+provenanceLabel(weather)+'</p><p>'+snowState+'</p>';
-    html+='<p>Los datos meteorológicos de Open-Meteo son pronósticos, no mediciones de una estación local. El parte Aramón aporta rangos sectoriales cuando están fechados y disponibles.</p>';
-    html+='<p>Los cuantiles del ensemble no son intervalos calibrados. SWE y continuidad son estimaciones del modelo, no observaciones.</p></div><div class="horizons">';
-    Object.entries(data.horizons).forEach(([k,v])=>{
-      const pc=Math.round(v.physical_continuity_probability*100),ros=Math.round(v.ros_risk_probability*100);
-      html+='<article class="horizon"><small>'+labels[k]+'</small><div class="metric"><b>'+pc+'%</b><span>continuidad física</span></div><div class="bar"><i style="width:'+pc+'%"></i></div><p>ROS: <b>'+ros+'%</b></p><p>SWE P10–P90: '+Math.round(v.swe_mm.p10)+'–'+Math.round(v.swe_mm.p90)+' mm</p><p>Espesor P10–P90: '+v.snow_depth_cm.p10.toFixed(1)+'–'+v.snow_depth_cm.p90.toFixed(1)+' cm</p><p>Agua drenada P50: '+v.liquid_water_drainage_mm.p50.toFixed(1)+' mm</p><small>Incertidumbre: '+v.uncertainty+' · confianza: baja · '+v.ensemble_members+' miembros</small></article>';
+function renderSectors() {
+  const current = $("#sector").value;
+  const sectors = [...new Set(state.rows.map(row => row.sector).filter(Boolean))].sort((a,b) => a.localeCompare(b,"es"));
+  $("#sector").innerHTML = '<option value="">Todos los sectores</option>' +
+    sectors.map(s => '<option value="' + escapeHTML(s) + '">' + escapeHTML(s) + '</option>').join("");
+  $("#sector").value = sectors.includes(current) ? current : "";
+}
+function renderList() {
+  const query = $("#filter").value.trim().toLocaleLowerCase("es");
+  const sector = $("#sector").value;
+  const filtered = state.rows.filter(p =>
+    (!sector || p.sector === sector) &&
+    (p.name + " " + p.sector).toLocaleLowerCase("es").includes(query)
+  );
+  $("#count").textContent = filtered.length + " / " + state.rows.length;
+  $("#pistes").innerHTML = filtered.length ? filtered.map(p =>
+    '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
+    '" data-id="' + escapeHTML(p.id) + '" aria-pressed="' + (state.selected === p.id) + '">' +
+    '<strong>' + escapeHTML(p.name) + '</strong><small>' + escapeHTML(p.sector) + " · " +
+    escapeHTML(p.difficulty || "Dificultad no indicada") + '</small></button>'
+  ).join("") : '<p class="muted">No hay pistas para estos filtros.</p>';
+  document.querySelectorAll(".piste[data-id]").forEach(button => {
+    button.addEventListener("click", () => selectPiste(button.dataset.id));
+  });
+}
+function renderAlertRows() {
+  const filtered = state.alerts.filter(item => state.alertFilter === "all" || item.type === state.alertFilter);
+  const severityRank = value => value === "high" ? 0 : 1;
+  filtered.sort((a,b) => severityRank(a.severity) - severityRank(b.severity) || Number(b.value) - Number(a.value));
+  $("#alert-count").textContent = filtered.length + " alertas";
+  $("#alerts").innerHTML = filtered.length ? filtered.slice(0,24).map(item => {
+    const isRos = item.type === "ROS_RISK";
+    const title = isRos ? "Riesgo ROS" : "Continuidad física baja";
+    const percent = Math.round(Number(item.value) * 100);
+    return '<article class="alert-row"><div><strong>' + escapeHTML(item.piste) +
+      '</strong><small>' + escapeHTML(item.sector) + " · " +
+      escapeHTML(horizonLabels[item.horizon] || item.horizon) + " · " + title +
+      '</small></div><span class="alert-tag ' + (item.severity === "high" ? "high" : "") + '">' +
+      escapeHTML(item.severity === "high" ? "ALTA" : "MODERADA") + " · " + percent + '%</span></article>';
+  }).join("") : '<p class="muted">No hay alertas para este filtro y estación.</p>';
+}
+async function loadAlerts(resort, mode) {
+  $("#alerts").textContent = "Calculando alertas…";
+  try {
+    const response = await fetch("/api/alerts?resort=" + encodeURIComponent(resort) + "&mode=" + encodeURIComponent(mode), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    state.alerts = Array.isArray(payload.items) ? payload.items : [];
+    renderAlertRows();
+  } catch {
+    state.alerts = [];
+    $("#alert-count").textContent = "—";
+    $("#alerts").textContent = "No se pudieron cargar las alertas.";
+  }
+}
+function renderGeospatial(meta) {
+  if (!meta) return '<div class="geo-meta">Cartografía y cotas individuales: no verificadas.</div>';
+  const bits = [];
+  if (meta.cota_max_m != null && meta.cota_min_m != null) bits.push("Cotas " + meta.cota_min_m + "–" + meta.cota_max_m + " m");
+  if (meta.length_m != null) bits.push("Longitud " + Number(meta.length_m).toLocaleString("es-ES",{maximumFractionDigits:0}) + " m");
+  if (meta.geometry_geojson && meta.geometry_is_valid) bits.push("Trazado GPS validado");
+  else bits.push("GPS no disponible");
+  if (!bits.length) bits.push("Cotas y longitud no verificadas");
+  return '<div class="geo-meta">' + bits.map(escapeHTML).join(" · ") + '</div>';
+}
+function renderPrediction(payload) {
+  const data = payload.result || {};
+  const horizons = data.horizons || {};
+  const entries = Object.entries(horizons);
+  const cards = entries.map(([key, value]) => {
+    const continuity = Math.round(Number(value.physical_continuity_probability) * 100);
+    const swe = value.swe_mm || {}, depth = value.snow_depth_cm || {}, drain = value.liquid_water_drainage_mm || {};
+    const range = (metric, digits, unit) => metric && Number.isFinite(Number(metric.p10)) && Number.isFinite(Number(metric.p90))
+      ? Number(metric.p10).toFixed(digits) + "–" + Number(metric.p90).toFixed(digits) + " " + unit : "No disponible";
+    const drainage = drain.p50 != null ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
+    return '<article class="horizon"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
+      '<div class="continuity"><b>' + continuity + '%</b><span>Continuidad física<br>estimada</span></div>' +
+      '<div class="bar" role="meter" aria-label="Continuidad física" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + continuity + '"><i style="width:' + Math.max(0,Math.min(100,continuity)) + '%"></i></div>' +
+      '<div class="metric-line"><span>SWE P10–P90</span><b>' + range(swe,0,"mm") + '</b></div>' +
+      '<div class="metric-line"><span>Espesor P10–P90</span><b>' + range(depth,1,"cm") + '</b></div>' +
+      '<div class="metric-line"><span>Agua drenada P50</span><b>' + drainage + '</b></div>' +
+      '<div class="metric-line"><span>Riesgo ROS</span><b>' + Math.round(Number(value.ros_risk_probability || 0) * 100) + '%</b></div>' +
+      '<p class="uncertainty">Incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' +
+      escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
+  }).join("");
+  const modeText = payload.mode === "demo" ? "Modo demo" : "Modo meteorológico";
+  const meta = payload.weather_provenance || {};
+  $("#source-label").textContent = meta.synthetic ? "Fuente sintética" : (meta.source === "open_meteo" ? "Open-Meteo" : "Fuente no identificada");
+  $("#prediction").innerHTML =
+    '<p class="model-meta">' + escapeHTML(data.model_version || payload.model_version || "Modelo") +
+    " · " + modeText + ' · confianza baja / no validada</p>' +
+    '<div class="data-status"><p><strong>Meteorología:</strong> ' + escapeHTML(provenance(meta)) + '</p>' +
+    '<p><strong>Manto:</strong> ' + escapeHTML(snowProvenance(payload)) + '</p></div>' +
+    renderGeospatial(payload.piste_geospatial) +
+    '<div class="horizons">' + (cards || '<p class="muted">Horizontes no disponibles.</p>') + '</div>' +
+    '<p class="model-warning">Los cuantiles P10–P90 son dispersión del ensemble, no intervalos calibrados. La continuidad y el riesgo ROS son cribados experimentales; la apertura operativa es desconocida.</p>';
+}
+async function selectPiste(id) {
+  state.selected = id;
+  renderList();
+  const piste = state.rows.find(row => row.id === id);
+  if (!piste) return;
+  $("#name").textContent = piste.name;
+  $("#sector-label").textContent = piste.resort.toUpperCase() + " · " + piste.sector;
+  $("#difficulty").textContent = piste.difficulty || "—";
+  $("#prediction").textContent = "Calculando horizontes…";
+  try {
+    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    if (state.selected !== id) return;
+    renderPrediction(payload);
+    setConnection(true, "Conectado", $("#source-label").textContent);
+  } catch {
+    $("#prediction").textContent = "No se pudo obtener la predicción. Comprueba la conexión e inténtalo de nuevo.";
+    setConnection(false, "Sin respuesta API");
+  }
+}
+async function load() {
+  if (state.busy) return;
+  state.busy = true;
+  $("#refresh").disabled = true;
+  const resort = $("#resort").value, mode = $("#source").value;
+  setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
+  try {
+    const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    state.rows = await response.json();
+    renderSectors();
+    renderList();
+    const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
+      (state.rows[0] && state.rows[0].id);
+    if (selected) await selectPiste(selected);
+    else {
+      $("#prediction").textContent = "No hay pistas para esta estación.";
+      setConnection(true, "Conectado", "Catálogo vacío");
+    }
+    await loadAlerts(resort, mode);
+  } catch {
+    $("#pistes").textContent = "No se pudo cargar el catálogo.";
+    $("#prediction").textContent = "Servicio temporalmente no disponible.";
+    setConnection(false, "Sin conexión API");
+  } finally {
+    state.busy = false;
+    $("#refresh").disabled = false;
+  }
+}
+$("#refresh").addEventListener("click", load);
+$("#resort").addEventListener("change", () => { state.selected = null; load(); });
+$("#source").addEventListener("change", load);
+$("#sector").addEventListener("change", renderList);
+$("#filter").addEventListener("input", renderList);
+document.querySelectorAll("[data-alert-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    state.alertFilter = button.dataset.alertFilter;
+    document.querySelectorAll("[data-alert-filter]").forEach(chip => {
+      const active = chip === button;
+      chip.classList.toggle("active", active);
+      chip.setAttribute("aria-pressed", String(active));
     });
-    html+='</div><div class="notice" style="margin-top:14px"><b>Esquiabilidad física:</b> cribado heurístico, no predicción de apertura.<br><b>Apertura operativa:</b> desconocida; no hay feed oficial de pistas, remontes ni incidencias.<br><b>Cartografía:</b> sin geometría GPS verificada.</div>';
-    $('#prediction').innerHTML=html;
-  }catch(e){$('#prediction').textContent='No se pudo obtener la predicción. El catálogo y el servicio pueden seguir disponibles.'}
-}
-async function loadAlerts(resort,mode){
-  const box=$('#alerts');box.textContent='Calculando…';
-  try{
-    const r=await fetch('/api/alerts?resort='+resort+'&mode='+mode);
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const d=await r.json();
-    box.innerHTML=d.items.length?d.items.slice(0,20).map(a=>'<div class="alert-row"><b>'+a.piste+'</b> · '+a.sector+' · '+a.horizon+' · '+a.type+' · '+Math.round(a.value*100)+'%</div>').join(''):'Sin alertas por encima de los umbrales configurados.';
-  }catch(e){box.textContent='No se pudieron cargar las alertas.'}
-}
-$('#refresh').onclick=load;$('#resort').onchange=load;$('#source').onchange=load;$('#filter').oninput=renderList;load();
+    renderAlertRows();
+  });
+});
+load();

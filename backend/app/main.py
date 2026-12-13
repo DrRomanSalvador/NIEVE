@@ -60,7 +60,7 @@ def metadata():
             "elevation": "No verified individual-piste elevations are held in this catalogue.",
             "legacy_model_altitude": "Unverified internal proxy; not published as piste elevation.",
             "length": "not_available",
-            "gps_geometry": "not_available",
+            "gps_geometry": "not_available",\n            "resort_domain_altitude_m": {"minimum": 1145, "maximum": 2265, "scope": "whole_domain_not_individual_piste", "source": "Aramon official map and technical sheet"},
         },
         "operational_status": "unknown_no_official_feed",
         "model_confidence": "low_unvalidated",

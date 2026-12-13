@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 
 from .catalog import PISTES
 from .weather import forecast
-from .engine import simulate, HORIZONS, MODEL_VERSION
+from .engine import simulate, HORIZONS, MODEL_VERSION\nfrom .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
 
 app = FastAPI(
     title="NivoFormigal API",
@@ -65,7 +65,7 @@ def metadata():
         },
         "operational_status": "unknown_no_official_feed",
         "model_confidence": "low_unvalidated",
-        "ingestion": "normalized_observation_contract_defined_no_external_observation_adapter_connected",
+        "ingestion": "aramon_sector_snow_depth_adapter_live_fetch_no_piste_level_observations",
     }
 
 
@@ -92,7 +92,7 @@ def sources():
             "status": "not_connected",
             "url": None,
         },
-        "opening_history": {"kind": "historical_operational", "status": "not_connected", "url": None},
+        "opening_history": {"kind": "historical_operational", "status": "not_connected", "url": "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"},\n        "infonieve_history": {"kind": "historical_snow_and_opening_reports", "status": "catalogued_not_ingested", "url": "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"},
         "snow_observations": {"kind": "local_snow_observation", "status": "not_connected", "url": None},
     }
 
@@ -136,7 +136,7 @@ def pistes(resort: str | None = None, sector: str | None = None):
     ]
 
 
-@app.get("/api/predictions/{piste_id}")
+@app.get("/api/observations/snow/latest")\nasync def latest_snow_observations():\n    """Return current parsed Aramon sector depth observations and freshness."""\n    return await _snow_report_safe()\n\n\n@app.get("/api/predictions/{piste_id}")
 async def prediction(
     piste_id: str,
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
@@ -150,7 +150,7 @@ async def prediction(
         "model_version": MODEL_VERSION,
         "forecast_provider": "Open-Meteo" if selected_mode == "open_meteo" else "synthetic_demo",
         "horizon_hours": HORIZONS,
-        "result": _result(piste, weather),
+        "snow_observation_status": snow_report.get("status"),\n        "result": _result(piste, weather, snow_observation),
     }
 
 
@@ -167,7 +167,7 @@ async def all_predictions(
         "mode": selected_mode,
         "model_version": MODEL_VERSION,
         "count": len(pistes_for_resort),
-        "items": [_result(p, weather) for p in pistes_for_resort],
+        "snow_observation_status": snow_report.get("status"),\n        "items": [_result(p, weather, sector_observation(snow_report, p.resort, p.sector)) for p in pistes_for_resort],
     }
 
 
@@ -207,7 +207,7 @@ async def alerts(
         "model_version": MODEL_VERSION,
         "count": len(items),
         "items": items,
-        "notice": "Model-derived screening alerts only; not official station alerts.",
+        "snow_observation_status": snow_report.get("status"),\n        "notice": "Model-derived screening alerts only; not official station alerts.",
     }
 
 

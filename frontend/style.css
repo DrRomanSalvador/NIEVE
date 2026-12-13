@@ -175,3 +175,6 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .pwa-banner[data-demo="true"]{border-bottom:2px solid #d6a84b}
 .pwa-banner button{border:1px solid currentColor;border-radius:6px;padding:7px 12px;background:transparent;color:inherit;font:inherit}
 @media(max-width:600px){.pwa-banner{align-items:flex-start;flex-direction:column}}
+
+.site-nav{margin-top:8px;font-size:.78rem;color:#c5dbe9}
+.site-nav a{color:#c5dbe9;text-decoration:underline;text-underline-offset:3px}

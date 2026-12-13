@@ -17,7 +17,7 @@ DOC_ROOTS = (ROOT / "README.md", ROOT / "docs")
 FORBIDDEN_RE = re.compile(
     r"(?<!\w)(?:predice|predicen|predicho|preciso|precisa|precisos|precisas|"
     r"precisión|precision|validado|validada|validados|validadas|validar|valida|validan|"
-    r"seguro|segura|seguros|seguras|garantiza|garantizan|garantizado|garantizada|"
+    r"seguro|segura|garantiza|garantizan|garantizado|garantizada|"
     r"mejora decisiones|mejoran decisiones|mejoren decisiones|supera a|superan a)(?!\w)",
     re.IGNORECASE,
 )

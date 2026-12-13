@@ -237,6 +237,10 @@ async function refreshMap() {
     ]);
     if (!configResponse.ok || !pisteResponse.ok || !sectorResponse.ok) throw new Error("map_api_error");
     state.mapConfig = await configResponse.json();
+    if (state.mapConfig.demo_mode && $("#source").value !== "demo") {
+      $("#source").value = "demo";
+      $("#source").dispatchEvent(new Event("change"));
+    }
     state.mapPistes = await pisteResponse.json();
     state.mapSectors = await sectorResponse.json();
     initializeMap();
@@ -495,8 +499,9 @@ async function load() {
   await refreshPersistenceStatus();
   state.busy = true;
   $("#refresh").disabled = true;
-  const resort = $("#resort").value, mode = $("#source").value;
+  const resort = $("#resort").value;
   await refreshMap();
+  const mode = $("#source").value;
   const cycleId = newCycleId();
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
   try {

@@ -64,7 +64,7 @@ def test_valid_dem_metadata_is_not_claimed_as_pixel_or_snow_validation():
         asset_type="dem", product_id="dem-1", processing_level="COG",
         acquired_at="2026-12-13T10:00:00Z", crs="EPSG:25830",
         width=100, height=100, resolution_x_m=10, resolution_y_m=10,
-        geotransform=(0, 10, 0, 0, 0, -10), nodata=-9999, units="m",
+        geotransform=(0, 10, 0, 0, 0, -10), nodata=-9999, nodata_mask_applied=True, units="m",
         valid_pixel_fraction=0.98, vertical_datum="EGM2008",
     )
     assert asset.admission_status() == "metadata_validated_pixels_not_inspected_or_calibrated"

@@ -40,7 +40,7 @@
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;
-    if (installButton) installButton.hidden = false;
+    if (installButton) { installButton.hidden = false; installButton.textContent = "Instalar aplicación"; }
   });
   installButton?.addEventListener("click", async () => {
     if (!installPrompt) {

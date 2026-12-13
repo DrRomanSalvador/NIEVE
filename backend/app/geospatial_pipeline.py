@@ -1,0 +1,414 @@
+"""Live geospatial sources and read-only GPS/DEM analysis.
+
+OSM geometry is community cartography, not operator-certified piste geometry.
+Copernicus STAC results are catalogue metadata only; no satellite pixels are
+claimed as processed. Uploaded tracks/rasters are analysed in memory and never
+persisted.
+"""
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+import json
+import math
+import re
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import httpx
+import numpy as np
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from pydantic import ValidationError
+
+from .catalog import PISTES
+from .geospatial import GPSPoint
+
+router = APIRouter(prefix="/api/geospatial", tags=["geospatial-live"])
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search"
+MAX_TRACK_BYTES = 5 * 1024 * 1024
+MAX_DEM_BYTES = 100 * 1024 * 1024
+SOURCE_WINDOWS = {
+    # Approximate search windows around resort reference points; not resort boundaries.
+    "formigal": {"bbox": [-0.48, 42.68, -0.25, 42.86], "center": [42.77, -0.36]},
+    "panticosa": {"bbox": [-0.34, 42.64, -0.20, 42.76], "center": [42.70, -0.28]},
+}
+_OSM_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_STAC_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _normal_name(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+
+
+def _catalog_match(name: str, resort: str) -> str | None:
+    candidate = _normal_name(name)
+    if not candidate:
+        return None
+    matches = [
+        item.id for item in PISTES
+        if item.resort == resort and _normal_name(item.name) == candidate
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+async def fetch_osm_pistes(resort: str) -> dict[str, Any]:
+    resort = resort.lower()
+    if resort not in SOURCE_WINDOWS:
+        raise HTTPException(422, "resort must be formigal or panticosa")
+    now = asyncio.get_running_loop().time()
+    cached = _OSM_CACHE.get(resort)
+    if cached and now - cached[0] < 900:
+        return cached[1]
+    west, south, east, north = SOURCE_WINDOWS[resort]["bbox"]
+    query = (
+        "[out:json][timeout:25];("
+        f'way["piste:type"="downhill"]({south},{west},{north},{east});'
+        ");out tags geom;"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=30.0, headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (geospatial research)"}) as client:
+            response = await client.post(OVERPASS_URL, data={"data": query})
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(503, f"OpenStreetMap Overpass unavailable: {type(exc).__name__}") from exc
+
+    features = []
+    for element in payload.get("elements", []):
+        if element.get("type") != "way":
+            continue
+        coords = [
+            [float(point["lon"]), float(point["lat"])]
+            for point in element.get("geometry", [])
+            if "lon" in point and "lat" in point
+        ]
+        if len(coords) < 2:
+            continue
+        tags = element.get("tags", {})
+        name = tags.get("name") or tags.get("piste:name") or f"OSM way {element.get('id')}"
+        features.append({
+            "type": "Feature",
+            "id": f"osm-way-{element.get('id')}",
+            "geometry": {"type": "LineString", "coordinates": coords},
+            "properties": {
+                "osm_id": element.get("id"),
+                "name": name,
+                "piste_type": tags.get("piste:type"),
+                "difficulty": tags.get("piste:difficulty"),
+                "grooming": tags.get("piste:grooming"),
+                "lit": tags.get("lit"),
+                "source": "OpenStreetMap",
+                "license": "ODbL",
+                "osm_timestamp": element.get("timestamp"),
+                "geometry_status": "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED",
+                "catalog_piste_id": _catalog_match(name, resort),
+            },
+        })
+    result = {
+        "type": "FeatureCollection",
+        "features": features,
+        "source": "OpenStreetMap Overpass API",
+        "license": "ODbL",
+        "retrieved_at": _utc_now(),
+        "source_status": "available" if features else "no_features_in_search_window",
+        "geometry_status": "COMMUNITY_MAPPED_NOT_OPERATOR_OR_GNSS_VERIFIED",
+        "search_bbox_wgs84": [west, south, east, north],
+        "search_window_notice": "Bounding box is a discovery window around the resort reference point, not an official resort boundary.",
+        "attribution": "© OpenStreetMap contributors",
+    }
+    _OSM_CACHE[resort] = (now, result)
+    return result
+
+
+async def fetch_sentinel_catalogue(resort: str) -> dict[str, Any]:
+    resort = resort.lower()
+    if resort not in SOURCE_WINDOWS:
+        raise HTTPException(422, "resort must be formigal or panticosa")
+    now_loop = asyncio.get_running_loop().time()
+    cached = _STAC_CACHE.get(resort)
+    if cached and now_loop - cached[0] < 1800:
+        return cached[1]
+    bbox = SOURCE_WINDOWS[resort]["bbox"]
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=30)
+
+    async def search(collection: str):
+        body = {
+            "collections": [collection],
+            "bbox": bbox,
+            "datetime": f"{start.isoformat()}/{end.isoformat()}",
+            "limit": 10,
+            "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+        }
+        try:
+            async with httpx.AsyncClient(timeout=25.0, headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1"}) as client:
+                response = await client.post(STAC_URL, json=body)
+                response.raise_for_status()
+                data = response.json()
+            items = []
+            for item in data.get("features", []):
+                props = item.get("properties", {})
+                items.append({
+                    "id": item.get("id"),
+                    "collection": item.get("collection", collection),
+                    "datetime": props.get("datetime"),
+                    "platform": props.get("platform"),
+                    "instruments": props.get("instruments"),
+                    "gsd": props.get("gsd"),
+                    "cloud_cover_percent": props.get("eo:cloud_cover"),
+                    "orbit_state": props.get("sat:orbit_state"),
+                    "polarizations": props.get("sar:polarizations"),
+                    "instrument_mode": props.get("sar:instrument_mode"),
+                    "assets": sorted((item.get("assets") or {}).keys()),
+                    "geometry": item.get("geometry"),
+                    "catalogue_item_url": next((link.get("href") for link in item.get("links", []) if link.get("rel") == "self"), None),
+                    "pixel_processing": "NOT_PERFORMED",
+                    "snow_classification": "NOT_INFERRED",
+                })
+            return {"status": "available", "items": items, "count": len(items)}
+        except (httpx.HTTPError, ValueError) as exc:
+            return {"status": "unavailable", "items": [], "count": 0, "error": type(exc).__name__}
+
+    sentinel1, sentinel2 = await asyncio.gather(search("sentinel-1-grd"), search("sentinel-2-l2a"))
+    result = {
+        "source": "Copernicus Data Space Ecosystem STAC",
+        "catalogue_url": "https://stac.dataspace.copernicus.eu/v1/",
+        "retrieved_at": _utc_now(),
+        "search_bbox_wgs84": bbox,
+        "search_window_notice": "Approximate discovery window; not an official resort boundary.",
+        "sentinel1_grd": sentinel1,
+        "sentinel2_l2a": sentinel2,
+        "processing_status": "CATALOGUE_METADATA_ONLY_NO_PIXELS_PROCESSED",
+    }
+    _STAC_CACHE[resort] = (now_loop, result)
+    return result
+
+
+def _parse_track(filename: str, content: bytes, metadata: dict[str, Any]) -> list[GPSPoint]:
+    suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
+    common = {
+        "track_id": metadata.get("track_id") or filename.rsplit(".", 1)[0],
+        "source": metadata.get("source", "client_uploaded_track"),
+        "horizontal_accuracy_m": metadata.get("horizontal_accuracy_m"),
+        "vertical_accuracy_m": metadata.get("vertical_accuracy_m"),
+        "vertical_datum": metadata.get("vertical_datum"),
+        "crs": metadata.get("crs", "EPSG:4326"),
+    }
+    try:
+        if suffix == "gpx":
+            text = content.decode("utf-8-sig")
+            if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
+                raise ValueError("GPX DTD/ENTITY declarations are prohibited")
+            root = ET.fromstring(text)
+            records = []
+            for node in root.findall(".//{*}trkpt"):
+                records.append({
+                    **common,
+                    "latitude": node.attrib.get("lat"),
+                    "longitude": node.attrib.get("lon"),
+                    "elevation_m": node.findtext("{*}ele"),
+                    "time": node.findtext("{*}time"),
+                })
+        elif suffix == "geojson":
+            payload = json.loads(content)
+            features = payload.get("features", []) if payload.get("type") == "FeatureCollection" else [payload]
+            records = []
+            for feature in features:
+                geom = feature.get("geometry") or {}
+                props = feature.get("properties") or {}
+                coords = geom.get("coordinates") or []
+                lines = coords if geom.get("type") == "MultiLineString" else [coords]
+                times = props.get("times") or props.get("timestamps") or []
+                for line in lines:
+                    if len(times) != len(line):
+                        raise ValueError("GeoJSON properties.times must match all positions in each LineString")
+                    for position, timestamp in zip(line, times):
+                        if len(position) < 3:
+                            raise ValueError("GeoJSON track positions require [lon,lat,elevation]")
+                        records.append({**common, **{k: props[k] for k in common if k in props},
+                                        "longitude": position[0], "latitude": position[1],
+                                        "elevation_m": position[2], "time": timestamp})
+        elif suffix == "csv":
+            reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig")))
+            if not reader.fieldnames:
+                raise ValueError("CSV requires a header")
+            records = []
+            for row in reader:
+                records.append({
+                    **common,
+                    "latitude": row.get("latitude", row.get("lat")),
+                    "longitude": row.get("longitude", row.get("lon")),
+                    "elevation_m": row.get("elevation_m", row.get("ele")),
+                    "time": row.get("time", row.get("timestamp")),
+                })
+        else:
+            raise ValueError("Track format must be GPX, GeoJSON or CSV")
+        if len(records) < 2:
+            raise ValueError("Track requires at least two timed positions")
+        return [GPSPoint.model_validate(record) for record in records]
+    except (UnicodeDecodeError, json.JSONDecodeError, ET.ParseError, ValidationError, TypeError) as exc:
+        raise ValueError(f"Track validation failed: {type(exc).__name__}: {str(exc)[:180]}") from exc
+
+
+def _haversine_m(a: GPSPoint, b: GPSPoint) -> float:
+    radius = 6371008.8
+    lat1, lat2 = math.radians(a.latitude), math.radians(b.latitude)
+    dlat = lat2 - lat1
+    dlon = math.radians(b.longitude - a.longitude)
+    value = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(value))
+
+
+def _track_metrics(points: list[GPSPoint]) -> dict[str, Any]:
+    distances = [_haversine_m(a, b) for a, b in zip(points, points[1:])]
+    ascent = sum(max(0.0, b.elevation_m - a.elevation_m) for a, b in zip(points, points[1:]))
+    descent = sum(max(0.0, a.elevation_m - b.elevation_m) for a, b in zip(points, points[1:]))
+    slopes = []
+    for distance, a, b in zip(distances, points, points[1:]):
+        if distance > 0:
+            slopes.append(math.degrees(math.atan2(b.elevation_m - a.elevation_m, distance)))
+    return {
+        "horizontal_length_m": round(sum(distances), 2),
+        "elevation_min_m": min(p.elevation_m for p in points),
+        "elevation_max_m": max(p.elevation_m for p in points),
+        "cumulative_ascent_gnss_m": round(ascent, 2),
+        "cumulative_descent_gnss_m": round(descent, 2),
+        "mean_segment_slope_degrees_gnss": round(sum(slopes) / len(slopes), 3) if slopes else None,
+        "slope_source": "GNSS_elevation_and_horizontal_distance",
+        "point_count": len(points),
+        "time_start_utc": min(p.time for p in points).isoformat(),
+        "time_end_utc": max(p.time for p in points).isoformat(),
+        "measurement_status": "CLIENT_GNSS_TRACK_VALIDATED_NOT_INDEPENDENTLY_SURVEYED",
+    }
+
+
+async def _read_limited(upload: UploadFile, limit: int) -> bytes:
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, f"{upload.filename} exceeds {limit} byte upload limit")
+    if not data:
+        raise HTTPException(422, f"{upload.filename} is empty")
+    return data
+
+
+@router.get("/pistes")
+async def geospatial_pistes(resort: str = "formigal"):
+    return await fetch_osm_pistes(resort)
+
+
+@router.get("/satellite/catalogue")
+async def satellite_catalogue(resort: str = "formigal"):
+    return await fetch_sentinel_catalogue(resort)
+
+
+@router.post("/track/analyse")
+async def analyse_uploaded_track(
+    track_file: UploadFile = File(...),
+    metadata_json: str = Form(...),
+    dem_file: UploadFile | None = File(default=None),
+    dem_metadata_json: str | None = Form(default=None),
+):
+    """Analyse real uploaded GNSS track and optionally sample a real DEM COG.
+
+    Files are processed in memory only. No DB writes, no persistent file storage.
+    """
+    track_bytes = await _read_limited(track_file, MAX_TRACK_BYTES)
+    try:
+        track_metadata = json.loads(metadata_json)
+        if not isinstance(track_metadata, dict):
+            raise ValueError("metadata_json must be a JSON object")
+        points = _parse_track(track_file.filename or "track.gpx", track_bytes, track_metadata)
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    result: dict[str, Any] = {
+        "track": _track_metrics(points),
+        "track_geojson": {
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": [[p.longitude, p.latitude, p.elevation_m] for p in points]},
+            "properties": {"track_id": points[0].track_id, "source": points[0].source,
+                           "geometry_status": "CLIENT_UPLOADED_GNSS_TRACK_VALIDATED",
+                           "vertical_datum": points[0].vertical_datum},
+        },
+        "dem": {"status": "AUSENTE_NO_VERIFICADO", "sample_count": 0},
+        "persisted": False,
+        "calibration_status": "NOT_CALIBRATED",
+    }
+
+    if dem_file is not None:
+        dem_bytes = await _read_limited(dem_file, MAX_DEM_BYTES)
+        try:
+            dem_metadata = json.loads(dem_metadata_json or "{}")
+            if not isinstance(dem_metadata, dict) or not dem_metadata.get("vertical_datum"):
+                raise ValueError("DEM vertical_datum must be explicitly declared")
+            import rasterio
+            from rasterio.io import MemoryFile
+            from rasterio.warp import transform as transform_coordinates
+
+            with MemoryFile(dem_bytes) as memory_file:
+                with memory_file.open() as dataset:
+                    if dataset.crs is None:
+                        raise ValueError("DEM has no CRS/EPSG")
+                    if dataset.count < 1:
+                        raise ValueError("DEM has no raster bands")
+                    if dataset.nodata is None:
+                        raise ValueError("DEM must declare NoData; zero is not treated as NoData")
+                    if dataset.units and dataset.units[0] not in ("m", "metre", "meter", "meters"):
+                        raise ValueError("DEM band units must be metres")
+                    xs, ys = transform_coordinates(
+                        "EPSG:4326", dataset.crs,
+                        [p.longitude for p in points], [p.latitude for p in points],
+                    )
+                    samples = list(dataset.sample(zip(xs, ys), indexes=1, masked=True))
+                    dem_values, sample_errors = [], []
+                    for index, sample in enumerate(samples):
+                        if np.ma.is_masked(sample[0]):
+                            dem_values.append(None)
+                            sample_errors.append(index + 1)
+                        else:
+                            value = float(sample[0])
+                            if not math.isfinite(value) or value == dataset.nodata:
+                                dem_values.append(None)
+                                sample_errors.append(index + 1)
+                            else:
+                                dem_values.append(value)
+                    valid = [value for value in dem_values if value is not None]
+                    dem_result = {
+                        "status": "sampled" if valid else "no_valid_coverage",
+                        "product_id": dem_metadata.get("product_id", dem_file.filename),
+                        "crs": dataset.crs.to_string(),
+                        "resolution_x_m": abs(float(dataset.res[0])),
+                        "resolution_y_m": abs(float(dataset.res[1])),
+                        "vertical_datum": dem_metadata["vertical_datum"],
+                        "units": dataset.units[0] if dataset.units else dem_metadata.get("units"),
+                        "nodata": dataset.nodata,
+                        "mask": "NoData samples retained as null; never replaced by zero",
+                        "sample_count": len(valid),
+                        "missing_sample_indices_1based": sample_errors[:100],
+                        "elevation_min_m": min(valid) if valid else None,
+                        "elevation_max_m": max(valid) if valid else None,
+                        "elevation_samples_m": dem_values,
+                        "source_status": "CLIENT_SUPPLIED_DEM_FILE_METADATA_DECLARED_NOT_AUTHENTICATED",
+                    }
+                    result["dem"] = dem_result
+                    if valid and len(valid) == len(points):
+                        distances = [_haversine_m(a, b) for a, b in zip(points, points[1:])]
+                        slopes = [
+                            math.degrees(math.atan2(bz - az, distance))
+                            for az, bz, distance in zip(valid, valid[1:], distances) if distance > 0
+                        ]
+                        result["dem"]["mean_track_slope_degrees"] = round(sum(slopes) / len(slopes), 3) if slopes else None
+                        result["dem"]["slope_source"] = "sampled_DEM_elevation_and_GNSS_horizontal_distance"
+        except (ImportError, ValueError, json.JSONDecodeError) as exc:
+            raise HTTPException(422, f"DEM analysis failed: {type(exc).__name__}: {str(exc)[:180]}") from exc
+        except Exception as exc:
+            raise HTTPException(422, f"DEM raster could not be inspected: {type(exc).__name__}") from exc
+
+    return result

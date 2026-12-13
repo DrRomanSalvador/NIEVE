@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {} };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -49,6 +49,7 @@ async function refreshPersistenceStatus() {
     state.persistenceDetail = "No se pudo consultar /ready";
   }
   renderPersistenceBanner();
+  renderExecutiveSummary();
   return state.persistenceReady;
 }
 function persistenceFailureText() {
@@ -81,10 +82,21 @@ function renderSectors() {
 function renderList() {
   const query = $("#filter").value.trim().toLocaleLowerCase("es");
   const sector = $("#sector").value;
-  const filtered = state.rows.filter(p =>
-    (!sector || p.sector === sector) &&
-    (p.name + " " + p.sector).toLocaleLowerCase("es").includes(query)
-  );
+  const difficulty = $("#catalog-difficulty")?.value || "";
+  const alertState = $("#catalog-alert-state")?.value || "all";
+  const alertRows = new Map();
+  for (const alert of state.alerts) {
+    if (!alertRows.has(alert.piste_id)) alertRows.set(alert.piste_id, []);
+    alertRows.get(alert.piste_id).push(alert);
+  }
+  const filtered = state.rows.filter(p => {
+    const alerts = alertRows.get(p.id) || [];
+    return (!sector || p.sector === sector) &&
+      (!difficulty || p.difficulty === difficulty) &&
+      (alertState === "all" || (alertState === "alerted" && alerts.length > 0) ||
+       (alertState === "high" && alerts.some(item => item.severity === "high"))) &&
+      (p.name + " " + p.sector).toLocaleLowerCase("es").includes(query);
+  });
   $("#count").textContent = filtered.length + " / " + state.rows.length;
   $("#pistes").innerHTML = filtered.length ? filtered.map(p =>
     '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
@@ -95,6 +107,7 @@ function renderList() {
   document.querySelectorAll(".piste[data-id]").forEach(button => {
     button.addEventListener("click", () => selectPiste(button.dataset.id));
   });
+  renderExecutiveSummary();
 }
 function renderAlertRows() {
   const filtered = state.alerts.filter(item => state.alertFilter === "all" || item.type === state.alertFilter);
@@ -113,7 +126,8 @@ function renderAlertRows() {
   const affected = new Set(filtered.map(item => item.piste_id)).size;
   const highRecords = filtered.filter(item => item.severity === "high").length;
   const recordLabel = state.alertFilter === "all" ? totalRecords + " registros" : filtered.length + "/" + totalRecords + " registros";
-  $("#alert-count").textContent = recordLabel + " · " + affected + " pistas · " + highRecords + " altas";
+  const highLabel = highRecords === 1 ? "1 alerta alta" : highRecords + " alertas altas";
+  $("#alert-count").textContent = recordLabel + " · " + affected + " pistas · " + highLabel;
   $("#alerts").innerHTML = grouped.length ? grouped.slice(0,24).map(group => {
     const title = group.type === "ROS_RISK" ? "Riesgo ROS" : "Continuidad física baja";
     const horizons = group.horizons.map(key => horizonLabels[key] || key).join(", ");
@@ -121,7 +135,7 @@ function renderAlertRows() {
     return '<article class="alert-row"><div><strong>' + escapeHTML(group.piste) +
       '</strong><small>' + escapeHTML(group.sector) + " · " + title + " · " + escapeHTML(horizons) +
       '</small></div><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
-      (group.highCount ? group.highCount + " altas" : "MODERADA") + " · " + percent + '%</span></article>';
+      (group.highCount ? (group.highCount === 1 ? "1 alta" : group.highCount + " altas") : "MODERADA") + " · " + percent + '%</span></article>';
   }).join("") : '<p class="muted">No hay alertas para este filtro y estación.</p>';
 }
 async function loadAlerts(resort, mode, cycleId = newCycleId()) {
@@ -132,7 +146,10 @@ async function loadAlerts(resort, mode, cycleId = newCycleId()) {
     const payload = await response.json();
     state.alerts = Array.isArray(payload.items) ? payload.items : [];
     state.alertSummary = { total_alert_records: payload.total_alert_records ?? payload.count ?? state.alerts.length };
+    state.schematicPredictions = Object.fromEntries((payload.piste_predictions || []).map(item => [item.piste_id, item]));
     renderAlertRows();
+    renderList();
+    renderMap(state.currentPayload);
     return true;
   } catch (error) {
     state.alertError = error.message;
@@ -179,31 +196,56 @@ function flattenCoordinates(value, out = []) {
   else value.forEach(child => flattenCoordinates(child, out));
   return out;
 }
+function renderExecutiveSummary() {
+  const catalog = $("#summary-catalog"), alerts = $("#summary-alerts");
+  const selection = $("#summary-selection"), horizon = $("#summary-horizon");
+  const status = $("#summary-status");
+  if (catalog) catalog.textContent = state.rows.length ? state.rows.length + " pistas" : "—";
+  if (alerts) {
+    const high = state.alerts.filter(item => item.severity === "high").length;
+    alerts.textContent = state.alerts.length ? (high === 1 ? "1 alta" : high + " altas") : (state.alerts.length === 0 && state.alertSummary ? "0" : "—");
+  }
+  if (selection) selection.textContent = state.rows.find(row => row.id === state.selected)?.name || "—";
+  if (horizon) horizon.textContent = horizonLabels[state.selectedHorizon] || state.selectedHorizon;
+  if (status) status.textContent = state.persistenceReady === true ? "Persistencia lista" :
+    (state.persistenceReady === false ? "Revisar persistencia" : "Consultando");
+}
+function continuityTone(value) {
+  if (!Number.isFinite(value)) return "unknown";
+  return value <= 0.35 ? "low" : value < 0.65 ? "mid" : "good";
+}
 function renderMap(payload) {
-  const geo = payload.piste_geospatial || {};
-  const horizon = selectedHorizonValue(payload);
-  const continuity = horizon ? Number(horizon.physical_continuity_probability) : NaN;
-  let tone = "continuity-unknown";
-  if (Number.isFinite(continuity)) tone = continuity <= 0.35 ? "continuity-low" : continuity < 0.65 ? "continuity-mid" : "continuity-good";
-  if (geo.geometry_status !== "verified" || geo.geometry_is_valid !== true || !geo.geometry_geojson) {
-    $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
-    $("#piste-map").innerHTML = '<p class="empty">No hay geometría GPS verificada para esta pista. El catálogo no se dibuja como si fueran trazados reales.</p>';
+  $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
+  const groups = new Map();
+  for (const piste of state.rows) {
+    if (!groups.has(piste.sector)) groups.set(piste.sector, []);
+    groups.get(piste.sector).push(piste);
+  }
+  if (!state.rows.length) {
+    $("#piste-map").innerHTML = '<p class="empty">Catálogo no disponible. No se dibujan geometrías GPS.</p>';
     return;
   }
-  let geometry = geo.geometry_geojson;
-  if (typeof geometry === "string") { try { geometry = JSON.parse(geometry); } catch { geometry = null; } }
-  const coordinates = flattenCoordinates(geometry?.coordinates);
-  if (coordinates.length < 2) {
-    $("#map-evidence").textContent = "Geometría no representable";
-    $("#piste-map").innerHTML = '<p class="empty">La geometría validada no contiene suficientes coordenadas para dibujarla.</p>';
-    return;
-  }
-  const xs = coordinates.map(p => p[0]), ys = coordinates.map(p => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const dx = maxX - minX || 1, dy = maxY - minY || 1;
-  const points = coordinates.map(([x,y]) => (24 + (x-minX)/dx*552).toFixed(1) + "," + (236 - (y-minY)/dy*212).toFixed(1)).join(" ");
-  $("#map-evidence").textContent = "Geometría GPS verificada";
-  $("#piste-map").innerHTML = '<svg class="track-map ' + tone + '" viewBox="0 0 600 260" role="img" aria-label="Trazado GPS verificado de la pista seleccionada"><path d="M12 130 H588 M300 10 V250" class="map-grid"/><polyline points="' + points + '" class="track-line"/></svg><p class="map-caption">Geometría GPS verificada · vista esquemática sin mapa base ni elevación interpolada.</p>';
+  const nodes = [...groups.entries()].map(([sector, pistes]) => {
+    const cards = pistes.map(piste => {
+      const prediction = state.schematicPredictions[piste.id] ||
+        (piste.id === state.selected && payload?.result ? { horizons: payload.result.horizons } : null);
+      const horizon = prediction?.horizons?.[state.selectedHorizon];
+      const raw = horizon?.physical_continuity_probability;
+      const probability = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw);
+      const tone = continuityTone(probability);
+      const label = probability == null ? "Sin valor" : Math.round(probability * 100) + "%";
+      return '<button type="button" class="schematic-node continuity-' + tone +
+        (state.selected === piste.id ? ' selected' : '') + '" data-schematic-id="' + escapeHTML(piste.id) +
+        '" aria-pressed="' + (state.selected === piste.id) + '" aria-label="' + escapeHTML(piste.name + ", continuidad modelada " + label) + '">' +
+        '<strong>' + escapeHTML(piste.name) + '</strong><small>' + label + '</small></button>';
+    }).join("");
+    return '<section class="sector-board"><div class="sector-board-heading"><h3>' + escapeHTML(sector) +
+      '</h3><span>' + pistes.length + ' pistas</span></div><div class="sector-nodes">' + cards + '</div></section>';
+  }).join("");
+  $("#piste-map").innerHTML = '<div class="schematic-board" aria-label="Nodos de catálogo agrupados por sector">' + nodes + '</div>';
+  document.querySelectorAll("[data-schematic-id]").forEach(button => {
+    button.addEventListener("click", () => selectPiste(button.dataset.schematicId));
+  });
 }
 function renderPrediction(payload) {
   state.currentPayload = payload;
@@ -243,6 +285,7 @@ function renderPrediction(payload) {
     '<p class="model-warning">Los cuantiles P10–P90 son dispersión del ensemble, no intervalos calibrados. La continuidad y el riesgo ROS son probabilidades modeladas experimentales; la apertura operativa es desconocida.</p>';
   renderSnapshotMeta(payload);
   renderMap(payload);
+  renderExecutiveSummary();
 }
 function setHorizon(key) {
   if (!horizonKeys().includes(key)) return;
@@ -250,6 +293,7 @@ function setHorizon(key) {
   $("#horizon").value = key;
   $("#horizon-scrubber").value = String(horizonKeys().indexOf(key));
   $("#horizon-label").textContent = horizonLabels[key];
+  renderExecutiveSummary();
   if (state.currentPayload) {
     document.querySelectorAll(".horizon").forEach((card, index) => card.classList.toggle("selected", horizonKeys()[index] === key));
     renderMap(state.currentPayload);
@@ -274,6 +318,43 @@ async function refreshCurrent() {
     setConnection(false, error.message === "HTTP 503" ? "Persistencia no disponible (503)" : "Sin conexión API");
   }
 }
+async function validatePilotFile() {
+  const button = $("#pilot-validate"), file = $("#pilot-file").files[0];
+  const output = $("#pilot-result");
+  if (!file) { output.textContent = "Selecciona un fichero antes de validar."; return; }
+  if (file.size > 5 * 1024 * 1024) { output.textContent = "El fichero supera el límite de 5 MB."; return; }
+  let metadata = null;
+  const metadataText = $("#pilot-metadata").value.trim();
+  if (metadataText) {
+    try { metadata = JSON.parse(metadataText); }
+    catch { output.textContent = "Los metadatos complementarios no contienen JSON válido."; return; }
+  }
+  button.disabled = true;
+  output.textContent = "Validando estructura y metadatos…";
+  try {
+    const response = await fetch("/api/phase5/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: $("#pilot-kind").value, filename: file.name, content: await file.text(), metadata })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    const errors = (result.errors || []).slice(0, 8).map(item =>
+      '<li>Registro ' + escapeHTML(item.record) + ': ' +
+      escapeHTML((item.errors || []).map(error => [error.field, error.message].filter(Boolean).join(" — ")).join("; ")) + '</li>'
+    ).join("");
+    output.innerHTML = '<strong>' + escapeHTML(result.status.toUpperCase()) + '</strong> · ' +
+      escapeHTML(result.accepted) + ' aceptados · ' + escapeHTML(result.rejected) + ' rechazados · ' +
+      escapeHTML(result.record_count) + ' registros' +
+      (errors ? '<ul>' + errors + '</ul>' : '') +
+      '<p>' + escapeHTML(result.notice || "Validación completada.") + '</p>';
+  } catch (error) {
+    output.textContent = "No se pudo validar el fichero: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+$("#pilot-validate").addEventListener("click", validatePilotFile);
 function configurePolling() {
   if (state.pollTimer) window.clearInterval(state.pollTimer);
   state.pollTimer = null;
@@ -393,6 +474,8 @@ $("#horizon").addEventListener("change", event => setHorizon(event.target.value)
 $("#horizon-scrubber").addEventListener("input", event => setHorizon(horizonKeys()[Number(event.target.value)]));
 $("#play-timeline").addEventListener("click", toggleTimeline);
 $("#poll-interval").addEventListener("change", configurePolling);
+$("#catalog-difficulty").addEventListener("change", renderList);
+$("#catalog-alert-state").addEventListener("change", renderList);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
 configurePolling();
 document.querySelectorAll("[data-alert-filter]").forEach(button => {

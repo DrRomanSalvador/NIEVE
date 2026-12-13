@@ -40,4 +40,5 @@ jobs:
             data/*.geojson
             data/*.json
             data/era5_land/
+            data/cdse/
           if-no-files-found: warn

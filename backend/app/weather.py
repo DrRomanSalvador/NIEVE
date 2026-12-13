@@ -5,6 +5,7 @@ import json
 import math
 import os
 import time
+import uuid
 from datetime import datetime, timezone, timedelta
 
 import httpx
@@ -46,6 +47,7 @@ def _synthetic(lat, lon, *, reason=None):
             "served_from_cache": False,
             "fallback_reason": reason,
         },
+        "raw_payload_bytes": None,
     }
 
 
@@ -87,6 +89,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
     if cached and now_mono < cached["expires"]:
         return {
             "data": cached["data"],
+            "raw_payload_bytes": cached.get("raw_payload_bytes"),
             "metadata": {
                 "source": "open_meteo", "data_type": "forecast",
                 "fetched_at": cached["fetched_at"], "is_live": True,
@@ -102,6 +105,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
         if cached and now_mono < cached["expires"]:
             return {
                 "data": cached["data"],
+                "raw_payload_bytes": cached.get("raw_payload_bytes"),
                 "metadata": {
                     "source": "open_meteo", "data_type": "forecast",
                     "fetched_at": cached["fetched_at"], "is_live": True,
@@ -119,15 +123,18 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                 async with httpx.AsyncClient(timeout=7.0) as client:
                     response = await client.get(url, params=params)
                     response.raise_for_status()
-                    raw = response.json()["hourly"]
+                    raw_payload_bytes = bytes(response.content)
+                    raw = json.loads(raw_payload_bytes.decode("utf-8"))["hourly"]
             rows = _validate_open_meteo(raw)
             fetched_at = datetime.now(timezone.utc).isoformat()
             _cache[key] = {
                 "data": rows, "fetched_at": fetched_at,
+                "raw_payload_bytes": raw_payload_bytes,
                 "expires": time.monotonic() + _CACHE_TTL_SECONDS,
             }
             return {
                 "data": rows,
+                "raw_payload_bytes": raw_payload_bytes,
                 "metadata": {
                     "source": "open_meteo", "data_type": "forecast",
                     "fetched_at": fetched_at, "is_live": True,
@@ -141,6 +148,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
             if cached and age is not None and age <= _STALE_MAX_SECONDS:
                 return {
                     "data": cached["data"],
+                    "raw_payload_bytes": cached.get("raw_payload_bytes"),
                     "metadata": {
                         "source": "open_meteo", "data_type": "forecast",
                         "fetched_at": cached["fetched_at"], "is_live": False,
@@ -169,11 +177,17 @@ def _attach_snapshot(bundle, lat, lon):
                               "max": round(max(values), 3), "mean": round(sum(values) / len(values), 3),
                               "sum": round(sum(values), 3)}
     metadata = dict(bundle.get("metadata", {}))
+    snapshot_at = datetime.now(timezone.utc).isoformat()
+    synthetic = metadata.get("synthetic") is True or metadata.get("source") == "synthetic_demo"
+    provenance_status = "unavailable" if not rows else ("degraded" if synthetic or metadata.get("stale") is True else "valid")
     metadata.update({"snapshot_id": digest[:24], "snapshot_sha256": digest,
-                     "snapshot_at": metadata.get("fetched_at"),
+                     "capture_id": str(uuid.uuid4()),
+                     "snapshot_at": snapshot_at,
+                     "provenance_status": provenance_status,
                      "coordinates": coordinates,
                      "hourly_summary": summary})
-    return {"data": rows, "metadata": metadata}
+    return {"data": rows, "metadata": metadata,
+            "raw_payload_bytes": bundle.get("raw_payload_bytes")}
 
 
 async def forecast_bundle(lat, lon, mode="demo"):

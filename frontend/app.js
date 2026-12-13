@@ -325,28 +325,45 @@ async function load() {
   $("#refresh").disabled = true;
   const resort = $("#resort").value, mode = $("#source").value;
   const cycleId = newCycleId();
+  let catalogLoaded = false;
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
   try {
     const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    state.rows = await response.json();
+    const catalog = await response.json();
+    if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
+    state.rows = catalog;
+    catalogLoaded = true;
     renderSectors();
     renderList();
     const selected = state.rows.some(p => p.id === state.selected) ? state.selected :
       (state.rows[0] && state.rows[0].id);
     if (selected) await selectPiste(selected, cycleId);
     else {
+      state.selected = null;
       $("#prediction").textContent = "No hay pistas para esta estación.";
       setConnection(true, "Conectado", "Catálogo vacío");
     }
     const alertsUpdated = await loadAlerts(resort, mode, cycleId);
-    if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
+    if (!alertsUpdated) {
+      const unavailable = state.alertError === "HTTP 503";
+      setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Catálogo disponible; alertas no disponibles");
+    }
   } catch (error) {
     const unavailable = error.message === "HTTP 503";
-    $("#pistes").textContent = "No se pudo cargar el catálogo.";
-    $("#prediction").textContent = unavailable
-      ? persistenceFailureText()
-      : "Servicio temporalmente no disponible.";
+    if (!catalogLoaded) {
+      state.rows = [];
+      state.selected = null;
+      renderSectors();
+      $("#count").textContent = "—";
+      $("#pistes").textContent = "No se pudo cargar el catálogo.";
+      $("#name").textContent = "Predicción por pista";
+      $("#sector-label").textContent = "CATÁLOGO NO DISPONIBLE";
+      $("#difficulty").textContent = "—";
+      $("#prediction").textContent = unavailable
+        ? persistenceFailureText()
+        : "Servicio temporalmente no disponible.";
+    }
     setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Sin conexión API");
   } finally {
     state.busy = false;

@@ -53,6 +53,8 @@
       <button id="refresh" type="button">Actualizar</button>
     </section>
 
+    <section class="executive-summary panel" aria-label="Resumen ejecutivo"><div class="section-heading"><div><div class="eyebrow">RESUMEN EJECUTIVO</div><h2>Estado del sistema</h2></div><span class="count-pill" id="summary-status">Consultando</span></div><div class="summary-grid"><div class="summary-item"><small>Catálogo</small><strong id="summary-catalog">—</strong></div><div class="summary-item"><small>Alertas altas</small><strong id="summary-alerts">—</strong></div><div class="summary-item"><small>Pista seleccionada</small><strong id="summary-selection">—</strong></div><div class="summary-item"><small>Horizonte activo</small><strong id="summary-horizon">24 horas</strong></div></div></section>
+
     <p class="safety-note"><strong>Modelo experimental no validado.</strong> Las probabilidades son estimaciones físicas, no aperturas oficiales ni avisos de seguridad. Comprueba siempre la información de la estación.</p>
 
     <section class="evidence-layers panel" id="evidence-layers" aria-label="Clasificación de capas por tipo de evidencia">
@@ -80,8 +82,9 @@
 
     <section class="map-panel panel" aria-labelledby="map-title">
       <div class="section-heading"><div><div class="eyebrow">VISOR ESPACIAL</div><h2 id="map-title">Mapa de pista</h2></div><span class="count-pill" id="map-evidence">Geometría no verificada</span></div>
-      <div id="piste-map" class="piste-map" role="img" aria-label="Mapa de pista; solo se dibujan geometrías GPS verificadas"><p class="empty">No hay geometría GPS verificada para representar esta pista.</p></div>
-      <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>Continuidad ≤ 35 %</span></div>
+      <div id="piste-map" class="piste-map" role="region" aria-label="Mapa de pista; solo se dibujan geometrías GPS verificadas"><p class="empty">GPS AUSENTE / NO VERIFICADO. Se mostrará una vista esquemática de catálogo, no un trazado geográfico.</p></div>
+      <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad modelada ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>≤ 35 %</span><span><i class="legend-dot continuity-unknown"></i>Sin valor</span></div>
+      <p class="schematic-notice">Vista esquemática por sector (sin trazado GPS verificado). Los nodos son elementos del catálogo, no posiciones ni geometrías reales.</p>
       <p class="model-warning">Los colores representan probabilidades modeladas, no el estado de apertura ni una observación de pista.</p>
     </section>
 
@@ -90,6 +93,7 @@
         <div><div class="eyebrow">CATÁLOGO</div><h2>Pistas</h2></div>
         <span class="count-pill" id="count">—</span>
       </div>
+      <div class="catalog-filters" aria-label="Filtros del catálogo"><label>Dificultad<select id="catalog-difficulty"><option value="">Todas</option><option value="green">Verde</option><option value="blue">Azul</option><option value="red">Roja</option><option value="black">Negra</option><option value="itinerary">Itinerario</option></select></label><label>Alertas<select id="catalog-alert-state"><option value="all">Todas las pistas</option><option value="alerted">Con alertas</option><option value="high">Con alertas altas</option></select></label></div>
       <div id="pistes" class="piste-list"><p class="muted">Cargando catálogo…</p></div>
     </section>
 
@@ -109,8 +113,16 @@
     </section>
   </main>
 
+  <details class="pilot-drawer panel" id="pilot-drawer">
+    <summary><span><span class="eyebrow">FASE 5 · MODO PILOTO</span><strong>Carga y validación de datos de estación</strong></span><span class="count-pill">Validación sin ingestión</span></summary>
+    <p class="model-warning">Selecciona un fichero real aportado por la estación. La API contrasta registros y metadatos con los contratos existentes. No guarda el fichero, no escribe en PostgreSQL y no incorpora datos al motor.</p>
+    <div class="pilot-form"><label>Tipo de fichero<select id="pilot-kind"><option value="gpx">GPX · track GNSS</option><option value="geojson">GeoJSON · geometría y tiempos</option><option value="snow_csv">CSV · observaciones nivológicas</option><option value="snow_json">JSON · observaciones nivológicas</option><option value="raster_metadata">JSON · metadatos DEM / Sentinel</option></select></label><label>Fichero real<input id="pilot-file" type="file" accept=".gpx,.geojson,.json,.csv,application/json,text/csv,application/gpx+xml"></label><label class="pilot-metadata">Metadatos complementarios (JSON)<textarea id="pilot-metadata" rows="4" placeholder="{\n  &quot;track_id&quot;: &quot;identificador-estacion&quot;,\n  &quot;source&quot;: &quot;GNSS&quot;,\n  &quot;horizontal_accuracy_m&quot;: 3,\n  &quot;vertical_accuracy_m&quot;: 5,\n  &quot;vertical_datum&quot;: &quot;ETRS89 / altura declarada&quot;\n}"></textarea></label><button id="pilot-validate" type="button">Validar fichero</button></div>
+    <div id="pilot-result" class="pilot-result" role="status" aria-live="polite">Pendiente de fichero. Ningún dato ha sido cargado.</div>
+    <p class="model-warning">GPX/GeoJSON: se exige trazabilidad temporal, CRS, datum vertical y precisión GNSS declarada. CSV/JSON: se valida StationObservation. DEM/Sentinel: solo metadatos; no se inspeccionan píxeles, máscaras ni calibración radiométrica.</p>
+  </details>
+
   <footer>
-    <span>Open-Meteo: previsión meteorológica, no observación de estación.</span>
+    <span>Open-Meteo: previsión meteorológica; no es una observación de estación.</span>
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
   <script src="/static/app.js" defer></script>

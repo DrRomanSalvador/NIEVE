@@ -168,3 +168,59 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .persistence-banner[data-state="schema_missing"] { border-color: #a97936; background: #3a2b17; color: #ffe2ad; }
 .persistence-banner span { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .persistence-banner { padding: 9px 12px; font-size: .72rem; } }
+
+
+/* Commercial summary, sector schematic and station pilot drawer. */
+.executive-summary { grid-column: 1 / -1; }
+.summary-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
+.summary-item { min-width: 0; display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0b1c28; }
+.summary-item small { color: var(--muted); font-size: .68rem; }
+.summary-item strong { overflow-wrap: anywhere; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.catalog-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0 0 10px; }
+.catalog-filters label,.pilot-form label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: .7rem; font-weight: 650; }
+.catalog-filters select,.pilot-form select,.pilot-form input,.pilot-form textarea {
+  width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 9px; color: var(--white); background: #0b1c28; font: inherit;
+}
+.piste-map { display: block; min-height: 160px; padding: 10px; }
+.schematic-board { display: grid; gap: 12px; width: 100%; }
+.sector-board { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #0b1c28; }
+.sector-board-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.sector-board-heading h3 { margin: 0; color: var(--ice); font-size: .84rem; }
+.sector-board-heading span { color: var(--muted); font-size: .67rem; white-space: nowrap; }
+.sector-nodes { display: grid; grid-template-columns: repeat(auto-fill,minmax(128px,1fr)); gap: 6px; }
+.schematic-node { display: grid; gap: 4px; min-width: 0; min-height: 48px; padding: 7px 8px; border: 1px solid #52616a; border-radius: 8px; background: #26333c; color: var(--white); text-align: left; cursor: pointer; }
+.schematic-node strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+.schematic-node small { color: inherit; opacity: .9; font-size: .66rem; font-variant-numeric: tabular-nums; }
+.schematic-node.continuity-good { border-color: #3c8767; background: #173c30; }
+.schematic-node.continuity-mid { border-color: #8d7440; background: #40371f; }
+.schematic-node.continuity-low { border-color: #92504d; background: #49292b; }
+.schematic-node.continuity-unknown { border-color: #52616a; background: #26333c; }
+.schematic-node.selected { outline: 2px solid var(--ice); outline-offset: 1px; }
+.continuity-unknown { background: #9aabb7; }
+.schematic-notice { margin: 8px 0 0; color: var(--amber); font-size: .72rem; }
+.pilot-drawer { grid-column: 1 / -1; }
+.pilot-drawer summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.pilot-drawer summary::-webkit-details-marker { display: none; }
+.pilot-drawer summary > span:first-child { display: grid; gap: 3px; }
+.pilot-drawer summary strong { font-size: .94rem; }
+.pilot-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+.pilot-form .pilot-metadata { grid-column: 1 / -1; }
+.pilot-form textarea { min-height: 110px; resize: vertical; font-family: ui-monospace,SFMono-Regular,monospace; font-size: .72rem; }
+.pilot-form button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: #17637c; color: white; font-weight: 750; }
+.pilot-form button:disabled { opacity: .55; cursor: wait; }
+.pilot-result { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #0b1c28; color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
+.pilot-result strong { color: var(--ice); }
+.pilot-result ul { margin: 8px 0; padding-left: 20px; }
+.pilot-result li { margin: 3px 0; }
+.pilot-result p { margin: 8px 0 0; }
+@media (max-width: 760px) {
+  .summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 520px) {
+  .catalog-filters,.pilot-form { grid-template-columns: 1fr; }
+  .pilot-form .pilot-metadata { grid-column: auto; }
+  .pilot-drawer summary { align-items: flex-start; }
+  .pilot-drawer summary .count-pill { white-space: normal; text-align: center; }
+  .sector-nodes { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

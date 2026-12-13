@@ -8,7 +8,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.getByRole("heading", { level: 1, name: "NivoFormigal" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
   await expect(page.getByLabel("Estación")).toBeVisible();
-  await expect(page.getByLabel("Datos")).toBeVisible();
+  await expect(page.locator("#source")).toBeVisible();
   await expect(page.locator("#persistence-banner")).toBeHidden();
   await expect(page.locator("#pistes .piste").first()).toBeVisible({ timeout: 30000 });
 
@@ -41,6 +41,30 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#snapshot-meta")).toContainText("Procedencia:");
   await expect(page.locator("#snapshot-meta")).toContainText("Hora de referencia del pronóstico:");
   await expect(page.locator("#snapshot-meta")).toContainText("AUSENTE / NO VERIFICADO");
+  await expect(page.locator("#summary-catalog")).toContainText("101 pistas");
+  await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");
+  await expect(page.locator("#piste-map .schematic-node").first()).toBeVisible();
+  await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
+  await expect(page.locator(".schematic-notice")).toContainText("sin trazado GPS verificado");
+
+  // The station pilot drawer validates a client fixture against the API schema only.
+  await page.locator("#pilot-drawer summary").click();
+  await page.locator("#pilot-kind").selectOption("snow_json");
+  await page.locator("#pilot-file").setInputFiles({
+    name: "station-fixture.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      observation_id: "fixture-1", piste_id: "for-001", sample_site_id: "site-1",
+      observed_at: "2026-12-13T10:00:00Z", latitude: 42.7, longitude: -0.3,
+      snow_depth_cm: 25, measurement_method: "manual-fixture",
+      quality_flag: "unchecked", operator_or_source: "CI fixture"
+    }))
+  });
+  await page.locator("#pilot-validate").click();
+  await expect(page.locator("#pilot-result")).toContainText("VALID", { timeout: 10000 });
+  await expect(page.locator("#pilot-result")).toContainText("1 aceptados");
+  await expect(page.locator("#pilot-result")).toContainText("No se ha guardado");
+
   await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.

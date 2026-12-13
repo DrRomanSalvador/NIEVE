@@ -79,12 +79,9 @@ def main() -> int:
     ids = {item.get("id") for item in collections if item.get("id")}
     results["catalog_collections"]["pages"] = collection_pages
     results["catalog_collections"]["all_ids"] = sorted(ids)
-    candidates = []
-    for collection in collections:
-        identity = f"{collection.get('id', '')} {collection.get('title', '')}".lower()
-        if ("sentinel-1" in identity or "sentinel 1" in identity or
-                "sentinel-2" in identity or "sentinel 2" in identity):
-            candidates.append(collection)
+    # These IDs are queried only if they were returned by the live /collections listing.
+    desired_ids = ("sentinel-1-grd", "sentinel-2-l2a")
+    candidates = [item for item in collections if item.get("id") in desired_ids]
     results["catalog_collections"]["sentinel_candidates"] = [
         {"id": item.get("id"), "title": item.get("title")} for item in candidates
     ]
@@ -111,7 +108,7 @@ def main() -> int:
                     and item["bbox"][1] <= LAT <= item["bbox"][3]
                 ),
                 "assets": sorted((item.get("assets") or {}).keys()),
-            } for item in features],
+            } for item in features[:25]],
         }
     out = ROOT / "data" / "copernicus_stac_discovery.json"
     out.parent.mkdir(parents=True, exist_ok=True)

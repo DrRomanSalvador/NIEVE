@@ -158,3 +158,11 @@ def test_api_sources_reports_unconnected_sources_explicitly():
     assert sources["open_meteo"]["status"] == "implemented"
     for source in ("aramon_opening", "aemet", "saih", "opening_history", "snow_observations"):
         assert sources[source]["status"] == "not_connected"
+
+
+
+def test_unknown_piste_length_uses_explicit_internal_1000m_proxy():
+    result = simulate(PISTES[0], _weather(), 20)
+    assert PISTES[0].length_m is None
+    assert result["model_length_proxy_m"] == 1000.0
+    assert result["model_length_proxy_status"] == "assumed_1000m_when_length_missing"

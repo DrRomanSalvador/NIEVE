@@ -22,12 +22,14 @@ from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_U
 from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
                  get_piste_geospatial, geospatial_integrity_status)
 from .ingestion import build_normalized_observations
+from .phase5_validation import router as phase5_validation_router
 
 app = FastAPI(
     title="NivoFormigal API",
     version=MODEL_VERSION,
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
+app.include_router(phase5_validation_router)
 MODE = os.getenv("DATA_MODE", "open_meteo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}

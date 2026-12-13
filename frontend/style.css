@@ -81,6 +81,10 @@ h2 { margin: 2px 0 0; font-size: 1.12rem; line-height: 1.2; letter-spacing: -.02
 .continuity span { color: var(--muted); font-size: .68rem; text-align: right; }
 .bar { height: 5px; overflow: hidden; border-radius: 9px; background: #304757; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: #7bcadd; }
+.bar.probability-good i { background: #62c995; }
+.bar.probability-mid i { background: #e4bd67; }
+.bar.probability-low i { background: #ef8178; }
+.bar.probability-unknown i { background: #9aabb7; }
 .metric-line { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: .72rem; }
 .metric-line span { color: var(--muted); }
 .metric-line b { text-align: right; font-variant-numeric: tabular-nums; }

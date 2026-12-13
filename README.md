@@ -77,9 +77,9 @@ Exploración de escenarios y evaluación en modo sombra. No usar las salidas par
 
 The application defaults to `PERSISTENCE_AUTO_INIT=false`. The API process does not create or seed the application schema. In Docker Compose, the PostgreSQL service initializes a new development volume from the checked-in `database/init.sql`; the one-shot `migrate` service then runs `python -m app.migrate apply` before the API container starts. The API depends on successful completion of that migration service.
 
-For an existing database, use the migration runner after a verified backup and restore:
-- Read-only plan: `python -m app.migrate --dry-run`
-- Read-only schema check: `python -m app.migrate --verify`
-- Apply: set `MIGRATE_CONFIRM=I_HAVE_A_BACKUP` and run `python -m app.migrate apply`.
+For an existing database, run from the repository root with `PYTHONPATH=backend` after a verified backup and isolated restore:
+- Read-only plan: `PYTHONPATH=backend python -m app.migrate --dry-run`
+- Read-only schema check: `PYTHONPATH=backend python -m app.migrate --verify`
+- Apply: set `MIGRATE_CONFIRM=I_HAVE_A_BACKUP` and run `PYTHONPATH=backend python -m app.migrate apply`.
 
 Do not use the development Compose initialization flow against production. Production adoption follows the separately approved backup, isolated-restore, read-only verification and migration workflow.

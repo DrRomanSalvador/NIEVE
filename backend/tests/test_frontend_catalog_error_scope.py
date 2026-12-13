@@ -16,7 +16,7 @@ def test_catalog_failure_isolated_from_prediction_and_alert_failures():
 
     # The catalog request owns the only catch that reports catalog unavailability.
     catalog_catch = re.search(
-        r"let catalog;(?P<try_block>[\s\S]*?)\n\n  state\.rows = catalog;",
+        r"let catalog;(?P<try_block>[\s\S]*?)\n\s*state\.rows = catalog;",
         body,
     )
     assert catalog_catch, "catalog fetch must be isolated before prediction work"

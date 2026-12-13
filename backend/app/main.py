@@ -90,7 +90,7 @@ def sources():
         "saih": {
             "kind": "hydrometeorological_observation",
             "status": "not_connected",
-            "url": "https://www.chebro.es/",
+            "url": None,
         },
         "opening_history": {"kind": "historical_operational", "status": "not_connected", "url": None},
         "snow_observations": {"kind": "local_snow_observation", "status": "not_connected", "url": None},

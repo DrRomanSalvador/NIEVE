@@ -141,11 +141,11 @@ def test_postgres_atomic_insert_persists_exactly_336_rows(postgres, monkeypatch)
 
 def test_postgres_mid_batch_failure_rolls_back_without_orphans(postgres, monkeypatch):
     postgres.execute("""
-        CREATE FUNCTION fail_at_hour_168() RETURNS trigger LANGUAGE plpgsql AS $
-        BEGIN
-            IF NEW.hour_index = 168 THEN RAISE EXCEPTION 'injected CI-only failure'; END IF;
+        CREATE FUNCTION fail_at_hour_168() RETURNS trigger LANGUAGE plpgsql
+        AS 'BEGIN
+            IF NEW.hour_index = 168 THEN RAISE EXCEPTION ''injected CI-only failure''; END IF;
             RETURN NEW;
-        END $;
+        END;';
     """)
     postgres.execute("""
         CREATE TRIGGER fail_at_hour_168 BEFORE INSERT ON weather_snapshot_hourly

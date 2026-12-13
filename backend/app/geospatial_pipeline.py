@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 import numpy as np
+from pyproj import Geod
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import ValidationError
 
@@ -274,17 +275,16 @@ def _parse_track(filename: str, content: bytes, metadata: dict[str, Any]) -> lis
         raise ValueError(f"Track validation failed: {type(exc).__name__}: {str(exc)[:180]}") from exc
 
 
-def _haversine_m(a: GPSPoint, b: GPSPoint) -> float:
-    radius = 6371008.8
-    lat1, lat2 = math.radians(a.latitude), math.radians(b.latitude)
-    dlat = lat2 - lat1
-    dlon = math.radians(b.longitude - a.longitude)
-    value = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
-    return 2 * radius * math.asin(math.sqrt(value))
+_WGS84_GEOD = Geod(ellps="WGS84")
+
+
+def _geodesic_distance_m(a: GPSPoint, b: GPSPoint) -> float:
+    _, _, distance = _WGS84_GEOD.inv(a.longitude, a.latitude, b.longitude, b.latitude)
+    return float(distance)
 
 
 def _track_metrics(points: list[GPSPoint]) -> dict[str, Any]:
-    distances = [_haversine_m(a, b) for a, b in zip(points, points[1:])]
+    distances = [_geodesic_distance_m(a, b) for a, b in zip(points, points[1:])]
     ascent = sum(max(0.0, b.elevation_m - a.elevation_m) for a, b in zip(points, points[1:]))
     descent = sum(max(0.0, a.elevation_m - b.elevation_m) for a, b in zip(points, points[1:]))
     slopes = []
@@ -664,7 +664,7 @@ async def analyse_uploaded_track(
                     }
                     result["dem"] = dem_result
                     if valid and len(valid) == len(points):
-                        distances = [_haversine_m(a, b) for a, b in zip(points, points[1:])]
+                        distances = [_geodesic_distance_m(a, b) for a, b in zip(points, points[1:])]
                         slopes = [
                             math.degrees(math.atan2(bz - az, distance))
                             for az, bz, distance in zip(valid, valid[1:], distances) if distance > 0

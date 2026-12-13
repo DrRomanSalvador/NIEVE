@@ -6,7 +6,7 @@ import psycopg
 import pytest
 import app.db as db
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.skipif(not os.getenv("DATABASE_URL"), reason="isolated CI DATABASE_URL required")]
 
 
 def test_readiness_matches_real_postgres_extensions_and_schema():

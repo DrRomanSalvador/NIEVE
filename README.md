@@ -22,7 +22,7 @@ docker compose up --build
 
 Detener servicios: `docker compose down`. Borrar también el volumen persistente de PostgreSQL: `docker compose down -v`.
 
-La base PostGIS se inicia mediante Docker Compose. **La API todavía no lee ni escribe en ella**; el esquema es una preparación para una futura integración.
+La base PostGIS se inicia mediante Docker Compose. **La API todavía no lee ni escribe en ella**; el esquema es una preparación para una futura integración. Si ya existe un volumen `pgdata` de una versión anterior, los scripts de inicialización no se ejecutan otra vez automáticamente; para aplicar el esquema ampliado en ese entorno local, ejecuta `docker compose exec -T db psql -U nivo -d nivoformigal < database/init.sql`.
 
 ## Alcance del catálogo (Fase 2)
 

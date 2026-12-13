@@ -1,4 +1,4 @@
-# NivoFormigal — NivoFusion-Pyrenees 0.6.0
+# NivoFormigal — NivoFusion-Pyrenees 0.6.1
 
 Prototipo experimental para estudiar la evolución física simplificada del manto nivoso y la continuidad potencial de las pistas de **Formigal y Panticosa**. Incluye API FastAPI, interfaz web, catálogo sectorial de 147 entradas, simulación Monte Carlo y fuentes meteorológicas demo/Open-Meteo.
 
@@ -24,7 +24,7 @@ docker compose up --build
 
 Detener servicios: `docker compose down`. Borrar también el volumen persistente de PostgreSQL: `docker compose down -v`.
 
-La base PostGIS se inicia mediante Docker Compose. **La API todavía no lee ni escribe en ella**; el esquema es una preparación para una futura integración. Si ya existe un volumen `pgdata` de una versión anterior, los scripts de inicialización no se ejecutan otra vez automáticamente; para aplicar el esquema ampliado en ese entorno local, ejecuta `docker compose exec -T db psql -U nivo -d nivoformigal < database/init.sql`.
+La base PostGIS se inicia mediante Docker Compose. La API incorpora persistencia PostgreSQL para snapshots meteorológicos (cabecera, 336 filas horarias y evento de captura) y persistencia de predicciones/observaciones normalizadas. La escritura del snapshot es transaccional y bloquea la simulación con HTTP 503 si la persistencia requerida no está disponible. **La implementación está cubierta por pruebas unitarias con conexiones simuladas; la atomicidad, rollback, concurrencia e idempotencia todavía no se han validado contra una instancia PostgreSQL aislada real.** PostGIS debe estar instalado para que la capa de persistencia se inicialice. Si ya existe un volumen `pgdata` de una versión anterior, los scripts de inicialización no se ejecutan otra vez automáticamente; para aplicar el esquema ampliado en ese entorno local, ejecuta `docker compose exec -T db psql -U nivo -d nivoformigal < database/init.sql`.
 
 ## Alcance del catálogo (Fase 2)
 
@@ -122,7 +122,7 @@ Variables principales en `.env`:
 |---|---|
 | `DATA_MODE` | `demo` u `open_meteo` |
 | `OPEN_METEO_BASE_URL` | Endpoint de Forecast API |
-| `DATABASE_URL` | Conexión reservada para futura persistencia |
+| `DATABASE_URL` | Conexión PostgreSQL utilizada por la capa de persistencia |
 | `MONTE_CARLO_MEMBERS` | Número de miembros del ensemble (por defecto 500; máximo 5000) |
 
 No introducir credenciales reales en el repositorio. La contraseña incluida en el Compose es únicamente de desarrollo local y debe sustituirse antes de cualquier despliegue compartido.

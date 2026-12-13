@@ -218,8 +218,8 @@ def simulate(piste, weather, members=500, seed=17):
     return {
         "piste_id": piste.id, "piste_name": piste.name, "resort": piste.resort,
         "sector": piste.sector, "difficulty": piste.difficulty,
-        "geometry_source": "synthetic_sector_proxy",
-        "elevation_source": "approximate_catalog_band",
+        "geometry_status": "not_available",
+        "elevation_status": "unverified_sector_proxy_not_piste_survey",
         "initial_swe_status": "synthetic_unobserved_prior",
         "model_version": MODEL_VERSION,
         "horizons": output,

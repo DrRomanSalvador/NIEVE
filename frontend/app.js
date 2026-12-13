@@ -335,7 +335,7 @@ function addUploadedTrackLayer(feature) {
     style: { color: "#21b6d7", weight: 5, opacity: 0.95 },
     onEachFeature: (item, layer) => layer.bindPopup(
       '<div class="geo-popup"><strong>Track GNSS aportado por cliente</strong>' +
-      '<div>Validación de coordenadas/tiempos completada</div><div>Fuente y precisión declaradas por el cliente</div>' +
+      '<div>Esquema de coordenadas y tiempos conforme al contrato</div><div>Fuente y precisión declaradas por el cliente</div>' +
       '<div>No es levantamiento topográfico independiente</div></div>'
     )
   }).addTo(state.geoMap);
@@ -393,7 +393,7 @@ async function analyseTrackDem() {
       ? "DEM: " + raster.status + " · muestras válidas " + raster.sample_count + " · CRS " + (raster.crs || "—") +
         " · elevación " + (raster.elevation_min_m ?? "—") + "–" + (raster.elevation_max_m ?? "—") + " m"
       : "DEM: AUSENTE / NO VERIFICADO";
-    output.textContent = "GNSS validado · " + metrics.point_count + " puntos · longitud " +
+    output.textContent = "GNSS · esquema de posiciones conforme al contrato · fuente no autenticada · " + metrics.point_count + " puntos · longitud " +
       metrics.horizontal_length_m + " m · desnivel GNSS +" + metrics.cumulative_ascent_gnss_m +
       "/−" + metrics.cumulative_descent_gnss_m + " m. " + demLine +
       ". Pendiente DEM: " + JSON.stringify(raster.terrain_slope_degrees_per_track_point || []) +

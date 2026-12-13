@@ -63,7 +63,7 @@ El catálogo es una selección inicial basada en nombres/clasificaciones de part
 - **ROS:** índice heurístico de exposición acumulada a agua líquida; no modela estratigrafía, percolación/refreezing ni estabilidad.
 - **Apertura operativa:** no estimada; se devuelve desconocida sin fuente oficial verificable.
 - **14 días:** horizonte de incertidumbre muy alta.
-- Geometrías sintéticas por sector; no hay trazados GPS ni cálculo espacial por celdas.
+- No hay mapa geográfico de pistas en esta versión: sin trazados GPS oficiales solo se ofrece el listado y el sector. Geometrías internas sintéticas por sector; no hay cálculo espacial por celdas.
 - Cotas y longitudes aproximadas, no topografía validada.
 - SWE inicial de prior sintético, no observación.
 - Modelo de una capa simplificada: no resuelve estratigrafía, metamorfismo, asentamiento, viento/transporte, radiación completa, humedad del suelo o drenaje.

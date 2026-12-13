@@ -121,6 +121,8 @@ jobs:
           test "$postgis_version_available" = "t"
           docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" createdb -h 127.0.0.1 -U postgres nieve_rehearsal
           docker run --rm --network host -e PGPASSWORD=rehearsal_password -v "$RUNNER_TEMP:/backup" "postgres:$SERVER_MAJOR" pg_restore --no-owner --no-acl -d "$REHEARSAL_DATABASE_URL" /backup/nieve-production.dump
+          restored_postgis_version="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT extversion FROM pg_extension WHERE extname='postgis'")"
+          test "$restored_postgis_version" = "$production_postgis_version"
           restored_counts="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" psql "$REHEARSAL_DATABASE_URL" -XAt -c "SELECT (SELECT count(*) FROM resort)||','||(SELECT count(*) FROM piste)||','||(SELECT count(*) FROM forecast_run)||','||(SELECT count(*) FROM piste_prediction)||','||(SELECT count(*) FROM normalized_observation)")"
           test "$restored_counts" = "$BASELINE_COUNTS"
           rehearsal_schema_before="$(docker run --rm --network host -e PGPASSWORD=rehearsal_password "postgres:$SERVER_MAJOR" pg_dump --schema-only --table=public.resort --table=public.piste --table=public.forecast_run --table=public.piste_prediction --table=public.normalized_observation "$REHEARSAL_DATABASE_URL" | sha256sum | awk '{print $1}')"

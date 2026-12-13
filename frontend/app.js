@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -220,8 +220,33 @@ function continuityTone(value) {
 
 function initGeographicMap() {
   const target = $("#geo-map");
-  if (!target || !window.L) {
-    if (target) target.textContent = "Librería cartográfica no disponible; no se dibujan geometrías.";
+  if (!target) return;
+  if (!window.L) {
+    if (state.leafletLoading) return;
+    state.leafletLoading = true;
+    const sources = [
+      "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+      "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    ];
+    const loadSource = index => {
+      if (index >= sources.length) {
+        state.leafletLoading = false;
+        target.textContent = "Librería cartográfica no disponible; no se dibujan geometrías.";
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = sources[index];
+      script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+      script.crossOrigin = "anonymous";
+      script.onload = () => {
+        state.leafletLoading = false;
+        initGeographicMap();
+      };
+      script.onerror = () => loadSource(index + 1);
+      document.head.appendChild(script);
+    };
+    target.textContent = "Cargando librería cartográfica…";
+    loadSource(0);
     return;
   }
   state.geoMap = L.map(target, { scrollWheelZoom: true }).setView([42.77, -0.36], 11);
@@ -229,6 +254,8 @@ function initGeographicMap() {
     layers: "OI.OrthoimageCoverage", format: "image/jpeg", transparent: false,
     version: "1.3.0", attribution: '&copy; <a href="https://www.ign.es/">IGN</a> / <a href="https://pnoa.ign.es/">PNOA</a> · pistas: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors (ODbL)</a>'
   }).addTo(state.geoMap);
+  renderGeographicLayer();
+  if (state.satelliteCataloguePayload) renderSatelliteCatalogueFootprints(state.satelliteCataloguePayload);
 }
 function geoFeatureStyle(feature) {
   const id = feature?.properties?.catalog_piste_id;
@@ -317,6 +344,7 @@ async function loadGeographicSources(resort) {
     const response = await fetch("/api/geospatial/satellite/catalogue?resort=" + encodeURIComponent(resort), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
+    state.satelliteCataloguePayload = payload;
     const s1 = payload.sentinel1_grd || {}, s2 = payload.sentinel2_l2a || {};
     renderSatelliteCatalogueFootprints(payload);
     const latest = [...(s1.items || []), ...(s2.items || [])].map(item => item.datetime).filter(Boolean).sort().reverse()[0];

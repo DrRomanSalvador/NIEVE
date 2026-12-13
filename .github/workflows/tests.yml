@@ -43,6 +43,39 @@ jobs:
       - name: Run real PostgreSQL integration tests
         run: cd backend && pytest -q -m integration
 
+
+  postgis-schema-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: nivo_postgis_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nivo_postgis_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nivo_postgis_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r backend/requirements.txt
+      - name: Apply the complete schema twice (idempotency gate)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Validate tables, indexes, constraints and geometry typmod
+        run: python scripts/validate_postgis_schema.py
+      - name: Run P4 PostgreSQL integration and PostGIS readiness tests
+        run: cd backend && pytest -q -m integration
+
   browser-e2e:
     runs-on: ubuntu-latest
     steps:

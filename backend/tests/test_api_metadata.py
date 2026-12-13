@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+
+os.environ.setdefault("FRONTEND_DIR", str(Path(__file__).resolve().parents[2] / "frontend"))
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -12,8 +17,9 @@ def test_catalog_api_exposes_provenance_without_claiming_verified_elevations():
     assert len(rows) == 101
     assert all(row["name_source"].startswith("Aramon public") for row in rows)
     assert all(row["difficulty_source"].startswith("Aramon public") for row in rows)
-    assert all(row["elevation_status"] == "unverified_sector_proxy_not_piste_survey" for row in rows)
-    assert all(row["elevation_source"] is None for row in rows)
+    assert all(row["elevation_status"] == "not_documented_for_individual_piste" for row in rows)
+    assert all(row["upper_m_approx"] is None and row["lower_m_approx"] is None for row in rows)
+    assert all(row["model_altitude_proxy_status"] == "unverified_internal_proxy_not_for_display" for row in rows)
     assert all(row["geometry_status"] == "not_available" for row in rows)
 
 
@@ -23,4 +29,4 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     metadata = response.json()
     assert metadata["catalog_count"] == 147
     assert metadata["operational_status"] == "unknown_no_official_feed"
-    assert metadata["ingestion"] == "contracts_only_no_external_source_connected"
+    assert metadata["ingestion"] == "normalized_observation_contract_defined_no_external_observation_adapter_connected"

@@ -1,8 +1,9 @@
 """Live geospatial sources and read-only GPS/DEM analysis.
 
 OSM geometry is community cartography, not operator-certified piste geometry.
-Copernicus STAC results are catalogue metadata only; no satellite pixels are
-claimed as processed. Uploaded tracks/rasters are analysed in memory and never
+Copernicus STAC results are catalogue metadata only. Client-supplied Sentinel
+rasters can be processed in memory under declared metadata contracts; products
+are not independently authenticated or field-calibrated. Uploaded files are never
 persisted.
 """
 from __future__ import annotations

@@ -366,3 +366,52 @@ def test_p4_freshness_and_provider_are_required_for_valid_provenance():
     bundle["metadata"]["provenance_status"] = "valid"
     with pytest.raises(ValueError, match="fresh external Open-Meteo"):
         validate_weather_snapshot(bundle)
+
+
+def test_open_meteo_naive_utc_hourly_timestamps_pass_snapshot_validation():
+    from app.weather import _validate_open_meteo
+
+    start = datetime(2026, 12, 13, tzinfo=timezone.utc)
+    raw = {
+        "time": [(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(336)],
+        "temperature_2m": [-2.0] * 336,
+        "precipitation": [0.1] * 336,
+        "rain": [0.0] * 336,
+        "snowfall": [0.2] * 336,
+        "wind_speed_10m": [8.0] * 336,
+        "shortwave_radiation": [10.0] * 336,
+    }
+    rows = _validate_open_meteo(raw)
+    assert rows[0]["time"] == "2026-12-13T00:00:00+00:00"
+    assert rows[-1]["time"] == "2026-12-26T23:00:00+00:00"
+    bundle = _attach_snapshot({
+        "data": rows,
+        "metadata": {
+            "source": "open_meteo", "data_type": "forecast",
+            "fetched_at": "2026-12-13T00:00:00+00:00",
+            "is_live": True, "stale": False, "synthetic": False,
+            "served_from_cache": False,
+        },
+        "raw_payload_bytes": json.dumps({"hourly": raw}).encode("utf-8"),
+    }, 42.77, -0.36)
+    validated = validate_weather_snapshot(bundle)
+    assert len(validated["rows"]) == 336
+    assert validated["rows"][0]["time"].endswith("+00:00")
+
+
+def test_weather_exception_detail_redacts_database_url_and_secrets():
+    original = main_module.os.environ.get("DATABASE_URL")
+    try:
+        main_module.os.environ["DATABASE_URL"] = "postgresql://user:password@db.example:5432/prod"
+        detail = main_module._safe_weather_exception_detail(
+            ValueError("invalid postgresql://user:password@db.example:5432/prod token=abc123")
+        )
+        assert "db.example" not in detail
+        assert "password" not in detail
+        assert "abc123" not in detail
+        assert "[redacted-url]" in detail
+    finally:
+        if original is None:
+            main_module.os.environ.pop("DATABASE_URL", None)
+        else:
+            main_module.os.environ["DATABASE_URL"] = original

@@ -3,7 +3,7 @@
 **Objetivo:** demostrar el flujo del producto, la trazabilidad y la representación honesta de límites. No presentar el modelo como predictor validado.
 
 ## Antes de compartir pantalla
-- Abrir la aplicación y consultar /api/health. Verificar no solo HTTP 200, sino también persistence.state=connected y schema_ready=true. En el último smoke test de Railway, persistence estaba degraded/waiting_for_postgis; no continuar con una demo de predicciones en vivo hasta que esa condición se resuelva.
+- Abrir la aplicación y consultar /api/health. Registrar status, persistence.state, mode, schema_ready y last_checked_at. El estado waiting_for_postgis con last_checked_at nulo puede ser el estado inicial antes de la primera operación de persistencia; por sí solo no confirma fallo. No generar una petición de prueba contra producción: una petición normal de predicción puede persistir una captura real. Para una demo controlada, usar el entorno aislado Docker Compose con PostGIS y modo demo.
 - Seleccionar Formigal y el modo de datos que vaya a demostrarse. Si se usa modo demo, decir explícitamente que es sintético.
 - Actualizar el visor para obtener una captura reciente. No reutilizar un identificador histórico como si fuera el snapshot actual.
 - Anotar en directo snapshot_id, snapshot_sha256, capture_id, ingested_at/fetched_at, snapshot_at y provenance_status.

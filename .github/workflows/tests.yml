@@ -250,21 +250,5 @@ jobs:
           path: release/
           if-no-files-found: error
 
-  railway-readonly-health:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check the deployed production health endpoint (read-only GET)
-        run: |
-          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/api/health)
-          printf '%s\n' "$response"
-          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ok', data"
-      - name: Record production /health alias availability (read-only GET)
-        run: |
-          code=$(curl --silent --show-error --output /tmp/nieve-health-body --write-out '%{http_code}' https://nieve-production.up.railway.app/health)
-          echo "production /health HTTP $code"
-          cat /tmp/nieve-health-body
-      - name: Check deployed production readiness (read-only GET)
-        run: |
-          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/ready)
-          printf '%s\n' "$response"
-          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ready', data"
+  # Production GET probes are intentionally excluded from free CI:
+  # even read-only requests may wake usage-metered hosting services.

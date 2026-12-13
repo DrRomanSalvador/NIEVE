@@ -4,6 +4,7 @@ import json
 import numpy as np
 import pytest
 import rasterio
+from rasterio.warp import transform as transform_coordinates
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from rasterio.transform import from_origin
@@ -65,11 +66,14 @@ def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
     client = TestClient(app)
 
     buffer = io.BytesIO()
-    data = np.array([[2000, 2001], [2002, -9999]], dtype="float32")
+    xs, ys = transform_coordinates("EPSG:4326", "EPSG:25830", [-0.35, -0.34], [42.75, 42.75])
+    origin_x, origin_y = xs[0] - 1500, ys[0] + 1500
+    data = np.full((7, 7), 2000, dtype="float32")
+    data[5, 4] = -9999
     with rasterio.open(
-        buffer, "w", driver="GTiff", height=2, width=2, count=1,
-        dtype="float32", crs="EPSG:4326",
-        transform=from_origin(-0.36, 42.76, 0.02, 0.02),
+        buffer, "w", driver="GTiff", height=7, width=7, count=1,
+        dtype="float32", crs="EPSG:25830",
+        transform=from_origin(origin_x, origin_y, 500, 500),
         nodata=-9999,
     ) as dataset:
         dataset.write(data, 1)
@@ -107,11 +111,11 @@ def test_dem_requires_declared_vertical_datum():
     client = TestClient(app)
     buffer = io.BytesIO()
     with rasterio.open(
-        buffer, "w", driver="GTiff", height=2, width=2, count=1,
-        dtype="float32", crs="EPSG:4326",
-        transform=from_origin(-0.36, 42.76, 0.02, 0.02), nodata=-9999,
+        buffer, "w", driver="GTiff", height=7, width=7, count=1,
+        dtype="float32", crs="EPSG:25830",
+        transform=from_origin(715000, 4735000, 500, 500), nodata=-9999,
     ) as dataset:
-        dataset.write(np.ones((2, 2), dtype="float32"), 1)
+        dataset.write(np.ones((7, 7), dtype="float32"), 1)
         dataset.set_band_unit(1, "m")
     response = client.post(
         "/api/geospatial/track/analyse",

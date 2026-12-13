@@ -122,3 +122,11 @@ def test_output_marks_all_estimates_unvalidated():
         assert horizon["confidence"] == "low_unvalidated"
         assert "synthetic_initial_swe" in horizon["uncertainty_drivers"]
     assert result["initial_swe_status"] == "synthetic_unobserved_prior"
+
+
+
+def test_catalog_marks_elevation_and_geometry_as_unverified_or_missing():
+    assert all(p.elevation_status == "unverified_sector_proxy" for p in PISTES)
+    assert all(p.geometry_status == "not_available" for p in PISTES)
+    assert all(p.name_source == "aramon_public_snow_report" for p in PISTES)
+    assert all(p.difficulty_source == "aramon_public_snow_report" for p in PISTES)

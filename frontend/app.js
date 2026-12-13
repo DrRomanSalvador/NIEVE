@@ -404,8 +404,8 @@ async function processSentinel2() {
   const b03 = $("#s2-b03").files[0], b11 = $("#s2-b11").files[0], scl = $("#s2-scl").files[0];
   const output = $("#s2-result"), button = $("#s2-process");
   if (!b03 || !b11 || !scl) { output.textContent = "Se requieren B03, B11 y SCL del mismo producto."; return; }
-  if ([b03,b11,scl].some(file => file.size > 100 * 1024 * 1024)) {
-    output.textContent = "Cada banda tiene un límite de 100 MB."; return;
+  if ([b03,b11,scl].some(file => file.size > 50 * 1024 * 1024)) {
+    output.textContent = "Cada banda tiene un límite de 50 MB."; return;
   }
   let metadata;
   try { metadata = JSON.parse($("#s2-metadata").value); }
@@ -436,8 +436,8 @@ async function processSentinel1() {
   const vv = $("#s1-vv").files[0], vh = $("#s1-vh").files[0];
   const output = $("#s1-result"), button = $("#s1-process");
   if (!vv) { output.textContent = "Selecciona un ráster VV RTC real."; return; }
-  if ([vv,vh].filter(Boolean).some(file => file.size > 100 * 1024 * 1024)) {
-    output.textContent = "Cada ráster tiene un límite de 100 MB."; return;
+  if ([vv,vh].filter(Boolean).some(file => file.size > 50 * 1024 * 1024)) {
+    output.textContent = "Cada ráster tiene un límite de 50 MB."; return;
   }
   let metadata;
   try { metadata = JSON.parse($("#s1-metadata").value); }

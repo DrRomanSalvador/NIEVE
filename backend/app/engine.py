@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 HORIZONS = {"24h": 24, "48h": 48, "72h": 72, "7d": 168, "14d": 336}
-MODEL_VERSION = "0.5.0"
+MODEL_VERSION = "0.6.0"
 _REQUIRED_WEATHER_FIELDS = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2")
 
 
@@ -86,7 +86,7 @@ def _validate_weather(weather):
     return clean
 
 
-def simulate(piste, weather, members=500, seed=17):
+def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None):
     """Simulate hourly ensemble trajectories and return physical, not operational, metrics."""
     forcing_series = _validate_weather(weather)
     try:
@@ -106,14 +106,45 @@ def simulate(piste, weather, members=500, seed=17):
     if not np.isfinite(altitude):
         raise ValueError("piste elevation metadata must be finite")
 
-    # Synthetic prior only: no local snow-depth/SWE observation is ingested.
-    initial_ice_swe = np.clip(
-        rng.normal(180.0 + max(0.0, altitude - 1600.0) * 0.35, 65.0, members),
-        5.0, 500.0
-    )
-    ice_swe = initial_ice_swe.copy()
     liquid_storage = np.zeros(members, dtype=float)
-    density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)  # kg/L
+    initial_observation_metadata = None
+    if initial_snow_observation is not None:
+        if not isinstance(initial_snow_observation, Mapping):
+            raise ValueError("initial_snow_observation must be a mapping")
+        if initial_snow_observation.get("resort") != piste.resort or initial_snow_observation.get("sector") != piste.sector:
+            raise ValueError("snow observation resort and sector must match the piste")
+        depth_min = _finite(initial_snow_observation.get("depth_min_cm"), "depth_min_cm")
+        depth_max = _finite(initial_snow_observation.get("depth_max_cm"), "depth_max_cm")
+        if depth_min < 0 or depth_max < depth_min or depth_max <= 0 or depth_max > 1000:
+            raise ValueError("snow observation depth range is invalid")
+        # Aramon reports depth, not SWE. SWE is derived with an explicit density
+        # prior; it is not an observed SWE measurement. A uniform draw within the
+        # reported sector range is an uncertainty assumption, not a piste reading.
+        density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)
+        initial_depth = rng.uniform(depth_min, depth_max, members)
+        initial_ice_swe = initial_depth * density * 10.0
+        initial_swe_status = "derived_from_fresh_aramon_sector_depth_range"
+        initial_observation_metadata = {
+            "source": initial_snow_observation.get("source_id", "aramon"),
+            "source_record_id": initial_snow_observation.get("source_record_id"),
+            "source_url": initial_snow_observation.get("source_url"),
+            "observed_at": initial_snow_observation.get("observed_at"),
+            "depth_min_cm": depth_min,
+            "depth_max_cm": depth_max,
+            "unit": "cm",
+            "spatial_scope": "sector_report_not_individual_piste",
+            "swe_conversion": "estimated_from_depth_using_simulated_density_prior_kg_l",
+            "within_range_assignment": "uniform_ensemble_assumption_not_observed_piste_distribution",
+        }
+    else:
+        initial_ice_swe = np.clip(
+            rng.normal(180.0 + max(0.0, altitude - 1600.0) * 0.35, 65.0, members),
+            5.0, 500.0
+        )
+        density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)  # kg/L
+        initial_depth = initial_ice_swe / (density * 10.0)
+        initial_swe_status = "synthetic_unobserved_prior"
+    ice_swe = initial_ice_swe.copy()
     ros_rain_cum = np.zeros(members)
     melt_cum = np.zeros(members)
     drained_cum = np.zeros(members)
@@ -199,7 +230,7 @@ def simulate(piste, weather, members=500, seed=17):
                 "physical_continuity_criteria": {
                     "minimum_depth_cm": round(min_depth_cm, 1),
                     "minimum_swe_mm": round(min_swe_mm, 1),
-                    "ros_severe_threshold_mm": "max(20, 25% of initial synthetic SWE)",
+                    "ros_severe_threshold_mm": "max(20, 25% of initial modelled SWE)",
                     "ros_event_excluded": "severe threshold only"
                 },
                 "ros_risk_probability": float(np.mean(ros_event)),
@@ -223,7 +254,7 @@ def simulate(piste, weather, members=500, seed=17):
         "elevation_status": "unverified_sector_proxy_not_piste_survey",
         "model_length_proxy_m": model_length_proxy_m,
         "model_length_proxy_status": "assumed_1000m_when_length_missing",
-        "initial_swe_status": "synthetic_unobserved_prior",
+        "initial_swe_status": initial_swe_status,\n        "initial_snow_depth_cm": _quantiles(initial_depth),\n        "initial_snow_observation": initial_observation_metadata,
         "model_version": MODEL_VERSION,
         "horizons": output,
         "skiability": {"physical": "modelled_probability", "operational": "unknown"},

@@ -97,6 +97,14 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#map-evidence")).toContainText("OSM");
   await expect(page.locator(".schematic-notice")).toContainText("no son tracks GNSS");
 
+  // Explicit geospatial fixture is visibly synthetic and never persisted.
+  await page.locator("#load-geospatial-demo").click();
+  await expect(page.locator("#geospatial-demo-status")).toContainText("FIXTURE / DEMO NO VERIFICADO EN CAMPO");
+  await expect(page.locator("#geospatial-demo-status")).toContainText("no hay GeoTIFF");
+  await expect(page.locator("#geospatial-demo-status")).toContainText("no se ha guardado ni persistido");
+  await page.locator("#clear-geospatial-demo").click();
+  await expect(page.locator("#geospatial-demo-status")).toContainText("Fixture retirada");
+
   // The station pilot drawer validates a client fixture against the API schema only.
   await page.locator("#pilot-drawer summary").click();
   await page.locator("#pilot-kind").selectOption("snow_json");

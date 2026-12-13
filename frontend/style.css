@@ -230,3 +230,9 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .geo-popup { min-width:180px; color:#152b38; font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
 .geo-popup strong { display:block; margin-bottom:4px; }
 @media (max-width:600px) { .geo-map { height:360px; } }
+
+
+.geo-demo-controls { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+.geo-demo-controls button { min-height:40px; padding:7px 12px; border:1px solid #6b5834; border-radius:8px; background:#29271f; color:#f0d39a; font-weight:700; font-size:.76rem; }
+.geo-demo-controls button:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
+#clear-geospatial-demo { border-color:var(--line); background:#102635; color:var(--muted); }

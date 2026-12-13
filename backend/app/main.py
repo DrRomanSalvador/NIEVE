@@ -121,7 +121,7 @@ def _piste(piste_id):
     return piste
 
 
-async def _safe_weather_exception_detail(exc):
+def _safe_weather_exception_detail(exc):
     """Bound and redact validation detail before writing it to runtime logs."""
     detail = str(exc).strip()
     database_url = os.getenv("DATABASE_URL")
@@ -136,7 +136,7 @@ async def _safe_weather_exception_detail(exc):
     return detail[:200] if detail else "empty_exception_message"
 
 
-def _weather_uncached(resort, mode):
+async def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo"):
         raise HTTPException(422, "mode must be demo or open_meteo")

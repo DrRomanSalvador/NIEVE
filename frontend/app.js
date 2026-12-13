@@ -67,7 +67,8 @@ function renderAlertRows() {
   const totalRecords = state.alertSummary?.total_alert_records ?? state.alerts.length;
   const affected = new Set(filtered.map(item => item.piste_id)).size;
   const highRecords = filtered.filter(item => item.severity === "high").length;
-  $("#alert-count").textContent = totalRecords + " registros · " + affected + " pistas · " + highRecords + " altas";
+  const recordLabel = state.alertFilter === "all" ? totalRecords + " registros" : filtered.length + "/" + totalRecords + " registros";
+  $("#alert-count").textContent = recordLabel + " · " + affected + " pistas · " + highRecords + " altas";
   $("#alerts").innerHTML = grouped.length ? grouped.slice(0,24).map(group => {
     const title = group.type === "ROS_RISK" ? "Riesgo ROS" : "Continuidad física baja";
     const horizons = group.horizons.map(key => horizonLabels[key] || key).join(", ");

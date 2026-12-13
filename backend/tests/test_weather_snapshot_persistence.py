@@ -1,5 +1,6 @@
 import hashlib
 import json
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -187,7 +188,8 @@ def test_p4_weather_persistence_precedes_simulation_and_endpoints_share_traceabi
     monkeypatch.setattr(main_module, "build_normalized_observations", lambda *args: [])
     monkeypatch.setattr(main_module, "sector_observation", lambda *args: {"observed_at": "2026-12-01T00:00:00Z"})
 
-    predictions = client.get("/api/predictions?resort=formigal&mode=open_meteo")
+    cycle_id = str(uuid.uuid4())
+    predictions = client.get(f"/api/predictions?resort=formigal&mode=open_meteo&cycle_id={cycle_id}")
     assert predictions.status_code == 200
     assert events.index("persist_snapshot") < events.index("simulate")
     p = predictions.json()
@@ -195,16 +197,18 @@ def test_p4_weather_persistence_precedes_simulation_and_endpoints_share_traceabi
     assert p["weather_snapshot"]["provenance_status"] == "valid"
     assert p["weather_snapshot"]["capture_id"]
     assert p["weather_snapshot"]["snapshot_sha256"]
+    assert events.count("persist_snapshot") == 1
+    capture_id = p["weather_snapshot"]["capture_id"]
 
     events.clear()
-    alerts = client.get("/api/alerts?resort=formigal&mode=open_meteo")
+    alerts = client.get(f"/api/alerts?resort=formigal&mode=open_meteo&cycle_id={cycle_id}")
     assert alerts.status_code == 200
     a = alerts.json()
-    assert events.index("persist_snapshot") < events.index("simulate")
+    assert "persist_snapshot" not in events
     assert a["weather_snapshot_id"] == p["weather_snapshot_id"]
     assert a["weather_snapshot"]["snapshot_sha256"] == p["weather_snapshot"]["snapshot_sha256"]
     assert a["weather_snapshot"]["provenance_status"] == p["weather_snapshot"]["provenance_status"]
-    assert a["weather_snapshot"]["capture_id"]
+    assert a["weather_snapshot"]["capture_id"] == capture_id
 
 
 def test_p4_snapshot_persistence_failure_returns_503_before_simulation(monkeypatch):

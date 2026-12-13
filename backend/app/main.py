@@ -7,6 +7,7 @@ import logging
 import math
 import threading
 import time
+import uuid
 from collections import OrderedDict
 
 from fastapi import FastAPI, HTTPException, Query
@@ -39,6 +40,10 @@ _RESULT_LOCKS = {}
 _RESULT_TTL_SECONDS = 300
 _RESULT_CACHE_MAX = 256
 _SIMULATION_SEMAPHORE = asyncio.Semaphore(2)
+_WEATHER_CYCLE_CACHE = OrderedDict()
+_WEATHER_CYCLE_LOCKS = {}
+_WEATHER_CYCLE_TTL_SECONDS = 60
+_WEATHER_CYCLE_CACHE_MAX = 256
 
 
 def _record_timing(name, value):
@@ -115,7 +120,7 @@ def _piste(piste_id):
     return piste
 
 
-async def _weather(resort, mode):
+async def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo"):
         raise HTTPException(422, "mode must be demo or open_meteo")
@@ -139,6 +144,44 @@ async def _weather(resort, mode):
     result["metadata"].update(persistence)
     _record_timing("weather", (time.perf_counter() - started) * 1000)
     return result
+
+
+async def _weather(resort, mode, cycle_id=None):
+    """Reuse one persisted capture across endpoints in the same UI refresh cycle."""
+    if cycle_id is None:
+        return await _weather_uncached(resort, mode)
+    key = (resort, mode, str(cycle_id))
+    lock = _WEATHER_CYCLE_LOCKS.setdefault(key, asyncio.Lock())
+    async with lock:
+        now = time.monotonic()
+        for cached_key, (expires_at, _) in list(_WEATHER_CYCLE_CACHE.items()):
+            if now >= expires_at:
+                _WEATHER_CYCLE_CACHE.pop(cached_key, None)
+                stale_lock = _WEATHER_CYCLE_LOCKS.get(cached_key)
+                if stale_lock is not None and not stale_lock.locked():
+                    _WEATHER_CYCLE_LOCKS.pop(cached_key, None)
+        cached = _WEATHER_CYCLE_CACHE.get(key)
+        if cached is not None and now < cached[0]:
+            _WEATHER_CYCLE_CACHE.move_to_end(key)
+            return cached[1]
+        result = await _weather_uncached(resort, mode)
+        _WEATHER_CYCLE_CACHE[key] = (time.monotonic() + _WEATHER_CYCLE_TTL_SECONDS, result)
+        _WEATHER_CYCLE_CACHE.move_to_end(key)
+        while len(_WEATHER_CYCLE_CACHE) > _WEATHER_CYCLE_CACHE_MAX:
+            evicted_key, _ = _WEATHER_CYCLE_CACHE.popitem(last=False)
+            evicted_lock = _WEATHER_CYCLE_LOCKS.get(evicted_key)
+            if evicted_lock is not None and not evicted_lock.locked():
+                _WEATHER_CYCLE_LOCKS.pop(evicted_key, None)
+        for old_key in list(_WEATHER_CYCLE_LOCKS):
+            if old_key not in _WEATHER_CYCLE_CACHE and not _WEATHER_CYCLE_LOCKS[old_key].locked():
+                _WEATHER_CYCLE_LOCKS.pop(old_key, None)
+        return result
+
+
+async def _weather_for_request(resort, mode, cycle_id=None):
+    if cycle_id is None:
+        return await _weather(resort, mode)
+    return await _weather(resort, mode, cycle_id)
 
 
 async def _snow_report_safe():
@@ -344,11 +387,12 @@ async def observation_storage_status():
 async def prediction(
     piste_id: str,
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    cycle_id: uuid.UUID | None = Query(default=None),
 ):
     piste = _piste(piste_id)
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(piste.resort, selected_mode), _snow_report_safe(),
+        _weather_for_request(piste.resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
@@ -406,10 +450,11 @@ async def prediction(
 async def all_predictions(
     resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    cycle_id: uuid.UUID | None = Query(default=None),
 ):
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(resort, selected_mode), _snow_report_safe(),
+        _weather_for_request(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
@@ -607,10 +652,11 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
 async def alerts(
     resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    cycle_id: uuid.UUID | None = Query(default=None),
 ):
     selected_mode = mode or MODE
     weather_bundle, snow_report = await asyncio.gather(
-        _weather(resort, selected_mode), _snow_report_safe(),
+        _weather_for_request(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
     pistes_for_resort = [p for p in PISTES if p.resort == resort]

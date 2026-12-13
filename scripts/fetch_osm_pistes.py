@@ -19,17 +19,12 @@ OUT = ROOT / "data" / "osm_pistes_candidate.geojson"
 MANIFEST = ROOT / "data" / "MANIFEST.yaml"
 ENDPOINT = os.getenv("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
 REFERENCE = ( -0.36, 42.77 )  # lon, lat
-QUERY = r"""
+# Discovery AOI only: a 15 km radius around the supplied reference point.
+# This is NOT a station boundary and cannot promote the data to VERIFIED.
+SEARCH_RADIUS_M = int(os.getenv("OSM_SEARCH_RADIUS_M", "15000"))
+QUERY = f"""
 [out:json][timeout:90];
-(
-  relation["name"="Formigal"];
-  relation["name"="Panticosa"];
-);
-map_to_area -> .resort_areas;
-(
-  way["piste:type"="downhill"](area.resort_areas);
-  relation["piste:type"="downhill"](area.resort_areas);
-);
+way["piste:type"="downhill"](around:{SEARCH_RADIUS_M},{REFERENCE[1]},{REFERENCE[0]});
 out tags geom;
 """
 
@@ -49,6 +44,8 @@ def main() -> int:
         "crs": "EPSG:4326",
         "target_crs": "EPSG:25830",
         "coverage": "not_checked",
+        "search_radius_m": SEARCH_RADIUS_M,
+        "coverage_warning": "Discovery radius around the reference point, not an official resort boundary.",
         "feature_count": 0,
         "duplicate_count": 0,
         "rejection_reasons": [],
@@ -112,7 +109,6 @@ def main() -> int:
         digest = hashlib.sha256(encoded).hexdigest()
         # The point check is deliberately conservative: a feature-bounds match is
         # only a coarse screen, not proof that the resort polygon covers the point.
-        minx = min(f["geometry"]["coordinates"][0][0] for f in features)
         all_x = [p[0] for f in features for p in f["geometry"]["coordinates"]]
         all_y = [p[1] for f in features for p in f["geometry"]["coordinates"]]
         bbox_contains_reference = min(all_x) <= REFERENCE[0] <= max(all_x) and min(all_y) <= REFERENCE[1] <= max(all_y)
@@ -124,7 +120,7 @@ def main() -> int:
             "coverage": {
                 "bbox_contains_reference_point": bbox_contains_reference,
                 "reference_point": {"lon": REFERENCE[0], "lat": REFERENCE[1]},
-                "warning": "Bounding-box check is not polygon coverage and does not qualify this dataset as VERIFIED.",
+                "warning": "Bounding-box check and discovery radius are not official resort polygon coverage; dataset remains NO_INTEGRADA.",
             },
             "output": str(OUT.relative_to(ROOT)),
             "status": "NO_INTEGRADA",

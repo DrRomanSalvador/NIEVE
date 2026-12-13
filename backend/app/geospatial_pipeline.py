@@ -53,7 +53,7 @@ def _normal_name(value: Any) -> str:
 def _validate_vertical_datum(value: Any, label: str) -> str:
     datum = str(value or "").strip()
     if _normal_name(datum) in ("", "declarar datum real", "unknown", "desconocido", "none", "null", "n a") or "placeholder" in datum.casefold() or _normal_name(datum).startswith("reemplazar") or "declarar" in _normal_name(datum):
-        raise ValueError(f"{label} requires an actual declared vertical datum, not a placeholder")
+        raise ValueError(f"{label} vertical_datum requires an actual declared value, not a placeholder")
     return datum
 
 

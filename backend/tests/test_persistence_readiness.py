@@ -99,8 +99,26 @@ def test_health_routes_expose_explicit_readiness_without_secrets(monkeypatch):
         assert response.status_code == 200
         persistence = response.json()["persistence"]
         assert persistence["state"] == "schema_missing"
+        assert persistence["schema_ready"] is False
         assert persistence["readiness"]["missing_tables"] == ["piste_prediction"]
 
+
+
+
+def test_health_schema_ready_uses_readiness_not_stale_init_flag(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    monkeypatch.setattr(db, "_SCHEMA_READY", False)
+    async def ready():
+        return {"status": "ready", "detail": "postgres_postgis_schema_ready",
+                "last_checked_at": "2026-12-13T19:52:21+00:00", "missing_tables": [],
+                "postgis_version": "3.7.0"}
+    monkeypatch.setattr(main_module, "persistence_readiness", ready)
+    response = TestClient(main_module.app).get("/api/health")
+    assert response.status_code == 200
+    persistence = response.json()["persistence"]
+    assert persistence["readiness"]["status"] == "ready"
+    assert persistence["schema_ready"] is True
 
 def test_readiness_connection_error_is_explicit(monkeypatch):
     async def connect(*args, **kwargs):

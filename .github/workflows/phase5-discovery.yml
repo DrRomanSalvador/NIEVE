@@ -17,6 +17,11 @@ jobs:
         run: python scripts/fetch_osm_pistes.py
       - name: Query current Copernicus STAC catalogue
         run: python scripts/discover_copernicus_stac.py
+      - name: Optional authenticated Sentinel COG sample download
+        env:
+          CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
+          CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
+        run: python scripts/fetch_cdse_sample_assets.py
       - name: Optional ERA5-Land point retrieval
         env:
           CDSAPI_URL: ${{ secrets.CDSAPI_URL }}

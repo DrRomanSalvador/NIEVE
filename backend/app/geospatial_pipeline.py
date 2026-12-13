@@ -364,7 +364,7 @@ async def analyse_sentinel1_rtc(
             raise ValueError("Sentinel-1 incidence_angle_deg must be finite and between 0 and 90")
         import rasterio
         from rasterio.io import MemoryFile
-        from rasterio.warp import transform_bounds
+        from rasterio.warp import transform as transform_coordinates
 
         with MemoryFile(vv_bytes) as vv_mem:
             with vv_mem.open() as vv_ds:
@@ -399,9 +399,19 @@ async def analyse_sentinel1_rtc(
                                 "median_db": float(np.median(vh_values)) if len(vh_values) else None,
                                 "p90_db": float(np.percentile(vh_values, 90)) if len(vh_values) else None,
                             }
-                west, south, east, north = transform_bounds(
-                    vv_ds.crs, "EPSG:4326", *vv_ds.bounds, densify_pts=21
+                raster_corners = [
+                    vv_ds.transform * (0, 0),
+                    vv_ds.transform * (vv_ds.width, 0),
+                    vv_ds.transform * (vv_ds.width, vv_ds.height),
+                    vv_ds.transform * (0, vv_ds.height),
+                ]
+                corner_lons, corner_lats = transform_coordinates(
+                    vv_ds.crs, "EPSG:4326",
+                    [corner[0] for corner in raster_corners],
+                    [corner[1] for corner in raster_corners],
                 )
+                ring = [[float(lon), float(lat)] for lon, lat in zip(corner_lons, corner_lats)]
+                ring.append(ring[0])
                 return {
                     "source": "Sentinel-1 RTC client-supplied rasters",
                     "product_id": metadata["product_id"],
@@ -411,7 +421,7 @@ async def analyse_sentinel1_rtc(
                     "resolution_x_m": abs(float(vv_ds.res[0])),
                     "resolution_y_m": abs(float(vv_ds.res[1])),
                     "dimensions": [vv_ds.width, vv_ds.height],
-                    "footprint_geojson": {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north], [west, north], [west, south]]]},
+                    "footprint_geojson": {"type": "Polygon", "coordinates": [ring]},
                     "orbit_direction": metadata["orbit_direction"],
                     "incidence_angle_deg": incidence_angle,
                     "polarizations": metadata["polarizations"],
@@ -464,7 +474,7 @@ async def analyse_sentinel2_l2a(
             raise ValueError("Sentinel-2 acquired_at must be timezone-aware")
         import rasterio
         from rasterio.io import MemoryFile
-        from rasterio.warp import transform_bounds
+        from rasterio.warp import transform as transform_coordinates
 
         with MemoryFile(green_bytes) as green_mem, MemoryFile(swir_bytes) as swir_mem, MemoryFile(scl_bytes) as scl_mem:
             with green_mem.open() as green_ds, swir_mem.open() as swir_ds, scl_mem.open() as scl_ds:
@@ -500,14 +510,20 @@ async def analyse_sentinel2_l2a(
                 values = ndsi[valid]
                 snow_count = int(((scl_data == 11) & valid).sum())
                 cloud_shadow_count = int(np.isin(scl_data, [3, 8, 9, 10]).sum())
-                west, south, east, north = transform_bounds(
-                    green_ds.crs, "EPSG:4326", *green_ds.bounds, densify_pts=21
+                raster_corners = [
+                    green_ds.transform * (0, 0),
+                    green_ds.transform * (green_ds.width, 0),
+                    green_ds.transform * (green_ds.width, green_ds.height),
+                    green_ds.transform * (0, green_ds.height),
+                ]
+                corner_lons, corner_lats = transform_coordinates(
+                    green_ds.crs, "EPSG:4326",
+                    [corner[0] for corner in raster_corners],
+                    [corner[1] for corner in raster_corners],
                 )
-                footprint = {
-                    "type": "Polygon",
-                    "coordinates": [[[west, south], [east, south], [east, north],
-                                     [west, north], [west, south]]],
-                }
+                ring = [[float(lon), float(lat)] for lon, lat in zip(corner_lons, corner_lats)]
+                ring.append(ring[0])
+                footprint = {"type": "Polygon", "coordinates": [ring]}
                 return {
                     "source": "Sentinel-2 L2A client-supplied rasters",
                     "product_id": metadata["product_id"],

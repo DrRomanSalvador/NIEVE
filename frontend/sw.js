@@ -70,7 +70,7 @@ self.addEventListener("fetch", event => {
       if (!full) return new Response("PMTiles archive unavailable offline", { status: 503 });
       const range = request.headers.get("Range");
       if (!range) return full;
-      const match = /^bytes=(\\d+)-(\\d*)$/.exec(range);
+      const match = /^bytes=(\d+)-(\d*)$/.exec(range);
       if (!match) return new Response("Invalid byte range", { status: 416 });
       const bytes = await full.arrayBuffer();
       const start = Number(match[1]);

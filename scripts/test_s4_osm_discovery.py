@@ -7,7 +7,7 @@ class S4Tests(unittest.TestCase):
    q=named(n);self.assertIn('["landuse"="winter_sports"]',q);self.assertIn(f'["name"~"{n}",i]',q)
  def test_derived_bbox_buffer(self):
   p=Polygon([(-.4,42.7),(-.39,42.7),(-.39,42.71),(-.4,42.71)])
-  g,m,b,bb,bbox,obbox=aoi([(None,p)]);self.assertAlmostEqual(b.boundary.distance(m.boundary),1000,delta=.01);self.assertEqual(len(bbox),4)
+  g,m,b,bb,bbox,obbox=aoi([(None,p)]);self.assertAlmostEqual(bb.boundary.distance(m.boundary),1000,delta=.01);self.assertEqual(len(bbox),4)
  def test_missing_polygon_has_no_bbox(self):self.assertIsNone(aoi([]))
  def test_relation_polygon(self):
   e={"type":"relation","id":1,"tags":{"landuse":"winter_sports"},"members":[{"type":"way","role":"outer","geometry":[{"lon":-.4,"lat":42.7},{"lon":-.39,"lat":42.7},{"lon":-.39,"lat":42.71},{"lon":-.4,"lat":42.71},{"lon":-.4,"lat":42.7}]}]}

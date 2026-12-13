@@ -117,6 +117,21 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await page.locator("#s2-process").click();
   await expect(page.locator("#s2-result")).toContainText("SCL 11 entre válidos");
   await expect(page.locator("#geo-map .leaflet-overlay-pane path")).toHaveCount(3);
+  await page.route("**/api/geospatial/sentinel1/analyse", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      product_id: "S1-RTC-E2E", orbit_direction: "ascending", incidence_angle_deg: 37.5,
+      vv: { median_db: -12 }, vh: { median_db: -19 },
+      footprint_geojson: { type: "Polygon", coordinates: [[[-0.4,42.7],[-0.3,42.7],[-0.3,42.8],[-0.4,42.8],[-0.4,42.7]]] },
+      snow_state_inference: "NOT_PERFORMED"
+    })
+  }));
+  await page.locator("#sentinel1-processing summary").click();
+  await page.locator("#s1-vv").setInputFiles({ name: "VV.tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
+  await page.locator("#s1-vh").setInputFiles({ name: "VH.tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
+  await page.locator("#s1-process").click();
+  await expect(page.locator("#s1-result")).toContainText("Inferencia de estado de nieve: NO REALIZADA");
+
   await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.

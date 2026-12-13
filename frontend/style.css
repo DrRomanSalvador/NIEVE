@@ -178,3 +178,13 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 
 .site-nav{margin-top:8px;font-size:.78rem;color:#c5dbe9}
 .site-nav a{color:#c5dbe9;text-decoration:underline;text-underline-offset:3px}
+
+.piste-map{position:relative;display:block;height:340px;min-height:340px;padding:0;background:#0b1c28}
+#maplibre-map{position:absolute;inset:0;width:100%;height:100%}
+.map-empty{position:absolute;left:12px;right:12px;top:12px;z-index:2;margin:0;padding:10px 12px;border:1px solid #567083;border-radius:8px;background:rgba(7,18,27,.88);color:#e8f4fb;font-size:.82rem;text-align:center;pointer-events:none}
+.map-controls,.map-export{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px;color:var(--muted);font-size:.75rem}
+.map-controls label{display:flex;gap:6px;align-items:center}
+.map-controls select{min-height:36px;border:1px solid var(--line);border-radius:8px;background:#0b1c28;color:var(--white);padding:0 8px}
+.map-export button{min-height:38px;padding:0 12px;border:1px solid #3b7086;border-radius:8px;background:#17394b;color:var(--white);font-weight:700}
+.map-export button:disabled{opacity:.45}
+.map-status{margin-top:8px;color:var(--muted);font-size:.68rem;line-height:1.5}

@@ -52,10 +52,10 @@ async function refreshPersistenceStatus() {
   return state.persistenceReady;
 }
 function persistenceFailureText() {
-  if (state.persistenceState === "schema_missing") return "La persistencia no está disponible (schema_missing; migración pendiente). La simulación no se ha ejecutado y no se han guardado resultados.";
-  if (state.persistenceState === "connection_error") return "No se pudo verificar la conexión con PostgreSQL. La simulación no se ha ejecutado y no se han guardado resultados.";
-  if (state.persistenceReady === false) return "La persistencia no está disponible (" + state.persistenceState + "). La simulación no se ha ejecutado y no se han guardado resultados.";
-  return "La API respondió HTTP 503. No se ha recibido un resultado ni se puede confirmar su persistencia.";
+  if (state.persistenceState === "schema_missing") return "Persistencia no disponible: falta el esquema de PostgreSQL y queda pendiente la migración. La simulación no se ha ejecutado. Aplica la migración y pulsa Actualizar para reintentar.";
+  if (state.persistenceState === "connection_error") return "No se pudo verificar la conexión con PostgreSQL. La simulación no se ha ejecutado. Comprueba el servicio y pulsa Actualizar para reintentar.";
+  if (state.persistenceReady === false) return "Persistencia no disponible (" + state.persistenceState + "). La simulación no se ha ejecutado. Pulsa Actualizar para reintentar cuando se haya resuelto el estado.";
+  return "La API respondió HTTP 503. No se recibió una predicción ni confirmación de persistencia. Pulsa Actualizar para reintentar.";
 }
 function provenance(meta) {
   if (!meta) return "Procedencia meteorológica no informada.";

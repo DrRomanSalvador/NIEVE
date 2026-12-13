@@ -55,22 +55,20 @@ def _normalise(value: str) -> str:
 
 
 def _issued_at(text: str) -> datetime | None:
-    match = re.search(
-        r"emitido\s+a\s+las\s+(\d{1,2}):(\d{2})\s*h?\s+del\s+(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if not match:
+    normalized = _normalise(text)
+    time_match = re.search(r"emitido\\s+a\\s+las\\s+(\\d{1,2}):(\\d{2})", normalized)
+    date_match = re.search(r"del\\s+(\\d{1,2})\\s+de\\s+([a-z]+)\\s+de\\s+(\\d{4})", normalized)
+    if not time_match or not date_match:
         return None
-    hour, minute, day, month_name, year = match.groups()
-    month = MONTHS.get(_normalise(month_name))
+    hour, minute = time_match.groups()
+    day, month_name, year = date_match.groups()
+    month = MONTHS.get(month_name)
     if month is None:
         return None
     try:
         return datetime(int(year), month, int(day), int(hour), int(minute), tzinfo=MADRID).astimezone(timezone.utc)
     except ValueError:
         return None
-
 
 def _sector_for_position(text: str, position: int) -> str | None:
     preceding = text[max(0, position - 700):position]

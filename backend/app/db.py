@@ -53,7 +53,9 @@ def _utc_now() -> str:
 
 def _record_failure(exc: Exception, *, phase: str = "database") -> None:
     global _STATE, _LAST_ERROR, _LAST_CHECKED_AT, _RETRY_AFTER
-    detail = str(exc).replace(_DATABASE_URL or "", "[redacted]").strip()
+    detail = str(exc).strip()
+    if _DATABASE_URL:
+        detail = detail.replace(_DATABASE_URL, "[redacted]")
     if len(detail) > 240:
         detail = detail[:237] + "..."
     _LAST_ERROR = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
@@ -172,10 +174,8 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
         _buffer_observations(observations)
         _record_failure(RuntimeError("DATABASE_URL not configured"), phase="disabled")
         return False
-    pending = OrderedDict(_MEMORY_OBSERVATIONS)
-    for item in observations:
-        pending[_observation_key(item)] = item
-    pending_observations = list(pending.values())[:_MEMORY_FLUSH_BATCH]
+    _buffer_observations(observations)
+    pending_observations = list(_MEMORY_OBSERVATIONS.values())[:_MEMORY_FLUSH_BATCH]
     try:
         async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
             async with _LOCK:
@@ -284,5 +284,6 @@ async def normalized_observation_status() -> dict:
         await _close_connection()
         return {
             "available": False, "total": None, "by_source_and_variable": [],
+            "memory_fallback_count": len(_MEMORY_OBSERVATIONS),
             "persistence": persistence_status(),
         }

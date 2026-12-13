@@ -494,6 +494,7 @@ function renderMap(payload) {
   document.querySelectorAll("[data-schematic-id]").forEach(button => {
     button.addEventListener("click", () => selectPiste(button.dataset.schematicId));
   });
+  renderGeographicLayer();
 }
 function renderPrediction(payload) {
   state.currentPayload = payload;
@@ -542,6 +543,7 @@ function setHorizon(key) {
   $("#horizon-scrubber").value = String(horizonKeys().indexOf(key));
   $("#horizon-label").textContent = horizonLabels[key];
   renderExecutiveSummary();
+  renderGeographicLayer();
   if (state.currentPayload) {
     document.querySelectorAll(".horizon").forEach((card, index) => card.classList.toggle("selected", horizonKeys()[index] === key));
     renderMap(state.currentPayload);
@@ -729,6 +731,7 @@ $("#poll-interval").addEventListener("change", configurePolling);
 $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
+initGeographicMap();
 configurePolling();
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {

@@ -393,9 +393,15 @@ async def geospatial_integrity_status() -> dict:
                 row = await cursor.fetchone()
                 idx = await _CONNECTION.execute(
                     """SELECT EXISTS (
-                         SELECT 1 FROM pg_indexes
-                         WHERE schemaname='public' AND tablename='piste'
-                           AND indexname='piste_geom_gix'
+                         SELECT 1
+                         FROM pg_index i
+                         JOIN pg_class idx ON idx.oid = i.indexrelid
+                         JOIN pg_class tbl ON tbl.oid = i.indrelid
+                         JOIN pg_namespace ns ON ns.oid = tbl.relnamespace
+                         JOIN pg_am am ON am.oid = idx.relam
+                         WHERE ns.nspname='public' AND tbl.relname='piste'
+                           AND idx.relname='piste_geom_gix'
+                           AND am.amname='gist' AND i.indisvalid
                        )"""
                 )
                 index_ok = (await idx.fetchone())[0]
@@ -405,7 +411,7 @@ async def geospatial_integrity_status() -> dict:
             "geometry_count": int(row[1]), "valid_geometry_count": int(row[2]),
             "invalid_geometry_count": int(row[3]), "elevation_count": int(row[4]),
             "length_count": int(row[5]), "linestring_4326_count": int(row[6]),
-            "geometry_with_points": int(row[7]), "gist_index_present": bool(index_ok),
+            "geometry_with_points": int(row[7]), "gist_index_valid": bool(index_ok),
             "persistence": persistence_status(),
         }
     except Exception as exc:

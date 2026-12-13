@@ -116,7 +116,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   }
   await page.locator("#s2-process").click();
   await expect(page.locator("#s2-result")).toContainText("SCL 11 entre válidos");
-  await expect(page.locator("#geo-map")).toContainText("");
+  await expect(page.locator("#geo-map .leaflet-overlay-pane path")).toHaveCount(3);
   await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.

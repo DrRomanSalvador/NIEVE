@@ -213,8 +213,15 @@ def validate_weather_snapshot(bundle: dict) -> dict:
     digest = hashlib.sha256(canonical).hexdigest()
     if metadata.get("snapshot_sha256") != digest or metadata.get("snapshot_id") != digest[:24]:
         raise ValueError("weather snapshot canonical identity mismatch")
-    if metadata.get("provenance_status") not in ("valid", "degraded", "unavailable"):
+    provenance_status = metadata.get("provenance_status")
+    if provenance_status not in ("valid", "degraded", "unavailable"):
         raise ValueError("weather snapshot provenance_status is invalid")
+    if provenance_status == "valid" and (
+        metadata.get("source") != "open_meteo"
+        or metadata.get("synthetic") is True
+        or metadata.get("stale") is True
+    ):
+        raise ValueError("valid provenance requires a fresh external Open-Meteo forecast")
     times = []
     numeric_fields = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "wind_kmh", "radiation_wm2")
     for index, row in enumerate(rows):

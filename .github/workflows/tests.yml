@@ -239,11 +239,18 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Copernicus returned transient HTTP 503 in CI; tolerate it as UNVERIFIED, not as a successful source check.
-      - name: Check external links (503 remains unverified)
+      # HTTP 503 is never accepted as a valid link. The classifier retries with
+      # exponential backoff and records 503 responses as UNVERIFIED.
+      - name: Check external links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --accept 200,206,301,302,403,429,503 README.md CHANGELOG.md docs/**/*.md
+          args: --verbose --no-progress --max-retries 3 --retry-wait-time 1 --accept 200,206,301,302,403,429 README.md CHANGELOG.md docs/**/*.md
+          format: json
+          output: release/lychee-report.json
+          fail: false
+          jobSummary: true
+      - name: Classify external link results (503 is not valid)
+        run: python scripts/classify_lychee_report.py --input release/lychee-report.json --output release/unverified-links.json
       - uses: actions/upload-artifact@v4
         with:
           name: nieve-governance-evidence

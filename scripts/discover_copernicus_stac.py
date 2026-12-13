@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://stac.dataspace.copernicus.eu/v1"
@@ -33,6 +35,9 @@ def main() -> int:
         "note": "Catalog discovery only. No raster assets downloaded, checksum verified, CRS inspected or pixel masks processed.",
     }
     session = requests.Session()
+    retry = Retry(total=5, connect=5, read=5, status=5, backoff_factor=2,
+                  status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset({"GET", "POST"}))
+    session.mount("https://", HTTPAdapter(max_retries=retry))
     session.headers.update({"User-Agent": "NivoFusion-Pyrenees-Phase5/0.1"})
     collection_listing = session.get(f"{API}/collections", timeout=45)
     collection_listing.raise_for_status()

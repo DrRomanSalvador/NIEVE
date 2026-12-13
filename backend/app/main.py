@@ -33,6 +33,12 @@ app.include_router(map_router)
 @app.get("/sw.js", include_in_schema=False)
 def service_worker():
     return FileResponse(os.path.join(FRONTEND_DIR, "sw.js"), media_type="application/javascript", headers={"Service-Worker-Allowed": "/"})
+
+@app.get("/site/{lang}/{page}", include_in_schema=False)
+def public_site_page(lang: str, page: str):
+    if lang not in {"es", "en", "fr"} or page not in {"inicio", "producto", "funciona", "datos", "piloto", "guia", "legal", "contacto", "estado"}:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return FileResponse(os.path.join(FRONTEND_DIR, "site", "index.html"), media_type="text/html")
 MODE = os.getenv("DATA_MODE", "open_meteo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}

@@ -40,9 +40,18 @@ class _VisibleText(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
+        self._skip_tags = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in {"script", "style", "noscript"}:
+            self._skip_tags += 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() in {"script", "style", "noscript"} and self._skip_tags:
+            self._skip_tags -= 1
 
     def handle_data(self, data):
-        if data and data.strip():
+        if not self._skip_tags and data and data.strip():
             self.parts.append(data.strip())
 
     def text(self):

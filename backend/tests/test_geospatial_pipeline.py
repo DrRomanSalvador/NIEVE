@@ -187,6 +187,7 @@ def test_live_osm_endpoint_marks_geometry_as_community_mapped(monkeypatch):
     assert result["source_status"] == "available"
     assert result["features"][0]["properties"]["catalog_piste_id"] == piste.id
     assert result["features"][0]["properties"]["geometry_status"] == "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED"
+    assert result["features"][0]["properties"]["geometry_verification_status"] == "SIN_GEOMETRIA_VERIFICADA"
 
 
 def _sentinel_band_bytes(array, dtype, nodata):

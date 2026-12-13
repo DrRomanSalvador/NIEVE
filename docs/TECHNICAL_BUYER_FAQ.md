@@ -23,7 +23,7 @@ El contenido canónico tiene SHA-256 y cada captura dispone de un capture_id; la
 ## 7. ¿Los cuantiles P10–P90 son intervalos calibrados?
 No. Representan dispersión del ensemble y no se han calibrado como intervalos predictivos. [EVIDENCIA] frontend/app.js; docs/LEGAL_DISCLAIMER.md.
 
-## 8. ¿Se ha validado científicamente el modelo?
+## 8. ¿Existe validación científica independiente del modelo?
 No consta un backtest externo con observaciones independientes, partición temporal y métricas acordadas. [HUECO] La validación científica y de campo sigue pendiente.
 
 ## 9. ¿Está disponible la persistencia en producción?

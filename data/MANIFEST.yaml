@@ -29,8 +29,8 @@ datasets:
     spatial_resolution: "OSM vector geometry; positional accuracy not established"
     coverage: "Provisional bbox [42.64,-0.48,42.84,-0.20]; not an official resort boundary"
     sha256: 24a1dfdf32d61194b3af746e007147c34e2f89e6453bf1e35e960cf7bc159d4b
-    downloaded_at: "2026-12-13T19:37:08.998417+00:00"
-    valid_at: "2026-12-13T19:36:21Z"
+    downloaded_at: "2026-12-13T20:03:31.502535+00:00"
+    valid_at: "2026-12-13T20:02:51Z"
     raw_element_count: 133
     feature_count: 133
     bbox: [42.64, -0.48, 42.84, -0.20]
@@ -56,9 +56,9 @@ datasets:
     reference_point: {latitude: 42.77, longitude: -0.36}
     radius_m: 15000
     sha256: ec83f1a9c2137efcc7c1f8395969dd333092618608b03c4c4f5c9ce79af3a3b6
-    summary_sha256: 92e77c73565ac246c1a794f1e8f0ce884f7f0baf276d77ff5737f7a9a09b109f
-    downloaded_at: "2026-12-13T19:37:08.784?+00:00"
-    valid_at: "2026-12-13T19:36:21Z"
+    summary_sha256: 41fa3cd3f01fce19a7b30e2ec9812c79fec85eb8a6def8f1e279b04ccbcddc0f
+    downloaded_at: "2026-12-13T20:03:31.260101+00:00"
+    valid_at: "2026-12-13T20:01:49Z"
     raw_element_count: 1433
     feature_count: 1433
     landuse_winter_sports_polygon_count: 6
@@ -68,9 +68,9 @@ datasets:
     control_domain: "Baqueira Beret"
     control_status: PASS
     control_polygon_count: 1
-    artifact_run_id: "49154177030"
-    artifact_id: "16693231903"
-    artifact_sha256: 97ca218a0842c465a823c98c81044ecc6880b90138d4426aab1dc02b0bdc7196
+    artifact_run_id: "49156685986"
+    artifact_id: null
+    artifact_sha256: null
     file: data/osm_ski_area_resolution.geojson
     summary_file: data/osm_ski_area_resolution.json
     station_selection: NONE

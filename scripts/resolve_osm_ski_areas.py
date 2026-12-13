@@ -325,6 +325,8 @@ def main() -> int:
         "file": str(OUT_GEOJSON.relative_to(ROOT)),
         "summary_file": str(OUT_JSON.relative_to(ROOT)),
         "artifact_run_id": os.getenv("GITHUB_RUN_ID"),
+        "artifact_id": None,
+        "artifact_sha256": None,
         "commit_sha": os.getenv("GITHUB_SHA"),
         "station_selection": "NONE",
         "official_boundary": False,

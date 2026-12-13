@@ -120,7 +120,7 @@ def main() -> None:
 This artifact is a documentation/site build, not a production release.
 - MapLibre and local PMTiles are not packaged.
 - No accepted resort geometry or sector time series is included.
-- Browser screenshots and accessibility/performance reports are separate CI evidence and may be absent.
+- The release assembly job adds browser screenshots and accessibility/performance reports when the browser job succeeds.
 - S1b–S3 release gates must be green before tagging v0.6.2.
 - No production deployment is performed by this script.
 """

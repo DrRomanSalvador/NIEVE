@@ -398,7 +398,7 @@ function renderPrediction(payload) {
   $("#horizon-scrubber").value = String(horizonKeys().indexOf(state.selectedHorizon));
   $("#horizon-label").textContent = horizonLabels[state.selectedHorizon] || state.selectedHorizon;
   $("#prediction").innerHTML =
-    '<p class="model-meta">' + escapeHTML(data.model_version || payload.model_version || "Modelo") + " · " + modeText + ' · confianza baja / no validada</p>' +
+    '<p class="model-meta">' + escapeHTML(data.model_version || payload.model_version || "Modelo") + " · " + modeText + ' · modelo experimental / evidencia limitada</p>' +
     '<div class="data-status"><p><strong>Meteorología:</strong> ' + escapeHTML(provenance(meta)) + '</p><p><strong>Manto:</strong> ' + escapeHTML(snowProvenance(payload)) + '</p></div>' +
     renderGeospatial(payload.piste_geospatial) +
     '<div class="horizons">' + (cards || '<p class="muted">Horizontes no disponibles.</p>') + '</div>' +

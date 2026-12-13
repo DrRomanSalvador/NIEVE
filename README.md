@@ -42,8 +42,8 @@ El catálogo contiene 147 nombres de pistas/itinerarios transcritos de la inform
 
 - Nombre y dificultad: transcripción del parte público de nieve de Aramón. La información del operador puede cambiar; no existe sincronización automática ni se garantiza que el inventario esté actualizado en tiempo real.
 - Sector: clasificación sectorial del catálogo.
-- Cotas `upper_m` / `lower_m`: proxies sectoriales heredados, no cotas topográficas verificadas de cada pista. Se conservan únicamente como aproximación interna del motor y se identifican explícitamente como no verificadas. No deben interpretarse como dato oficial.
-- Longitud: no disponible (`null`).
+- Cotas `upper_m` / `lower_m`: valores altitudinales heredados por entrada, no cotas topográficas verificadas de cada pista. Se conservan únicamente como aproximaciones internas no verificadas del motor. No deben interpretarse como dato oficial.
+- Longitud: no disponible (`null`). El motor utiliza internamente un proxy de 1000 m cuando falta la longitud para calcular un término heurístico; no es una longitud estimada ni observada.
 - Geometría GPS: no disponible. No se han inventado trazados ni coordenadas.
 - La API `/api/pistes` devuelve por separado procedencia de nombre/dificultad, estado de cotas y disponibilidad geométrica.
 

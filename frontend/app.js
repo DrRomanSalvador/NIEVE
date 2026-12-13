@@ -253,7 +253,9 @@ function initGeographicMap() {
       open_meteo_formigal: "Open-Meteo · Formigal",
       open_meteo_panticosa: "Open-Meteo · Panticosa",
       aemet_bpa: "AEMET · BPA Pirineo aragonés",
+      aemet_stations: "AEMET · estaciones convencionales",
       saih_ebro: "SAIH Ebro",
+      cnig_mdt: "CNIG · MDT02 / MDT05",
       "sentinel-2-l2a": "Copernicus · Sentinel-2 L2A",
       "sentinel-1-grd": "Copernicus · Sentinel-1 GRD"
     };

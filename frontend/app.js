@@ -277,8 +277,10 @@ function syncGeoLayerControl() {
   const baseLayers = state.baseMapLayer ? { "IGN PNOA": state.baseMapLayer } : {};
   const overlays = {};
   if (state.geoLayer) overlays["OSM comunitario · no certificado"] = state.geoLayer;
-  if (state.trackLayer) overlays["Track GNSS · cliente/FIXTURE"] = state.trackLayer;
-  if (state.sentinelFootprintLayer) overlays["Huella Sentinel-2 · cliente/FIXTURE"] = state.sentinelFootprintLayer;
+  if (state.trackLayer) overlays["Track GNSS · cliente"] = state.trackLayer;
+  if (state.sentinelFootprintLayer) overlays["Huella Sentinel-2 · cliente"] = state.sentinelFootprintLayer;
+  if (state.demoFixtureTrackLayer) overlays["Track GNSS · FIXTURE"] = state.demoFixtureTrackLayer;
+  if (state.demoFixtureSentinelLayer) overlays["Huella Sentinel-2 · FIXTURE"] = state.demoFixtureSentinelLayer;
   if (state.satelliteCatalogueLayer) overlays["Huella catálogo Sentinel · metadatos"] = state.satelliteCatalogueLayer;
   state.geoLayerControl = L.control.layers(baseLayers, overlays, { collapsed: false, position: "topright" }).addTo(state.geoMap);
 }

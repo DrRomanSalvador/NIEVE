@@ -618,6 +618,8 @@ async def analyse_uploaded_track(
                         raise ValueError("DEM band units must explicitly be metres")
                     if not dataset.crs.is_projected or dataset.crs.linear_units not in ("metre", "meter"):
                         raise ValueError("DEM must use a projected CRS with metre units to derive terrain slope/aspect")
+                    if abs(dataset.transform.b) > 1e-9 or abs(dataset.transform.d) > 1e-9:
+                        raise ValueError("DEM must be north-up and unrotated for the 3x3 slope/aspect derivative")
                     xs, ys = transform_coordinates(
                         "EPSG:4326", dataset.crs,
                         [p.longitude for p in points], [p.latitude for p in points],

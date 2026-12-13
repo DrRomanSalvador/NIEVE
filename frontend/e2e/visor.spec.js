@@ -2,6 +2,8 @@ const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
 
+test.use({ serviceWorkers: "block" });
+
 test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
   await page.goto("/");

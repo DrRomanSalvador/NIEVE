@@ -17,10 +17,12 @@ def test_catalog_api_exposes_provenance_without_claiming_verified_elevations():
     assert len(rows) == 101
     assert all(row["name_source"].startswith("Aramon public") for row in rows)
     assert all(row["difficulty_source"].startswith("Aramon public") for row in rows)
-    assert all(row["elevation_status"] == "not_documented_for_individual_piste" for row in rows)
-    assert all(row["upper_m_approx"] is None and row["lower_m_approx"] is None for row in rows)
-    assert all(row["model_altitude_proxy_status"] == "unverified_internal_proxy_not_for_display" for row in rows)
-    assert all(row["geometry_status"] == "not_available" for row in rows)
+    assert all(row["elevation_status"] == "unverified_proxy" for row in rows)
+    assert all(row["cota_max_m"] is None and row["cota_min_m"] is None for row in rows)
+    assert all(row["length_m"] is None for row in rows)
+    assert all(row["legacy_model_altitude_proxy_status"] == "unverified_internal_proxy_not_for_display" for row in rows)
+    assert all(row["geometry_status"] == "unverified_proxy" for row in rows)
+    assert all(row["geometry_geojson"] is None for row in rows)
 
 
 def test_metadata_endpoint_states_current_integration_boundaries():

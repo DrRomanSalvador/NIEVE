@@ -30,7 +30,7 @@ def test_catalog_is_official_sector_inventory_and_scope():
 def test_five_horizons_and_operational_separation():
     result = simulate(PISTES[0], _weather(), 120)
     assert set(result["horizons"]) == set(HORIZONS)
-    assert result["model_version"] == MODEL_VERSION == "0.4.0"
+    assert result["model_version"] == MODEL_VERSION == "0.5.0"
     assert result["operational_open_probability"] is None
     assert result["operational_status"] == "unknown_no_official_feed"
     for horizon in result["horizons"].values():

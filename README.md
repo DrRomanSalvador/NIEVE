@@ -45,6 +45,7 @@ El catálogo contiene 147 nombres de pistas/itinerarios transcritos de la inform
 - Cotas `upper_m` / `lower_m`: valores altitudinales heredados por entrada, no cotas topográficas verificadas de cada pista. Se conservan únicamente como aproximaciones internas no verificadas del motor. No deben interpretarse como dato oficial.
 - Longitud observada/documentada: no disponible (`null`). Para un término heurístico del motor se usa internamente un proxy de 1000 m cuando falta la longitud; no es una longitud estimada ni atribuible a la pista. El motor utiliza internamente un proxy de 1000 m cuando falta la longitud para calcular un término heurístico; no es una longitud estimada ni observada.
 - Geometría GPS: no disponible. No se han inventado trazados ni coordenadas.
+- Cota general del dominio publicada por Aramón: 1.145–2.265 m. Es un rango de toda la estación, no cotas de inicio/fin de cada pista.
 - La API `/api/pistes` devuelve por separado procedencia de nombre/dificultad, estado de cotas y disponibilidad geométrica.
 
 Fuente de catálogo: [Parte de nieve de Aramón](https://www.aramon.com/formigal-panticosa/partes/parteNieve). La ficha y cartografía general del dominio están en [Formigal-Panticosa](https://www.aramon.com/formigal-panticosa/conoce-la-estacion-formigal-panticosa.html?cat=38). No se ha extraído de esas páginas una geometría GIS utilizable por pista.

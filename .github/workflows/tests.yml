@@ -87,3 +87,8 @@ jobs:
           response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/api/health)
           printf '%s\n' "$response"
           printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ok', data"
+      - name: Record production /health alias availability (read-only GET)
+        run: |
+          code=$(curl --silent --show-error --output /tmp/nieve-health-body --write-out '%{http_code}' https://nieve-production.up.railway.app/health)
+          echo "production /health HTTP $code"
+          cat /tmp/nieve-health-body

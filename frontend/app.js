@@ -361,39 +361,66 @@ async function loadGeographicSources(resort) {
 }
 
 
-function addUploadedTrackLayer(feature) {
+function addUploadedTrackLayer(feature, fixture = false) {
   if (!state.geoMap || !window.L || !feature) return;
   if (state.trackLayer) state.geoMap.removeLayer(state.trackLayer);
   state.trackLayer = L.geoJSON(feature, {
-    style: { color: "#21b6d7", weight: 5, opacity: 0.95 },
+    style: { color: fixture ? "#e28b36" : "#21b6d7", weight: 5, opacity: 0.95, dashArray: fixture ? "5 5" : null },
     onEachFeature: (item, layer) => layer.bindPopup(
-      '<div class="geo-popup"><strong>Track GNSS aportado por cliente</strong>' +
-      '<div>Esquema de coordenadas y tiempos conforme al contrato</div><div>Fuente y precisión declaradas por el cliente</div>' +
-      '<div>No es levantamiento topográfico independiente</div></div>'
+      fixture
+        ? '<div class="geo-popup"><strong>FIXTURE · track GNSS sintético</strong><div>Geometría ficticia para demostración visual.</div><div>No procede de una estación ni de una medición de campo.</div></div>'
+        : '<div class="geo-popup"><strong>Track GNSS aportado por cliente</strong><div>Esquema de coordenadas y tiempos conforme al contrato</div><div>Fuente y precisión declaradas por el cliente</div><div>No es levantamiento topográfico independiente</div></div>'
     )
   }).addTo(state.geoMap);
   const bounds = state.trackLayer.getBounds();
   if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.1), { maxZoom: 15 });
 }
-function addSentinelFootprint(geometry, productId, snowFraction) {
+function addSentinelFootprint(geometry, productId, snowFraction, fixture = false) {
   if (!state.geoMap || !window.L || !geometry) return;
   if (state.sentinelFootprintLayer) state.geoMap.removeLayer(state.sentinelFootprintLayer);
   state.sentinelFootprintLayer = L.geoJSON({
     type: "Feature",
     geometry,
-    properties: { product_id: productId, snow_fraction: snowFraction }
+    properties: { product_id: productId, snow_fraction: snowFraction, provenance: fixture ? "FIXTURE" : "CLIENT_PRODUCT" }
   }, {
-    style: { color: "#b28ae6", weight: 2, dashArray: "7 5", fillOpacity: 0.04 },
+    style: { color: fixture ? "#e28b36" : "#b28ae6", weight: 2, dashArray: "7 5", fillOpacity: 0.06 },
     onEachFeature: (feature, layer) => layer.bindPopup(
-      '<div class="geo-popup"><strong>Huella georreferenciada Sentinel-2</strong>' +
+      '<div class="geo-popup"><strong>' + (fixture ? "FIXTURE · huella ráster Sentinel-2" : "Huella georreferenciada Sentinel-2") + '</strong>' +
       '<div>Producto: ' + escapeHTML(productId) + '</div>' +
+      (fixture ? '<div>Polígono sintético; no es una escena Copernicus ni contiene píxeles reales.</div>' :
       '<div>Fracción de clase SCL 11 entre píxeles válidos: ' +
       escapeHTML(snowFraction == null ? "No disponible" : (Number(snowFraction) * 100).toFixed(1) + "%") +
-      '</div><div>Huella del ráster; no es una capa de profundidad de nieve.</div></div>'
+      '</div><div>Huella del ráster; no es una capa de profundidad de nieve.</div>') + '</div>'
     )
   }).addTo(state.geoMap);
   const bounds = state.sentinelFootprintLayer.getBounds();
   if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 13 });
+}
+function loadGeospatialDemoFixture() {
+  const output = $("#geospatial-demo-status");
+  if (!state.geoMap || !window.L) {
+    output.textContent = "FIXTURE no cargado: Leaflet no está disponible.";
+    return;
+  }
+  const track = {
+    type: "Feature",
+    geometry: { type: "LineString", coordinates: [[-0.385,42.755,1780],[-0.378,42.760,1794],[-0.369,42.766,1812],[-0.360,42.772,1821]] },
+    properties: { provenance: "FIXTURE", field_verified: false }
+  };
+  const rasterFootprint = {
+    type: "Polygon",
+    coordinates: [[[-0.405,42.748],[-0.345,42.748],[-0.345,42.790],[-0.405,42.790],[-0.405,42.748]]]
+  };
+  addUploadedTrackLayer(track, true);
+  addSentinelFootprint(rasterFootprint, "FIXTURE-S2-L2A-NO-REAL-PRODUCT", null, true);
+  output.textContent = "FIXTURE / DEMO NO VERIFICADO EN CAMPO · track GNSS y huella ráster sintéticos superpuestos. DEM: solo huella ilustrativa; no hay GeoTIFF, píxeles, elevaciones ni pendiente calculados. Sentinel-2: polígono ilustrativo; no hay escena ni NDSI/SCL procesados. No se ha llamado a la API, no se ha guardado ni persistido ningún dato.";
+}
+function clearGeospatialDemoFixture() {
+  if (state.trackLayer && state.geoMap) state.geoMap.removeLayer(state.trackLayer);
+  if (state.sentinelFootprintLayer && state.geoMap) state.geoMap.removeLayer(state.sentinelFootprintLayer);
+  state.trackLayer = null;
+  state.sentinelFootprintLayer = null;
+  $("#geospatial-demo-status").textContent = "Fixture retirada. No se han modificado datos reales ni persistencia.";
 }
 async function analyseTrackDem() {
   const track = $("#track-file").files[0], dem = $("#dem-file").files[0], output = $("#track-result");
@@ -643,6 +670,8 @@ async function validatePilotFile() {
   }
 }
 $("#pilot-validate").addEventListener("click", validatePilotFile);
+$("#load-geospatial-demo").addEventListener("click", loadGeospatialDemoFixture);
+$("#clear-geospatial-demo").addEventListener("click", clearGeospatialDemoFixture);
 $("#track-analyse").addEventListener("click", analyseTrackDem);
 $("#s2-process").addEventListener("click", processSentinel2);
 $("#s1-process").addEventListener("click", processSentinel1);

@@ -202,7 +202,7 @@ function initializeMap() {
     });
     state.mapReady = new Promise(resolve => state.mapInstance.once("load", resolve));
     state.mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
-    state.mapInstance.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "© OpenStreetMap contributors" }), "bottom-right");
+    state.mapInstance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     state.mapPopupBound = false;
   } catch {
     state.mapInstance = null;

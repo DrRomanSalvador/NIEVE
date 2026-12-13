@@ -102,7 +102,7 @@ def test_p3_ros_emission_boundary_is_inclusive_at_point_three():
 
 @pytest.mark.parametrize(
     "continuity,expected",
-    [(0.350001, "low"), (0.35, "moderate"), (0.150001, "moderate"), (0.15, "high")],
+    [(0.35, "moderate"), (0.150001, "moderate"), (0.15, "high")],
 )
 def test_p3_continuity_severity_uses_failure_probability_boundaries(continuity, expected):
     result = _alert_fixture(continuity=continuity)
@@ -201,3 +201,9 @@ def test_p3_out_of_range_probabilities_are_unavailable_not_clipped(invalid):
     items, evaluations = _alert_projection(result)
     assert items == []
     assert all(item["status"] == "unavailable" for item in evaluations)
+
+
+def test_p3_low_continuity_severity_band_is_unreachable_after_emission_gate():
+    result = _alert_fixture(continuity=0.350001)
+    items, _ = _alert_projection(result)
+    assert not any(item["type"] == "LOW_PHYSICAL_CONTINUITY" for item in items)

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import requests
 import yaml
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from pyproj import Transformer
 from shapely.geometry import LineString, MultiLineString, mapping
 from shapely.ops import transform
@@ -51,7 +53,15 @@ def main() -> int:
     stamp = datetime.now(timezone.utc).isoformat()
     QUERY_OUT.parent.mkdir(parents=True, exist_ok=True)
     QUERY_OUT.write_text(QUERY, encoding="utf-8")
-    response = requests.post(
+    session = requests.Session()
+    retry = Retry(
+        total=5, connect=5, read=5, status=5, backoff_factor=2.0,
+        backoff_jitter=0.5, status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"POST"}), respect_retry_after_header=True,
+        raise_on_status=False,
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    response = session.post(
         ENDPOINT, data={"data": QUERY},
         headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (public-data-discovery)"},
         timeout=(30, 180),

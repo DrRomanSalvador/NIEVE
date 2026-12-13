@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 
 import pytest
@@ -23,27 +24,24 @@ def test_status_retains_last_valid_product_when_provider_degrades(monkeypatch):
     assert current["status"] == "DEGRADED"
 
 
-@pytest.mark.asyncio
-async def test_aemet_without_key_is_unconfigured_not_failure(monkeypatch):
+def test_aemet_without_key_is_unconfigured_not_failure(monkeypatch):
     monkeypatch.delenv("AEMET_API_KEY", raising=False)
     scheduler._state.clear()
-    result = await scheduler.ingest_aemet()
+    result = asyncio.run(scheduler.ingest_aemet())
     assert result == {"status": "UNCONFIGURED", "detail": "UNCONFIGURED_API_KEY"}
     assert scheduler._snapshot_status()["aemet"]["status"] == "UNCONFIGURED"
 
 
-@pytest.mark.asyncio
-async def test_saih_without_verified_feed_is_unconfigured(monkeypatch):
+def test_saih_without_verified_feed_is_unconfigured(monkeypatch):
     monkeypatch.delenv("SAIH_EBRO_FEED_URL", raising=False)
     monkeypatch.setattr(scheduler, "SAIH_URL", None)
     scheduler._state.clear()
-    result = await scheduler.ingest_saih()
+    result = asyncio.run(scheduler.ingest_saih())
     assert result["status"] == "UNCONFIGURED"
     assert "not guessed" in result["detail"]
 
 
-@pytest.mark.asyncio
-async def test_copernicus_no_scene_is_not_a_provider_failure(monkeypatch):
+def test_copernicus_no_scene_is_not_a_provider_failure(monkeypatch):
     class Response:
         def raise_for_status(self): pass
         def json(self): return {"features": []}
@@ -56,7 +54,7 @@ async def test_copernicus_no_scene_is_not_a_provider_failure(monkeypatch):
 
     monkeypatch.setattr(scheduler.httpx, "AsyncClient", Client)
     scheduler._state.clear()
-    result = await scheduler.discover_copernicus("sentinel-2-l2a")
+    result = asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
     assert result == {"status": "NO_NEW_SCENE", "items": 0}
     assert scheduler._snapshot_status()["sentinel-2-l2a"]["status"] == "NO_NEW_SCENE"
 
@@ -79,8 +77,7 @@ def test_status_endpoint_exposes_intervals_and_configuration(monkeypatch):
     assert payload["saih_feed_configured"] is False
 
 
-@pytest.mark.asyncio
-async def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):
+def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):
     now = datetime.now(timezone.utc).isoformat()
     rows = [{"time": now, "temperature_c": -2.0, "precip_mm": 0.0, "rain_mm": 0.0,
              "snowfall_cm": 0.0, "wind_kmh": 12.0, "radiation_wm2": 0.0}
@@ -100,15 +97,14 @@ async def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):
     monkeypatch.setattr(scheduler, "persist_weather_snapshot", fake_persist)
     monkeypatch.setattr(scheduler, "persist_normalized_observations", fake_obs)
     scheduler._state.clear()
-    result = await scheduler.ingest_open_meteo("formigal")
+    result = asyncio.run(scheduler.ingest_open_meteo("formigal"))
     assert result["status"] == "ONLINE"
     assert result["persisted"] is True
     assert len(persisted[0]["data"]) == 336
     assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "ONLINE"
 
 
-@pytest.mark.asyncio
-async def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
+def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
     async def fake_forecast(*args):
         return {"data": [{"time": "2026-12-14T00:00:00+00:00"}] * 336,
                 "metadata": {"source": "synthetic_demo", "synthetic": True}}
@@ -117,6 +113,6 @@ async def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
     monkeypatch.setattr(scheduler, "forecast_bundle", fake_forecast)
     monkeypatch.setattr(scheduler, "persist_weather_snapshot", should_not_persist)
     scheduler._state.clear()
-    result = await scheduler.ingest_open_meteo("formigal")
+    result = asyncio.run(scheduler.ingest_open_meteo("formigal"))
     assert result["persisted"] is False
     assert result["status"] == "UNAVAILABLE"

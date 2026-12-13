@@ -18,7 +18,9 @@ docker compose up --build
 - Aplicación: http://localhost:8000
 - Documentación OpenAPI: http://localhost:8000/docs
 - Salud de API: http://localhost:8000/api/health
-- Metadatos y límites de datos: http://localhost:8000/api/metadata\n- Observaciones Aramón (estado, fecha, espesores sectoriales): http://localhost:8000/api/observations/snow/latest\n- Estado de integración de fuentes: http://localhost:8000/api/sources
+- Metadatos y límites de datos: http://localhost:8000/api/metadata
+- Observaciones Aramón (estado, fecha, espesores sectoriales): http://localhost:8000/api/observations/snow/latest
+- Estado de integración de fuentes: http://localhost:8000/api/sources
 
 Detener servicios: `docker compose down`. Borrar también el volumen persistente de PostgreSQL: `docker compose down -v`.
 
@@ -72,7 +74,17 @@ La interfaz distingue expresamente:
 
 La interfaz informa de SWE inicial sintético, cotas proxy no verificadas, ausencia de geometría GPS y principales fuentes de incertidumbre. Las alertas son avisos de cribado derivados del modelo, no alertas oficiales de Aramón.
 
-## Observaciones del manto (0.6.0 — Iteración 1)\n\nSe incorpora un adaptador HTTP de lectura del parte diario público de Aramón. La ruta `GET /api/observations/snow/latest` expone la fecha de emisión, antigüedad, estado de frescura, huella SHA-256 del HTML y observaciones sectoriales aceptadas. El adaptador solo acepta pares numéricos etiquetados explícitamente como `Espesor de la nieve`, atribuibles sin ambigüedad a uno de los seis sectores del catálogo. Rechaza valores sin fecha, partes de más de 36 horas, valores ambiguos, cifras sin etiqueta y cifras sin atribución sectorial. Las consultas correctas se almacenan en una caché de proceso de 10 minutos; todavía no se archivan en PostGIS.\n\n**La observación es sectorial, no pista a pista.** Cuando existe un rango fresco para el sector de una pista, el motor inicializa el ensemble con espesores muestreados uniformemente dentro del mínimo/máximo comunicado. Convierte ese espesor a SWE usando una distribución de densidad asumida por el modelo (kg/L); por tanto, el SWE resultante es estimado, nunca observado. La asignación uniforme dentro del rango es una hipótesis de incertidumbre y no una distribución espacial medida. Si no hay observación sectorial fresca y no ambigua, el motor mantiene el prior sintético anterior y lo etiqueta expresamente. No se reutiliza el último parte conocido como si fuera actual.\n\nLa página oficial consultada durante esta iteración indicaba un parte emitido el 3 de diciembre de 2026 y no mostraba espesores numéricos utilizables; ese parte queda descartado por antigüedad. La disponibilidad del adaptador no significa que haya una observación vigente en cada ejecución. El endpoint permite verificarlo. La fuente puede cambiar su HTML y el parser fallará de forma cerrada ante cambios que impidan extraer valores fiables. La autorización/condiciones de reutilización automatizada deben revisarse antes de un despliegue sostenido.\n\nInfonieve se incorpora al registro de fuentes para el futuro backfill histórico, pero aún no se descarga ni procesa su histórico. Sus estadísticas meteorológicas derivadas de previsiones no se tratarán como mediciones de nieve.\n\n## Arquitectura de datos futuros (Fase 4)
+## Observaciones del manto (0.6.0 — Iteración 1)
+
+Se incorpora un adaptador HTTP de lectura del parte diario público de Aramón. La ruta `GET /api/observations/snow/latest` expone la fecha de emisión, antigüedad, estado de frescura, huella SHA-256 del HTML y observaciones sectoriales aceptadas. El adaptador solo acepta pares numéricos etiquetados explícitamente como `Espesor de la nieve`, atribuibles sin ambigüedad a uno de los seis sectores del catálogo. Rechaza valores sin fecha, partes de más de 36 horas, valores ambiguos, cifras sin etiqueta y cifras sin atribución sectorial. Las consultas correctas se almacenan en una caché de proceso de 10 minutos; todavía no se archivan en PostGIS.
+
+**La observación es sectorial, no pista a pista.** Cuando existe un rango fresco para el sector de una pista, el motor inicializa el ensemble con espesores muestreados uniformemente dentro del mínimo/máximo comunicado. Convierte ese espesor a SWE usando una distribución de densidad asumida por el modelo (kg/L); por tanto, el SWE resultante es estimado, nunca observado. La asignación uniforme dentro del rango es una hipótesis de incertidumbre y no una distribución espacial medida. Si no hay observación sectorial fresca y no ambigua, el motor mantiene el prior sintético anterior y lo etiqueta expresamente. No se reutiliza el último parte conocido como si fuera actual.
+
+La página oficial consultada durante esta iteración indicaba un parte emitido el 3 de diciembre de 2026 y no mostraba espesores numéricos utilizables; ese parte queda descartado por antigüedad. La disponibilidad del adaptador no significa que haya una observación vigente en cada ejecución. El endpoint permite verificarlo. La fuente puede cambiar su HTML y el parser fallará de forma cerrada ante cambios que impidan extraer valores fiables. La autorización/condiciones de reutilización automatizada deben revisarse antes de un despliegue sostenido.
+
+Infonieve se incorpora al registro de fuentes para el futuro backfill histórico, pero aún no se descarga ni procesa su histórico. Sus estadísticas meteorológicas derivadas de previsiones no se tratarán como mediciones de nieve.
+
+## Arquitectura de datos futuros (Fase 4)
 
 Se incorpora un contrato de observación normalizada en `backend/app/ingestion.py` y una zona de aterrizaje en `database/init.sql`:
 

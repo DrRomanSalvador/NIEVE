@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
+import asyncio
 import hashlib
 import re
 import time
@@ -176,20 +177,28 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
 
 
 _cache = {"expires": 0.0, "value": None}
+_fetch_lock = asyncio.Lock()
 
 
 async def fetch_aramon_report(*, force_refresh: bool = False, now: datetime | None = None) -> dict:
-    """Fetch Aramon with a short process cache; network/source errors fail closed."""
+    """Fetch Aramon with TTL cache and single-flight refresh; errors fail closed."""
     current = time.monotonic()
     if not force_refresh and _cache["value"] is not None and current < _cache["expires"]:
         return _cache["value"]
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": "NivoFormigal/0.6.0 (public-data research)"}) as client:
-        response = await client.get(ARAMON_URL)
-        response.raise_for_status()
-        parsed = parse_aramon_report(response.text, now=now)
-    _cache["value"] = parsed
-    _cache["expires"] = current + CACHE_TTL_SECONDS
-    return parsed
+    async with _fetch_lock:
+        current = time.monotonic()
+        if not force_refresh and _cache["value"] is not None and current < _cache["expires"]:
+            return _cache["value"]
+        async with httpx.AsyncClient(
+            timeout=20, follow_redirects=True,
+            headers={"User-Agent": "NivoFormigal/0.7.0 (public-data research)"},
+        ) as client:
+            response = await client.get(ARAMON_URL)
+            response.raise_for_status()
+            parsed = parse_aramon_report(response.text, now=now)
+        _cache["value"] = parsed
+        _cache["expires"] = time.monotonic() + CACHE_TTL_SECONDS
+        return parsed
 
 
 def sector_observation(report: dict | None, resort: str, sector: str) -> dict | None:

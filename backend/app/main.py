@@ -6,7 +6,8 @@ from fastapi.responses import FileResponse
 
 from .catalog import PISTES
 from .weather import forecast
-from .engine import simulate, HORIZONS, MODEL_VERSION\nfrom .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
+from .engine import simulate, HORIZONS, MODEL_VERSION
+from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
 
 app = FastAPI(
     title="NivoFormigal API",
@@ -16,6 +17,7 @@ app = FastAPI(
 MODE = os.getenv("DATA_MODE", "demo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
+INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 
 def _piste(piste_id):
@@ -34,8 +36,28 @@ async def _weather(resort, mode):
         raise HTTPException(502, "Weather provider error: " + type(exc).__name__)
 
 
-def _result(piste, weather):
-    return simulate(piste, weather, int(os.getenv("MONTE_CARLO_MEMBERS", "500")))
+async def _snow_report_safe():
+    try:
+        return await fetch_aramon_report()
+    except Exception as exc:
+        return {
+            "provider": "aramon",
+            "source_url": ARAMON_URL,
+            "status": "source_unavailable",
+            "freshness": "unavailable",
+            "observations": {},
+            "error_type": type(exc).__name__,
+            "limitations": ["live_source_request_failed", "synthetic_prior_used_instead"],
+        }
+
+
+def _result(piste, weather, snow_observation=None):
+    return simulate(
+        piste,
+        weather,
+        int(os.getenv("MONTE_CARLO_MEMBERS", "500")),
+        initial_snow_observation=snow_observation,
+    )
 
 
 @app.get("/api/health")
@@ -61,11 +83,17 @@ def metadata():
             "legacy_model_altitude": "Unverified internal proxy; not published as piste elevation.",
             "length": "not_available",
             "gps_geometry": "not_available",
-            "resort_domain_altitude_m": {"minimum": 1145, "maximum": 2265, "scope": "whole_domain_not_individual_piste", "source": "Aramon official map and technical sheet"},
+            "resort_domain_altitude_m": {
+                "minimum": 1145,
+                "maximum": 2265,
+                "scope": "whole_domain_not_individual_piste",
+                "source": "Aramon official map and technical sheet",
+            },
         },
         "operational_status": "unknown_no_official_feed",
         "model_confidence": "low_unvalidated",
-        "ingestion": "aramon_sector_snow_depth_adapter_live_fetch_no_piste_level_observations",
+        "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
+        "historical_observation_adapter": "infonieve_catalogued_not_ingested",
     }
 
 
@@ -77,10 +105,22 @@ def sources():
             "status": "implemented",
             "url": "https://open-meteo.com/en/docs",
         },
+        "aramon_snow_report": {
+            "kind": "sector_snow_depth_observation",
+            "status": "implemented_live_fetch_parser_fail_closed",
+            "url": ARAMON_URL,
+            "scope": "sector_level_only_not_piste_level",
+            "freshness_limit_hours": 36,
+        },
         "aramon_opening": {
             "kind": "operational_status",
             "status": "not_connected",
             "url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve",
+        },
+        "infonieve_history": {
+            "kind": "historical_snow_and_opening_reports",
+            "status": "catalogued_not_ingested",
+            "url": INFONIEVE_HISTORY_URL,
         },
         "aemet": {
             "kind": "meteorological_observation_forecast",
@@ -92,8 +132,16 @@ def sources():
             "status": "not_connected",
             "url": None,
         },
-        "opening_history": {"kind": "historical_operational", "status": "not_connected", "url": "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"},\n        "infonieve_history": {"kind": "historical_snow_and_opening_reports", "status": "catalogued_not_ingested", "url": "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"},
-        "snow_observations": {"kind": "local_snow_observation", "status": "not_connected", "url": None},
+        "opening_history": {
+            "kind": "historical_operational",
+            "status": "not_connected",
+            "url": INFONIEVE_HISTORY_URL,
+        },
+        "snow_observations": {
+            "kind": "local_snow_observation",
+            "status": "aramon_sector_adapter_only",
+            "url": ARAMON_URL,
+        },
     }
 
 
@@ -136,7 +184,13 @@ def pistes(resort: str | None = None, sector: str | None = None):
     ]
 
 
-@app.get("/api/observations/snow/latest")\nasync def latest_snow_observations():\n    """Return current parsed Aramon sector depth observations and freshness."""\n    return await _snow_report_safe()\n\n\n@app.get("/api/predictions/{piste_id}")
+@app.get("/api/observations/snow/latest")
+async def latest_snow_observations():
+    """Return parsed Aramon sector depth observations and their freshness."""
+    return await _snow_report_safe()
+
+
+@app.get("/api/predictions/{piste_id}")
 async def prediction(
     piste_id: str,
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
@@ -144,13 +198,16 @@ async def prediction(
     piste = _piste(piste_id)
     selected_mode = mode or MODE
     weather = await _weather(piste.resort, selected_mode)
+    snow_report = await _snow_report_safe()
+    snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
     return {
         "mode": selected_mode,
         "model": "NivoFusion-Pyrenees",
         "model_version": MODEL_VERSION,
         "forecast_provider": "Open-Meteo" if selected_mode == "open_meteo" else "synthetic_demo",
         "horizon_hours": HORIZONS,
-        "snow_observation_status": snow_report.get("status"),\n        "result": _result(piste, weather, snow_observation),
+        "snow_observation_status": snow_report.get("status"),
+        "result": _result(piste, weather, snow_observation),
     }
 
 
@@ -162,12 +219,17 @@ async def all_predictions(
     selected_mode = mode or MODE
     weather = await _weather(resort, selected_mode)
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
+    snow_report = await _snow_report_safe()
     return {
         "resort": resort,
         "mode": selected_mode,
         "model_version": MODEL_VERSION,
         "count": len(pistes_for_resort),
-        "snow_observation_status": snow_report.get("status"),\n        "items": [_result(p, weather, sector_observation(snow_report, p.resort, p.sector)) for p in pistes_for_resort],
+        "snow_observation_status": snow_report.get("status"),
+        "items": [
+            _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
+            for p in pistes_for_resort
+        ],
     }
 
 
@@ -178,9 +240,10 @@ async def alerts(
 ):
     selected_mode = mode or MODE
     weather = await _weather(resort, selected_mode)
+    snow_report = await _snow_report_safe()
     items = []
     for piste in (p for p in PISTES if p.resort == resort):
-        result = _result(piste, weather)
+        result = _result(piste, weather, sector_observation(snow_report, piste.resort, piste.sector))
         for horizon, values in result["horizons"].items():
             if values["ros_risk_probability"] >= 0.30:
                 items.append({
@@ -207,7 +270,8 @@ async def alerts(
         "model_version": MODEL_VERSION,
         "count": len(items),
         "items": items,
-        "snow_observation_status": snow_report.get("status"),\n        "notice": "Model-derived screening alerts only; not official station alerts.",
+        "snow_observation_status": snow_report.get("status"),
+        "notice": "Model-derived screening alerts only; not official station alerts.",
     }
 
 

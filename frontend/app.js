@@ -155,10 +155,13 @@ async function loadAlerts(resort, mode, cycleId = newCycleId()) {
     state.alertError = error.message;
     state.alerts = [];
     state.alertSummary = null;
+    state.schematicPredictions = {};
     $("#alert-count").textContent = "—";
     $("#alerts").textContent = error.message === "HTTP 503"
       ? persistenceFailureText() + " Las alertas no se han actualizado."
       : "No se pudieron cargar las alertas.";
+    renderMap(state.currentPayload);
+    renderList();
     return false;
   }
 }

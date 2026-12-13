@@ -185,24 +185,31 @@ function flattenCoordinates(value, out = []) {
 
 function initializeMap() {
   if (state.mapInstance || !window.maplibregl) return;
-  const resort = $("#resort").value;
-  const center = resort === "panticosa" ? [-0.28, 42.70] : [-0.36, 42.77];
-  state.mapInstance = new maplibregl.Map({
-    container: "maplibre-map",
-    style: {
-      version: 8,
-      sources: {},
-      layers: [{ id: "nieve-background", type: "background", paint: { "background-color": "#0b1c28" } }]
-    },
-    center,
-    zoom: 11,
-    attributionControl: false,
-    cooperativeGestures: true
-  });
-  state.mapReady = new Promise(resolve => state.mapInstance.once("load", resolve));
-  state.mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
-  state.mapInstance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
-  state.mapPopupBound = false;
+  try {
+    const resort = $("#resort").value;
+    const center = resort === "panticosa" ? [-0.28, 42.70] : [-0.36, 42.77];
+    state.mapInstance = new maplibregl.Map({
+      container: "maplibre-map",
+      style: {
+        version: 8,
+        sources: {},
+        layers: [{ id: "nieve-background", type: "background", paint: { "background-color": "#0b1c28" } }]
+      },
+      center,
+      zoom: 11,
+      attributionControl: false,
+      cooperativeGestures: true
+    });
+    state.mapReady = new Promise(resolve => state.mapInstance.once("load", resolve));
+    state.mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
+    state.mapInstance.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "© OpenStreetMap contributors" }), "bottom-right");
+    state.mapPopupBound = false;
+  } catch {
+    state.mapInstance = null;
+    state.mapReady = Promise.resolve();
+    $("#map-empty").hidden = false;
+    $("#map-empty").textContent = "Motor cartográfico no disponible en este navegador. La API y sus estados siguen consultables.";
+  }
 }
 function applyMapFilters() {
   const map = state.mapInstance;

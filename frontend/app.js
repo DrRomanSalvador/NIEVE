@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -294,6 +294,113 @@ async function loadGeographicSources(resort) {
     if (satellite) satellite.textContent = "Catálogo Sentinel no disponible (" + error.message + "). Sin capa satelital procesada.";
   }
 }
+\n
+function addUploadedTrackLayer(feature) {
+  if (!state.geoMap || !window.L || !feature) return;
+  if (state.trackLayer) state.geoMap.removeLayer(state.trackLayer);
+  state.trackLayer = L.geoJSON(feature, {
+    style: { color: "#21b6d7", weight: 5, opacity: 0.95 },
+    onEachFeature: (item, layer) => layer.bindPopup(
+      '<div class="geo-popup"><strong>Track GNSS aportado por cliente</strong>' +
+      '<div>Validación de coordenadas/tiempos completada</div><div>Fuente y precisión declaradas por el cliente</div>' +
+      '<div>No es levantamiento topográfico independiente</div></div>'
+    )
+  }).addTo(state.geoMap);
+  const bounds = state.trackLayer.getBounds();
+  if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.1), { maxZoom: 15 });
+}
+function addSentinelFootprint(geometry, productId, snowFraction) {
+  if (!state.geoMap || !window.L || !geometry) return;
+  if (state.sentinelFootprintLayer) state.geoMap.removeLayer(state.sentinelFootprintLayer);
+  state.sentinelFootprintLayer = L.geoJSON({
+    type: "Feature",
+    geometry,
+    properties: { product_id: productId, snow_fraction: snowFraction }
+  }, {
+    style: { color: "#b28ae6", weight: 2, dashArray: "7 5", fillOpacity: 0.04 },
+    onEachFeature: (feature, layer) => layer.bindPopup(
+      '<div class="geo-popup"><strong>Huella georreferenciada Sentinel-2</strong>' +
+      '<div>Producto: ' + escapeHTML(productId) + '</div>' +
+      '<div>Fracción de clase SCL 11 entre píxeles válidos: ' +
+      escapeHTML(snowFraction == null ? "No disponible" : (Number(snowFraction) * 100).toFixed(1) + "%") +
+      '</div><div>Huella del ráster; no es una capa de profundidad de nieve.</div></div>'
+    )
+  }).addTo(state.geoMap);
+  const bounds = state.sentinelFootprintLayer.getBounds();
+  if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 13 });
+}
+async function analyseTrackDem() {
+  const track = $("#track-file").files[0], dem = $("#dem-file").files[0], output = $("#track-result");
+  if (!track) { output.textContent = "Selecciona un track GNSS real."; return; }
+  if (track.size > 5 * 1024 * 1024 || (dem && dem.size > 100 * 1024 * 1024)) {
+    output.textContent = "Límite excedido: track 5 MB; DEM 100 MB."; return;
+  }
+  let metadata, demMetadata;
+  try {
+    metadata = JSON.parse($("#track-metadata").value);
+    demMetadata = JSON.parse($("#dem-metadata").value);
+  } catch {
+    output.textContent = "Los metadatos GNSS/DEM deben ser JSON válido."; return;
+  }
+  const button = $("#track-analyse");
+  button.disabled = true; output.textContent = "Validando y muestreando archivos en memoria…";
+  try {
+    const form = new FormData();
+    form.append("track_file", track);
+    form.append("metadata_json", JSON.stringify(metadata));
+    if (dem) {
+      form.append("dem_file", dem);
+      form.append("dem_metadata_json", JSON.stringify(demMetadata));
+    }
+    const response = await fetch("/api/geospatial/track/analyse", { method: "POST", body: form });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    const metrics = result.track || {}, raster = result.dem || {};
+    const demLine = dem
+      ? "DEM: " + raster.status + " · muestras válidas " + raster.sample_count + " · CRS " + (raster.crs || "—") +
+        " · elevación " + (raster.elevation_min_m ?? "—") + "–" + (raster.elevation_max_m ?? "—") + " m"
+      : "DEM: AUSENTE / NO VERIFICADO";
+    output.textContent = "GNSS validado · " + metrics.point_count + " puntos · longitud " +
+      metrics.horizontal_length_m + " m · desnivel GNSS +" + metrics.cumulative_ascent_gnss_m +
+      "/−" + metrics.cumulative_descent_gnss_m + " m. " + demLine +
+      ". Pendiente DEM: " + JSON.stringify(raster.terrain_slope_degrees_per_track_point || []) +
+      ". Orientación DEM: " + JSON.stringify(raster.terrain_aspect_degrees_clockwise_from_grid_north_per_track_point || []) +
+      ". No persistido; calibración no realizada.";
+    addUploadedTrackLayer(result.track_geojson);
+  } catch (error) {
+    output.textContent = "Análisis GNSS/DEM rechazado o no disponible: " + error.message;
+  } finally { button.disabled = false; }
+}
+async function processSentinel2() {
+  const b03 = $("#s2-b03").files[0], b11 = $("#s2-b11").files[0], scl = $("#s2-scl").files[0];
+  const output = $("#s2-result"), button = $("#s2-process");
+  if (!b03 || !b11 || !scl) { output.textContent = "Se requieren B03, B11 y SCL del mismo producto."; return; }
+  if ([b03,b11,scl].some(file => file.size > 100 * 1024 * 1024)) {
+    output.textContent = "Cada banda tiene un límite de 100 MB."; return;
+  }
+  let metadata;
+  try { metadata = JSON.parse($("#s2-metadata").value); }
+  catch { output.textContent = "Los metadatos del producto deben ser JSON válido."; return; }
+  button.disabled = true; output.textContent = "Aplicando máscaras NoData/SCL y calculando NDSI…";
+  try {
+    const form = new FormData();
+    form.append("green_band", b03); form.append("swir_band", b11); form.append("scl_band", scl);
+    form.append("metadata_json", JSON.stringify(metadata));
+    const response = await fetch("/api/geospatial/sentinel2/analyse", { method: "POST", body: form });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    output.textContent = "Sentinel-2 L2A procesado · " + result.pixel_count + " píxeles · válidos " +
+      (Number(result.valid_pixel_fraction) * 100).toFixed(1) + "% · máscara nube/sombra " +
+      (Number(result.cloud_shadow_masked_fraction) * 100).toFixed(1) + "% · SCL 11 entre válidos " +
+      (result.scl_snow_ice_fraction_of_valid_pixels == null ? "—" :
+        (Number(result.scl_snow_ice_fraction_of_valid_pixels) * 100).toFixed(1) + "%") +
+      " · NDSI mediano " + (result.ndsi_valid_pixel_median ?? "—") +
+      ". Píxeles procesados en memoria; no persistidos. SCL 11 no equivale a espesor ni calibración de campo.";
+    addSentinelFootprint(result.footprint_geojson, result.product_id, result.scl_snow_ice_fraction_of_valid_pixels);
+  } catch (error) {
+    output.textContent = "Procesamiento Sentinel-2 rechazado o no disponible: " + error.message;
+  } finally { button.disabled = false; }
+}
 \nfunction renderMap(payload) {
   $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
   const groups = new Map();
@@ -434,7 +541,7 @@ async function validatePilotFile() {
     button.disabled = false;
   }
 }
-$("#pilot-validate").addEventListener("click", validatePilotFile);
+$("#pilot-validate").addEventListener("click", validatePilotFile);\n$("#track-analyse").addEventListener("click", analyseTrackDem);\n$("#s2-process").addEventListener("click", processSentinel2);
 function configurePolling() {
   if (state.pollTimer) window.clearInterval(state.pollTimer);
   state.pollTimer = null;

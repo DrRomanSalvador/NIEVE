@@ -612,6 +612,11 @@ async def analyse_uploaded_track(
             if not isinstance(dem_metadata, dict):
                 raise ValueError("DEM metadata must be a JSON object")
             dem_metadata["vertical_datum"] = _validate_vertical_datum(dem_metadata.get("vertical_datum"), "DEM")
+            if not dem_metadata.get("product_id") or not dem_metadata.get("source") or not dem_metadata.get("acquired_at"):
+                raise ValueError("DEM metadata requires product_id, source and acquired_at")
+            dem_acquired_at = datetime.fromisoformat(str(dem_metadata["acquired_at"]).replace("Z", "+00:00"))
+            if dem_acquired_at.tzinfo is None or dem_acquired_at.utcoffset() is None:
+                raise ValueError("DEM acquired_at must be timezone-aware")
             import rasterio
             from rasterio.io import MemoryFile
             from rasterio.warp import transform as transform_coordinates
@@ -622,6 +627,10 @@ async def analyse_uploaded_track(
                         raise ValueError("DEM must declare a resolvable CRS/EPSG")
                     if dataset.count < 1:
                         raise ValueError("DEM has no raster bands")
+                    if dataset.width * dataset.height > 25_000_000:
+                        raise ValueError("DEM exceeds 25,000,000 pixel processing limit")
+                    if abs(dataset.res[0]) <= 0 or abs(dataset.res[1]) <= 0:
+                        raise ValueError("DEM resolution must be positive")
                     if dataset.nodata is None:
                         raise ValueError("DEM must declare NoData; zero is not treated as NoData")
                     band_units = dataset.units[0] if dataset.units else dem_metadata.get("units")
@@ -674,7 +683,9 @@ async def analyse_uploaded_track(
                     valid = [value for value in dem_values if value is not None]
                     dem_result = {
                         "status": "sampled" if valid else "no_valid_coverage",
-                        "product_id": dem_metadata.get("product_id", dem_file.filename),
+                        "product_id": dem_metadata["product_id"],
+                        "source": dem_metadata["source"],
+                        "acquired_at": dem_acquired_at.astimezone(timezone.utc).isoformat(),
                         "crs": dataset.crs.to_string(),
                         "epsg": dataset.crs.to_epsg(),
                         "resolution_x_m": abs(float(dataset.res[0])),

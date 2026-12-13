@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from app.ingestion import NormalizedObservation\nfrom app.snow_observations import parse_aramon_report, sector_observation
+from app.ingestion import NormalizedObservation
+from app.snow_observations import parse_aramon_report, sector_observation
 
 
 def _record(**overrides):

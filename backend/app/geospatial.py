@@ -6,7 +6,7 @@ files, infer snow properties, or promote uncalibrated remote sensing to field tr
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -38,7 +38,7 @@ class GPSPoint(BaseModel):
     def timezone_aware_utc(cls, value):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("GPS time must be timezone-aware")
-        return value
+        return value.astimezone(timezone.utc)
 
 
 class RasterAssetMetadata(BaseModel):
@@ -55,6 +55,7 @@ class RasterAssetMetadata(BaseModel):
     resolution_y_m: float = Field(gt=0)
     geotransform: tuple[float, float, float, float, float, float]
     nodata: float | int | None
+    nodata_mask_applied: bool
     units: str = Field(min_length=1, max_length=40)
     valid_pixel_fraction: float = Field(ge=0, le=1)
     vertical_datum: str | None = None
@@ -69,7 +70,7 @@ class RasterAssetMetadata(BaseModel):
     def acquisition_timezone_aware(cls, value):
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("acquisition time must be timezone-aware")
-        return value
+        return value.astimezone(timezone.utc)
 
     @field_validator("resolution_x_m", "resolution_y_m", "valid_pixel_fraction", "cloud_fraction", "incidence_angle_deg")
     @classmethod
@@ -87,6 +88,8 @@ class RasterAssetMetadata(BaseModel):
 
     @model_validator(mode="after")
     def require_sensor_specific_metadata(self):
+        if self.nodata_mask_applied is not True:
+            raise ValueError("raster requires an applied NoData mask")
         if self.asset_type == "dem" and not self.vertical_datum:
             raise ValueError("DEM requires a declared vertical datum")
         if self.asset_type == "sentinel2":

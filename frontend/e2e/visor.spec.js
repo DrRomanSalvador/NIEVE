@@ -4,6 +4,38 @@ const path = require("node:path");
 
 test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
+  const horizons = Object.fromEntries(["24h","48h","72h","7d","14d"].map(key => [key, {
+    physical_continuity_probability: 0.9, ros_risk_probability: 0.1,
+    swe_mm: { p10: 100, p90: 120 }, snow_depth_cm: { p10: 50, p90: 60 },
+    liquid_water_drainage_mm: { p50: 0 }, uncertainty: "fixture", ensemble_members: 500
+  }]));
+  const predictionPayload = {
+    mode: "demo", model_version: "0.6.1", forecast_provider: "synthetic_demo",
+    weather_provenance: {
+      source: "open_meteo", provenance_status: "valid",
+      ingested_at: "2026-12-13T10:00:00Z", snapshot_at: "2026-12-13T10:00:00Z",
+      snapshot_id: "fixture-snapshot", capture_id: "fixture-capture"
+    },
+    weather_snapshot_id: "fixture-snapshot", snow_observation: null,
+    piste_geospatial: { geometry_status: "SIN_GEOMETRIA_VERIFICADA" },
+    result: { model_version: "0.6.1", horizons }
+  };
+  await page.route("**/ready**", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ status: "ready" })
+  }));
+  await page.route("**/api/pistes**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify([{ id: "for-001", resort: "formigal", sector: "Tres Hombres–Sextas",
+      name: "Pista de prueba", difficulty: "blue" }])
+  }));
+  await page.route("**/api/predictions/**", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(predictionPayload)
+  }));
+  await page.route("**/api/alerts**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ items: [], total_alert_records: 0,
+      piste_predictions: [{ piste_id: "for-001", horizons }] })
+  }));
   await page.route("**/api/geospatial/pistes**", route => route.fulfill({
     status: 200, contentType: "application/geo+json",
     body: JSON.stringify({ type: "FeatureCollection", retrieved_at: "2026-12-13T10:00:00Z",
@@ -54,7 +86,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#snapshot-meta")).toContainText("Procedencia:");
   await expect(page.locator("#snapshot-meta")).toContainText("Hora de referencia del pronóstico:");
   await expect(page.locator("#snapshot-meta")).toContainText("AUSENTE / NO VERIFICADO");
-  await expect(page.locator("#summary-catalog")).toContainText("101 pistas");
+  await expect(page.locator("#summary-catalog")).toContainText("1 pista");
   await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");
   await expect(page.locator("#piste-map .schematic-node").first()).toBeVisible();
   await expect(page.locator("#geo-map")).toHaveClass(/leaflet-container/, { timeout: 15000 });
@@ -150,7 +182,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
 
 test("readiness schema_missing and connection_error stay visible and explain HTTP 503", async ({ page }) => {
   let readinessState = "schema_missing";
-  await page.route("**/ready", route => route.fulfill({
+  await page.route("**/ready**", route => route.fulfill({
     status: 503,
     contentType: "application/json",
     body: JSON.stringify({ detail: { persistence: {

@@ -20,17 +20,21 @@ jobs:
           OSM_BBOX: 42.64,-0.48,42.84,-0.20
         run: python scripts/fetch_osm_pistes.py
       - name: Download and inspect Copernicus GLO-30 DSM tile
+        if: always()
         env:
           OSM_BBOX: 42.64,-0.48,42.84,-0.20
         run: python scripts/fetch_copernicus_dem.py
       - name: Query current Copernicus STAC catalogue
+        if: always()
         run: python scripts/discover_copernicus_stac.py
       - name: Optional authenticated Sentinel COG sample download
+        if: always()
         env:
           CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
           CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
         run: python scripts/fetch_cdse_sample_assets.py
       - name: Optional ERA5-Land point retrieval
+        if: always()
         env:
           CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
           CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}

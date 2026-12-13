@@ -1,156 +1,217 @@
-"""NivoFusion-Pyrenees: experimental ensemble snowpack screening model.
+"""NivoFusion-Pyrenees experimental ensemble snowpack screening model.
 
-All water-equivalent quantities are mm. This is a one-layer degree-day model,
-not a multilayer snowpack model. Synthetic initial SWE is explicitly labelled.
+Water-equivalent mass is tracked explicitly as ice SWE plus retained liquid water.
+This is a deliberately simple single-layer model, not an operational snowpack model.
 """
+from collections.abc import Mapping, Sequence
+
 import numpy as np
 
 HORIZONS = {"24h": 24, "48h": 48, "72h": 72, "7d": 168, "14d": 336}
-MODEL_VERSION = "0.3.0"
+MODEL_VERSION = "0.4.0"
+_REQUIRED_WEATHER_FIELDS = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2")
 
 
-def _finite(value, default=0.0):
+def _finite(value, name):
+    """Parse a finite scalar; malformed provider data must not silently become zero."""
     try:
-        x = float(value)
-        return x if np.isfinite(x) else default
-    except (TypeError, ValueError):
-        return default
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"weather field {name!r} must be a finite number") from exc
+    if not np.isfinite(result):
+        raise ValueError(f"weather field {name!r} must be a finite number")
+    return result
 
 
 def _sigmoid(x):
     return 1.0 / (1.0 + np.exp(-np.clip(x, -30.0, 30.0)))
 
 
-def _quantiles(x):
-    q = np.percentile(x, [10, 50, 90])
-    return {"p10": float(q[0]), "p50": float(q[1]), "p90": float(q[2])}
+def _quantiles(values):
+    """Return finite, ordered empirical ensemble quantiles."""
+    values = np.asarray(values, dtype=float)
+    if values.ndim != 1 or values.size == 0 or not np.all(np.isfinite(values)):
+        raise ValueError("ensemble values must be a non-empty finite one-dimensional array")
+    q10, q50, q90 = np.quantile(values, [0.10, 0.50, 0.90], method="linear")
+    return {"p10": float(q10), "p50": float(q50), "p90": float(q90)}
 
 
 def partition_precipitation(precip_mm, rain_mm, snowfall_cm, air_temp_c):
-    """Return solid/liquid SWE inputs in mm, without exceeding total precip."""
-    precip = max(0.0, _finite(precip_mm))
-    rain = max(0.0, _finite(rain_mm))
-    snow_signal = max(0.0, _finite(snowfall_cm))  # cm of fresh snow
-    air_temp = np.asarray(air_temp_c, dtype=float)
-    snow_swe_signal = snow_signal  # 1 cm x 100 kg/m3 = 1 mm SWE
-    if precip > 0.0:
-        phase_from_snow = np.clip(snow_swe_signal / precip, 0.0, 1.0)
-        phase_from_temp = _sigmoid((1.0 - air_temp) * 1.55)
-        solid_fraction = np.clip(0.65 * phase_from_temp + 0.35 * phase_from_snow, 0.0, 1.0)
+    """Partition total precipitation into solid/liquid SWE without creating mass.
+
+    If total precipitation is unavailable/zero, snowfall is converted using the
+    explicit 100 kg m-3 fresh-snow prior (1 cm snow ~= 1 mm SWE). Observed rain
+    is treated as a lower bound on liquid precipitation, capped by total precip.
+    """
+    precip = max(0.0, _finite(precip_mm, "precip_mm"))
+    rain = max(0.0, _finite(rain_mm, "rain_mm"))
+    snow_swe = max(0.0, _finite(snowfall_cm, "snowfall_cm"))
+    temperature = np.asarray(air_temp_c, dtype=float)
+    if not np.all(np.isfinite(temperature)):
+        raise ValueError("air_temp_c must contain only finite values")
+
+    if precip == 0.0:
+        solid = np.full_like(temperature, snow_swe, dtype=float)
+        liquid = np.zeros_like(temperature, dtype=float)
+    else:
+        phase_temp = _sigmoid((1.0 - temperature) * 1.55)
+        phase_snow = np.clip(snow_swe / precip, 0.0, 1.0)
+        solid_fraction = np.clip(0.65 * phase_temp + 0.35 * phase_snow, 0.0, 1.0)
         observed_rain = min(rain, precip)
         solid = np.minimum(precip - observed_rain, precip * solid_fraction)
         liquid = precip - solid
-    else:
-        solid = np.full_like(air_temp, snow_swe_signal, dtype=float)
-        liquid = np.zeros_like(air_temp, dtype=float)
+
+    if np.any(solid < 0) or np.any(liquid < 0) or not np.allclose(solid + liquid, precip if precip > 0 else snow_swe):
+        raise ArithmeticError("precipitation partition violated mass conservation")
     return solid, liquid
 
 
-def simulate(piste, weather, members=500, seed=17):
-    """Simulate hourly ensemble trajectories; return physical, not operational, metrics."""
-    n = min(len(weather), max(HORIZONS.values()))
-    if n < max(HORIZONS.values()):
+def _validate_weather(weather):
+    if not isinstance(weather, Sequence) or isinstance(weather, (str, bytes)):
+        raise ValueError("weather must be a sequence of hourly mappings")
+    if len(weather) < max(HORIZONS.values()):
         raise ValueError("weather must contain 336 hourly steps for all five horizons")
-    members = int(np.clip(members, 100, 5000))
+    clean = []
+    for index, row in enumerate(weather[:max(HORIZONS.values())]):
+        if not isinstance(row, Mapping):
+            raise ValueError(f"weather step {index} must be a mapping")
+        missing = [field for field in _REQUIRED_WEATHER_FIELDS if field not in row]
+        if missing:
+            raise ValueError(f"weather step {index} missing required fields: {', '.join(missing)}")
+        item = {field: _finite(row[field], field) for field in _REQUIRED_WEATHER_FIELDS}
+        for field in ("precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2"):
+            if item[field] < 0:
+                raise ValueError(f"weather step {index} field {field!r} cannot be negative")
+        clean.append(item)
+    return clean
+
+
+def simulate(piste, weather, members=500, seed=17):
+    """Simulate hourly ensemble trajectories and return physical, not operational, metrics."""
+    forcing_series = _validate_weather(weather)
+    try:
+        members = int(members)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("members must be an integer") from exc
+    if members < 1:
+        raise ValueError("members must be positive")
+    members = min(members, 5000)
+    try:
+        seed = int(seed)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("seed must be an integer") from exc
+
     rng = np.random.default_rng(seed + sum(map(ord, piste.id)))
-    altitude = (piste.upper_m + piste.lower_m) / 2.0
+    altitude = (float(piste.upper_m) + float(piste.lower_m)) / 2.0
+    if not np.isfinite(altitude):
+        raise ValueError("piste elevation metadata must be finite")
 
     # Synthetic prior only: no local snow-depth/SWE observation is ingested.
-    initial_swe = np.clip(rng.normal(180.0 + max(0.0, altitude - 1600.0) * 0.35,
-                                     65.0, members), 5.0, 500.0)
-    swe = initial_swe.copy()
+    initial_ice_swe = np.clip(
+        rng.normal(180.0 + max(0.0, altitude - 1600.0) * 0.35, 65.0, members),
+        5.0, 500.0
+    )
+    ice_swe = initial_ice_swe.copy()
+    liquid_storage = np.zeros(members, dtype=float)
     density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)  # kg/L
     ros_rain_cum = np.zeros(members)
     melt_cum = np.zeros(members)
     drained_cum = np.zeros(members)
-    # AR(1) temperature forecast-error component; uncertainty grows with lead time.
     temp_bias = np.zeros(members)
     output = {}
 
-    lower_penalty = max(0.0, (1750.0 - piste.lower_m) / 350.0)
+    lower_penalty = max(0.0, (1750.0 - float(piste.lower_m)) / 350.0)
     length_penalty = max(0.0, ((piste.length_m or 1000.0) - 1800.0) / 1800.0)
     min_depth_cm = 12.0 + 5.0 * lower_penalty + 2.0 * length_penalty
     min_swe_mm = 25.0 + 8.0 * lower_penalty
 
-    for hour, forcing in enumerate(weather[:n], start=1):
+    for hour, forcing in enumerate(forcing_series, start=1):
         lead_days = hour / 24.0
-        temp_forecast = _finite(forcing.get("temperature_c"), 0.0)
-        temp_bias = 0.88 * temp_bias + rng.normal(0.0, 0.12 + 0.035 * np.sqrt(lead_days), members)
-        air_temp = temp_forecast - 0.0065 * (altitude - 1900.0) + temp_bias
-        # A modest hourly perturbation represents unresolved local/forecast error.
-        air_temp += rng.normal(0.0, 0.25 + 0.035 * np.sqrt(lead_days), members)
+        temp_bias = 0.88 * temp_bias + rng.normal(
+            0.0, 0.12 + 0.035 * np.sqrt(lead_days), members
+        )
+        air_temp = (forcing["temperature_c"] - 0.0065 * (altitude - 1900.0)
+                    + temp_bias + rng.normal(0.0, 0.25 + 0.035 * np.sqrt(lead_days), members))
 
-        precip = max(0.0, _finite(forcing.get("precip_mm"), 0.0))
-        rain_obs = max(0.0, _finite(forcing.get("rain_mm"), 0.0))
-        snowfall_cm = max(0.0, _finite(forcing.get("snowfall_cm"), 0.0))
-        radiation = max(0.0, _finite(forcing.get("radiation_wm2"), 0.0))
+        solid_input, liquid_input = partition_precipitation(
+            forcing["precip_mm"], forcing["rain_mm"],
+            forcing["snowfall_cm"], air_temp
+        )
 
-        # Precipitation phase: air temperature is a proxy for wet-bulb temperature.
-        # Open-Meteo snowfall is used as phase evidence, not added on top of total precip.
-        solid_input, liquid_input = partition_precipitation(precip, rain_obs, snowfall_cm, air_temp)
-
-        # Fresh snow density rises near melting; mass is SWE, not snow depth.
+        # Convert solid SWE to new-snow depth using a stated, temperature-dependent
+        # parameterization. This density is simulated, not observed.
         fresh_density = np.clip(0.075 + 0.012 * np.maximum(air_temp, -12.0), 0.055, 0.20)
-        new_snow_depth_cm = solid_input / np.maximum(fresh_density, 0.055) / 10.0
-        old_depth_cm = swe / np.maximum(density, 0.12) / 10.0
-        total_depth_cm = old_depth_cm + new_snow_depth_cm
-        density = np.clip((density * old_depth_cm + fresh_density * new_snow_depth_cm) /
-                          np.maximum(total_depth_cm, 0.1), 0.12, 0.55)
+        old_depth_cm = ice_swe / (np.maximum(density, 0.12) * 10.0)
+        new_depth_cm = solid_input / (fresh_density * 10.0)
+        combined_depth = old_depth_cm + new_depth_cm
+        density = np.clip(
+            (density * old_depth_cm + fresh_density * new_depth_cm)
+            / np.maximum(combined_depth, 1e-6), 0.12, 0.55
+        )
+        ice_swe += solid_input
 
-        # Degree-day + shortwave melt proxy (mm SWE/hour); capped by available SWE.
+        # Degree-day and shortwave melt proxy. Rain heat is deliberately omitted:
+        # without rain temperature/energy observations it would add an unverified term.
         degree_day_melt = np.maximum(air_temp, 0.0) * (3.0 / 24.0)
-        shortwave_melt = radiation * 0.00075
-        rain_heat_melt = liquid_input * np.maximum(air_temp, 0.0) * 0.003
-        potential_melt = np.maximum(0.0, degree_day_melt + shortwave_melt + rain_heat_melt)
-        melt = np.minimum(swe + solid_input, potential_melt)
-
-        # Rain-on-snow: only rain falling onto an existing/new snowpack is counted.
-        pack_before_water = np.maximum(0.0, swe + solid_input - melt)
-        rain_on_snow = np.where(pack_before_water >= 5.0, liquid_input, 0.0)
-        ros_rain_cum += rain_on_snow
-
-        # Simple liquid-water retention/refreezing/drainage reservoir.
-        liquid_pool = rain_on_snow + melt
-        refreeze_fraction = np.clip(np.maximum(-air_temp, 0.0) * 0.035, 0.0, 0.45)
-        refrozen = liquid_pool * refreeze_fraction
-        retention_capacity = 0.05 * pack_before_water
-        retained = np.minimum(liquid_pool - refrozen, retention_capacity)
-        drained = np.maximum(0.0, liquid_pool - refrozen - retained)
-        swe = np.maximum(0.0, swe + solid_input - melt + refrozen + retained)
+        shortwave_melt = forcing["radiation_wm2"] * 0.00075
+        melt = np.minimum(ice_swe, np.maximum(0.0, degree_day_melt + shortwave_melt))
+        ice_swe -= melt
         melt_cum += melt
+
+        # Explicit liquid reservoir: rain on snow and melt enter as liquid; refreezing
+        # transfers mass to ice; excess above a small retention capacity drains.
+        pack_ice_before_liquid = ice_swe.copy()
+        rain_on_snow = np.where(pack_ice_before_liquid >= 5.0, liquid_input, 0.0)
+        ros_rain_cum += rain_on_snow
+        liquid_storage += rain_on_snow + melt
+        refreeze_fraction = np.clip(np.maximum(-air_temp, 0.0) * 0.035, 0.0, 0.45)
+        refrozen = np.minimum(liquid_storage, liquid_storage * refreeze_fraction)
+        liquid_storage -= refrozen
+        ice_swe += refrozen
+
+        retention_capacity = 0.05 * ice_swe
+        drained = np.maximum(0.0, liquid_storage - retention_capacity)
+        liquid_storage -= drained
         drained_cum += drained
 
-        # Time-dependent compaction proxy; no wind redistribution or stratigraphy.
-        density = np.clip(density + np.maximum(air_temp, -8.0) * 0.00012 + 0.000015,
-                          0.12, 0.58)
+        # Compaction proxy; no wind redistribution or stratigraphy.
+        density = np.clip(
+            density + np.maximum(air_temp, -8.0) * 0.00012 + 0.000015,
+            0.12, 0.58
+        )
 
         if hour in HORIZONS.values():
             key = next(k for k, v in HORIZONS.items() if v == hour)
-            depth_cm = swe / np.maximum(density, 0.12) / 10.0
-            # Event probability is the fraction of ensemble members meeting explicit criteria.
-            ros_threshold = np.maximum(5.0, 0.08 * initial_swe)
-            ros_event = (ros_rain_cum >= ros_threshold) & (initial_swe >= 10.0)
-            ros_risk = float(np.mean(ros_event))
-            severe_ros = ros_rain_cum >= np.maximum(20.0, 0.25 * initial_swe)
-            physical_ok = (depth_cm >= min_depth_cm) & (swe >= min_swe_mm) & (~severe_ros)
-            continuity = float(np.mean(physical_ok))
+            depth_cm = ice_swe / (np.maximum(density, 0.12) * 10.0)
+            total_swe = ice_swe + liquid_storage
+            ros_threshold = np.maximum(5.0, 0.08 * initial_ice_swe)
+            ros_event = ros_rain_cum >= ros_threshold
+            severe_ros = ros_rain_cum >= np.maximum(20.0, 0.25 * initial_ice_swe)
+            physical_ok = (depth_cm >= min_depth_cm) & (total_swe >= min_swe_mm) & (~severe_ros)
+
             output[key] = {
-                "swe_mm": _quantiles(swe),
+                "swe_mm": _quantiles(total_swe),
+                "ice_swe_mm": _quantiles(ice_swe),
+                "retained_liquid_water_mm": _quantiles(liquid_storage),
                 "snow_depth_cm": _quantiles(depth_cm),
-                "physical_continuity_probability": continuity,
+                "physical_continuity_probability": float(np.mean(physical_ok)),
                 "physical_continuity_criteria": {
                     "minimum_depth_cm": round(min_depth_cm, 1),
                     "minimum_swe_mm": round(min_swe_mm, 1),
-                    "ros_event_excluded": True
+                    "ros_severe_threshold_mm": "max(20, 25% of initial synthetic SWE)",
+                    "ros_event_excluded": "severe threshold only"
                 },
-                "ros_risk_probability": ros_risk,
+                "ros_risk_probability": float(np.mean(ros_event)),
                 "ros_rain_on_snow_mm": _quantiles(ros_rain_cum),
                 "liquid_water_drainage_mm": _quantiles(drained_cum),
                 "melt_mm": _quantiles(melt_cum),
                 "uncertainty": "very_high" if hour > 168 else "high",
                 "confidence": "low_unvalidated",
-                "uncertainty_drivers": ["synthetic_initial_swe", "no_local_observations",
-                                        "no_local_calibration", "single_station_weather_grid"],
+                "uncertainty_drivers": [
+                    "synthetic_initial_swe", "no_local_observations",
+                    "no_local_calibration", "single_station_weather_grid",
+                    "single_layer_parameterization"
+                ],
                 "ensemble_members": members
             }
 
@@ -165,7 +226,9 @@ def simulate(piste, weather, members=500, seed=17):
         "skiability": {"physical": "modelled_probability", "operational": "unknown"},
         "operational_open_probability": None,
         "operational_status": "unknown_no_official_feed",
-        "limitations": ["single_layer_degree_day_model", "synthetic_initial_swe",
-                        "no_piste_gps_geometry", "no_local_snow_observations",
-                        "no_local_probability_calibration"]
+        "limitations": [
+            "single_layer_degree_day_model", "synthetic_initial_swe",
+            "no_piste_gps_geometry", "no_local_snow_observations",
+            "no_local_probability_calibration"
+        ]
     }

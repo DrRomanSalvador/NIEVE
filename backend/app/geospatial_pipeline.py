@@ -326,8 +326,14 @@ async def analyse_sentinel2_l2a(
     scl_bytes = await _read_limited(scl_band, MAX_DEM_BYTES)
     try:
         metadata = json.loads(metadata_json)
-        if not isinstance(metadata, dict) or not metadata.get("product_id") or not metadata.get("acquired_at"):
-            raise ValueError("metadata_json requires product_id and acquired_at")
+        if (not isinstance(metadata, dict) or not metadata.get("product_id") or
+                not metadata.get("acquired_at") or metadata.get("processing_level") != "L2A" or
+                metadata.get("radiometric_unit") != "scaled_reflectance" or
+                not {"B03", "B11", "SCL"}.issubset(set(metadata.get("bands", [])))):
+            raise ValueError("metadata_json requires product_id, timezone-aware acquired_at, processing_level=L2A, radiometric_unit=scaled_reflectance and bands B03/B11/SCL")
+        acquired_at = datetime.fromisoformat(str(metadata["acquired_at"]).replace("Z", "+00:00"))
+        if acquired_at.tzinfo is None or acquired_at.utcoffset() is None:
+            raise ValueError("Sentinel-2 acquired_at must be timezone-aware")
         import rasterio
         from rasterio.io import MemoryFile
         from rasterio.warp import transform_bounds
@@ -375,7 +381,7 @@ async def analyse_sentinel2_l2a(
                 return {
                     "source": "Sentinel-2 L2A client-supplied rasters",
                     "product_id": metadata["product_id"],
-                    "acquired_at": metadata["acquired_at"],
+                    "acquired_at": acquired_at.astimezone(timezone.utc).isoformat(),
                     "crs": green_ds.crs.to_string(),
                     "epsg": green_ds.crs.to_epsg(),
                     "resolution_x_m": abs(float(green_ds.res[0])),
@@ -397,6 +403,7 @@ async def analyse_sentinel2_l2a(
                     "cloud_mask_source": "Sentinel-2 L2A Scene Classification Layer (SCL)",
                     "snow_interpretation": "SCL class 11 product label only; no snow depth, density or field calibration inferred",
                     "persisted": False,
+                    "source_status": "CLIENT_SUPPLIED_PRODUCT_METADATA_NOT_AUTHENTICATED",
                     "processing_status": "PIXELS_PROCESSED_IN_MEMORY",
                 }
     except (ValueError, json.JSONDecodeError) as exc:

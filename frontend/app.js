@@ -401,6 +401,36 @@ async function processSentinel2() {
     output.textContent = "Procesamiento Sentinel-2 rechazado o no disponible: " + error.message;
   } finally { button.disabled = false; }
 }
+\n
+async function processSentinel1() {
+  const vv = $("#s1-vv").files[0], vh = $("#s1-vh").files[0];
+  const output = $("#s1-result"), button = $("#s1-process");
+  if (!vv) { output.textContent = "Selecciona un ráster VV RTC real."; return; }
+  if ([vv,vh].filter(Boolean).some(file => file.size > 100 * 1024 * 1024)) {
+    output.textContent = "Cada ráster tiene un límite de 100 MB."; return;
+  }
+  let metadata;
+  try { metadata = JSON.parse($("#s1-metadata").value); }
+  catch { output.textContent = "Los metadatos Sentinel-1 deben ser JSON válido."; return; }
+  button.disabled = true; output.textContent = "Validando RTC y resumiendo backscatter gamma0…";
+  try {
+    const form = new FormData();
+    form.append("vv_band", vv);
+    if (vh) form.append("vh_band", vh);
+    form.append("metadata_json", JSON.stringify(metadata));
+    const response = await fetch("/api/geospatial/sentinel1/analyse", { method: "POST", body: form });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    const vvStats = result.vv || {}, vhStats = result.vh;
+    output.textContent = "Sentinel-1 RTC · " + result.product_id + " · órbita " + result.orbit_direction +
+      " · incidencia " + result.incidence_angle_deg + "° · VV mediana " + vvStats.median_db + " dB" +
+      (vhStats ? " · VH mediana " + vhStats.median_db + " dB" : " · VH no aportado") +
+      ". Backscatter resumido en memoria. Inferencia de estado de nieve: NO REALIZADA. No persistido.";
+    addSentinelFootprint(result.footprint_geojson, result.product_id, null);
+  } catch (error) {
+    output.textContent = "Procesamiento Sentinel-1 rechazado o no disponible: " + error.message;
+  } finally { button.disabled = false; }
+}
 \nfunction renderMap(payload) {
   $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
   const groups = new Map();
@@ -541,7 +571,7 @@ async function validatePilotFile() {
     button.disabled = false;
   }
 }
-$("#pilot-validate").addEventListener("click", validatePilotFile);\n$("#track-analyse").addEventListener("click", analyseTrackDem);\n$("#s2-process").addEventListener("click", processSentinel2);
+$("#pilot-validate").addEventListener("click", validatePilotFile);\n$("#track-analyse").addEventListener("click", analyseTrackDem);\n$("#s2-process").addEventListener("click", processSentinel2);\n$("#s1-process").addEventListener("click", processSentinel1);
 function configurePolling() {
   if (state.pollTimer) window.clearInterval(state.pollTimer);
   state.pollTimer = null;

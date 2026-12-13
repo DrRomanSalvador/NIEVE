@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 HORIZONS = {"24h": 24, "48h": 48, "72h": 72, "7d": 168, "14d": 336}
-MODEL_VERSION = "0.4.0"
+MODEL_VERSION = "0.5.0"
 _REQUIRED_WEATHER_FIELDS = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2")
 
 

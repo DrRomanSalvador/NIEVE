@@ -207,3 +207,34 @@ def test_p3_low_continuity_severity_band_is_unreachable_after_emission_gate():
     result = _alert_fixture(continuity=0.350001)
     items, _ = _alert_projection(result)
     assert not any(item["type"] == "LOW_PHYSICAL_CONTINUITY" for item in items)
+
+
+def test_p3_predictions_and_alerts_endpoints_share_projection_for_same_snapshot(monkeypatch):
+    import app.main as main_module
+
+    snapshot = {"snapshot_id": "p3-test-snapshot", "synthetic": False, "stale": False}
+    async def fake_weather(resort, mode):
+        return {"data": [], "metadata": dict(snapshot)}
+    async def fake_snow():
+        return {"stale": False, "freshness": "fresh", "status": "ok"}
+    async def fake_result(piste, weather, snow_observation=None):
+        result = _alert_fixture()
+        result["piste_id"] = piste.id
+        return result
+    async def fake_persist(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(main_module, "_weather", fake_weather)
+    monkeypatch.setattr(main_module, "_snow_report_safe", fake_snow)
+    monkeypatch.setattr(main_module, "_result", fake_result)
+    monkeypatch.setattr(main_module, "sector_observation", lambda *args: {"observed_at": "2026-12-13T10:00:00Z"})
+    monkeypatch.setattr(main_module, "build_normalized_observations", lambda *args: [])
+    monkeypatch.setattr(main_module, "persist_predictions", fake_persist)
+
+    predictions = client.get("/api/predictions?resort=formigal&mode=demo")
+    alerts = client.get("/api/alerts?resort=formigal&mode=demo")
+    assert predictions.status_code == alerts.status_code == 200
+    prediction_payload, alert_payload = predictions.json(), alerts.json()
+    assert prediction_payload["weather_snapshot_id"] == alert_payload["weather_snapshot_id"] == "p3-test-snapshot"
+    assert prediction_payload["model_version"] == alert_payload["model_version"]
+    assert prediction_payload["alert_items"] == alert_payload["items"]

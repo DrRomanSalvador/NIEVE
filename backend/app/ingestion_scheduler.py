@@ -91,6 +91,15 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
             raise RuntimeError("provider_returned_non_live_or_synthetic_bundle")
         if len(bundle.get("data", [])) != 336:
             raise ValueError("expected_exactly_336_hourly_rows")
+        if meta.get("stale") is True:
+            _set_status(f"open_meteo_{resort}", status="DEGRADED",
+                        source_url="https://api.open-meteo.com/v1/forecast",
+                        observed_at=meta.get("fetched_at"), fetched_at=meta.get("fetched_at"),
+                        digest=meta.get("snapshot_sha256"),
+                        detail=f"stale cached snapshot retained; snapshot_id={meta.get('snapshot_id')}; no new capture persisted")
+            return {"status": "DEGRADED", "snapshot_id": meta.get("snapshot_id"),
+                    "snapshot_sha256": meta.get("snapshot_sha256"), "persisted": False,
+                    "detail": "stale provider cache was not written as a new capture"}
         persisted = await persist_weather_snapshot(bundle)
         bundle["metadata"].update(persisted)
         records = build_normalized_observations(resort, bundle, {})
@@ -99,7 +108,7 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
         _set_status(
             f"open_meteo_{resort}", status="ONLINE" if observations_persisted else "DEGRADED",
             source_url="https://api.open-meteo.com/v1/forecast",
-            observed_at=meta.get("fetched_at"), fetched_at=_now().isoformat(),
+            observed_at=meta.get("fetched_at"), fetched_at=meta.get("fetched_at"),
             digest=meta.get("snapshot_sha256"), detail=f"snapshot_id={meta.get('snapshot_id')}; rows=336; normalized_records={len(records)}",
         )
         return {"status": "ONLINE" if observations_persisted else "DEGRADED",
@@ -201,10 +210,12 @@ async def discover_copernicus(collection: str, resort: str = "formigal") -> dict
         product_id = item.get("id")
         acquired = props.get("datetime") or props.get("start_datetime")
         digest = _fingerprint({"id": product_id, "properties": props, "assets": sorted(item.get("assets", {}))})
-        _set_status(collection, status="ONLINE", source_url=STAC_URL, product_id=product_id,
+        previous_id = _state.get(collection, {}).get("product_id")
+        discovery_status = "NO_NEW_SCENE" if previous_id == product_id else "ONLINE"
+        _set_status(collection, status=discovery_status, source_url=STAC_URL, product_id=product_id,
                     observed_at=acquired, fetched_at=_now().isoformat(), digest=digest,
                     detail=f"catalogue_items={len(features)}; discovery_only=true; raster_download=false")
-        return {"status": "ONLINE", "items": len(features), "latest_product_id": product_id,
+        return {"status": discovery_status, "items": len(features), "latest_product_id": product_id,
                 "acquired_at": acquired, "assets": sorted(item.get("assets", {})),
                 "downloaded": False, "processed": False}
     except Exception as exc:

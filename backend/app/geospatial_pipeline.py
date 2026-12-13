@@ -30,6 +30,9 @@ OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search"
 MAX_TRACK_BYTES = 5 * 1024 * 1024
 MAX_DEM_BYTES = 100 * 1024 * 1024
+MAX_SATELLITE_BYTES = 50 * 1024 * 1024
+MAX_SATELLITE_TOTAL_BYTES = 100 * 1024 * 1024
+MAX_SATELLITE_PIXELS = 5_000_000
 SOURCE_WINDOWS = {
     # Approximate search windows around resort reference points; not resort boundaries.
     "formigal": {"bbox": [-0.48, 42.68, -0.25, 42.86], "center": [42.77, -0.36]},
@@ -253,7 +256,12 @@ def _parse_track(filename: str, content: bytes, metadata: dict[str, Any]) -> lis
             raise ValueError("Track format must be GPX, GeoJSON or CSV")
         if len(records) < 2:
             raise ValueError("Track requires at least two timed positions")
-        return [GPSPoint.model_validate(record) for record in records]
+        if len(records) > 100_000:
+            raise ValueError("Track exceeds 100,000 position limit")
+        points = [GPSPoint.model_validate(record) for record in records]
+        if any(b.time <= a.time for a, b in zip(points, points[1:])):
+            raise ValueError("Track timestamps must be strictly increasing")
+        return points
     except (UnicodeDecodeError, json.JSONDecodeError, ET.ParseError, ValidationError, TypeError) as exc:
         raise ValueError(f"Track validation failed: {type(exc).__name__}: {str(exc)[:180]}") from exc
 
@@ -322,8 +330,10 @@ async def analyse_sentinel1_rtc(
     Requires a declared radiometrically calibrated and terrain-corrected product.
     Backscatter statistics are not converted into wet-snow or stability labels.
     """
-    vv_bytes = await _read_limited(vv_band, MAX_DEM_BYTES)
-    vh_bytes = await _read_limited(vh_band, MAX_DEM_BYTES) if vh_band is not None else None
+    vv_bytes = await _read_limited(vv_band, MAX_SATELLITE_BYTES)
+    vh_bytes = await _read_limited(vh_band, MAX_SATELLITE_BYTES) if vh_band is not None else None
+    if vh_bytes is not None and len(vv_bytes) + len(vh_bytes) > MAX_SATELLITE_TOTAL_BYTES:
+        raise HTTPException(413, "Combined Sentinel-1 upload exceeds 100 MB")
     try:
         metadata = json.loads(metadata_json)
         required = (
@@ -350,7 +360,9 @@ async def analyse_sentinel1_rtc(
                     raise ValueError("Sentinel-1 RTC raster requires a projected CRS/EPSG")
                 if vv_ds.nodata is None:
                     raise ValueError("Sentinel-1 VV must declare NoData")
-                vv = vv_ds.read(1, masked=True).astype("float64")
+                if vv_ds.width * vv_ds.height > MAX_SATELLITE_PIXELS:
+                    raise ValueError("Sentinel-1 raster exceeds 5,000,000 pixel processing limit")
+                vv = vv_ds.read(1, masked=True).astype("float32")
                 valid = (~np.ma.getmaskarray(vv)) & np.isfinite(np.asarray(vv.filled(np.nan)))
                 vv_values = np.asarray(vv.filled(np.nan))[valid]
                 if not len(vv_values):
@@ -364,7 +376,9 @@ async def analyse_sentinel1_rtc(
                                 raise ValueError("VV and VH rasters must share identical CRS, transform and dimensions")
                             if vh_ds.nodata is None:
                                 raise ValueError("Sentinel-1 VH must declare NoData")
-                            vh = vh_ds.read(1, masked=True).astype("float64")
+                            if vh_ds.width * vh_ds.height > MAX_SATELLITE_PIXELS:
+                                raise ValueError("Sentinel-1 VH exceeds 5,000,000 pixel processing limit")
+                            vh = vh_ds.read(1, masked=True).astype("float32")
                             vh_valid = (~np.ma.getmaskarray(vh)) & np.isfinite(np.asarray(vh.filled(np.nan)))
                             vh_values = np.asarray(vh.filled(np.nan))[vh_valid]
                             vh_stats = {
@@ -421,9 +435,11 @@ async def analyse_sentinel2_l2a(
     SCL cloud/shadow/no-data classes are excluded. Class 11 is reported as
     product-classified snow/ice, not as snow depth or field-calibrated truth.
     """
-    green_bytes = await _read_limited(green_band, MAX_DEM_BYTES)
-    swir_bytes = await _read_limited(swir_band, MAX_DEM_BYTES)
-    scl_bytes = await _read_limited(scl_band, MAX_DEM_BYTES)
+    green_bytes = await _read_limited(green_band, MAX_SATELLITE_BYTES)
+    swir_bytes = await _read_limited(swir_band, MAX_SATELLITE_BYTES)
+    scl_bytes = await _read_limited(scl_band, MAX_SATELLITE_BYTES)
+    if len(green_bytes) + len(swir_bytes) + len(scl_bytes) > MAX_SATELLITE_TOTAL_BYTES:
+        raise HTTPException(413, "Combined Sentinel-2 upload exceeds 100 MB")
     try:
         metadata = json.loads(metadata_json)
         if (not isinstance(metadata, dict) or not metadata.get("product_id") or
@@ -447,10 +463,12 @@ async def analyse_sentinel2_l2a(
                     raise ValueError("B03, B11 and SCL rasters must share identical CRS, transform and dimensions")
                 if any(ds.nodata is None for ds in (green_ds, swir_ds, scl_ds)):
                     raise ValueError("All Sentinel-2 rasters must declare NoData")
+                if green_ds.width * green_ds.height > MAX_SATELLITE_PIXELS:
+                    raise ValueError("Sentinel-2 raster exceeds 5,000,000 pixel processing limit")
                 if not green_ds.crs.is_projected:
                     raise ValueError("Sentinel-2 processing requires a projected raster CRS")
-                green = green_ds.read(1, masked=True).astype("float64")
-                swir = swir_ds.read(1, masked=True).astype("float64")
+                green = green_ds.read(1, masked=True).astype("float32")
+                swir = swir_ds.read(1, masked=True).astype("float32")
                 scl = scl_ds.read(1, masked=True)
                 total = int(green.size)
                 scl_data = np.asarray(scl.filled(0), dtype="uint8")

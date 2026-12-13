@@ -194,6 +194,8 @@ def _create_legacy_schema(connection):
 @pytest.mark.skipif(not os.getenv("DATABASE_URL"), reason="isolated PostGIS DATABASE_URL required")
 def test_production_simulation_adds_weather_tables_without_changing_legacy_schema():
     """Simulate a legacy production DB and prove additive convergence on real PostGIS."""
+    if not os.getenv("MIGRATION_TEST_POSTGIS"):
+        pytest.skip("migration production simulation runs only in the isolated PostGIS CI job")
     base_url = os.environ["DATABASE_URL"]
     admin = psycopg.connect(base_url, autocommit=True)
     database_name = "nivo_migration_" + uuid.uuid4().hex[:10]

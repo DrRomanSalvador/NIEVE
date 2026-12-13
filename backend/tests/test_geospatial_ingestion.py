@@ -31,7 +31,7 @@ def test_dem_requires_vertical_datum():
             asset_type="dem", product_id="dem-1", processing_level="COG",
             acquired_at="2026-12-13T10:00:00Z", crs="EPSG:25830",
             width=100, height=100, resolution_x_m=10, resolution_y_m=10,
-            geotransform=(0, 10, 0, 0, 0, -10), nodata=-9999, units="m",
+            geotransform=(0, 10, 0, 0, 0, -10), nodata=-9999, nodata_mask_applied=True, units="m",
             valid_pixel_fraction=0.98,
         )
 
@@ -42,7 +42,7 @@ def test_sentinel2_requires_cloud_and_shadow_mask_metadata():
             asset_type="sentinel2", product_id="S2-1", processing_level="L2A",
             acquired_at="2026-12-13T10:00:00Z", crs="EPSG:32630",
             width=100, height=100, resolution_x_m=10, resolution_y_m=10,
-            geotransform=(0, 10, 0, 0, 0, -10), nodata=0, units="reflectance",
+            geotransform=(0, 10, 0, 0, 0, -10), nodata=0, nodata_mask_applied=True, units="reflectance",
             valid_pixel_fraction=0.8, cloud_shadow_mask_applied=False,
             cloud_fraction=0.2,
         )
@@ -54,7 +54,7 @@ def test_sentinel1_requires_polarization_orbit_and_incidence_angle():
             asset_type="sentinel1", product_id="S1-1", processing_level="GRD",
             acquired_at="2026-12-13T10:00:00Z", crs="EPSG:32630",
             width=100, height=100, resolution_x_m=10, resolution_y_m=10,
-            geotransform=(0, 10, 0, 0, 0, -10), nodata=0, units="sigma0",
+            geotransform=(0, 10, 0, 0, 0, -10), nodata=0, nodata_mask_applied=True, units="sigma0",
             valid_pixel_fraction=0.9,
         )
 

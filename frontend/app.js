@@ -182,6 +182,43 @@ function flattenCoordinates(value, out = []) {
   return out;
 }
 
+
+function initializeMap() {
+  if (state.mapInstance || !window.maplibregl) return;
+  const resort = $("#resort").value;
+  const center = resort === "panticosa" ? [-0.28, 42.70] : [-0.36, 42.77];
+  state.mapInstance = new maplibregl.Map({
+    container: "maplibre-map",
+    style: {
+      version: 8,
+      sources: {},
+      layers: [{ id: "nieve-background", type: "background", paint: { "background-color": "#0b1c28" } }]
+    },
+    center,
+    zoom: 11,
+    attributionControl: false,
+    cooperativeGestures: true
+  });
+  state.mapReady = new Promise(resolve => state.mapInstance.once("load", resolve));
+  state.mapInstance.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
+  state.mapInstance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+  state.mapPopupBound = false;
+}
+function applyMapFilters() {
+  const map = state.mapInstance;
+  if (!map || !map.getLayer("nieve-pistes")) return;
+  const filters = ["all"];
+  const provenanceFilter = $("#map-provenance-filter")?.value || "all";
+  if (provenanceFilter !== "all") filters.push(["==", ["get", "provenance"], provenanceFilter]);
+  const query = ($("#filter")?.value || "").trim().toLocaleLowerCase("es");
+  if (query) filters.push([">=", ["index-of", query, ["downcase", ["to-string", ["get", "name"]]]], 0]);
+  map.setFilter("nieve-pistes", filters);
+  map.setLayoutProperty("nieve-pistes", "visibility", $("#map-layer-pistes")?.checked ? "visible" : "none");
+  if (map.getLayer("nieve-sectors-fill")) {
+    map.setLayoutProperty("nieve-sectors-fill", "visibility", $("#map-layer-sectors")?.checked ? "visible" : "none");
+    map.setLayoutProperty("nieve-sectors-line", "visibility", $("#map-layer-sectors")?.checked ? "visible" : "none");
+  }
+}
 async function refreshMap() {
   const resort = $("#resort").value;
   const horizon = state.selectedHorizon;
@@ -195,22 +232,84 @@ async function refreshMap() {
     state.mapConfig = await configResponse.json();
     state.mapPistes = await pisteResponse.json();
     state.mapSectors = await sectorResponse.json();
+    initializeMap();
+    if (state.mapInstance) {
+      await state.mapReady;
+      const map = state.mapInstance;
+      map.setCenter(resort === "panticosa" ? [-0.28, 42.70] : [-0.36, 42.77]);
+      const pisteData = state.mapPistes;
+      if (!map.getSource("nieve-pistes")) {
+        map.addSource("nieve-pistes", { type: "geojson", data: pisteData });
+        map.addLayer({
+          id: "nieve-pistes", type: "line", source: "nieve-pistes",
+          paint: { "line-color": "#d9efff", "line-width": 4, "line-opacity": 0.9 },
+          layout: { "line-cap": "round", "line-join": "round" }
+        });
+      } else {
+        map.getSource("nieve-pistes").setData(pisteData);
+      }
+      if (!map.getSource("nieve-sectors")) {
+        map.addSource("nieve-sectors", { type: "geojson", data: state.mapSectors });
+        map.addLayer({
+          id: "nieve-sectors-fill", type: "fill", source: "nieve-sectors",
+          paint: { "fill-color": "#e4bd67", "fill-opacity": 0.18 }
+        });
+        map.addLayer({
+          id: "nieve-sectors-line", type: "line", source: "nieve-sectors",
+          paint: { "line-color": "#e4bd67", "line-width": 2 }
+        });
+      } else {
+        map.getSource("nieve-sectors").setData(state.mapSectors);
+      }
+      if (!state.mapPopupBound) {
+        map.on("click", "nieve-pistes", event => {
+          const feature = event.features?.[0];
+          if (!feature) return;
+          const properties = feature.properties || {};
+          const popup = document.createElement("div");
+          popup.innerHTML = [
+            "<strong>" + escapeHTML(properties.name || "Pista sin nombre") + "</strong>",
+            "<div>Procedencia: " + escapeHTML(properties.provenance || "AUSENTE / NO VERIFICADO") + "</div>",
+            "<div>Licencia: " + escapeHTML(properties.license || "no informada") + "</div>",
+            "<div>Captura: " + escapeHTML(properties.fetched_at || "no informada") + "</div>",
+            "<div>SHA-256: " + escapeHTML(properties.sha256 || "no informado") + "</div>",
+            "<div>Estado geométrico: " + escapeHTML(properties.geometry_status || "no informado") + "</div>",
+            "<div>Incertidumbre posicional (m): " + escapeHTML(properties.positional_accuracy_m ?? "no informada") + "</div>"
+          ].join("");
+          new maplibregl.Popup({ maxWidth: "320px" }).setLngLat(event.lngLat).setDOMContent(popup).addTo(map);
+        });
+        map.on("mouseenter", "nieve-pistes", () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", "nieve-pistes", () => { map.getCanvas().style.cursor = ""; });
+        state.mapPopupBound = true;
+      }
+      applyMapFilters();
+      const geometryCount = Array.isArray(pisteData.features) ? pisteData.features.length : 0;
+      if (geometryCount) {
+        const points = flattenCoordinates(pisteData.features.map(feature => feature.geometry?.coordinates));
+        if (points.length) {
+          const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+          map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 45, maxZoom: 14 });
+        }
+        $("#map-empty").hidden = true;
+      } else {
+        $("#map-empty").hidden = false;
+        $("#map-empty").textContent = "No hay geometría aceptada para esta estación. No se representa cartografía sintética.";
+      }
+    }
     const geometryCount = Array.isArray(state.mapPistes.features) ? state.mapPistes.features.length : 0;
     const sectorCount = Array.isArray(state.mapSectors.features) ? state.mapSectors.features.length : 0;
-    if (!geometryCount) {
-      $("#map-evidence").textContent = "SIN GEOMETRÍA";
-      $("#piste-map").innerHTML = '<p class="empty">No hay geometría aceptada para esta estación. No se representa cartografía sintética.</p>';
-    }
+    $("#map-evidence").textContent = geometryCount ? "GEOMETRÍA CON PROCEDENCIA" : "SIN GEOMETRÍA";
     const attribution = state.mapConfig.base_map?.attribution || "Atribución no disponible";
     const disclaimer = state.mapConfig.disclaimer || "Información experimental de cribado.";
-    $("#map-status").textContent = "Geometrías: " + geometryCount + " · Sectores: " + sectorCount +
+    $("#map-status").textContent = "Base PMTiles: " + (state.mapConfig.base_map?.status || "no informada") +
+      " · Geometrías: " + geometryCount + " · Sectores: " + sectorCount +
       " · " + (state.mapPistes.meta?.reason || "sin metadatos") +
       " · " + attribution + " · " + disclaimer;
-    $("#export-png").disabled = geometryCount > 0;
+    $("#export-png").disabled = false;
     $("#export-geojson").disabled = false;
   } catch {
     $("#map-evidence").textContent = "ERROR";
-    $("#piste-map").innerHTML = '<p class="empty">No se pudo consultar la API cartográfica.</p>';
+    if ($("#map-empty")) { $("#map-empty").hidden = false; $("#map-empty").textContent = "No se pudo consultar la API cartográfica."; }
     $("#map-status").textContent = "Error al consultar procedencia y estado del mapa.";
     $("#export-geojson").disabled = true;
     $("#export-png").disabled = true;
@@ -235,11 +334,12 @@ function exportMapGeoJSON() {
     "nieve-" + $("#resort").value + "-map-" + state.selectedHorizon + ".geojson");
 }
 async function exportMapPNG() {
-  if (!state.mapPistes || state.mapPistes.features?.length) return;
+  if (!state.mapPistes) return;
   const canvas = document.createElement("canvas");
   canvas.width = 1600; canvas.height = 900;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#091722"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (state.mapInstance?.getCanvas()) ctx.drawImage(state.mapInstance.getCanvas(), 0, 0, canvas.width, 760);
   ctx.fillStyle = "#e8f4fb"; ctx.font = "bold 46px sans-serif";
   ctx.fillText("NivoFusion-Pyrenees", 80, 120);
   ctx.font = "34px sans-serif"; ctx.fillText($("#resort").value.toUpperCase() + " · " + state.selectedHorizon, 80, 205);
@@ -253,29 +353,12 @@ async function exportMapPNG() {
 
 function renderMap(payload) {
   const geo = payload.piste_geospatial || {};
-  const horizon = selectedHorizonValue(payload);
-  const continuity = horizon ? Number(horizon.physical_continuity_probability) : NaN;
-  let tone = "continuity-unknown";
-  if (Number.isFinite(continuity)) tone = continuity <= 0.35 ? "continuity-low" : continuity < 0.65 ? "continuity-mid" : "continuity-good";
-  if (geo.geometry_status !== "verified" || geo.geometry_is_valid !== true || !geo.geometry_geojson) {
-    $("#map-evidence").textContent = "GPS AUSENTE / NO VERIFICADO";
-    $("#piste-map").innerHTML = '<p class="empty">No hay geometría GPS verificada para esta pista. El catálogo no se dibuja como si fueran trazados reales.</p>';
-    return;
+  if (!geo.geometry_geojson || geo.geometry_is_valid !== true) {
+    if ($("#map-empty") && (!state.mapPistes || !state.mapPistes.features?.length)) {
+      $("#map-empty").hidden = false;
+      $("#map-empty").textContent = "Geometría GPS individual AUSENTE / NO VERIFICADA. No se dibujan trazados sintéticos.";
+    }
   }
-  let geometry = geo.geometry_geojson;
-  if (typeof geometry === "string") { try { geometry = JSON.parse(geometry); } catch { geometry = null; } }
-  const coordinates = flattenCoordinates(geometry?.coordinates);
-  if (coordinates.length < 2) {
-    $("#map-evidence").textContent = "Geometría no representable";
-    $("#piste-map").innerHTML = '<p class="empty">La geometría validada no contiene suficientes coordenadas para dibujarla.</p>';
-    return;
-  }
-  const xs = coordinates.map(p => p[0]), ys = coordinates.map(p => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const dx = maxX - minX || 1, dy = maxY - minY || 1;
-  const points = coordinates.map(([x,y]) => (24 + (x-minX)/dx*552).toFixed(1) + "," + (236 - (y-minY)/dy*212).toFixed(1)).join(" ");
-  $("#map-evidence").textContent = "Geometría GPS verificada";
-  $("#piste-map").innerHTML = '<svg class="track-map ' + tone + '" viewBox="0 0 600 260" role="img" aria-label="Trazado GPS verificado de la pista seleccionada"><path d="M12 130 H588 M300 10 V250" class="map-grid"/><polyline points="' + points + '" class="track-line"/></svg><p class="map-caption">Geometría GPS verificada · vista esquemática sin mapa base ni elevación interpolada.</p>';
 }
 function renderPrediction(payload) {
   state.currentPayload = payload;
@@ -431,12 +514,15 @@ $("#refresh").addEventListener("click", load);
 $("#resort").addEventListener("change", () => { state.selected = null; load(); });
 $("#source").addEventListener("change", load);
 $("#sector").addEventListener("change", renderList);
-$("#filter").addEventListener("input", renderList);
+$("#filter").addEventListener("input", () => { renderList(); applyMapFilters(); });
 $("#horizon").addEventListener("change", event => setHorizon(event.target.value));
 $("#horizon-scrubber").addEventListener("input", event => setHorizon(horizonKeys()[Number(event.target.value)]));
 $("#play-timeline").addEventListener("click", toggleTimeline);
 $("#export-geojson").addEventListener("click", exportMapGeoJSON);
 $("#export-png").addEventListener("click", exportMapPNG);
+$("#map-layer-pistes").addEventListener("change", applyMapFilters);
+$("#map-layer-sectors").addEventListener("change", applyMapFilters);
+$("#map-provenance-filter").addEventListener("change", applyMapFilters);
 $("#poll-interval").addEventListener("change", configurePolling);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
 configurePolling();

@@ -15,6 +15,7 @@ def test_map_config_fails_closed_without_a_packaged_pmtiles_asset():
     assert response.status_code == 200
     payload = response.json()
     assert payload["api_version"] == "v1"
+    assert payload["demo_mode"] in (True, False)
     assert payload["base_map"]["format"] == "pmtiles"
     assert payload["base_map"]["status"] == "unavailable"
     assert payload["base_map"]["url"] is None

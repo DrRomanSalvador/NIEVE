@@ -3,74 +3,74 @@
 **Editorial status:** machine-translated draft; no human review recorded.
 
 ## 1. Getting started
-Open the viewer, select Formigal o Panticosa y check conexión, persistencia y aviso experimental. Seleccionar fuente y horizonte antes de interpretar una salida. El modo demostración debe mostrar EJEMPLO – NO REAL.
+Open the NIEVE viewer. Select Formigal or Panticosa. Check the network banner, persistence status and experimental disclaimer. Select a source and horizon before interpreting any output. Demonstration mode must display EXAMPLE – NOT REAL.
 
 ## 2. Reading the viewer and map
-El catálogo enumera pistas del dominio del modelo. El mapa solo dibuja geometrías con procedencia y estado publicable. The current API returns an empty FeatureCollection con meta.status=no_geometry mientras no exista un conjunto geométrico aceptado. Do not fill el mapa con líneas sintéticas.
+The catalogue lists pistes in the model domain. The map may only draw geometries whose provenance and publication status are recorded. The current API returns an empty GeoJSON FeatureCollection with meta.status=no_geometry until an accepted geometry dataset exists. Do not add hand-drawn or synthetic lines.
 
 ## 3. Screening levels and what they do NOT mean
-Son categorías internas para ordenar la revisión de señales. It does not meann a condiciones de pista, decisiones operativas, observaciones oficiales ni instrucciones. No inferir el estado de una pista a partir de un color o una probabilidad.
+Screening levels are internal categories for organizing review of signals. They are not piste conditions, operational decisions, official observations or instructions. Do not infer a piste condition from a colour, probability or model output.
 
 ## 4. Data and limitations
-Clases admitidas: MODELADO, SATELITE, MEDIDA_ESTACION_PUBLICA, MEDIDA_ESTACION_CLIENTE, OSM y FIXTURE. Keep them separate. A weather forecast is not a station measurement. A sector observation is not an individual-piste measurement. GPS describes a route; it does not measure snow depth or density. A DEM describes terrain elevation, not the snow surface. Sentinel-1/2 no entrega por sí solo espesor calibrado.
+Evidence classes: MODELADO, SATELITE, MEDIDA_ESTACION_PUBLICA, MEDIDA_ESTACION_CLIENTE, OSM and FIXTURE. Keep them separate. A weather forecast is not a station measurement. A sector observation is not an individual-piste measurement. GPS describes a route; it does not measure snow depth or density. A DEM describes terrain elevation, not the snow surface. Sentinel-1/2 does not by itself provide calibrated snow depth.
 
-Cada geometría publicable debe llevar provenance, license, fetched_at, sha256, geometry_status y positional_accuracy_m. Publicar precisión posicional solo si una fuente trazable la cuantifica; en otro caso, marcarla ausente/no verificada.
+Every publishable geometry must carry provenance, license, fetched_at, sha256, geometry_status and positional_accuracy_m. Publish positional accuracy only when a traceable source quantifies it. Otherwise mark it absent or unverified.
 
 ## 5. Status messages
-- cargando: consulta en curso.
-- no_geometry: no hay geometría aceptada.
-- no_data: no hay serie temporal de sectores publicada.
-- error: consulta fallida.
-- demostración: contenido sintético con marca EJEMPLO – NO REAL.
-- sin_conexión: sin red; mostrar la edad del snapshot almacenado.
-- /ready informa de preparación de persistencia, no de disponibilidad operativa de la estación.
+- loading: request in progress.
+- no_geometry: no accepted geometry is available.
+- no_data: no sector time series is published.
+- error: request failed.
+- demonstration: synthetic content marked EXAMPLE – NOT REAL.
+- offline: no network; display the age of any cached snapshot.
+- /ready reports persistence readiness, not resort operational availability.
 
 ## 6. Export
-GeoJSON y PNG deben conservar atribución, licencia, fecha, hash y disclaimer. Do not export imágenes sin metadatos de procedencia. Una colección vacía debe seguir vacía; no añadir geometría de relleno.
+GeoJSON and PNG exports must retain attribution, licence, retrieval date, hash and disclaimer. Do not export an image without provenance metadata. An empty collection must remain empty; do not add filler geometry.
 
 ## 7. Shadow-mode pilot protocol for resort staff
-1. Definir sectores, responsables y periodo por escrito.
-2. Acordar mediciones independientes, unidades, instrumento, hora UTC y localización.
-3. Registrar origen e incertidumbre de cada medición.
-4. Mantener el sistema en modo sombra; no cambiar procedimientos operativos.
-5. Comparar salidas con observaciones independientes y registrar discrepancias.
-6. Marcar como ausente cualquier fuente sin trazabilidad suficiente.
-7. Cerrar el periodo con informe de cobertura, límites y datos faltantes.
+1. Define sectors, responsible staff and the pilot period in writing.
+2. Agree which independent measurements may be shared, including units, instrument, UTC time and location.
+3. Record the source and uncertainty of every measurement.
+4. Keep the system in shadow mode; do not change operating procedures.
+5. Compare outputs with independent observations and record discrepancies.
+6. Mark any source without sufficient traceability as absent.
+7. Close the period with a report on coverage, limitations and missing data.
 
 ## 8. Operator guide
-Demo local de un comando: scripts/demo.sh. El modo sintético se selecciona con DATA_MODE=demo y no representa observaciones reales. Comprobar GET /health y GET /ready. El segundo endpoint informa solo de la preparación de persistencia. Los cambios de esquema se ejecutan mediante el flujo de migración, no mediante peticiones de usuario. Do not run pruebas de escritura en producción.
+One-command local demonstration: scripts/demo.sh. Synthetic mode is selected with DATA_MODE=demo and does not represent real observations. Check GET /health and GET /ready. The latter reports persistence readiness only. Schema changes must use the migration workflow, not user requests. Do not run write tests in production.
 
-## 9. Technical buyer FAQ
-1. ¿Qué cubre el producto? Un visor experimental y contratos API para capas de evidencia y salidas de cribado; no es un sistema oficial de operación.
-2. ¿Qué estaciones están en alcance? Formigal y Panticosa son dominios separados.
-3. ¿Hay geometrías disponibles? The API returns an empty collection hasta existir un conjunto aprobado y trazable.
-4. ¿De dónde procede la geometría? La procedencia se declara por feature; OSM requiere atribución y cumplimiento ODbL.
-5. ¿OSM equivale a cartografía oficial? No; es cartografía comunitaria y debe identificarse así.
-6. ¿Qué significa positional_accuracy_m? Incertidumbre posicional documentada; no se infiere de la resolución del mapa.
-7. ¿Las imágenes satelitales miden espesor? No sin calibración independiente y método documentado.
-8. ¿Un track GPS demuestra condiciones de pista? No; describe movimiento y localización.
-9. ¿Una medida sectorial representa cada pista? No; debe conservarse su ámbito espacial.
-10. ¿Qué significa 24h o 7d? Una ventana temporal del contrato; no implica una serie horaria completa.
-11. ¿Los colores son instrucciones? No; representan categorías o salidas modeladas.
-12. ¿Qué indica /ready? Si la persistencia está preparada para operaciones que la requieren.
-13. ¿Qué significa HTTP 503? La operación no puede continuar en el estado actual; consultar el detalle técnico sin suponer la causa.
-14. ¿Funciona sin conexión? La PWA puede conservar shell y respuestas API almacenadas; debe mostrar la edad. Los tiles requieren un PMTiles local.
-15. ¿Cómo se comprueban los datos? Con procedencia, licencia, fecha, hash, controles de calidad y contraste independiente documentado.
+## 9. Technical buyer FAQ (15 questions)
+1. **What does the product cover?** An experimental viewer and API contracts for evidence layers and screening outputs; it is not an official operations system.
+2. **Which resorts are in scope?** Formigal and Panticosa are treated as separate domains.
+3. **Are piste geometries available?** The API returns an empty collection until an approved, traceable dataset exists.
+4. **Where does geometry come from?** Provenance must be declared per feature; OSM requires attribution and ODbL compliance.
+5. **Is OSM geometry official resort cartography?** No. It is community mapping and must be labelled accordingly.
+6. **What does positional_accuracy_m mean?** Documented positional uncertainty; it must not be inferred from map resolution.
+7. **Do satellite images measure snow depth?** Not without independent calibration and a documented method.
+8. **Does a GPS track establish piste conditions?** No. It describes movement and location, not snow conditions.
+9. **Does a sector measurement represent every piste?** No. Its spatial scope must be preserved.
+10. **What does a 24h or 7d horizon mean?** A time window in the output contract; it does not imply a complete hourly series.
+11. **Are colours instructions?** No. They represent categories or model outputs.
+12. **What does /ready report?** Whether persistence is ready for operations that require it.
+13. **What does HTTP 503 mean?** The requested operation cannot continue in the current state; inspect the technical detail without assuming an unstated cause.
+14. **Does it work offline?** The PWA can retain the shell and cached API responses; it must display snapshot age. Map tiles remain unavailable until a local PMTiles asset is packaged.
+15. **How is data checked?** Through provenance, licence, capture date, hash, quality controls and documented independent comparison.
 
 ## 10. Glossary
-- MODELADO: salida calculada por reglas o modelo.
-- SATELITE: producto orbital con producto, fecha, bandas y máscaras identificados.
-- MEDIDA_ESTACION_PUBLICA: dato publicado por operador o fuente pública identificada.
-- MEDIDA_ESTACION_CLIENTE: dato aportado por estación cliente con protocolo y responsable.
-- OSM: dato comunitario OpenStreetMap sujeto a ODbL.
-- FIXTURE: dato sintético de prueba, no real.
-- Modo sombra: ejecución paralela sin intervenir en operaciones.
-- Snapshot: captura inmutable de entradas y procedencia.
+- MODELADO: output calculated by a rule or model.
+- SATELITE: orbital-sensor product with product, date, bands and masks identified.
+- MEDIDA_ESTACION_PUBLICA: measurement published by an identified operator or public source.
+- MEDIDA_ESTACION_CLIENTE: measurement supplied by the client resort with protocol and responsible owner.
+- OSM: OpenStreetMap community data under ODbL.
+- FIXTURE: synthetic test data, not real data.
+- Shadow mode: parallel operation without intervening in resort operations.
+- Snapshot: immutable capture of inputs and their provenance.
 
 ## 11. API and OpenAPI
-OpenAPI se genera desde FastAPI en CI. Endpoints:
+OpenAPI is generated from the FastAPI application in CI. Map endpoints:
 - GET /api/v1/map/config
 - GET /api/v1/map/pistes?resort=formigal|panticosa
 - GET /api/v1/map/sectors?horizon=24h|48h|72h|7d|14d
 
-Las respuestas de geometría y sectores usan GeoJSON FeatureCollection. Consultar /openapi.json para el esquema de la versión desplegada.
+Geometry and sector responses use GeoJSON FeatureCollection. Consult /openapi.json for the schema generated by the deployed version.

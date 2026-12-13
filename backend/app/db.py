@@ -19,6 +19,10 @@ from .engine import HORIZONS, MODEL_VERSION
 
 logger = logging.getLogger("nivo.persistence")
 _DATABASE_URL = os.getenv("DATABASE_URL")
+_AUTO_INIT_RAW = os.getenv("PERSISTENCE_AUTO_INIT", "true").strip().lower()
+if _AUTO_INIT_RAW not in ("1", "true", "yes", "on", "0", "false", "no", "off"):
+    raise ValueError("PERSISTENCE_AUTO_INIT must be a boolean")
+_PERSISTENCE_AUTO_INIT = _AUTO_INIT_RAW in ("1", "true", "yes", "on")
 _SCHEMA_PATH = Path(__file__).resolve().parents[1] / "database" / "init.sql"
 _LOCK = asyncio.Lock()
 _CONNECTION = None
@@ -168,6 +172,7 @@ def persistence_status() -> dict:
         "last_error": _LAST_ERROR,
         "last_checked_at": _LAST_CHECKED_AT,
         "memory_observation_count": len(_MEMORY_OBSERVATIONS),
+        "auto_init": _PERSISTENCE_AUTO_INIT,
     }
 
 
@@ -192,6 +197,27 @@ async def _initialize_locked() -> bool:
     if _SCHEMA_READY and _CONNECTION is not None and not _CONNECTION.closed:
         _record_success()
         return True
+    if not _PERSISTENCE_AUTO_INIT:
+        # Inspect the existing schema only. This branch must never apply DDL or seed data.
+        readiness = await persistence_readiness()
+        if readiness.get("status") != "ready":
+            _STATE = readiness.get("status", "schema_missing")
+            _LAST_ERROR = "schema_missing; migración pendiente" if _STATE == "schema_missing" else readiness.get("detail")
+            _LAST_CHECKED_AT = readiness.get("last_checked_at") or _utc_now()
+            _SCHEMA_READY = False
+            return False
+        try:
+            _CONNECTION = await psycopg.AsyncConnection.connect(
+                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=True,
+            )
+            _SCHEMA_READY = True
+            _record_success()
+            logger.info("persistence_existing_schema_connected auto_init=false")
+            return True
+        except Exception as exc:
+            await _close_connection()
+            _record_failure(exc, phase="existing_schema_connect")
+            return False
     if time.monotonic() < _RETRY_AFTER:
         return False
     try:
@@ -210,6 +236,7 @@ async def _initialize_locked() -> bool:
             _RETRY_AFTER = time.monotonic() + _RETRY_SECONDS
             logger.warning("persistence_waiting reason=postgis_extension_not_installed")
             return False
+        logger.warning("persistence_auto_init_executed auto_init=true operation=apply_schema_and_seed_catalog")
         schema = _SCHEMA_PATH.read_text(encoding="utf-8")
         schema = "\n".join(
             line for line in schema.splitlines()
@@ -401,6 +428,8 @@ async def persist_weather_snapshot(bundle: dict) -> dict:
         async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
             async with _LOCK:
                 if not await _initialize_locked():
+                    if not _PERSISTENCE_AUTO_INIT and _STATE == "schema_missing":
+                        raise RuntimeError("schema_missing; migración pendiente")
                     raise RuntimeError("weather snapshot persistence unavailable: database not ready")
                 ingested_at = await _persist_weather_snapshot_transaction(_CONNECTION, snapshot)
         _record_success()
@@ -417,7 +446,8 @@ async def persist_weather_snapshot(bundle: dict) -> dict:
     except Exception as exc:
         _record_failure(exc, phase="weather_snapshot_write")
         await _close_connection()
-        raise RuntimeError("weather snapshot persistence failed; simulation was not started") from exc
+        message = "schema_missing; migración pendiente" if "schema_missing" in str(exc) else "weather snapshot persistence failed; simulation was not started"
+        raise RuntimeError(message) from exc
 
 
 async def persist_predictions(entries, mode: str, observations=None) -> bool:

@@ -40,6 +40,7 @@ class FakeConnection:
     ("installed", "available", "missing", "expected"),
     [
         (False, False, [], "no_postgis_available"),
+        (True, False, [], "no_postgis_available"),
         (False, True, [], "postgis_not_enabled"),
         (True, True, ["piste_prediction"], "schema_missing"),
         (True, True, [], "ready"),
@@ -136,3 +137,52 @@ def test_ready_route_returns_200_when_persistence_is_ready(monkeypatch):
     response = TestClient(main_module.app).get("/ready")
     assert response.status_code == 200
     assert response.json()["persistence"]["status"] == "ready"
+
+
+
+def test_auto_init_false_never_runs_initialization_when_schema_missing(monkeypatch):
+    monkeypatch.setattr(db, "_PERSISTENCE_AUTO_INIT", False)
+    monkeypatch.setattr(db, "_DATABASE_URL", "postgresql://readonly.invalid/db")
+    monkeypatch.setattr(db, "_SCHEMA_READY", False)
+    monkeypatch.setattr(db, "_RETRY_AFTER", 9999999999.0)
+    async def missing():
+        return {"status": "schema_missing", "detail": "required_tables_missing",
+                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"]}
+    async def forbidden_connect(*args, **kwargs):
+        raise AssertionError("connection must not be opened for a schema-missing database")
+    monkeypatch.setattr(db, "persistence_readiness", missing)
+    monkeypatch.setattr(db.psycopg.AsyncConnection, "connect", forbidden_connect)
+    result = asyncio.run(db._initialize_locked())
+    assert result is False
+    assert db._STATE == "schema_missing"
+    assert db._LAST_ERROR == "schema_missing; migración pendiente"
+
+
+def test_health_exposes_auto_init_and_readiness_mode(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    monkeypatch.setattr(db, "_PERSISTENCE_AUTO_INIT", False)
+    async def missing():
+        return {"status": "schema_missing", "detail": "required_tables_missing",
+                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"]}
+    monkeypatch.setattr(main_module, "persistence_readiness", missing)
+    response = TestClient(main_module.app).get("/health")
+    assert response.status_code == 200
+    persistence = response.json()["persistence"]
+    assert persistence["auto_init"] is False
+    assert persistence["mode"] == "schema_missing"
+
+
+def test_weather_route_fails_closed_with_explicit_schema_detail(monkeypatch):
+    from fastapi import HTTPException
+    import app.main as main_module
+    async def weather(*args, **kwargs):
+        return {"data": [], "metadata": {}}
+    async def persist(*args, **kwargs):
+        raise RuntimeError("schema_missing; migración pendiente")
+    monkeypatch.setattr(main_module, "forecast_bundle", weather)
+    monkeypatch.setattr(main_module, "persist_weather_snapshot", persist)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(main_module._weather_uncached("formigal", "open_meteo"))
+    assert exc.value.status_code == 503
+    assert exc.value.detail == "schema_missing; migración pendiente"

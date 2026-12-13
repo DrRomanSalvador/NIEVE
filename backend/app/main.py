@@ -139,7 +139,7 @@ async def _weather_uncached(resort, mode):
         logger.error("weather_snapshot_persistence_blocked resort=%s error=%s", resort, type(exc).__name__)
         raise HTTPException(
             status_code=503,
-            detail="Weather snapshot persistence unavailable; simulation was not started.",
+            detail=("schema_missing; migración pendiente" if "schema_missing" in str(exc) else "Weather snapshot persistence unavailable; simulation was not started."),
         ) from exc
     result["metadata"].update(persistence)
     _record_timing("weather", (time.perf_counter() - started) * 1000)
@@ -227,6 +227,7 @@ async def health():
         "persistence": {
             **persistence_status(),
             "state": (readiness := await persistence_readiness())["status"],
+            "mode": readiness["status"],
             "detail": readiness["detail"],
             "last_checked_at": readiness["last_checked_at"],
             "readiness": readiness,

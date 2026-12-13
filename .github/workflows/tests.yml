@@ -75,6 +75,27 @@ jobs:
         run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
       - name: Enable PostGIS and verify missing application schema
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+      - name: Configure a read-only role with complete SQL statement logging
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nivo_readonly LOGIN PASSWORD 'ci_readonly_password'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE nivo_readonly SET default_transaction_read_only = on"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE nivo_readonly SET log_statement = 'all'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE nivo_readiness_empty TO nivo_readonly"
+          echo "READONLY_DATABASE_URL=postgresql://nivo_readonly:ci_readonly_password@localhost:5432/nivo_readiness_empty" >> "$GITHUB_ENV"
+      - name: Assert repeated prediction requests cannot write with auto-init disabled
+        env:
+          PERSISTENCE_AUTO_INIT: "false"
+          AUTO_INIT_EMPTY_SCHEMA_TEST: "1"
+        run: cd backend && pytest -q -m integration -k auto_init_false_empty_schema_prediction_requests_are_read_only
+      - name: Assert no DDL or DML was logged for the read-only prediction requests
+        run: |
+          container_id="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "postgis/postgis:16-3.4" {print $1; exit}')"
+          test -n "$container_id"
+          docker logs "$container_id" 2>&1 | tee /tmp/postgres-readonly.log
+          if grep -Ei '(statement|STATEMENT):[[:space:]]*(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|TRUNCATE|COPY)' /tmp/postgres-readonly.log; then
+            echo "Unexpected DDL/DML statement recorded for read-only role"
+            exit 1
+          fi
       - name: Verify schema-missing state after extension creation
         env:
           READINESS_EXPECTED_STATUS: schema_missing
@@ -83,6 +104,20 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Verify auto-init disabled persists against an existing schema
+        env:
+          PERSISTENCE_AUTO_INIT: "false"
+          AUTO_INIT_READY_TEST: "1"
+        run: cd backend && pytest -q -m integration -k auto_init_false_persists_when_schema_is_ready
+      - name: Create isolated empty database for auto-init true test
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_auto_init_true TEMPLATE template0"
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_auto_init_true" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+      - name: Verify auto-init true initializes the empty database
+        env:
+          PERSISTENCE_AUTO_INIT: "true"
+          AUTO_INIT_TRUE_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nivo_auto_init_true"
+        run: cd backend && pytest -q -m integration -k auto_init_true_initializes_empty_postgis_database
       - name: Verify ready state after full schema
         env:
           READINESS_EXPECTED_STATUS: ready
@@ -91,6 +126,23 @@ jobs:
         run: python scripts/validate_postgis_schema.py
       - name: Run P4 PostgreSQL integration and PostGIS readiness tests
         run: cd backend && pytest -q -m integration
+      - name: Verify connection_error while the PostGIS database is stopped
+        run: |
+          container_id="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "postgis/postgis:16-3.4" {print $1; exit}')"
+          test -n "$container_id"
+          docker stop "$container_id"
+          set +e
+          cd backend && READINESS_EXPECTED_STATUS=connection_error pytest -q -m integration -k readiness_matches_ci_expected_state
+          test_status=$?
+          cd ..
+          set -e
+          docker start "$container_id"
+          for i in $(seq 1 30); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nivo_postgis_test; then break; fi
+            sleep 2
+          done
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nivo_postgis_test
+          exit "$test_status"
 
   browser-e2e:
     runs-on: ubuntu-latest

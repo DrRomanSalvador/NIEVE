@@ -113,3 +113,32 @@ def test_aramon_parser_rejects_unscoped_depth_values():
     """
     report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
     assert report["observations"] == {}
+
+
+
+def test_api_exposes_observation_freshness_and_infonieve_pending_status(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_report():
+        return {
+            "provider": "aramon",
+            "status": "fresh_sector_depth_observations",
+            "freshness": "fresh",
+            "observations": {
+                "anayet": {
+                    "resort": "formigal", "sector": "Anayet",
+                    "depth_min_cm": 20, "depth_max_cm": 40,
+                    "observed_at": "2026-12-13T08:00:00+00:00",
+                }
+            },
+        }
+
+    monkeypatch.setattr(main, "fetch_aramon_report", fake_report)
+    client = TestClient(main.app)
+    latest = client.get("/api/observations/snow/latest")
+    assert latest.status_code == 200
+    assert latest.json()["observations"]["anayet"]["depth_min_cm"] == 20
+    sources = client.get("/api/sources").json()
+    assert sources["aramon_snow_report"]["status"] == "implemented_live_fetch_parser_fail_closed"
+    assert sources["infonieve_history"]["status"] == "catalogued_not_ingested"

@@ -1,0 +1,50 @@
+schema_version: "1.0"
+status: AUSENTE
+baseline:
+  model_version: "0.6.1"
+  commit_sha: null
+  prediction_archive: AUSENTE
+evaluation:
+  seasons_requested: null
+  seasons_evaluated: []
+  n_seasons: 0
+  train_period: null
+  calibration_period: null
+  final_test_period: null
+  temporal_leakage_check: NOT_RUN
+metrics:
+  era5_land:
+    bias: null
+    rmse: null
+    confidence_interval_95: null
+    valid_pairs: 0
+    status: AUSENTE
+  public_stations:
+    bias: null
+    rmse: null
+    confidence_interval_95: null
+    valid_pairs: 0
+    status: AUSENTE
+  sentinel2_snow_cover:
+    precision: null
+    recall: null
+    f1: null
+    confidence_interval_95: null
+    valid_dates: 0
+    invalid_or_missing_date_percentage: null
+    status: AUSENTE
+layers:
+  admitted: []
+  rejected: []
+  evaluated: []
+reasons:
+  - "No historical NivoFusion 0.6.1 prediction archive with source weather snapshots."
+  - "No ERA5-Land series downloaded; CDSAPI_URL/CDSAPI_KEY are absent."
+  - "No validated public station series paired to model predictions."
+  - "No Sentinel-2 raster assets or local cloud/shadow masks processed."
+  - "No validated station geometry/MDT pairing for altitude and aspect stratification."
+policy:
+  missing_values: remain_null
+  synthetic_data: prohibited
+  temporal_split: strict
+  reference_products_are_ground_truth: false

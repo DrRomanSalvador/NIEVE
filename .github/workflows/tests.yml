@@ -67,10 +67,24 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
+      - name: Verify PostGIS is available but not enabled
+        env:
+          READINESS_EXPECTED_STATUS: postgis_not_enabled
+        run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
+      - name: Enable PostGIS and verify missing application schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+      - name: Verify schema-missing state after extension creation
+        env:
+          READINESS_EXPECTED_STATUS: schema_missing
+        run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
       - name: Apply the complete schema twice (idempotency gate)
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Verify ready state after full schema
+        env:
+          READINESS_EXPECTED_STATUS: ready
+        run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
       - name: Validate tables, indexes, constraints and geometry typmod
         run: python scripts/validate_postgis_schema.py
       - name: Run P4 PostgreSQL integration and PostGIS readiness tests

@@ -328,7 +328,7 @@ async def analyse_sentinel1_rtc(
         required = (
             isinstance(metadata, dict) and metadata.get("product_id") and
             metadata.get("processing_level") == "RTC" and
-            metadata.get("radiometric_quantity") == "gamma0_db" and
+            metadata.get("radiometric_quantity") == "gamma0_db" and metadata.get("units") in ("dB", "db") and
             metadata.get("terrain_correction_applied") is True and
             metadata.get("orbit_direction") in ("ascending", "descending") and
             metadata.get("incidence_angle_deg") is not None and

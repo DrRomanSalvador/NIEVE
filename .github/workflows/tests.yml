@@ -71,7 +71,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
       - name: Create a fresh database without PostGIS enabled
-        run: psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_readiness_empty"
+        run: psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_readiness_empty TEMPLATE template0"
       - name: Verify PostGIS is available but not enabled
         env:
           READINESS_EXPECTED_STATUS: postgis_not_enabled

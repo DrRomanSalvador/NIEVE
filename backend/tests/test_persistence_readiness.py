@@ -90,8 +90,10 @@ def test_health_routes_expose_explicit_readiness_without_secrets(monkeypatch):
     from fastapi.testclient import TestClient
     import app.main as main_module
     async def ready():
-        return {"status": "schema_missing", "detail": "required_tables_missing",
-                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["piste_prediction"]}
+        return {"status": "schema_missing", "state": "schema_missing", "mode": "schema_missing",
+                "schema_ready": False, "auto_init": True, "postgis_version": "3.7.0",
+                "detail": "required_tables_missing", "last_checked_at": "2026-12-13T00:00:00+00:00",
+                "missing_tables": ["piste_prediction"]}
     monkeypatch.setattr(main_module, "persistence_readiness", ready)
     client = TestClient(main_module.app)
     for path in ("/api/health", "/health"):
@@ -110,7 +112,8 @@ def test_health_schema_ready_uses_readiness_not_stale_init_flag(monkeypatch):
     import app.main as main_module
     monkeypatch.setattr(db, "_SCHEMA_READY", False)
     async def ready():
-        return {"status": "ready", "detail": "postgres_postgis_schema_ready",
+        return {"status": "ready", "state": "ready", "mode": "ready", "schema_ready": True,
+                "auto_init": True, "detail": "postgres_postgis_schema_ready",
                 "last_checked_at": "2026-12-13T19:52:21+00:00", "missing_tables": [],
                 "postgis_version": "3.7.0"}
     monkeypatch.setattr(main_module, "persistence_readiness", ready)
@@ -135,7 +138,8 @@ def test_ready_route_returns_503_until_persistence_is_ready(monkeypatch):
     from fastapi.testclient import TestClient
     import app.main as main_module
     async def missing():
-        return {"status": "schema_missing", "detail": "required_tables_missing",
+        return {"status": "schema_missing", "state": "schema_missing", "mode": "schema_missing",
+                "schema_ready": False, "auto_init": True, "detail": "required_tables_missing",
                 "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"],
                 "postgis_version": "3.7.0"}
     monkeypatch.setattr(main_module, "persistence_readiness", missing)
@@ -148,7 +152,8 @@ def test_ready_route_returns_200_when_persistence_is_ready(monkeypatch):
     from fastapi.testclient import TestClient
     import app.main as main_module
     async def ready():
-        return {"status": "ready", "detail": "postgres_postgis_schema_ready",
+        return {"status": "ready", "state": "ready", "mode": "ready", "schema_ready": True,
+                "auto_init": True, "detail": "postgres_postgis_schema_ready",
                 "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": [],
                 "postgis_version": "3.7.0"}
     monkeypatch.setattr(main_module, "persistence_readiness", ready)
@@ -164,8 +169,10 @@ def test_auto_init_false_never_runs_initialization_when_schema_missing(monkeypat
     monkeypatch.setattr(db, "_SCHEMA_READY", False)
     monkeypatch.setattr(db, "_RETRY_AFTER", 9999999999.0)
     async def missing():
-        return {"status": "schema_missing", "detail": "required_tables_missing",
-                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"]}
+        return {"status": "schema_missing", "state": "schema_missing", "mode": "schema_missing",
+                "schema_ready": False, "auto_init": False, "detail": "required_tables_missing",
+                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"],
+                "postgis_version": "3.7.0"}
     async def forbidden_connect(*args, **kwargs):
         raise AssertionError("connection must not be opened for a schema-missing database")
     monkeypatch.setattr(db, "persistence_readiness", missing)

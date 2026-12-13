@@ -238,3 +238,63 @@ datasets:
     temporal_resolution: null
     latency: null
     reason: "No complete download and independent validation recorded."
+
+  - dataset_id: aemet_opendata_stations
+    id: aemet_opendata_stations
+    name: AEMET OpenData observations and station inventory
+    source: Agencia Estatal de Meteorología
+    url: https://opendata.aemet.es/dist/
+    license: "Free access to listed data; product-specific reuse conditions must be checked"
+    license_or_tos: "AEMET OpenData reuse conditions; confirm product-specific terms"
+    attribution: "AEMET"
+    data_type: public_station_observations
+    status: NO_INTEGRADA
+    spatial_resolution: "Point stations; station inventory not yet downloaded"
+    temporal_resolution: "Product-dependent; hourly/daily products listed"
+    coverage: "Spain; proximity to 42.77N,-0.36W not verified"
+    latency: null
+    crs: null
+    downloaded_at: null
+    valid_at: null
+    sha256: null
+    reason: "API key required for automated API access; no key configured. No station inventory or observation series downloaded."
+
+  - dataset_id: saih_ebro_stations
+    id: saih_ebro_stations
+    name: SAIH Ebro hydrometeorological stations
+    source: Confederación Hidrográfica del Ebro
+    url: https://saihebro.es/datos/
+    license: "Not confirmed on the accessed public data page"
+    license_or_tos: "Terms and reuse conditions require verification before bulk download"
+    attribution: "Confederación Hidrográfica del Ebro"
+    data_type: public_station_observations
+    status: NO_INTEGRADA
+    spatial_resolution: "Point stations; nearby station locations not yet identified"
+    temporal_resolution: "Public real-time data described at 15-minute intervals; historical data-on-demand"
+    coverage: "Ebro basin; coverage at the reference point not verified"
+    latency: "Real-time page described as updated every 15 minutes; historical data-on-demand may take up to four working days"
+    crs: null
+    downloaded_at: null
+    valid_at: null
+    sha256: null
+    reason: "No station coordinates or observation series downloaded; historical data access and reuse terms not verified."
+
+  - dataset_id: meteofrance_public_stations
+    id: meteofrance_public_stations
+    name: Météo-France public observation and climatology stations
+    source: Météo-France / data.gouv.fr
+    url: https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation
+    license: "Etalab Open Licence for listed public products; verify the selected dataset"
+    license_or_tos: "API access requires an account; product-specific licence and retention must be checked"
+    attribution: "Météo-France"
+    data_type: public_station_observations
+    status: NO_INTEGRADA
+    spatial_resolution: "Point stations; station metadata not yet downloaded"
+    temporal_resolution: "Real-time observations 6-minute/hourly with 24-hour retention; historical climatology is a separate API"
+    coverage: "France; proximity to the reference point not verified"
+    latency: "Real-time products; historical climatology API is separate"
+    crs: null
+    downloaded_at: null
+    valid_at: null
+    sha256: null
+    reason: "No account/API access configured and no station metadata or historical series downloaded."

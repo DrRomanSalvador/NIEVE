@@ -410,6 +410,14 @@ async def all_predictions(
     ))
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
     await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
+    snow_observations = {
+        piste.id: sector_observation(snow_report, piste.resort, piste.sector)
+        for piste in pistes_for_resort
+    }
+    alert_items, alert_evaluations = _build_alert_contract(
+        pistes_for_resort, results, weather_bundle["metadata"], snow_report,
+        snow_observations,
+    )
     return {
         "resort": resort,
         "mode": selected_mode,
@@ -428,6 +436,8 @@ async def all_predictions(
             "served_from_cache": snow_report.get("served_from_cache", False),
         },
         "items": results,
+        "alert_items": alert_items,
+        "alert_evaluations": alert_evaluations,
     }
 
 

@@ -193,3 +193,11 @@ def test_p3_prediction_and_alert_projection_share_identical_contract():
     second_items, second_evaluations = _alert_projection(result)
     assert first_items == second_items
     assert first_evaluations == second_evaluations
+
+
+@pytest.mark.parametrize("invalid", [-0.01, 1.01])
+def test_p3_out_of_range_probabilities_are_unavailable_not_clipped(invalid):
+    result = _alert_fixture(ros_probability=invalid, continuity=invalid)
+    items, evaluations = _alert_projection(result)
+    assert items == []
+    assert all(item["status"] == "unavailable" for item in evaluations)

@@ -16,7 +16,8 @@ from .catalog import PISTES
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
-from .db import persist_predictions, persistence_status, normalized_observation_status
+from .db import (persist_predictions, persistence_status, normalized_observation_status,
+                 get_piste_geospatial, geospatial_integrity_status)
 from .ingestion import build_normalized_observations
 
 app = FastAPI(
@@ -183,7 +184,7 @@ def metadata():
             "elevation": "No verified individual-piste elevations are held in this catalogue.",
             "legacy_model_altitude": "Unverified internal proxy; not published as piste elevation.",
             "length": "not_available",
-            "gps_geometry": "not_available",
+            "gps_geometry": "OpenStreetMap/OpenSnowMap may provide community traces; no verified per-piste import is currently present in this catalogue.",
             "resort_domain_altitude_m": {
                 "minimum": 1145,
                 "maximum": 2265,
@@ -264,7 +265,7 @@ def stations():
 
 
 @app.get("/api/pistes")
-def pistes(resort: str | None = None, sector: str | None = None):
+async def pistes(resort: str | None = None, sector: str | None = None):
     rows = PISTES
     if resort:
         if resort.lower() not in RESORTS:
@@ -272,32 +273,52 @@ def pistes(resort: str | None = None, sector: str | None = None):
         rows = [p for p in rows if p.resort == resort.lower()]
     if sector:
         rows = [p for p in rows if p.sector.lower() == sector.lower()]
-    return [
-        {
-            "id": p.id,
-            "resort": p.resort,
-            "sector": p.sector,
-            "name": p.name,
-            "difficulty": p.difficulty,
-            "upper_m_approx": None,
-            "lower_m_approx": None,
-            "length_m_approx": None,
+    geo = await get_piste_geospatial([p.id for p in rows])
+    output = []
+    for p in rows:
+        item = geo.get(p.id, {})
+        statuses = [
+            item.get("elevation_status", "unverified_proxy"),
+            item.get("length_status", "unverified_proxy"),
+            item.get("geometry_status", "unverified_proxy"),
+        ]
+        overall = "verified" if all(value == "verified" for value in statuses) else (
+            "partial" if any(value in ("verified", "partial") for value in statuses) else "unverified_proxy"
+        )
+        output.append({
+            "id": p.id, "resort": p.resort, "sector": p.sector,
+            "name": p.name, "difficulty": p.difficulty,
+            "cota_max_m": item.get("cota_max_m"), "cota_min_m": item.get("cota_min_m"),
+            "length_m": item.get("length_m"),
+            "elevation_source": item.get("elevation_source"),
+            "length_source": item.get("length_source"),
+            "geometry_source": item.get("geometry_source"),
+            "geometry_status": item.get("geometry_status", "unverified_proxy"),
+            "geometry_geojson": item.get("geometry_geojson"),
+            "geometry_is_valid": item.get("geometry_is_valid"),
+            "geometry_type": item.get("geometry_type"),
+            "geometry_points": item.get("geometry_points", 0),
+            "geometry_length_m": item.get("geometry_length_m"),
+            "elevation_status": item.get("elevation_status", "unverified_proxy"),
+            "length_status": item.get("length_status", "unverified_proxy"),
+            "provenance_status": overall,
             "name_source": "Aramon public snow report transcription",
             "difficulty_source": "Aramon public snow report transcription",
-            "elevation_status": "not_documented_for_individual_piste",
-            "model_altitude_proxy_status": "unverified_internal_proxy_not_for_display",
-            "elevation_source": None,
-            "geometry_status": "not_available",
-            "geometry_source": None,
-        }
-        for p in rows
-    ]
+            "legacy_model_altitude_proxy_status": "unverified_internal_proxy_not_for_display",
+        })
+    return output
 
 
 @app.get("/api/observations/snow/latest")
 async def latest_snow_observations():
     """Return parsed Aramon sector depth observations and their freshness."""
     return await _snow_report_safe()
+
+
+@app.get("/api/geospatial/status")
+async def geospatial_status():
+    """PostGIS geometry, elevation and length integrity counts."""
+    return await geospatial_integrity_status()
 
 
 @app.get("/api/observations/status")
@@ -319,6 +340,7 @@ async def prediction(
     weather = weather_bundle["data"]
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
     result = await _result(piste, weather, snow_observation)
+    geo = (await get_piste_geospatial([piste.id])).get(piste.id, {})
     normalized = build_normalized_observations(piste.resort, weather_bundle, snow_report)
     await persist_predictions([(piste, result)], selected_mode, normalized)
     return {
@@ -329,6 +351,15 @@ async def prediction(
             "Open-Meteo" if weather_bundle["metadata"].get("source") == "open_meteo"
             else "synthetic_demo"
         ),
+        "piste_geospatial": {
+            "cota_max_m": geo.get("cota_max_m"), "cota_min_m": geo.get("cota_min_m"),
+            "length_m": geo.get("length_m"), "geometry_geojson": geo.get("geometry_geojson"),
+            "geometry_is_valid": geo.get("geometry_is_valid"),
+            "geometry_source": geo.get("geometry_source"),
+            "elevation_status": geo.get("elevation_status", "unverified_proxy"),
+            "length_status": geo.get("length_status", "unverified_proxy"),
+            "geometry_status": geo.get("geometry_status", "unverified_proxy"),
+        },
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],

@@ -153,10 +153,24 @@ async def _initialize_locked() -> bool:
                VALUES (%s, %s, %s, %s, %s, NULL, NULL, NULL, 'not_available', NULL)
                ON CONFLICT (id) DO UPDATE SET
                  resort_id=EXCLUDED.resort_id, sector=EXCLUDED.sector,
-                 official_name=EXCLUDED.official_name, difficulty=EXCLUDED.difficulty,
-                 geometry_source='not_available', geom=NULL""",
+                 official_name=EXCLUDED.official_name, difficulty=EXCLUDED.difficulty""",
                 [(p.id, p.resort, p.sector, p.name, p.difficulty) for p in PISTES],
             )
+        # Idempotent spatial provenance and geometry-integrity guard.
+        cursor = await _CONNECTION.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'piste_geom_valid_srid4326_ck')"
+        )
+        constraint_exists = (await cursor.fetchone())[0]
+        if not constraint_exists:
+            await _CONNECTION.execute(
+                """ALTER TABLE piste ADD CONSTRAINT piste_geom_valid_srid4326_ck
+                   CHECK (geom IS NULL OR (
+                       ST_SRID(geom) = 4326
+                       AND ST_GeometryType(geom) = 'ST_LineString'
+                       AND ST_IsValid(geom)
+                   )) NOT VALID"""
+            )
+        await _CONNECTION.execute("CREATE INDEX IF NOT EXISTS piste_geom_gix ON piste USING GIST (geom)")
         _SCHEMA_READY = True
         _record_success()
         logger.info("persistence_ready schema=database/init.sql pistes_seeded=%s", len(PISTES))
@@ -287,3 +301,104 @@ async def normalized_observation_status() -> dict:
             "memory_fallback_count": len(_MEMORY_OBSERVATIONS),
             "persistence": persistence_status(),
         }
+
+
+
+async def get_piste_geospatial(piste_ids=None) -> dict:
+    """Read only verified/declared geospatial fields; never expose legacy altitude proxies."""
+    if not _DATABASE_URL:
+        return {}
+    try:
+        async with asyncio.timeout(1.0):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    return {}
+                if piste_ids is None:
+                    cursor = await _CONNECTION.execute(
+                        """SELECT id, cota_max_m, cota_min_m, length_m,
+                                  elevation_source, length_source, geometry_source,
+                                  elevation_status, length_status, geometry_status,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_AsGeoJSON(geom)::jsonb END,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_IsValid(geom) END,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_GeometryType(geom) END,
+                                  CASE WHEN geom IS NULL THEN 0 ELSE ST_NPoints(geom) END,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_Length(geom::geography) END
+                           FROM piste ORDER BY id"""
+                    )
+                else:
+                    cursor = await _CONNECTION.execute(
+                        """SELECT id, cota_max_m, cota_min_m, length_m,
+                                  elevation_source, length_source, geometry_source,
+                                  elevation_status, length_status, geometry_status,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_AsGeoJSON(geom)::jsonb END,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_IsValid(geom) END,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_GeometryType(geom) END,
+                                  CASE WHEN geom IS NULL THEN 0 ELSE ST_NPoints(geom) END,
+                                  CASE WHEN geom IS NULL THEN NULL ELSE ST_Length(geom::geography) END
+                           FROM piste WHERE id = ANY(%s) ORDER BY id""",
+                        (piste_ids,),
+                    )
+                rows = await cursor.fetchall()
+        _record_success()
+        result = {}
+        for row in rows:
+            result[row[0]] = {
+                "cota_max_m": row[1], "cota_min_m": row[2], "length_m": row[3],
+                "elevation_source": row[4], "length_source": row[5],
+                "geometry_source": row[6], "elevation_status": row[7],
+                "length_status": row[8], "geometry_status": row[9],
+                "geometry_geojson": row[10], "geometry_is_valid": row[11],
+                "geometry_type": row[12], "geometry_points": int(row[13] or 0),
+                "geometry_length_m": float(row[14]) if row[14] is not None else None,
+            }
+        return result
+    except Exception as exc:
+        _record_failure(exc, phase="geospatial_read")
+        await _close_connection()
+        return {}
+
+
+async def geospatial_integrity_status() -> dict:
+    """Bounded PostGIS audit; returns unavailable instead of breaking public API."""
+    if not _DATABASE_URL:
+        return {"available": False, "reason": "database_disabled"}
+    try:
+        async with asyncio.timeout(1.2):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    return {"available": False, "reason": "database_degraded"}
+                cursor = await _CONNECTION.execute(
+                    """SELECT
+                         COUNT(*) AS piste_count,
+                         COUNT(*) FILTER (WHERE geom IS NOT NULL) AS geometry_count,
+                         COUNT(*) FILTER (WHERE geom IS NOT NULL AND ST_IsValid(geom)) AS valid_geometry_count,
+                         COUNT(*) FILTER (WHERE geom IS NOT NULL AND NOT ST_IsValid(geom)) AS invalid_geometry_count,
+                         COUNT(*) FILTER (WHERE cota_max_m IS NOT NULL AND cota_min_m IS NOT NULL) AS elevation_count,
+                         COUNT(*) FILTER (WHERE length_m IS NOT NULL) AS length_count,
+                         COUNT(*) FILTER (WHERE geom IS NOT NULL AND ST_SRID(geom) = 4326
+                             AND ST_GeometryType(geom) = 'ST_LineString') AS linestring_4326_count,
+                         COUNT(*) FILTER (WHERE geom IS NOT NULL AND ST_NPoints(geom) >= 2) AS geometry_with_points
+                       FROM piste"""
+                )
+                row = await cursor.fetchone()
+                idx = await _CONNECTION.execute(
+                    """SELECT EXISTS (
+                         SELECT 1 FROM pg_indexes
+                         WHERE schemaname='public' AND tablename='piste'
+                           AND indexname='piste_geom_gix'
+                       )"""
+                )
+                index_ok = (await idx.fetchone())[0]
+        _record_success()
+        return {
+            "available": True, "piste_count": int(row[0]),
+            "geometry_count": int(row[1]), "valid_geometry_count": int(row[2]),
+            "invalid_geometry_count": int(row[3]), "elevation_count": int(row[4]),
+            "length_count": int(row[5]), "linestring_4326_count": int(row[6]),
+            "geometry_with_points": int(row[7]), "gist_index_present": bool(index_ok),
+            "persistence": persistence_status(),
+        }
+    except Exception as exc:
+        _record_failure(exc, phase="geospatial_audit")
+        await _close_connection()
+        return {"available": False, "reason": type(exc).__name__, "persistence": persistence_status()}

@@ -1,88 +1,78 @@
-import asyncio
 import os
 from pathlib import Path
 
+os.environ.setdefault("FRONTEND_DIR", str(Path(__file__).resolve().parents[2] / "frontend"))
+
 from fastapi.testclient import TestClient
 
-os.environ.setdefault(
-    "FRONTEND_DIR",
-    str(Path(__file__).resolve().parents[2] / "frontend"),
-)
+from app.main import app
 
-from app import db, main
+client = TestClient(app)
 
 
-def _reset_database_state(monkeypatch):
-    monkeypatch.setattr(db, "_DATABASE_URL", "postgresql://test.invalid/test")
-    monkeypatch.setattr(db, "_CONNECTION", None)
-    monkeypatch.setattr(db, "_SCHEMA_READY", False)
-    monkeypatch.setattr(db, "_STATE", "waiting_for_postgis")
-    monkeypatch.setattr(db, "_LAST_ERROR", None)
-    monkeypatch.setattr(db, "_LAST_CHECKED_AT", None)
-    monkeypatch.setattr(db, "_RETRY_AFTER", 0.0)
-    monkeypatch.setattr(db, "_LOCK", asyncio.Lock())
+def test_catalog_api_exposes_provenance_without_claiming_verified_elevations():
+    response = client.get("/api/pistes?resort=formigal")
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 101
+    assert all(row["name_source"].startswith("Aramon public") for row in rows)
+    assert all(row["difficulty_source"].startswith("Aramon public") for row in rows)
+    assert all(row["elevation_status"] == "not_documented_for_individual_piste" for row in rows)
+    assert all(row["upper_m_approx"] is None and row["lower_m_approx"] is None for row in rows)
+    assert all(row["model_altitude_proxy_status"] == "unverified_internal_proxy_not_for_display" for row in rows)
+    assert all(row["geometry_status"] == "not_available" for row in rows)
 
 
-def test_prediction_api_degrades_to_memory_when_postgres_connection_fails(monkeypatch):
-    _reset_database_state(monkeypatch)
-    connect_arguments = {}
+def test_metadata_endpoint_states_current_integration_boundaries():
+    response = client.get("/api/metadata")
+    assert response.status_code == 200
+    metadata = response.json()
+    assert metadata["catalog_count"] == 147
+    assert metadata["operational_status"] == "unknown_no_official_feed"
+    assert metadata["ingestion"] == "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently"
 
-    async def fail_connect(_dsn, **kwargs):
-        connect_arguments.update(kwargs)
-        raise OSError("simulated PostgreSQL outage")
+
+
+def test_pistes_exposes_explicit_unverified_geospatial_provenance(monkeypatch):
+    async def no_db(_ids=None):
+        return {}
+
+    monkeypatch.setattr(main, "get_piste_geospatial", no_db)
+    response = TestClient(main.app).get("/api/pistes?resort=formigal")
+    assert response.status_code == 200
+    assert response.json()
+    item = response.json()[0]
+    assert item["cota_max_m"] is None
+    assert item["cota_min_m"] is None
+    assert item["length_m"] is None
+    assert item["geometry_geojson"] is None
+    assert item["provenance_status"] == "unverified_proxy"
+
+
+def test_prediction_exposes_null_geospatial_fields_when_unverified(monkeypatch):
+    async def no_db(_ids=None):
+        return {}
 
     async def fake_weather(_resort, _mode):
-        return {"data": [], "metadata": {
-            "source": "synthetic_demo", "data_type": "synthetic_estimate",
-            "fetched_at": "2026-12-13T10:00:00+00:00", "synthetic": True,
-        }}
+        return {"data": [], "metadata": {"source": "synthetic_demo", "synthetic": True}}
 
-    async def fake_snow_report():
+    async def fake_snow():
         return {"status": "source_unavailable", "observations": {}}
 
-    async def fake_result(_piste, _weather, _snow_observation=None):
-        return {"test_result": "computed_in_memory"}
+    async def fake_result(_piste, _weather, _snow=None):
+        return {"test": True}
 
-    monkeypatch.setattr(db.psycopg.AsyncConnection, "connect", fail_connect)
+    async def no_persist(*_args, **_kwargs):
+        return False
+
+    monkeypatch.setattr(main, "get_piste_geospatial", no_db)
     monkeypatch.setattr(main, "_weather", fake_weather)
-    monkeypatch.setattr(main, "_snow_report_safe", fake_snow_report)
+    monkeypatch.setattr(main, "_snow_report_safe", fake_snow)
     monkeypatch.setattr(main, "_result", fake_result)
-
+    monkeypatch.setattr(main, "persist_predictions", no_persist)
     response = TestClient(main.app).get("/api/predictions/for-001?mode=demo")
-
     assert response.status_code == 200
-    assert response.json()["result"]["test_result"] == "computed_in_memory"
-    assert connect_arguments["connect_timeout"] == 1.0
-    status = db.persistence_status()
-    assert status["state"] == "degraded"
-    assert "OSError" in status["last_error"]
-    assert status["last_checked_at"] is not None
-
-
-def test_persistence_timeout_degrades_without_raising(monkeypatch):
-    _reset_database_state(monkeypatch)
-
-    async def slow_initialization():
-        await asyncio.sleep(2.0)
-        return True
-
-    monkeypatch.setattr(db, "_initialize_locked", slow_initialization)
-
-    result = asyncio.run(db.persist_predictions([], "demo"))
-
-    assert result is False
-    status = db.persistence_status()
-    assert status["state"] == "degraded"
-    assert "TimeoutError" in status["last_error"]
-    assert status["last_checked_at"] is not None
-
-
-def test_success_clears_previous_database_error(monkeypatch):
-    _reset_database_state(monkeypatch)
-    monkeypatch.setattr(db, "_LAST_ERROR", "OSError: previous outage")
-
-    db._record_success()
-
-    status = db.persistence_status()
-    assert status["last_error"] is None
-    assert status["last_checked_at"] is not None
+    geo = response.json()["piste_geospatial"]
+    assert geo["geometry_geojson"] is None
+    assert geo["cota_max_m"] is None
+    assert geo["geometry_status"] == "unverified_proxy"

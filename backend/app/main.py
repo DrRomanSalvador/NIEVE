@@ -462,6 +462,12 @@ def _probability(value):
 
 def _alert_input_quality(weather_metadata, snow_report, snow_observation):
     reasons = []
+    if not isinstance(weather_metadata, dict) or not weather_metadata:
+        reasons.append("weather_provenance_missing")
+        weather_metadata = {}
+    if not isinstance(snow_report, dict) or not snow_report:
+        reasons.append("snow_report_provenance_missing")
+        snow_report = {}
     if weather_metadata.get("synthetic") is True:
         reasons.append("synthetic_weather_forecast")
     if weather_metadata.get("stale") is True:

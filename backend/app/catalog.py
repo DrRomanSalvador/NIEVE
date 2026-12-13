@@ -1,8 +1,10 @@
 """147-entry piste inventory for Formigal and Panticosa.
 
 Names and difficulty are transcribed from the public Aramon snow report.
-The numeric elevations in RAW are legacy model proxies, not verified piste
-altitudes; they are never exposed as measured/documented catalogue elevations.
+The numeric elevations in RAW are unverified legacy model proxies only. They
+are not surveyed piste elevations, certified topographic elevations, or
+verified sector measurements. They remain internal model inputs and must not
+be represented as measured/documented catalogue elevations.
 No lengths or GPS geometries are available.
 """
 from dataclasses import dataclass
@@ -23,7 +25,7 @@ class Piste:
     elevation_status: str = "unverified_sector_proxy"
     geometry_status: str = "not_available"
 
-# (resort, sector, name, difficulty, legacy model upper/lower altitude proxies; not verified)
+# (resort, sector, name, difficulty, unverified internal altitude proxies; NOT topographic elevations)
 RAW = [
 # Formigal — Sextas/Tres Hombres (22)
 ('formigal','Tres Hombres–Sextas','Selva','green',2220,1500),

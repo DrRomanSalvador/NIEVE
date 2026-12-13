@@ -5,6 +5,7 @@ integrated, endpoints return valid empty GeoJSON collections with an explicit
 reason and provenance contract.
 """
 from typing import Literal
+import os
 
 from fastapi import APIRouter, Query
 
@@ -37,6 +38,7 @@ FEATURE_PROVENANCE_FIELDS = (
 def map_config():
     return {
         "api_version": "v1",
+        "demo_mode": os.getenv("DATA_MODE", "open_meteo").strip().lower() == "demo",
         "disclaimer": DISCLAIMER,
         "evidence_classes": list(EVIDENCE_CLASSES),
         "supported_horizons": list(HORIZONS),

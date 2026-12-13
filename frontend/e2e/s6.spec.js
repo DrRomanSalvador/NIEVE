@@ -1,0 +1,79 @@
+const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
+const fs = require("node:fs/promises");
+
+test("S6 map API returns explicit empty states without synthetic geometry", async ({ request }) => {
+  const config = await request.get("/api/v1/map/config");
+  expect(config.ok()).toBeTruthy();
+  const cfg = await config.json();
+  expect(cfg.base_map.status).toBe("unavailable");
+  expect(cfg.base_map.url).toBeNull();
+  expect(cfg.disclaimer).toBeTruthy();
+  expect(cfg.evidence_classes).toEqual(expect.arrayContaining([
+    "MODELADO", "SATELITE", "MEDIDA_ESTACION_PUBLICA",
+    "MEDIDA_ESTACION_CLIENTE", "OSM", "FIXTURE"
+  ]));
+
+  for (const resort of ["formigal", "panticosa"]) {
+    const response = await request.get("/api/v1/map/pistes?resort=" + resort);
+    expect(response.ok()).toBeTruthy();
+    const geojson = await response.json();
+    expect(geojson.type).toBe("FeatureCollection");
+    expect(geojson.features).toEqual([]);
+    expect(geojson.meta.status).toBe("no_geometry");
+    expect(geojson.meta.reason).toBeTruthy();
+  }
+  for (const horizon of ["24h", "48h", "72h", "7d", "14d"]) {
+    const response = await request.get("/api/v1/map/sectors?horizon=" + horizon);
+    expect(response.ok()).toBeTruthy();
+    const geojson = await response.json();
+    expect(geojson.type).toBe("FeatureCollection");
+    expect(geojson.features).toEqual([]);
+    expect(geojson.meta.status).toBe("no_data");
+  }
+});
+
+test("S6 public pages render in all supported languages with draft labels", async ({ page }) => {
+  for (const lang of ["es", "en", "fr"]) {
+    await page.goto("/site/" + lang + "/inicio");
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.locator("footer")).toContainText(lang === "es" ? "Aviso:" : lang === "en" ? "Disclaimer:" : "Avertissement");
+    if (lang !== "es") await expect(page.locator("#draft")).toBeVisible();
+    await page.screenshot({ path: "artifacts/site-" + lang + "-" + test.info().project.name + ".png", fullPage: true });
+  }
+});
+
+test("S6 PWA caches shell and last map snapshot for offline use", async ({ page, context }) => {
+  await fs.mkdir("artifacts", { recursive: true });
+  await page.goto("/");
+  await page.waitForFunction(() => !!navigator.serviceWorker && !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await page.evaluate(async () => {
+    await fetch("/api/v1/map/config");
+  });
+  await context.setOffline(true);
+  const cached = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/map/config");
+    return { status: response.status, offline: response.headers.get("X-Nieve-Offline") };
+  });
+  expect(cached.status).toBe(200);
+  expect(cached.offline).toBe("1");
+  await page.reload();
+  await expect(page.locator("#pwa-status")).toContainText("Sin conexión");
+  await page.screenshot({ path: "artifacts/pwa-offline-" + test.info().project.name + ".png", fullPage: true });
+  await context.setOffline(false);
+});
+
+test("S6 axe accessibility audit reports no serious or critical violations", async ({ page }) => {
+  await page.goto("/");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const report = {
+    project: test.info().project.name,
+    violations: results.violations.map(item => ({
+      id: item.id, impact: item.impact, description: item.description,
+      nodes: item.nodes.length
+    }))
+  };
+  await fs.mkdir("artifacts", { recursive: true });
+  await fs.writeFile("artifacts/axe-" + test.info().project.name + ".json", JSON.stringify(report, null, 2));
+  expect(results.violations.filter(item => ["serious", "critical"].includes(item.impact))).toEqual([]);
+});

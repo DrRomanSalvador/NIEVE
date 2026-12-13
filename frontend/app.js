@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -261,6 +261,33 @@ function renderGeographicLayer() {
   const bounds = state.geoLayer.getBounds();
   if (bounds.isValid()) state.geoMap.fitBounds(bounds.pad(0.08), { maxZoom: 14 });
 }
+
+function renderSatelliteCatalogueFootprints(payload) {
+  if (!state.geoMap || !window.L) return;
+  if (state.satelliteCatalogueLayer) state.geoMap.removeLayer(state.satelliteCatalogueLayer);
+  const items = [...(payload?.sentinel1_grd?.items || []), ...(payload?.sentinel2_l2a?.items || [])]
+    .filter(item => item.geometry);
+  if (!items.length) return;
+  const collection = {
+    type: "FeatureCollection",
+    features: items.map(item => ({
+      type: "Feature", id: item.id, geometry: item.geometry,
+      properties: { product_id: item.id, collection: item.collection, datetime: item.datetime,
+        cloud_cover_percent: item.cloud_cover_percent, pixel_processing: "NOT_PERFORMED" }
+    }))
+  };
+  state.satelliteCatalogueLayer = L.geoJSON(collection, {
+    style: { color: "#77a9d8", weight: 1.5, dashArray: "3 5", fillOpacity: 0.015 },
+    onEachFeature: (feature, layer) => layer.bindPopup(
+      '<div class="geo-popup"><strong>Footprint catálogo Copernicus</strong>' +
+      '<div>' + escapeHTML(feature.properties.collection || "Sentinel") + '</div>' +
+      '<div>' + escapeHTML(feature.properties.product_id) + '</div>' +
+      '<div>Adquisición: ' + escapeHTML(feature.properties.datetime || "—") + '</div>' +
+      '<div>Píxeles no descargados/procesados.</div></div>'
+    )
+  }).addTo(state.geoMap);
+}
+
 async function loadGeographicSources(resort) {
   const status = $("#geo-source-status"), satellite = $("#satellite-status");
   if (status) status.textContent = "Consultando geometrías comunitarias OpenStreetMap…";
@@ -286,6 +313,7 @@ async function loadGeographicSources(resort) {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     const s1 = payload.sentinel1_grd || {}, s2 = payload.sentinel2_l2a || {};
+    renderSatelliteCatalogueFootprints(payload);
     const latest = [...(s1.items || []), ...(s2.items || [])].map(item => item.datetime).filter(Boolean).sort().reverse()[0];
     if (satellite) satellite.textContent = "Copernicus STAC · Sentinel-1 GRD: " + (s1.count ?? 0) +
       " productos; Sentinel-2 L2A: " + (s2.count ?? 0) + ". Última adquisición catalogada: " +

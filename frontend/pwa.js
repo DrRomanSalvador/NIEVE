@@ -4,6 +4,7 @@
   const installButton = document.getElementById("pwa-install");
   let installPrompt = null;
   let readyStatus = "unknown";
+  let offlineSnapshotAge = null;
 
   function render() {
     if (!banner || !status) return;
@@ -15,6 +16,7 @@
     parts.push(online ? "Conexión de red disponible" : "Sin conexión");
     parts.push(readyStatus === "ready" ? "servicio preparado" : "servicio no disponible o no verificado");
     if (demo) parts.push("MODO DEMOSTRACIÓN · EJEMPLO – NO REAL");
+    if (!online && offlineSnapshotAge !== null) parts.push("Último snapshot almacenado hace " + offlineSnapshotAge);
     status.textContent = parts.join(" · ");
     banner.dataset.offline = String(!online);
     banner.dataset.demo = String(demo);
@@ -47,12 +49,18 @@
     if (installButton) installButton.hidden = true;
     installPrompt = null;
   });
+  navigator.serviceWorker?.addEventListener("message", event => {
+    if (event.data?.type === "offline_snapshot_age") {
+      offlineSnapshotAge = event.data.age_seconds + " s";
+      render();
+    }
+  });
   window.addEventListener("online", () => { render(); checkReady(); });
   window.addEventListener("offline", render);
   document.getElementById("source")?.addEventListener("change", render);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("/static/sw.js").catch(() => {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
       readyStatus = "service_worker_error";
       render();
     }));

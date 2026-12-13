@@ -718,6 +718,9 @@ async function load() {
         ? "Persistencia no disponible (503)"
         : "Alertas no disponibles");
     }
+    // Load real external geospatial layers on the initial page load and resort changes,
+    // not only after the first timed refresh.
+    loadGeographicSources(resort);
   } finally {
     state.busy = false;
     $("#refresh").disabled = false;

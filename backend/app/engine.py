@@ -1,7 +1,8 @@
 """NivoFusion-Pyrenees experimental ensemble snowpack screening model.
 
 Water-equivalent mass is tracked explicitly as ice SWE plus retained liquid water.
-This is a deliberately simple single-layer model, not an operational snowpack model.
+Solid snow volume is an explicit ensemble state; density is derived from solid
+SWE and that volume. This remains a deliberately simple, uncalibrated model.
 """
 from collections.abc import Mapping, Sequence
 
@@ -10,6 +11,8 @@ import numpy as np
 HORIZONS = {"24h": 24, "48h": 48, "72h": 72, "7d": 168, "14d": 336}
 MODEL_VERSION = "0.6.0"
 _REQUIRED_WEATHER_FIELDS = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2")
+_MASS_BALANCE_ATOL_MM = 1e-8
+_VOLUME_ATOL_CM = 1e-10
 
 
 def _finite(value, name):
@@ -86,8 +89,40 @@ def _validate_weather(weather):
     return clean
 
 
+def _derive_density(ice_swe, solid_volume_cm, fallback_density):
+    """Derive bulk density (kg/L) from solid SWE (mm) and snow depth (cm)."""
+    density = np.asarray(fallback_density, dtype=float).copy()
+    occupied = solid_volume_cm > _VOLUME_ATOL_CM
+    density[occupied] = ice_swe[occupied] / (10.0 * solid_volume_cm[occupied])
+    if np.any(~np.isfinite(density)) or np.any(density <= 0):
+        raise ArithmeticError("derived snow density must remain finite and positive")
+    return density
+
+
+def _assert_mass_balance(expected_total, actual_total):
+    """Fail loudly if any Monte Carlo member gains or loses unaccounted water mass."""
+    residual = np.asarray(actual_total, dtype=float) - np.asarray(expected_total, dtype=float)
+    if not np.all(np.isfinite(residual)) or np.any(np.abs(residual) > _MASS_BALANCE_ATOL_MM):
+        raise ArithmeticError(
+            "hourly snowpack mass balance failed; "
+            f"maximum absolute residual={float(np.max(np.abs(residual))):.12g} mm"
+        )
+    return float(np.max(np.abs(residual))) if residual.size else 0.0
+
+
 def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None):
-    """Simulate hourly ensemble trajectories and return physical, not operational, metrics."""
+    """Simulate hourly ensemble trajectories and return physical, not operational, metrics.
+
+    Volume closure assumptions:
+    - New solid SWE adds volume at the existing fresh-snow density parameterization.
+    - Melt removes solid volume at the bulk density immediately before melt.
+    - Refrozen liquid is assumed to occupy existing pore space; it adds solid SWE
+      but no external snowpack volume. Pore geometry is not observed or calibrated.
+    - The existing additive density-compaction proxy is retained. Volume is then
+      derived from mass and the resulting density, so compaction cannot change mass.
+
+    These are explicit single-layer closure assumptions, not calibrated snow physics.
+    """
     forcing_series = _validate_weather(weather)
     try:
         members = int(members)
@@ -144,11 +179,16 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)  # kg/L
         initial_depth = initial_ice_swe / (density * 10.0)
         initial_swe_status = "synthetic_unobserved_prior"
+
     ice_swe = initial_ice_swe.copy()
-    ros_rain_cum = np.zeros(members)
+    # The initial observation-derived depth and density are the initial volume state.
+    solid_volume_cm = initial_depth.copy()
+    ros_liquid_precip_cum = np.zeros(members)
+    ros_source_rain_cum = np.zeros(members)
     melt_cum = np.zeros(members)
     drained_cum = np.zeros(members)
     temp_bias = np.zeros(members)
+    max_mass_balance_error_mm = 0.0
     output = {}
 
     lower_penalty = max(0.0, (1750.0 - float(piste.lower_m)) / 350.0)
@@ -165,68 +205,100 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         air_temp = (forcing["temperature_c"] - 0.0065 * (altitude - 1900.0)
                     + temp_bias + rng.normal(0.0, 0.25 + 0.035 * np.sqrt(lead_days), members))
 
+        mass_before_step = ice_swe + liquid_storage
         solid_input, liquid_input = partition_precipitation(
             forcing["precip_mm"], forcing["rain_mm"],
             forcing["snowfall_cm"], air_temp
         )
 
-        # Convert solid SWE to new-snow depth using a stated, temperature-dependent
-        # parameterization. This density is simulated, not observed.
+        # Add new snow as mass and bulk volume at the existing fresh-snow density.
         fresh_density = np.clip(0.075 + 0.012 * np.maximum(air_temp, -12.0), 0.055, 0.20)
-        old_depth_cm = ice_swe / (np.maximum(density, 0.12) * 10.0)
-        new_depth_cm = solid_input / (fresh_density * 10.0)
-        combined_depth = old_depth_cm + new_depth_cm
-        density = np.clip(
-            (density * old_depth_cm + fresh_density * new_depth_cm)
-            / np.maximum(combined_depth, 1e-6), 0.12, 0.55
-        )
+        fresh_volume_cm = solid_input / (fresh_density * 10.0)
+        solid_volume_cm += fresh_volume_cm
         ice_swe += solid_input
+        density = _derive_density(ice_swe, solid_volume_cm, density)
         pack_ice_during_precipitation = ice_swe.copy()
 
-        # Degree-day and shortwave melt proxy. Rain heat is deliberately omitted:
-        # without rain temperature/energy observations it would add an unverified term.
+        # Existing degree-day and shortwave melt proxy; no new energy coefficients.
         degree_day_melt = np.maximum(air_temp, 0.0) * (3.0 / 24.0)
         shortwave_melt = forcing["radiation_wm2"] * 0.00075
         melt = np.minimum(ice_swe, np.maximum(0.0, degree_day_melt + shortwave_melt))
-        ice_swe -= melt
-        melt_cum += melt
 
-        # Explicit liquid reservoir: rain on snow and melt enter as liquid; refreezing
-        # transfers mass to ice; excess above a small retention capacity drains.
-        rain_on_snow = np.where(pack_ice_during_precipitation >= 5.0, liquid_input, 0.0)
-        ros_rain_cum += rain_on_snow
-        liquid_storage += rain_on_snow + melt
+        # Remove mass and its proportional bulk volume at pre-melt density.
+        pre_melt_density = density.copy()
+        melt_volume_cm = np.divide(
+            melt, 10.0 * pre_melt_density,
+            out=np.zeros_like(melt), where=pre_melt_density > 0
+        )
+        ice_swe -= melt
+        solid_volume_cm -= melt_volume_cm
+        solid_volume_cm = np.maximum(solid_volume_cm, 0.0)
+        ice_swe = np.maximum(ice_swe, 0.0)
+        melt_cum += melt
+        density = _derive_density(ice_swe, solid_volume_cm, pre_melt_density)
+
+        # ROS keeps its historical liquid-phase definition; source rain is separate.
+        on_snow = pack_ice_during_precipitation >= 5.0
+        source_rain = min(forcing["rain_mm"], forcing["precip_mm"])
+        source_rain_on_snow = np.where(on_snow, source_rain, 0.0)
+        liquid_precip_on_snow = np.where(on_snow, liquid_input, 0.0)
+        ros_source_rain_cum += source_rain_on_snow
+        ros_liquid_precip_cum += liquid_precip_on_snow
+
+        # Liquid reservoir: rain and melt enter; refreezing transfers mass to ice.
+        liquid_storage += liquid_precip_on_snow + melt
         refreeze_fraction = np.clip(np.maximum(-air_temp, 0.0) * 0.035, 0.0, 0.45)
         refrozen = np.minimum(liquid_storage, liquid_storage * refreeze_fraction)
         liquid_storage -= refrozen
         ice_swe += refrozen
+        # Explicit closure: refrozen water fills existing pore space (no added
+        # external snowpack volume); bulk density therefore rises at fixed volume.
+        density = _derive_density(ice_swe, solid_volume_cm, density)
 
         retention_capacity = 0.05 * ice_swe
         drained = np.maximum(0.0, liquid_storage - retention_capacity)
         liquid_storage -= drained
         drained_cum += drained
 
-        # Compaction proxy; no wind redistribution or stratigraphy.
-        density = np.clip(
-            density + np.maximum(air_temp, -8.0) * 0.00012 + 0.000015,
-            0.12, 0.58
+        # Existing additive compaction proxy. Re-derive volume to preserve mass.
+        compaction_increment = np.maximum(air_temp, -8.0) * 0.00012 + 0.000015
+        compacted_density = np.clip(density + compaction_increment, 0.12, 0.58)
+        occupied = solid_volume_cm > _VOLUME_ATOL_CM
+        solid_volume_cm[occupied] = ice_swe[occupied] / (10.0 * compacted_density[occupied])
+        density = np.where(occupied, compacted_density, density)
+
+        if (np.any(ice_swe < 0) or np.any(liquid_storage < 0)
+                or np.any(solid_volume_cm < 0)
+                or not np.all(np.isfinite(ice_swe))
+                or not np.all(np.isfinite(liquid_storage))
+                or not np.all(np.isfinite(solid_volume_cm))):
+            raise ArithmeticError("snowpack state became negative or non-finite")
+
+        expected_total = mass_before_step + solid_input + liquid_precip_on_snow - drained
+        actual_total = ice_swe + liquid_storage
+        max_mass_balance_error_mm = max(
+            max_mass_balance_error_mm,
+            _assert_mass_balance(expected_total, actual_total)
         )
 
         if hour in HORIZONS.values():
             key = next(k for k, v in HORIZONS.items() if v == hour)
-            depth_cm = ice_swe / (np.maximum(density, 0.12) * 10.0)
+            depth_cm = solid_volume_cm
             total_swe = ice_swe + liquid_storage
             ros_threshold = np.maximum(5.0, 0.08 * initial_ice_swe)
             ros_severe_threshold = np.maximum(20.0, 0.25 * initial_ice_swe)
-            ros_event = ros_rain_cum >= ros_threshold
-            severe_ros = ros_rain_cum >= ros_severe_threshold
+            ros_event = ros_liquid_precip_cum >= ros_threshold
+            severe_ros = ros_liquid_precip_cum >= ros_severe_threshold
             physical_ok = (depth_cm >= min_depth_cm) & (total_swe >= min_swe_mm) & (~severe_ros)
 
+            ros_liquid_quantiles = _quantiles(ros_liquid_precip_cum)
             output[key] = {
                 "swe_mm": _quantiles(total_swe),
                 "ice_swe_mm": _quantiles(ice_swe),
                 "retained_liquid_water_mm": _quantiles(liquid_storage),
                 "snow_depth_cm": _quantiles(depth_cm),
+                "snow_density_kg_l": _quantiles(density),
+                "solid_snow_volume_cm": _quantiles(solid_volume_cm),
                 "physical_continuity_probability": float(np.mean(physical_ok)),
                 "physical_continuity_criteria": {
                     "minimum_depth_cm": round(min_depth_cm, 1),
@@ -238,11 +310,16 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
                 "ros_risk_probability": float(np.mean(ros_event)),
                 "ros_event_threshold_mm": _quantiles(ros_threshold),
                 "ros_severe_threshold_mm": _quantiles(ros_severe_threshold),
-                "ros_rain_on_snow_mm": _quantiles(ros_rain_cum),
+                # Backward-compatible alias: historical field is modelled liquid phase,
+                # not provider rain alone.
+                "ros_rain_on_snow_mm": ros_liquid_quantiles,
+                "ros_liquid_precipitation_on_snow_mm": ros_liquid_quantiles,
+                "ros_source_rain_on_snow_mm": _quantiles(ros_source_rain_cum),
                 "ros_severe_member_count": int(np.count_nonzero(severe_ros)),
                 "ros_severe_member_fraction": float(np.mean(severe_ros)),
                 "liquid_water_drainage_mm": _quantiles(drained_cum),
                 "melt_mm": _quantiles(melt_cum),
+                "mass_balance_max_abs_error_mm": max_mass_balance_error_mm,
                 "uncertainty": "very_high" if hour > 168 else "high",
                 "confidence": "low_unvalidated",
                 "uncertainty_drivers": (
@@ -271,6 +348,8 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             "single_layer_degree_day_model",
             "no_piste_gps_geometry",
             "no_local_probability_calibration",
+            "refreezing_assumed_to_fill_existing_pore_space",
+            "melt_volume_removed_at_pre_melt_bulk_density",
         ] + (
             ["sector_report_not_piste_measurement", "swe_derived_using_density_prior"]
             if initial_observation_metadata

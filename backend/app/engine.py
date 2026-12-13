@@ -357,6 +357,7 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             ros_threshold = np.maximum(5.0, 0.08 * initial_ice_swe)
             ros_severe_threshold = np.maximum(20.0, 0.25 * initial_ice_swe)
             ros_event = ros_liquid_precip_cum >= ros_threshold
+            severe_ros = ros_liquid_precip_cum >= ros_severe_threshold
             continuity_metrics = _physical_continuity_metrics(
                 depth_cm, total_swe, min_depth_cm, min_swe_mm,
                 ros_liquid_precip_cum, ros_severe_threshold

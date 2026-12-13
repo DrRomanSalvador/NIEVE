@@ -19,9 +19,8 @@ FORBIDDEN = (
     "schedule:",
 )
 ALLOWED_ACTIONS = {"actions/checkout@v4"}
-PRODUCTION_WORKFLOW = Path(".github/workflows/tests.yml")
+CI_WORKFLOW = Path(".github/workflows/tests.yml")
 PRODUCTION_PROBES = ("nieve-production.up.railway.app", "railway-readonly-health")
-TEST_WORKFLOW = Path(".github/workflows/tests.yml")
 
 
 def main() -> int:
@@ -55,12 +54,13 @@ def main() -> int:
         return 1
     if "push:\n    branches: [main]" not in text or "  pull_request:" not in text:
         errors.append("free policy workflow must run on pull requests and main pushes only")
-    if TEST_WORKFLOW.is_file():
-        test_text = TEST_WORKFLOW.read_text(encoding="utf-8")
-        if "on: [push, pull_request]" in test_text or "push:\n  pull_request:" in test_text:
-            errors.append("tests workflow must not run twice for every pull request branch push")
-    if PRODUCTION_WORKFLOW.is_file():
-        production_text = PRODUCTION_WORKFLOW.read_text(encoding="utf-8").lower()
+    if CI_WORKFLOW.is_file():
+        production_text = CI_WORKFLOW.read_text(encoding="utf-8")
+        if "  push:\n    branches: [main]" not in production_text:
+            errors.append("tests workflow must restrict push runs to main")
+        if "concurrency:" not in production_text or "cancel-in-progress: true" not in production_text:
+            errors.append("tests workflow must cancel superseded runs")
+        production_text = production_text.lower()
         for token in PRODUCTION_PROBES:
             if token in production_text:
                 errors.append(f"production probe found in automated CI: {token}")

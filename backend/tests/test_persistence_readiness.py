@@ -110,3 +110,29 @@ def test_readiness_connection_error_is_explicit(monkeypatch):
     result = asyncio.run(db.persistence_readiness())
     assert result["status"] == "connection_error"
     assert result["postgis_version"] is None
+
+
+def test_ready_route_returns_503_until_persistence_is_ready(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    async def missing():
+        return {"status": "schema_missing", "detail": "required_tables_missing",
+                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["weather_snapshot"],
+                "postgis_version": "3.7.0"}
+    monkeypatch.setattr(main_module, "persistence_readiness", missing)
+    response = TestClient(main_module.app).get("/ready")
+    assert response.status_code == 503
+    assert response.json()["detail"]["persistence"]["status"] == "schema_missing"
+
+
+def test_ready_route_returns_200_when_persistence_is_ready(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    async def ready():
+        return {"status": "ready", "detail": "postgres_postgis_schema_ready",
+                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": [],
+                "postgis_version": "3.7.0"}
+    monkeypatch.setattr(main_module, "persistence_readiness", ready)
+    response = TestClient(main_module.app).get("/ready")
+    assert response.status_code == 200
+    assert response.json()["persistence"]["status"] == "ready"

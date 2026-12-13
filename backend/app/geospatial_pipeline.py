@@ -557,6 +557,7 @@ async def analyse_sentinel2_l2a(
                     "footprint_status": "DERIVED_FROM_RASTER_GEOREFERENCE",
                     "valid_pixel_fraction": valid_count / total if total else 0,
                     "cloud_shadow_masked_fraction": cloud_shadow_count / total if total else 0,
+                    "scl_masked_pixel_count": int(invalid_scl.sum()),
                     "nodata_masked_pixel_count": int((np.ma.getmaskarray(green) | np.ma.getmaskarray(swir) | np.ma.getmaskarray(scl)).sum()),
                     "nodata_mask_applied": True,
                     "scl_masked_classes": [0, 1, 3, 7, 8, 9, 10],

@@ -29,6 +29,10 @@ app = FastAPI(
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
 app.include_router(map_router)
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    return FileResponse(os.path.join(FRONTEND_DIR, "sw.js"), media_type="application/javascript", headers={"Service-Worker-Allowed": "/"})
 MODE = os.getenv("DATA_MODE", "open_meteo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}

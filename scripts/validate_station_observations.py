@@ -1,4 +1,15 @@
 #!/usr/bin/env python3
+"""Validate station CSV records; empty values remain None and are never imputed."""
+import csv
+import json
+import sys
+from pathlib import Path
+from pydantic import ValidationError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from app.phase5_schema import StationObservation
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: validate_station_observations.py observations.csv", file=sys.stderr)
@@ -20,6 +31,7 @@ def main() -> int:
                 rejected.append({"line": line, "errors": exc.errors(include_url=False)})
     print(json.dumps({"input": str(path), "accepted": len(accepted), "rejected": rejected}, ensure_ascii=False, indent=2))
     return 0 if not rejected else 1
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

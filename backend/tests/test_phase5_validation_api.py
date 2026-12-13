@@ -79,7 +79,7 @@ def test_gpx_accepts_track_only_with_explicit_quality_metadata():
     assert result["accepted"] == 1
 
 
-from app.phase5_validation import _track_result, geospatial_sources, validate_geospatial_track
+from app.phase5_validation import geospatial_sources, validate_geospatial_track
 
 
 def test_gps_track_metrics_are_derived_from_submitted_coordinates_only():
@@ -133,3 +133,15 @@ def test_geospatial_sources_report_catalogues_without_claiming_loaded_pixels():
     assert result["dem"]["status"] == "catalogue_available_pixels_not_loaded"
     assert result["sentinel"]["status"] == "catalogue_available_products_not_loaded"
     assert result["raster_processing"]["status"] == "metadata_validation_only_pixels_not_processed"
+
+
+def test_gps_csv_track_requires_explicit_accuracy_and_returns_metrics():
+    content = (
+        "latitude,longitude,elevation_m,time,track_id,source,horizontal_accuracy_m,vertical_accuracy_m,vertical_datum\n"
+        "42.7,-0.3,1800,2026-12-13T10:00:00Z,fixture,GNSS,2,3,EGM2008\n"
+        "42.71,-0.31,1810,2026-12-13T10:01:00Z,fixture,GNSS,2,3,EGM2008\n"
+    )
+    result = validate_geospatial_track(ValidationRequest(kind="gps_csv", filename="track.csv", content=content))
+    assert result["status"] == "valid"
+    assert result["metrics"]["point_count"] == 2
+    assert result["persisted"] is False

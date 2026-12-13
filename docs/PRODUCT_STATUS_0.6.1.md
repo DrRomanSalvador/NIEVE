@@ -1,0 +1,86 @@
+# NivoFusion-Pyrenees 0.6.1 — ficha de producto y estado de validación
+
+## Descripción
+
+NivoFusion-Pyrenees es un prototipo de análisis meteorológico y simulación nivológica simplificada para Formigal y Panticosa. Combina una previsión meteorológica horaria de 336 pasos, un catálogo sectorial de 147 entradas, un ensemble Monte Carlo y una interfaz/API para explorar indicadores modelados de continuidad física y escenarios de lluvia sobre nieve (ROS).
+
+**Estado comercial correcto:** prototipo técnico desplegado, apto para demostración y evaluación controlada. No es un sistema de explotación de estación ni un producto de decisión operativa validado.
+
+## Problema que puede ayudar a explorar
+
+En un piloto con una estación, el sistema puede servir como interfaz común para:
+- revisar el forzamiento meteorológico previsto en varios horizontes;
+- identificar sectores/pistas que el modelo señala para revisión adicional;
+- comparar escenarios simulados bajo los mismos contratos de entrada;
+- conservar la procedencia de los snapshots meteorológicos y distinguir la hora de captura de la hora de referencia del pronóstico.
+
+Estas son capacidades de software y casos de uso propuestos. No se ha medido que mejoren decisiones, tiempos operativos, costes, seguridad ni resultados comerciales.
+
+## Capacidades implementadas en 0.6.1
+
+- API FastAPI y visor web para Formigal y Panticosa.
+- Catálogo de 147 entradas agrupadas por seis sectores.
+- Previsión Open-Meteo consultada en una coordenada representativa por estación; modo demo sintético separado.
+- Ensemble Monte Carlo y horizontes 24 h, 48 h, 72 h, 7 días y 14 días.
+- Indicadores modelados de continuidad física y cribado ROS.
+- Registro explícito de procedencia meteorológica y de observaciones sectoriales.
+- Persistencia PostgreSQL implementada para snapshots meteorológicos, filas horarias y eventos de captura; el snapshot exige 336 filas ordenadas y seis campos numéricos finitos.
+- Identidad canónica SHA-256 del contenido meteorológico, separada de los metadatos de captura.
+- Caché de ciclo meteorológico en proceso: TTL 60 s, máximo 256 entradas.
+- Visor con scrubber discreto, reproducción de horizontes, actualización configurable y presentación separada de timestamps de captura y pronóstico.
+
+## Qué significan los resultados
+
+Las probabilidades y cuantiles que muestra la aplicación son **salidas del modelo**, no frecuencias observadas ni probabilidades empíricas calibradas. La continuidad física es un indicador heurístico calculado por el ensemble; no equivale a apertura de pista.
+
+La aplicación no dispone actualmente de geometría GPS verificada por pista, perfiles longitudinales contrastados, DEM validado integrado, procesamiento operativo de píxeles/máscaras Sentinel-1/2 ni una serie de observaciones de campo pista a pista. La coordenada meteorológica representativa no constituye una malla meteorológica por pista.
+
+El adaptador de Aramón puede aceptar rangos de espesor sectoriales cuando el parte tiene fecha, frescura y atribución inequívoca. Ese rango no es una medición de cada pista y su conversión a SWE depende de una densidad asumida. Si el parte no es utilizable, el estado inicial se mantiene sintético y se etiqueta como tal.
+
+## Datos y límites
+
+| Componente | Estado comprobado en el código |
+|---|---|
+| Meteorología | Previsión externa Open-Meteo en una coordenada representativa por estación; no observación local |
+| Horizonte | 336 pasos horarios requeridos |
+| Catálogo | 147 entradas; metadatos sectoriales, no trazados GIS |
+| Geometría por pista | No disponible/verificada |
+| DEM y corrección orográfica por pista | No integrados |
+| Sentinel-1/2 | No hay pipeline de lectura de píxeles/máscaras |
+| Nieve de campo | Sin series independientes pista a pista de espesor, densidad, agua líquida o porosidad calibrada |
+| Operación de estación | Sin feed oficial de apertura, remontes, trabajos o incidencias |
+| Calibración | Sin backtesting temporal, validación fuera de muestra ni calibración probabilística |
+
+No deben interpretarse las alertas como avisos oficiales, ni los colores como estado de apertura. El sistema no modela estabilidad del manto, peligro de aludes, rescate ni seguridad de explotación.
+
+## Persistencia y estado de validación
+
+La capa de persistencia implementa una transacción para el snapshot, sus 336 filas horarias y el evento de captura. Los tests del repositorio utilizan conexiones simuladas. El CI confirma las pruebas automatizadas, pero **no demuestra** atomicidad, rollback real, prevención de huérfanos, concurrencia o idempotencia en PostgreSQL real.
+
+El despliegue actual informado para la versión 0.6.1 tiene una réplica de la API. La caché de `cycle_id` es local al proceso. Si se aumenta el número de réplicas, esa caché no coordina peticiones entre procesos: será necesario un mecanismo compartido de single-flight/lease y publicación de resultado, con expiración y tratamiento de fallos. Una caché compartida por sí sola no garantiza exclusión mutua ni idempotencia.
+
+## Pruebas existentes y pendientes
+
+**Comprobado por CI en el SHA de cierre 0.6.1:** 130 pruebas aprobadas y un warning; validación sintáctica JavaScript; validación de Docker Compose; build de la imagen API. Las pruebas incluyen contratos de snapshot, 336 filas, digest canónico, orden de persistencia antes de simulación y HTTP 503 previo a simulación, además de pruebas de transacción con dobles/fakes.
+
+**Pendiente de evidencia independiente:**
+1. Ejecutar integración transaccional en PostgreSQL/PostGIS aislado: inserción atómica, rollback real, ausencia de filas huérfanas, concurrencia e idempotencia con distintos `capture_id`.
+2. Añadir pruebas de navegador para timestamps, procedencia, HTTP 503 y estados sin geometría.
+3. Incorporar geometrías GPS y DEM con procedencia/licencia y validación topográfica.
+4. Incorporar observaciones de campo sincronizadas e independientes.
+5. Realizar backtesting temporal y validación fuera de muestra; evaluar Brier score, CRPS, calibración y discriminación antes de presentar probabilidades como predictivas.
+6. Comparar resultados con referencias operativas y meteorológicas bajo un protocolo acordado con la estación.
+
+## Propuesta de piloto
+
+Un piloto inicial debe limitarse a evaluación retrospectiva y modo sombra, sin conexión a decisiones de apertura/cierre. La estación aportaría datos con licencia y trazabilidad (geometrías, observaciones de nieve, meteorología local y registros operativos históricos). Se definirían previamente variables objetivo, ventanas temporales, reglas de exclusión y métricas. La aceptación del piloto dependería de resultados fuera de muestra y de una auditoría de datos independiente.
+
+**No se dispone todavía de evidencia para afirmar superioridad frente a modelos meteorológicos, herramientas nivológicas o sistemas operativos existentes.**
+
+## Estado de entrega
+
+- Código: `DrRomanSalvador/NIEVE`, rama `main`, versión `0.6.1`.
+- Cierre de código de referencia: `a663370a530ac053b4e3841eef64faffa18b59a8`.
+- PRs integradas: #6, #7, #8 y #9.
+- Despliegue Railway: servicio API en una réplica; PostgreSQL separado y online.
+- Estado global: MVP técnico desplegado; validación PostgreSQL real, científica y geoespacial pendiente.

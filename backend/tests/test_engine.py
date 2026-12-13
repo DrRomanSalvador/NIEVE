@@ -1,5 +1,4 @@
 from collections import Counter
-import copy
 
 import numpy as np
 import pytest

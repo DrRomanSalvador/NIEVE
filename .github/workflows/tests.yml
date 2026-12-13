@@ -251,7 +251,7 @@ jobs:
         id: lychee
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --max-retries 0 --accept 200,206,301,302,403,429 --exclude '^https://overpass-api\.de/api/interpreter
+          args: --verbose --no-progress --max-retries 0 --accept 200,206,301,302,403,429 --exclude '^https://overpass-api\.de/api/interpreter$' --files-from release/lychee-inputs.txt
           format: json
           output: release/lychee-results.json
           fail: false

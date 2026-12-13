@@ -18,10 +18,12 @@ ALLOWED_INITIALIZER_CALLERS = {
     "geospatial_integrity_status",
 }
 INITIALIZATION_SQL = re.compile(
-    r"^\s*(?:CREATE\s+(?:TABLE|INDEX|UNIQUE\s+INDEX)|ALTER\s+TABLE|"
-    r"DROP\s+(?:TABLE|INDEX)|TRUNCATE\b|INSERT\s+INTO\s+(?:resort|piste)\b)",
+    r"^\s*(?:CREATE\s+(?:EXTENSION|TABLE|INDEX|UNIQUE\s+INDEX)|ALTER\s+TABLE|"
+    r"DROP\s+(?:TABLE|INDEX|EXTENSION)|TRUNCATE\b|INSERT\s+INTO\s+(?:resort|piste)\b|"
+    r"UPDATE\s+piste\b|DELETE\s+FROM\s+(?:resort|piste)\b)",
     re.IGNORECASE,
 )
+FILE_READ_METHODS = {"open", "read_text", "read_bytes", "read"}
 
 
 def _parents(tree: ast.AST) -> dict[ast.AST, ast.AST]:
@@ -50,6 +52,24 @@ def _is_initializer_guard(node: ast.AST) -> bool:
     )
 
 
+def _call_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    return None
+
+
+def _contains_init_sql_reference(node: ast.AST) -> bool:
+    for child in ast.walk(node):
+        if isinstance(child, ast.Name) and child.id in {"_SCHEMA_PATH", "SCHEMA_PATH", "INIT_SQL_PATH"}:
+            return True
+        if isinstance(child, ast.Constant) and isinstance(child.value, str):
+            if "init.sql" in child.value.lower():
+                return True
+    return False
+
+
 def test_initialize_locked_has_fail_closed_auto_init_guard_before_schema_work():
     tree = ast.parse(DB_FILE.read_text(encoding="utf-8"), filename=str(DB_FILE))
     initializer = next(
@@ -70,10 +90,9 @@ def test_initialize_locked_has_fail_closed_auto_init_guard_before_schema_work():
     init_sql_lines = []
     for node in ast.walk(initializer):
         if isinstance(node, ast.Call):
-            if isinstance(node.func, ast.Attribute) and node.func.attr == "read_text":
-                if _is_name(node.func.value, "_SCHEMA_PATH"):
-                    init_sql_lines.append(node.lineno)
-            if isinstance(node.func, ast.Attribute) and node.func.attr == "execute" and node.args:
+            if _contains_init_sql_reference(node):
+                init_sql_lines.append(node.lineno)
+            if _call_name(node) == "execute" and node.args:
                 arg = node.args[0]
                 if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                     if INITIALIZATION_SQL.search(arg.value):
@@ -110,13 +129,14 @@ def test_init_sql_loading_and_initialization_ddl_are_confined_to_initializer_or_
         parents = _parents(tree)
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Attribute) and node.func.attr == "read_text":
-                    if _is_name(node.func.value, "_SCHEMA_PATH"):
-                        caller = _enclosing_function(node, parents)
-                        assert path == DB_FILE and caller == "_initialize_locked", (
-                            f"init.sql loaded outside guarded initializer: {path}:{node.lineno}"
-                        )
-                if isinstance(node.func, ast.Attribute) and node.func.attr == "executescript":
+                if _contains_init_sql_reference(node):
+                    caller = _enclosing_function(node, parents)
+                    assert (
+                        path == DB_FILE and caller == "_initialize_locked"
+                    ) or path == MIGRATE_FILE, (
+                        f"init.sql reference outside guarded initializer/migration runner: {path}:{node.lineno}"
+                    )
+                if _call_name(node) == "executescript":
                     assert path == MIGRATE_FILE, (
                         f"executescript outside migration runner: {path}:{node.lineno}"
                     )

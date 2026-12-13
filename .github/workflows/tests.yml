@@ -239,18 +239,60 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Enumerate Markdown inputs for Lychee
+      - name: Enumerate tracked Markdown inputs for Lychee
         run: |
           mkdir -p release
-          find . -type f \( -iname '*.md' -o -iname '*.markdown' -o -iname '*.mdx' \) -not -path './.git/*' -not -path './.venv/*' -print | sort > release/lychee-inputs.txt
+          git ls-files -z -- '*.md' '*.markdown' '*.mdx' | tr '\0' '\n' | sort > release/lychee-inputs.txt
           test -s release/lychee-inputs.txt
+      # POST-only Overpass API is exercised by Phase 5 via POST; exclude it from GET-based link checking.
       # HTTP 503 is never accepted as valid. Lychee performs one initial request;
       # the classifier records 503 and rechecks with exponential backoff.
       - name: Check external links and preserve JSON report
         id: lychee
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --max-retries 0 --accept 200,206,301,302,403,429 --files-from release/lychee-inputs.txt
+          args: --verbose --no-progress --max-retries 0 --accept 200,206,301,302,403,429 --exclude '^https://overpass-api\.de/api/interpreter
+          format: json
+          output: release/lychee-results.json
+          fail: false
+      - name: Classify external 503 as NO_VERIFICADO; fail broken links
+        run: python scripts/classify_lychee_report.py release/lychee-results.json release/LYCHEE_NO_VERIFICADO.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nieve-governance-evidence
+          path: release/
+          if-no-files-found: error
+
+  railway-readonly-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the deployed production health endpoint (read-only GET)
+        run: |
+          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/api/health)
+          printf '%s\n' "$response"
+          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ok', data"
+      - name: Record production /health alias availability (read-only GET)
+        run: |
+          code=$(curl --silent --show-error --output /tmp/nieve-health-body --write-out '%{http_code}' https://nieve-production.up.railway.app/health)
+          echo "production /health HTTP $code"
+          cat /tmp/nieve-health-body
+      - name: Check deployed production readiness (read-only GET)
+        run: |
+          response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/ready)
+          printf '%s\n' "$response"
+          printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ready', data"
+
+  w42-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install backend test dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Enforce guarded persistence initialization with AST
+        run: cd backend && pytest -q tests/test_no_unguarded_init.py
+ --files-from release/lychee-inputs.txt
           format: json
           output: release/lychee-results.json
           fail: false

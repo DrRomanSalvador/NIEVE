@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "NivoFusion-Pyrenees",
+  "short_name": "NIEVE",
+  "description": "Visor experimental de cribado nivológico.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#091722",
+  "theme_color": "#091722",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

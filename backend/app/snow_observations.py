@@ -46,17 +46,17 @@ class _VisibleText(HTMLParser):
             self.parts.append(data.strip())
 
     def text(self):
-        return re.sub(r"\\s+", " ", " ".join(self.parts)).strip()
+        return re.sub(r"\s+", " ", " ".join(self.parts)).strip()
 
 
 def _normalise(value: str) -> str:
     decomposed = unicodedata.normalize("NFD", value.lower())
-    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").replace("–", "-").replace("—", "-")
 
 
 def _issued_at(text: str) -> datetime | None:
     match = re.search(
-        r"emitido\\s+a\\s+las\\s+(\\d{1,2}):(\\d{2})\\s*h?\\s+del\\s+(\\d{1,2})\\s+de\\s+([a-záéíóú]+)\\s+de\\s+(\\d{4})",
+        r"emitido\s+a\s+las\s+(\d{1,2}):(\d{2})\s*h?\s+del\s+(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})",
         text,
         flags=re.IGNORECASE,
     )
@@ -106,13 +106,13 @@ def parse_aramon_report(html: str, *, now: datetime | None = None) -> dict:
     else:
         freshness = "fresh"
 
-    station_closed = bool(re.search(r"estacion\\s+cerrada", normalized))
+    station_closed = bool(re.search(r"estacion\s+cerrada", normalized))
     observations = {}
     ambiguous_sectors = set()
     if freshness == "fresh":
         # The source label is mandatory. Generic fractions elsewhere in the page
         # (open pistes, lifts, km) are intentionally not interpreted as snow depth.
-        pattern = re.compile(r"espesor\\s+de\\s+la\\s+nieve\\s*:?\\s*(\\d{1,3})\\s*/\\s*(\\d{1,3})")
+        pattern = re.compile(r"espesor\s+de\s+la\s+nieve\s*:?\s*(\d{1,3})\s*/\s*(\d{1,3})")
         for match in pattern.finditer(normalized):
             sector_key = _sector_for_position(normalized, match.start())
             if sector_key is None or sector_key in ambiguous_sectors:

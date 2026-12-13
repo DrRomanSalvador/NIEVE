@@ -235,6 +235,14 @@ async def health():
     }
 
 
+@app.get("/ready")
+async def ready():
+    readiness = await persistence_readiness()
+    if readiness["status"] != "ready":
+        raise HTTPException(status_code=503, detail={"persistence": readiness})
+    return {"status": "ready", "persistence": readiness}
+
+
 @app.get("/api/metadata")
 def metadata():
     return {

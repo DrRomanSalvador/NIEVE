@@ -235,7 +235,7 @@ function geoFeatureStyle(feature) {
   const horizon = prediction?.horizons?.[state.selectedHorizon];
   const value = horizon?.physical_continuity_probability;
   const p = value == null ? null : Number(value);
-  const color = !Number.isFinite(p) ? "#8b9aa5" : p >= 0.65 ? "#229b63" : p >= 0.35 ? "#d39a28" : "#c94d49";
+  const color = !Number.isFinite(p) ? "#8b9aa5" : p <= 0.35 ? "#c94d49" : p < 0.65 ? "#d39a28" : "#229b63";
   return { color, weight: 4, opacity: 0.9 };
 }
 function renderGeographicLayer() {

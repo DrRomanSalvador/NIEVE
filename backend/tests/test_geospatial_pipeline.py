@@ -212,6 +212,7 @@ def test_sentinel2_l2a_uses_scl_masks_and_reports_only_product_snow_class():
     scl[0, 1] = 8
     scl[0, 2] = 3
     scl[0, 3] = 0
+    scl[1, 0] = 7
     response = client.post(
         "/api/geospatial/sentinel2/analyse",
         data={"metadata_json": json.dumps({
@@ -230,8 +231,8 @@ def test_sentinel2_l2a_uses_scl_masks_and_reports_only_product_snow_class():
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["processing_status"] == "PIXELS_PROCESSED_IN_MEMORY"
-    assert result["valid_pixel_count"] == 13
-    assert result["scl_snow_ice_fraction_of_valid_pixels"] == pytest.approx(1 / 13)
+    assert result["valid_pixel_count"] == 12
+    assert result["scl_snow_ice_fraction_of_valid_pixels"] == pytest.approx(1 / 12)
     assert result["ndsi_valid_pixel_median"] == pytest.approx(1 / 3)
     assert result["persisted"] is False
     assert result["footprint_geojson"]["type"] == "Polygon"

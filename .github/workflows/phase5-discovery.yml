@@ -15,6 +15,8 @@ jobs:
         run: pip install -r scripts/requirements-phase5.txt
       - name: Compile-check discovery scripts
         run: python -m compileall -q scripts
+      - name: Resolve OSM ski-area candidates (Baqueira control first)
+        run: python scripts/resolve_osm_ski_areas.py
       - name: Download candidate OSM piste geometries
         env:
           OSM_BBOX: 42.64,-0.48,42.84,-0.20

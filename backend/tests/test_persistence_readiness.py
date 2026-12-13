@@ -72,3 +72,19 @@ def test_readiness_connection_error_does_not_expose_exception(monkeypatch):
     assert result["detail"] == "database_probe_failed"
     assert "secret" not in str(result)
     assert "do-not-leak" not in str(result)
+
+
+def test_health_routes_expose_explicit_readiness_without_secrets(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main_module
+    async def ready():
+        return {"status": "schema_missing", "detail": "required_tables_missing",
+                "last_checked_at": "2026-12-13T00:00:00+00:00", "missing_tables": ["piste_prediction"]}
+    monkeypatch.setattr(main_module, "persistence_readiness", ready)
+    client = TestClient(main_module.app)
+    for path in ("/api/health", "/health"):
+        response = client.get(path)
+        assert response.status_code == 200
+        persistence = response.json()["persistence"]
+        assert persistence["state"] == "schema_missing"
+        assert persistence["readiness"]["missing_tables"] == ["piste_prediction"]

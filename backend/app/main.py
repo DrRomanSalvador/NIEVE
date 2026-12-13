@@ -364,6 +364,8 @@ async def prediction(
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],
+        "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
+        "weather_snapshot": weather_bundle["metadata"],
         "snow_report_provenance": {
             "source": snow_report.get("source", "aramon_public_daily_snow_report"),
             "report_issued_at": snow_report.get("report_issued_at"),
@@ -412,6 +414,8 @@ async def all_predictions(
         "count": len(pistes_for_resort),
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],
+        "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
+        "weather_snapshot": weather_bundle["metadata"],
         "snow_report_provenance": {
             "source": snow_report.get("source", "aramon_public_daily_snow_report"),
             "report_issued_at": snow_report.get("report_issued_at"),
@@ -453,6 +457,10 @@ async def alerts(
                     "type": "ROS_RISK",
                     "value": values["ros_risk_probability"],
                     "severity": "high" if values["ros_risk_probability"] >= 0.60 else "moderate",
+                    "ros_rain_on_snow_mm": values.get("ros_rain_on_snow_mm"),
+                    "ros_event_threshold_mm": values.get("ros_event_threshold_mm"),
+                    "ros_severe_threshold_mm": values.get("ros_severe_threshold_mm"),
+                    "ros_severe_member_fraction": values.get("ros_severe_member_fraction"),
                 })
             if values["physical_continuity_probability"] <= 0.35:
                 items.append({
@@ -463,14 +471,23 @@ async def alerts(
                     "type": "LOW_PHYSICAL_CONTINUITY",
                     "value": values["physical_continuity_probability"],
                     "severity": "high" if values["physical_continuity_probability"] <= 0.15 else "moderate",
+                    "ros_rain_on_snow_mm": values.get("ros_rain_on_snow_mm"),
+                    "ros_event_threshold_mm": values.get("ros_event_threshold_mm"),
+                    "ros_severe_threshold_mm": values.get("ros_severe_threshold_mm"),
+                    "ros_severe_member_fraction": values.get("ros_severe_member_fraction"),
                 })
     return {
         "mode": selected_mode,
         "model_version": MODEL_VERSION,
         "count": len(items),
+        "total_alert_records": len(items),
+        "affected_pistes": len({item["piste_id"] for item in items}),
+        "high_severity_records": sum(1 for item in items if item["severity"] == "high"),
         "items": items,
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],
+        "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
+        "weather_snapshot": weather_bundle["metadata"],
         "snow_report_provenance": {
             "source": snow_report.get("source", "aramon_public_daily_snow_report"),
             "report_issued_at": snow_report.get("report_issued_at"),

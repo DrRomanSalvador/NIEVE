@@ -136,7 +136,13 @@ async def _weather_uncached(resort, mode):
         persistence = await persist_weather_snapshot(result)
     except Exception as exc:
         _record_timing("weather", (time.perf_counter() - started) * 1000)
-        logger.error("weather_snapshot_persistence_blocked resort=%s error=%s", resort, type(exc).__name__)
+        # Validation errors occur before the database transaction. Log only the
+        # bounded validator message (never payloads, URLs, or connection details).
+        reason = str(exc)[:160] if isinstance(exc, ValueError) else "not_exposed"
+        logger.error(
+            "weather_snapshot_persistence_blocked resort=%s error=%s reason=%s",
+            resort, type(exc).__name__, reason,
+        )
         raise HTTPException(
             status_code=503,
             detail=("schema_missing; migración pendiente" if "schema_missing" in str(exc) else "Weather snapshot persistence unavailable; simulation was not started."),

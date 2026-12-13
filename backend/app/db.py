@@ -315,9 +315,14 @@ async def get_piste_geospatial(piste_ids=None) -> dict:
                     return {}
                 if piste_ids is None:
                     cursor = await _CONNECTION.execute(
-                        """SELECT id, cota_max_m, cota_min_m, length_m,
-                                  elevation_source, length_source, geometry_source,
-                                  elevation_status, length_status, geometry_status,
+                        """SELECT id, cota_max_m, cota_min_m,
+                                  COALESCE(length_m, CASE WHEN geom IS NULL THEN NULL ELSE ST_Length(geom::geography) END),
+                                  elevation_source,
+                                  COALESCE(length_source, CASE WHEN geom IS NULL THEN NULL ELSE 'derived_from_postgis_geography' END),
+                                  geometry_source,
+                                  elevation_status,
+                                  COALESCE(length_status, CASE WHEN geom IS NULL THEN 'unverified_proxy' ELSE 'partial' END),
+                                  geometry_status,
                                   CASE WHEN geom IS NULL THEN NULL ELSE ST_AsGeoJSON(geom)::jsonb END,
                                   CASE WHEN geom IS NULL THEN NULL ELSE ST_IsValid(geom) END,
                                   CASE WHEN geom IS NULL THEN NULL ELSE ST_GeometryType(geom) END,
@@ -327,9 +332,14 @@ async def get_piste_geospatial(piste_ids=None) -> dict:
                     )
                 else:
                     cursor = await _CONNECTION.execute(
-                        """SELECT id, cota_max_m, cota_min_m, length_m,
-                                  elevation_source, length_source, geometry_source,
-                                  elevation_status, length_status, geometry_status,
+                        """SELECT id, cota_max_m, cota_min_m,
+                                  COALESCE(length_m, CASE WHEN geom IS NULL THEN NULL ELSE ST_Length(geom::geography) END),
+                                  elevation_source,
+                                  COALESCE(length_source, CASE WHEN geom IS NULL THEN NULL ELSE 'derived_from_postgis_geography' END),
+                                  geometry_source,
+                                  elevation_status,
+                                  COALESCE(length_status, CASE WHEN geom IS NULL THEN 'unverified_proxy' ELSE 'partial' END),
+                                  geometry_status,
                                   CASE WHEN geom IS NULL THEN NULL ELSE ST_AsGeoJSON(geom)::jsonb END,
                                   CASE WHEN geom IS NULL THEN NULL ELSE ST_IsValid(geom) END,
                                   CASE WHEN geom IS NULL THEN NULL ELSE ST_GeometryType(geom) END,

@@ -4,7 +4,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Literal
@@ -106,6 +105,8 @@ def _gpx_points(request: ValidationRequest) -> list[dict[str, Any]]:
 
 def _geojson_points(request: ValidationRequest) -> list[dict[str, Any]]:
     payload = json.loads(request.content)
+    if not isinstance(payload, dict):
+        raise ValueError("GeoJSON root must be an object")
     if payload.get("type") == "FeatureCollection":
         features = payload.get("features", [])
     elif payload.get("type") == "Feature":

@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-root = Path("release")
+root = Path(__file__).resolve().parents[1] / "release"
 if not root.is_dir():
     raise SystemExit("release directory missing")
 manifest = root / "MANIFEST_RELEASE.sha256"

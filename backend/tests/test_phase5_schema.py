@@ -29,5 +29,6 @@ def test_phase5_station_observation_rejects_naive_timestamp():
 def test_phase5_station_observation_requires_unit_for_liquid_water():
     payload = fixture_record()
     payload["liquid_water_content"] = 0.1
+    payload["liquid_water_content_unit"] = "percent"
     with pytest.raises(ValidationError):
         StationObservation.model_validate(payload)

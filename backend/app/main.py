@@ -16,6 +16,7 @@ from .catalog import PISTES
 from .weather import forecast
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
+from .db import persist_predictions, persistence_status
 
 app = FastAPI(
     title="NivoFormigal API",
@@ -163,6 +164,7 @@ def health():
         "mode": MODE,
         "model_version": MODEL_VERSION,
         "pistes_seeded": len(PISTES),
+        "persistence": persistence_status(),
         "warning": "experimental; not for operational decisions",
     }
 
@@ -299,6 +301,7 @@ async def prediction(
     )
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
     result = await _result(piste, weather, snow_observation)
+    await persist_predictions([(piste, result)], selected_mode)
     return {
         "mode": selected_mode,
         "model": "NivoFusion-Pyrenees",
@@ -324,6 +327,7 @@ async def all_predictions(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
         for p in pistes_for_resort
     ))
+    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode)
     return {
         "resort": resort,
         "mode": selected_mode,
@@ -348,6 +352,7 @@ async def alerts(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
         for p in pistes_for_resort
     ))
+    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode)
     items = []
     for piste, result in zip(pistes_for_resort, results):
         for horizon, values in result["horizons"].items():

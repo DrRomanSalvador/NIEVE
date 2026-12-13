@@ -122,7 +122,8 @@ def simulate(piste, weather, members=500, seed=17):
             ros_threshold = np.maximum(5.0, 0.08 * initial_swe)
             ros_event = (ros_rain_cum >= ros_threshold) & (initial_swe >= 10.0)
             ros_risk = float(np.mean(ros_event))
-            physical_ok = (depth_cm >= min_depth_cm) & (swe >= min_swe_mm) & (~ros_event)
+            severe_ros = ros_rain_cum >= np.maximum(20.0, 0.25 * initial_swe)
+            physical_ok = (depth_cm >= min_depth_cm) & (swe >= min_swe_mm) & (~severe_ros)
             continuity = float(np.mean(physical_ok))
             output[key] = {
                 "swe_mm": _quantiles(swe),
@@ -137,7 +138,10 @@ def simulate(piste, weather, members=500, seed=17):
                 "ros_rain_on_snow_mm": _quantiles(ros_rain_cum),
                 "liquid_water_drainage_mm": _quantiles(drained_cum),
                 "melt_mm": _quantiles(melt_cum),
-                "uncertainty": "very_high" if hour > 168 else ("high" if hour > 72 else "moderate"),
+                "uncertainty": "very_high" if hour > 168 else "high",
+                "confidence": "low_unvalidated",
+                "uncertainty_drivers": ["synthetic_initial_swe", "no_local_observations",
+                                        "no_local_calibration", "single_station_weather_grid"],
                 "ensemble_members": members
             }
 

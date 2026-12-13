@@ -130,3 +130,31 @@ def test_catalog_marks_elevation_and_geometry_as_unverified_or_missing():
     assert all(p.geometry_status == "not_available" for p in PISTES)
     assert all(p.name_source == "aramon_public_snow_report" for p in PISTES)
     assert all(p.difficulty_source == "aramon_public_snow_report" for p in PISTES)
+
+
+
+def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    metadata = client.get("/api/metadata").json()
+    assert metadata["model_version"] == "0.5.0"
+    assert metadata["catalog_count"] == 147
+    assert metadata["catalog_provenance"]["gps_geometry"] == "not_available"
+
+    rows = client.get("/api/pistes?resort=formigal").json()
+    assert len(rows) == 101
+    assert all(row["upper_m_approx"] is None for row in rows)
+    assert all(row["lower_m_approx"] is None for row in rows)
+    assert all(row["elevation_status"] == "not_documented_for_individual_piste" for row in rows)
+
+
+def test_api_sources_reports_unconnected_sources_explicitly():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    sources = TestClient(app).get("/api/sources").json()
+    assert sources["open_meteo"]["status"] == "implemented"
+    for source in ("aramon_opening", "aemet", "saih", "opening_history", "snow_observations"):
+        assert sources[source]["status"] == "not_connected"

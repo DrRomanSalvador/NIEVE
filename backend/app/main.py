@@ -17,7 +17,7 @@ from .catalog import PISTES
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
-from .db import (persist_predictions, persistence_status, normalized_observation_status,
+from .db import (persist_predictions, persist_weather_snapshot, persistence_status, normalized_observation_status,
                  get_piste_geospatial, geospatial_integrity_status)
 from .ingestion import build_normalized_observations
 
@@ -121,15 +121,24 @@ async def _weather(resort, mode):
         raise HTTPException(422, "mode must be demo or open_meteo")
     try:
         result = await forecast_bundle(*RESORTS[resort], mode)
-        _record_timing("weather", (time.perf_counter() - started) * 1000)
-        return result
     except Exception as exc:
-        _record_timing("weather", (time.perf_counter() - started) * 1000)
         logger.warning("weather_fallback_unexpected resort=%s error=%s", resort, type(exc).__name__)
         from .weather import _synthetic, _attach_snapshot
-        return _attach_snapshot(
+        result = _attach_snapshot(
             _synthetic(*RESORTS[resort], reason=type(exc).__name__), *RESORTS[resort]
         )
+    try:
+        persistence = await persist_weather_snapshot(result)
+    except Exception as exc:
+        _record_timing("weather", (time.perf_counter() - started) * 1000)
+        logger.error("weather_snapshot_persistence_blocked resort=%s error=%s", resort, type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="Weather snapshot persistence unavailable; simulation was not started.",
+        ) from exc
+    result["metadata"].update(persistence)
+    _record_timing("weather", (time.perf_counter() - started) * 1000)
+    return result
 
 
 async def _snow_report_safe():

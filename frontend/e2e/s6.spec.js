@@ -58,6 +58,10 @@ test("S6 public pages render every page in all supported languages", async ({ pa
 test("S6 PWA caches shell and last map snapshot for offline use", async ({ page, context }) => {
   await fs.mkdir("artifacts", { recursive: true });
   await page.goto("/");
+  await expect(page.locator("#source")).toHaveValue("demo");
+  await expect(page.locator("body")).toHaveAttribute("data-demo", "true");
+  const watermark = await page.evaluate(() => getComputedStyle(document.body, "::after").content);
+  expect(watermark).toContain("EJEMPLO");
   const hasServiceWorker = await page.evaluate(() => "serviceWorker" in navigator);
   if (!hasServiceWorker) test.skip();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });

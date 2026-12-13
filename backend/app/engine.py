@@ -26,6 +26,26 @@ def _quantiles(x):
     return {"p10": float(q[0]), "p50": float(q[1]), "p90": float(q[2])}
 
 
+def partition_precipitation(precip_mm, rain_mm, snowfall_cm, air_temp_c):
+    """Return solid/liquid SWE inputs in mm, without exceeding total precip."""
+    precip = max(0.0, _finite(precip_mm))
+    rain = max(0.0, _finite(rain_mm))
+    snow_signal = max(0.0, _finite(snowfall_cm))  # cm of fresh snow
+    air_temp = np.asarray(air_temp_c, dtype=float)
+    snow_swe_signal = snow_signal  # 1 cm x 100 kg/m3 = 1 mm SWE
+    if precip > 0.0:
+        phase_from_snow = np.clip(snow_swe_signal / precip, 0.0, 1.0)
+        phase_from_temp = _sigmoid((1.0 - air_temp) * 1.55)
+        solid_fraction = np.clip(0.65 * phase_from_temp + 0.35 * phase_from_snow, 0.0, 1.0)
+        observed_rain = min(rain, precip)
+        solid = np.minimum(precip - observed_rain, precip * solid_fraction)
+        liquid = precip - solid
+    else:
+        solid = np.full_like(air_temp, snow_swe_signal, dtype=float)
+        liquid = np.zeros_like(air_temp, dtype=float)
+    return solid, liquid
+
+
 def simulate(piste, weather, members=500, seed=17):
     """Simulate hourly ensemble trajectories; return physical, not operational, metrics."""
     n = min(len(weather), max(HORIZONS.values()))
@@ -67,18 +87,7 @@ def simulate(piste, weather, members=500, seed=17):
 
         # Precipitation phase: air temperature is a proxy for wet-bulb temperature.
         # Open-Meteo snowfall is used as phase evidence, not added on top of total precip.
-        snow_swe_signal = snowfall_cm * 10.0 * 0.10  # nominal fresh-snow density 100 kg/m3
-        if precip > 0.0:
-            phase_from_snow = np.clip(snow_swe_signal / precip, 0.0, 1.0)
-            phase_from_temp = _sigmoid((1.0 - air_temp) * 1.55)
-            solid_fraction = np.clip(0.65 * phase_from_temp + 0.35 * phase_from_snow, 0.0, 1.0)
-            # Keep the two precipitation phases mass-conserving and bounded by total precip.
-            observed_rain = min(rain_obs, precip)
-            solid_input = np.minimum(precip - observed_rain, precip * solid_fraction)
-            liquid_input = precip - solid_input
-        else:
-            solid_input = np.full(members, snow_swe_signal)
-            liquid_input = np.zeros(members)
+        solid_input, liquid_input = partition_precipitation(precip, rain_obs, snowfall_cm, air_temp)
 
         # Fresh snow density rises near melting; mass is SWE, not snow depth.
         fresh_density = np.clip(0.075 + 0.012 * np.maximum(air_temp, -12.0), 0.055, 0.20)

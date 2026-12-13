@@ -18,9 +18,11 @@ ALLOWED_INITIALIZER_CALLERS = {
     "geospatial_integrity_status",
 }
 INITIALIZATION_SQL = re.compile(
-    r"^\s*(?:CREATE\s+(?:EXTENSION|TABLE|INDEX|UNIQUE\s+INDEX)|ALTER\s+TABLE|"
-    r"DROP\s+(?:TABLE|INDEX|EXTENSION)|TRUNCATE\b|INSERT\s+INTO\s+(?:resort|piste)\b|"
-    r"UPDATE\s+piste\b|DELETE\s+FROM\s+(?:resort|piste)\b)",
+    r"^\s*(?:CREATE\s+(?:EXTENSION|TABLE|INDEX|UNIQUE\s+INDEX|SCHEMA|TYPE|SEQUENCE|TRIGGER|FUNCTION|VIEW)|"
+    r"ALTER\s+(?:TABLE|SCHEMA|TYPE|SEQUENCE)|DROP\s+(?:TABLE|INDEX|EXTENSION|SCHEMA|TYPE|SEQUENCE)|"
+    r"TRUNCATE\b|INSERT\s+INTO\s+(?:resort|piste)\b|UPDATE\s+(?:resort|piste)\b|"
+    r"DELETE\s+FROM\s+(?:resort|piste)\b|MERGE\s+INTO\s+(?:resort|piste)\b|"
+    r"COPY\s+(?:resort|piste)\b)",
     re.IGNORECASE,
 )
 FILE_READ_METHODS = {"open", "read_text", "read_bytes", "read"}
@@ -129,6 +131,13 @@ def test_init_sql_loading_and_initialization_ddl_are_confined_to_initializer_or_
         parents = _parents(tree)
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
+                if _call_name(node) in FILE_READ_METHODS and _contains_init_sql_reference(node):
+                    caller = _enclosing_function(node, parents)
+                    assert (
+                        path == DB_FILE and caller == "_initialize_locked"
+                    ) or path == MIGRATE_FILE, (
+                        f"init.sql file read outside guarded initializer/migration runner: {path}:{node.lineno}"
+                    )
                 if _contains_init_sql_reference(node):
                     caller = _enclosing_function(node, parents)
                     assert (

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from app.ingestion import NormalizedObservation
+from app.ingestion import NormalizedObservation\nfrom app.snow_observations import parse_aramon_report, sector_observation
 
 
 def _record(**overrides):
@@ -59,3 +59,57 @@ def test_observation_requires_source_record_and_payload_fingerprint():
         NormalizedObservation.model_validate(_record(source_record_id=""))
     with pytest.raises(ValidationError):
         NormalizedObservation.model_validate(_record(payload_sha256="not-a-hash"))
+
+
+
+def test_aramon_parser_extracts_only_fresh_explicit_sector_depth_ranges():
+    html = """
+    <html><body>
+      <h1>Parte de nieve diario</h1>
+      <p>Emitido a las 09:00 h del 13 de diciembre de 2026</p>
+      <section><h2>Anayet</h2><p>Espesor de la nieve 20 / 45</p></section>
+      <section><h2>Portalet</h2><p>Espesor de la nieve 15 / 35</p></section>
+      <section><h2>Petrosos</h2><p>Espesor de la nieve 10 / 25</p></section>
+      <section><h2>Sabocos</h2><p>Espesor de la nieve 18 / 40</p></section>
+    </body></html>
+    """
+    now = datetime(2026, 12, 13, 10, tzinfo=timezone.utc)
+    report = parse_aramon_report(html, now=now)
+    assert report["freshness"] == "fresh"
+    assert report["status"] == "fresh_sector_depth_observations"
+    assert report["observations"]["anayet"]["depth_min_cm"] == 20
+    assert report["observations"]["portalet"]["depth_max_cm"] == 35
+    assert report["observations"]["petrosos"]["resort"] == "panticosa"
+    assert sector_observation(report, "formigal", "Anayet")["depth_min_cm"] == 20
+    assert sector_observation(report, "panticosa", "Petrosos")["depth_min_cm"] == 10
+    assert sector_observation(report, "formigal", "Izas–Sarrios") is None
+
+
+def test_aramon_parser_rejects_stale_report_and_does_not_emit_observations():
+    html = """
+    <p>Emitido a las 12:54 h del 3 de diciembre de 2026</p>
+    <h2>Anayet</h2><p>Espesor de la nieve 10 / 25</p>
+    """
+    report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
+    assert report["freshness"] == "stale"
+    assert report["observations"] == {}
+
+
+def test_aramon_parser_does_not_infer_depth_from_unlabelled_numbers_or_status():
+    html = """
+    <p>Emitido a las 09:00 h del 13 de diciembre de 2026</p>
+    <h2>Anayet</h2><p>Pistas 5 / 29. Remontes 4 / 6. Estación cerrada.</p>
+    """
+    report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
+    assert report["station_closed"] is True
+    assert report["observations"] == {}
+    assert report["status"] == "fresh_report_without_usable_sector_depths"
+
+
+def test_aramon_parser_rejects_unscoped_depth_values():
+    html = """
+    <p>Emitido a las 09:00 h del 13 de diciembre de 2026</p>
+    <p>Espesor de la nieve 10 / 25</p>
+    """
+    report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
+    assert report["observations"] == {}

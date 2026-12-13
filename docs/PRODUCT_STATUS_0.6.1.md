@@ -26,7 +26,7 @@ Estas son capacidades de software y casos de uso propuestos. No se ha medido que
 - Registro explícito de procedencia meteorológica y de observaciones sectoriales.
 - Persistencia PostgreSQL implementada para snapshots meteorológicos, filas horarias y eventos de captura; el snapshot exige 336 filas ordenadas y seis campos numéricos finitos.
 - Identidad canónica SHA-256 del contenido meteorológico, separada de los metadatos de captura.
-- Caché de ciclo meteorológico en proceso: TTL 60 s, máximo 256 entradas.
+- Caché de ciclo meteorológico en proceso: TTL 60 s, máximo 256 entradas. La caché de resultados de simulación también es local al proceso: TTL 300 s, máximo 256 entradas; los mapas de locks asociados también son locales.
 - Visor con scrubber discreto, reproducción de horizontes, actualización configurable y presentación separada de timestamps de captura y pronóstico.
 
 ## Qué significan los resultados
@@ -57,7 +57,7 @@ No deben interpretarse las alertas como avisos oficiales, ni los colores como es
 
 La capa de persistencia implementa una transacción para el snapshot, sus 336 filas horarias y el evento de captura. Los tests del repositorio utilizan conexiones simuladas. El CI confirma las pruebas automatizadas, pero **no demuestra** atomicidad, rollback real, prevención de huérfanos, concurrencia o idempotencia en PostgreSQL real.
 
-El despliegue actual informado para la versión 0.6.1 tiene una réplica de la API. La caché de `cycle_id` es local al proceso. Si se aumenta el número de réplicas, esa caché no coordina peticiones entre procesos: será necesario un mecanismo compartido de single-flight/lease y publicación de resultado, con expiración y tratamiento de fallos. Una caché compartida por sí sola no garantiza exclusión mutua ni idempotencia.
+El despliegue actual tiene una réplica de la API. Tanto la caché meteorológica (`cycle_id`, TTL 60 s) como la caché de resultados de simulación (TTL 300 s) y sus locks son locales al proceso. Con varias réplicas, cada proceso mantendría entradas y exclusiones independientes: será necesario coordinar entre procesos la adquisición de un lease/single-flight, la publicación del resultado, la expiración y la recuperación ante fallos. Redis u otro almacén compartido podría proporcionar esas primitivas; su elección e implementación no están realizadas ni validadas. Una caché compartida sin protocolo de coordinación no garantiza exclusión mutua ni idempotencia.
 
 ## Pruebas existentes y pendientes
 

@@ -64,8 +64,19 @@ def _validate_open_meteo(raw):
         values = [raw[key][i] for key in required[1:]]
         if any(value is None or not math.isfinite(float(value)) for value in values):
             raise ValueError("Open-Meteo response contains a missing or non-finite value")
+        raw_time = raw["time"][i]
+        try:
+            timestamp = datetime.fromisoformat(str(raw_time).replace("Z", "+00:00"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Open-Meteo hourly timestamp at index {i} is invalid") from exc
+        # The request explicitly asks Open-Meteo for timezone=UTC. Its hourly
+        # timestamps may therefore be naive ISO strings representing UTC.
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        else:
+            timestamp = timestamp.astimezone(timezone.utc)
         rows.append({
-            "time": raw["time"][i],
+            "time": timestamp.isoformat(),
             "temperature_c": float(values[0]),
             "precip_mm": float(values[1]),
             "rain_mm": float(values[2]),

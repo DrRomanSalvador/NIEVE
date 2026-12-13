@@ -1,0 +1,119 @@
+import io
+import json
+
+import numpy as np
+import pytest
+import rasterio
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from rasterio.transform import from_origin
+
+from app.geospatial_pipeline import (
+    _catalog_match, _normal_name, _parse_track, _track_metrics,
+    router,
+)
+
+
+def _metadata():
+    return {
+        "track_id": "formigal-test-track",
+        "source": "GNSS",
+        "horizontal_accuracy_m": 2.0,
+        "vertical_accuracy_m": 3.0,
+        "vertical_datum": "EGM2008",
+        "crs": "EPSG:4326",
+    }
+
+
+def _gpx():
+    return b"""<?xml version="1.0"?>
+    <gpx version="1.1" creator="test">
+      <trk><trkseg>
+        <trkpt lat="42.75" lon="-0.35"><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt>
+        <trkpt lat="42.74" lon="-0.34"><ele>1810</ele><time>2026-12-13T10:01:00Z</time></trkpt>
+      </trkseg></trk>
+    </gpx>"""
+
+
+def test_track_parser_normalizes_times_and_metrics_from_real_coordinates():
+    points = _parse_track("track.gpx", _gpx(), _metadata())
+    metrics = _track_metrics(points)
+    assert len(points) == 2
+    assert points[0].time.utcoffset().total_seconds() == 0
+    assert metrics["horizontal_length_m"] > 0
+    assert metrics["cumulative_ascent_gnss_m"] == 10
+    assert metrics["slope_source"] == "GNSS_elevation_and_horizontal_distance"
+
+
+def test_track_parser_rejects_out_of_range_coordinates_and_naive_time():
+    bad = b"""<gpx><trk><trkseg>
+    <trkpt lat="142.75" lon="-0.35"><ele>1800</ele><time>2026-12-13T10:00:00</time></trkpt>
+    <trkpt lat="42.74" lon="-0.34"><ele>1810</ele><time>2026-12-13T10:01:00Z</time></trkpt>
+    </trkseg></trk></gpx>"""
+    with pytest.raises(ValueError, match="Track validation failed"):
+        _parse_track("bad.gpx", bad, _metadata())
+
+
+def test_catalog_name_match_is_exact_not_fuzzy():
+    assert _normal_name("Tres Hombres") == "tres hombres"
+    assert _catalog_match("not-a-real-piste", "formigal") is None
+
+
+def test_uploaded_dem_is_sampled_and_nodata_is_not_zero():
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+
+    buffer = io.BytesIO()
+    data = np.array([[2000, 2001], [2002, -9999]], dtype="float32")
+    with rasterio.open(
+        buffer, "w", driver="GTiff", height=2, width=2, count=1,
+        dtype="float32", crs="EPSG:4326",
+        transform=from_origin(-0.36, 42.76, 0.02, 0.02),
+        nodata=-9999,
+    ) as dataset:
+        dataset.write(data, 1)
+        dataset.set_band_unit(1, "m")
+    dem_bytes = buffer.getvalue()
+
+    response = client.post(
+        "/api/geospatial/track/analyse",
+        data={
+            "metadata_json": json.dumps(_metadata()),
+            "dem_metadata_json": json.dumps({"product_id": "client-dem", "vertical_datum": "EGM2008"}),
+        },
+        files={
+            "track_file": ("track.gpx", _gpx(), "application/gpx+xml"),
+            "dem_file": ("dem.tif", dem_bytes, "image/tiff"),
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["persisted"] is False
+    assert result["dem"]["status"] == "sampled"
+    assert result["dem"]["sample_count"] == 2
+    assert result["dem"]["mask"].startswith("NoData samples retained as null")
+
+
+def test_dem_requires_declared_vertical_datum():
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    buffer = io.BytesIO()
+    with rasterio.open(
+        buffer, "w", driver="GTiff", height=2, width=2, count=1,
+        dtype="float32", crs="EPSG:4326",
+        transform=from_origin(-0.36, 42.76, 0.02, 0.02), nodata=-9999,
+    ) as dataset:
+        dataset.write(np.ones((2, 2), dtype="float32"), 1)
+        dataset.set_band_unit(1, "m")
+    response = client.post(
+        "/api/geospatial/track/analyse",
+        data={"metadata_json": json.dumps(_metadata()), "dem_metadata_json": "{}"},
+        files={
+            "track_file": ("track.gpx", _gpx(), "application/gpx+xml"),
+            "dem_file": ("dem.tif", buffer.getvalue(), "image/tiff"),
+        },
+    )
+    assert response.status_code == 422
+    assert "vertical_datum" in response.text

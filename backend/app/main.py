@@ -1,4 +1,5 @@
 import os
+import re
 import asyncio
 import contextvars
 import hashlib
@@ -120,7 +121,22 @@ def _piste(piste_id):
     return piste
 
 
-async def _weather_uncached(resort, mode):
+async def _safe_weather_exception_detail(exc):
+    """Bound and redact validation detail before writing it to runtime logs."""
+    detail = str(exc).strip()
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        detail = detail.replace(database_url, "[redacted-url]")
+    detail = re.sub(r"(?i)\\b(?:postgres(?:ql)?|https?)://[^\\s'\"]+", "[redacted-url]", detail)
+    detail = re.sub(
+        r"(?i)\\b(password|passwd|token|secret|api[_-]?key)\\s*[=:]\\s*[^,;\\s]+",
+        r"\\1=[redacted]",
+        detail,
+    )
+    return detail[:200] if detail else "empty_exception_message"
+
+
+def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo"):
         raise HTTPException(422, "mode must be demo or open_meteo")
@@ -136,7 +152,18 @@ async def _weather_uncached(resort, mode):
         persistence = await persist_weather_snapshot(result)
     except Exception as exc:
         _record_timing("weather", (time.perf_counter() - started) * 1000)
-        logger.error("weather_snapshot_persistence_blocked resort=%s error=%s", resort, type(exc).__name__)
+        tb = exc.__traceback__
+        while tb is not None and tb.tb_next is not None:
+            tb = tb.tb_next
+        origin = "unknown" if tb is None else (
+            f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:"
+            f"{tb.tb_lineno}:{tb.tb_frame.f_code.co_name}"
+        )
+        detail = _safe_weather_exception_detail(exc) if isinstance(exc, ValueError) else "not_exposed"
+        logger.error(
+            "weather_snapshot_persistence_blocked resort=%s error=%s origin=%s detail=%s",
+            resort, type(exc).__name__, origin, detail,
+        )
         raise HTTPException(
             status_code=503,
             detail=("schema_missing; migración pendiente" if "schema_missing" in str(exc) else "Weather snapshot persistence unavailable; simulation was not started."),

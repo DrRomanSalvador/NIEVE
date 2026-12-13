@@ -33,3 +33,11 @@ def test_readiness_matches_real_postgres_extensions_and_schema():
     else:
         assert result["status"] == "ready"
     assert result["last_checked_at"]
+
+
+def test_readiness_matches_ci_expected_state():
+    expected = os.getenv("READINESS_EXPECTED_STATUS")
+    if not expected:
+        pytest.skip("READINESS_EXPECTED_STATUS not set for this CI stage")
+    result = asyncio.run(db.persistence_readiness())
+    assert result["status"] == expected, result

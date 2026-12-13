@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, mapConfig: null, mapPistes: null, mapSectors: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -152,7 +152,7 @@ function renderGeospatial(meta) {
   const bits = [];
   if (meta.cota_max_m != null && meta.cota_min_m != null) bits.push("Cotas " + meta.cota_min_m + "–" + meta.cota_max_m + " m");
   if (meta.length_m != null) bits.push("Longitud " + Number(meta.length_m).toLocaleString("es-ES",{maximumFractionDigits:0}) + " m");
-  if (meta.geometry_geojson && meta.geometry_is_valid) bits.push("Trazado GPS validado");
+  if (meta.geometry_geojson && meta.geometry_is_valid) bits.push("Geometría GPS disponible con metadatos declarados");
   else bits.push("GPS no disponible");
   if (!bits.length) bits.push("Cotas y longitud no verificadas");
   return '<div class="geo-meta">' + bits.map(escapeHTML).join(" · ") + '</div>';
@@ -181,6 +181,76 @@ function flattenCoordinates(value, out = []) {
   else value.forEach(child => flattenCoordinates(child, out));
   return out;
 }
+
+async function refreshMap() {
+  const resort = $("#resort").value;
+  const horizon = state.selectedHorizon;
+  try {
+    const [configResponse, pisteResponse, sectorResponse] = await Promise.all([
+      fetch("/api/v1/map/config", { cache: "no-store" }),
+      fetch("/api/v1/map/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" }),
+      fetch("/api/v1/map/sectors?horizon=" + encodeURIComponent(horizon), { cache: "no-store" })
+    ]);
+    if (!configResponse.ok || !pisteResponse.ok || !sectorResponse.ok) throw new Error("map_api_error");
+    state.mapConfig = await configResponse.json();
+    state.mapPistes = await pisteResponse.json();
+    state.mapSectors = await sectorResponse.json();
+    const geometryCount = Array.isArray(state.mapPistes.features) ? state.mapPistes.features.length : 0;
+    const sectorCount = Array.isArray(state.mapSectors.features) ? state.mapSectors.features.length : 0;
+    if (!geometryCount) {
+      $("#map-evidence").textContent = "SIN GEOMETRÍA";
+      $("#piste-map").innerHTML = '<p class="empty">No hay geometría aceptada para esta estación. No se representa cartografía sintética.</p>';
+    }
+    const attribution = state.mapConfig.base_map?.attribution || "Atribución no disponible";
+    const disclaimer = state.mapConfig.disclaimer || "Información experimental de cribado.";
+    $("#map-status").textContent = "Geometrías: " + geometryCount + " · Sectores: " + sectorCount +
+      " · " + (state.mapPistes.meta?.reason || "sin metadatos") +
+      " · " + attribution + " · " + disclaimer;
+    $("#export-png").disabled = geometryCount > 0;
+    $("#export-geojson").disabled = false;
+  } catch {
+    $("#map-evidence").textContent = "ERROR";
+    $("#piste-map").innerHTML = '<p class="empty">No se pudo consultar la API cartográfica.</p>';
+    $("#map-status").textContent = "Error al consultar procedencia y estado del mapa.";
+    $("#export-geojson").disabled = true;
+    $("#export-png").disabled = true;
+  }
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = filename; link.click();
+  URL.revokeObjectURL(url);
+}
+function exportMapGeoJSON() {
+  const collection = state.mapPistes || { type: "FeatureCollection", features: [], meta: { reason: "map_not_loaded" } };
+  const payload = {
+    ...collection,
+    attribution: state.mapConfig?.base_map?.attribution || "Attribution unavailable",
+    license: state.mapConfig?.base_map?.license || "not_available",
+    disclaimer: state.mapConfig?.disclaimer || "Experimental screening information.",
+    exported_at: new Date().toISOString()
+  };
+  downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/geo+json" }),
+    "nieve-" + $("#resort").value + "-map-" + state.selectedHorizon + ".geojson");
+}
+async function exportMapPNG() {
+  if (!state.mapPistes || state.mapPistes.features?.length) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1600; canvas.height = 900;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#091722"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#e8f4fb"; ctx.font = "bold 46px sans-serif";
+  ctx.fillText("NivoFusion-Pyrenees", 80, 120);
+  ctx.font = "34px sans-serif"; ctx.fillText($("#resort").value.toUpperCase() + " · " + state.selectedHorizon, 80, 205);
+  ctx.font = "28px sans-serif"; ctx.fillText("SIN GEOMETRÍA · no hay datos cartográficos publicables", 80, 330);
+  ctx.font = "22px sans-serif"; ctx.fillText("No se ha añadido geometría sintética.", 80, 390);
+  ctx.font = "18px sans-serif";
+  ctx.fillText(state.mapConfig?.base_map?.attribution || "Atribución no disponible", 80, 760);
+  ctx.fillText(state.mapConfig?.disclaimer || "Información experimental de cribado.", 80, 815, 1440);
+  canvas.toBlob(blob => { if (blob) downloadBlob(blob, "nieve-" + $("#resort").value + "-map-empty.png"); }, "image/png");
+}
+
 function renderMap(payload) {
   const geo = payload.piste_geospatial || {};
   const horizon = selectedHorizonValue(payload);
@@ -326,6 +396,7 @@ async function load() {
   state.busy = true;
   $("#refresh").disabled = true;
   const resort = $("#resort").value, mode = $("#source").value;
+  await refreshMap();
   const cycleId = newCycleId();
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
   try {
@@ -363,6 +434,8 @@ $("#filter").addEventListener("input", renderList);
 $("#horizon").addEventListener("change", event => setHorizon(event.target.value));
 $("#horizon-scrubber").addEventListener("input", event => setHorizon(horizonKeys()[Number(event.target.value)]));
 $("#play-timeline").addEventListener("click", toggleTimeline);
+$("#export-geojson").addEventListener("click", exportMapGeoJSON);
+$("#export-png").addEventListener("click", exportMapPNG);
 $("#poll-interval").addEventListener("change", configurePolling);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
 configurePolling();

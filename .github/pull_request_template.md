@@ -15,7 +15,7 @@ Declara explícitamente los límites de esta PR.
 
 ## Checklist B2 obligatorio
 - [ ] Diff completo revisado; archivos y efectos secundarios inventariados.
-- [ ] Auditoría W4.2 adjunta: todas las llamadas a \`_initialize_locked\`, DDL/DML de inicialización y cargas de \`database/init.sql\`, con archivo y línea.
-- [ ] \`w42-audit\` pasa sobre el SHA exacto de cabeza.
+- [ ] Auditoría W4.2 adjunta: todas las llamadas a `_initialize_locked`, DDL/DML de inicialización y cargas de `database/init.sql`, con archivo y línea.
+- [ ] `w42-audit` pasa sobre el SHA exacto de cabeza.
 - [ ] CI completo pasa sobre el SHA exacto de cabeza.
 - [ ] No se han ejecutado escrituras de prueba ni migraciones en producción.

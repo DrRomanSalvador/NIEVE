@@ -11,6 +11,11 @@
   <title>NivoFormigal · Estado del manto</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .persistence-banner{position:sticky;top:0;z-index:1000;margin:0;padding:11px 16px;background:#4b3520;color:#fff0cf;border-bottom:2px solid #d59b48;font-weight:750;text-align:center}
+    .persistence-banner[hidden]{display:none}
+    .persistence-banner small{display:block;font-weight:500;margin-top:3px}
+  </style>
 </head>
 <body>
   <header class="app-header">
@@ -26,6 +31,10 @@
     </div>
   </header>
 
+  <div id="persistence-banner" class="persistence-banner" role="status" aria-live="polite" hidden>
+    Modo demostración: los resultados no se guardan
+    <small id="persistence-detail">Estado de persistencia pendiente de comprobar.</small>
+  </div>
   <main>
     <section class="toolbar" aria-label="Filtros principales">
       <label>Estación
@@ -110,5 +119,31 @@
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
   <script src="/static/app.js" defer></script>
+  <script>
+    (() => {
+      const banner = document.getElementById("persistence-banner");
+      const detail = document.getElementById("persistence-detail");
+      async function checkPersistence() {
+        try {
+          const response = await fetch("/ready", { cache: "no-store" });
+          let payload = {};
+          try { payload = await response.json(); } catch (_) { payload = {}; }
+          if (response.ok && payload.status === "ready") {
+            banner.hidden = true;
+            return;
+          }
+          const persistence = payload.persistence || payload.detail?.persistence || {};
+          const state = persistence.status || persistence.detail || "readiness_not_ready";
+          detail.textContent = "Persistencia: " + state + ". Las consultas de predicción pueden responder HTTP 503; no se ejecuta la simulación si falla la persistencia.";
+          banner.hidden = false;
+        } catch (_) {
+          detail.textContent = "No se pudo verificar /ready. El estado de persistencia es desconocido; una respuesta HTTP 503 se explicará como fallo de persistencia.";
+          banner.hidden = false;
+        }
+      }
+      checkPersistence();
+      window.setInterval(checkPersistence, 15000);
+    })();
+  </script>
 </body>
 </html>

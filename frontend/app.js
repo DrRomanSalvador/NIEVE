@@ -316,6 +316,8 @@ async function refreshMap() {
     const disclaimer = state.mapConfig.disclaimer || "Información experimental de cribado.";
     $("#map-status").textContent = "Base PMTiles: " + (state.mapConfig.base_map?.status || "no informada") +
       " · Geometrías: " + geometryCount + " · Sectores: " + sectorCount +
+      " · Geometría: " + (state.mapPistes.meta?.status || "no informada") +
+      " · Sectores: " + (state.mapSectors.meta?.status || "no informados") +
       " · " + (state.mapPistes.meta?.reason || "sin metadatos") +
       " · " + attribution + " · " + disclaimer;
     $("#export-png").disabled = false;
@@ -361,6 +363,7 @@ async function exportMapPNG() {
   ctx.font = "18px sans-serif";
   ctx.fillText(state.mapConfig?.base_map?.attribution || "Atribución no disponible", 80, 760);
   ctx.fillText(state.mapConfig?.disclaimer || "Información experimental de cribado.", 80, 815, 1440);
+  if ($("#source").value === "demo") { ctx.save(); ctx.globalAlpha = 0.28; ctx.font = "bold 54px sans-serif"; ctx.fillText("EJEMPLO – NO REAL", 80, 650); ctx.restore(); }
   canvas.toBlob(blob => { if (blob) downloadBlob(blob, "nieve-" + $("#resort").value + "-map-empty.png"); }, "image/png");
 }
 

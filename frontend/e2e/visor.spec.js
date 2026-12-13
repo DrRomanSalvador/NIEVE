@@ -5,6 +5,11 @@ const path = require("node:path");
 test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "NivoFormigal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
+  await expect(page.getByLabel("Estación")).toBeVisible();
+  await expect(page.getByLabel("Datos")).toBeVisible();
+  await expect(page.locator("#persistence-banner")).toBeHidden();
   await expect(page.locator("#pistes .piste").first()).toBeVisible({ timeout: 30000 });
 
   // Switch to the explicit synthetic demo mode for deterministic browser checks.
@@ -35,6 +40,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#evidence-layers")).toContainText("MEDIDA_ESTACION_CLIENTE");
   await expect(page.locator("#snapshot-meta")).toContainText("Procedencia:");
   await expect(page.locator("#snapshot-meta")).toContainText("Hora de referencia del pronóstico:");
+  await expect(page.locator("#snapshot-meta")).toContainText("AUSENTE / NO VERIFICADO");
   await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.
@@ -46,5 +52,42 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await page.locator("#refresh").click();
   await expect(page.locator("#connection-label")).toContainText("503", { timeout: 15000 });
   await expect(page.locator("#alerts")).toContainText("HTTP 503");
+  await expect(page.locator("#persistence-banner")).toBeHidden();
+  await expect(page.locator("#alerts")).toContainText("no se han actualizado");
   await page.screenshot({ path: "artifacts/visor-error-503.png", fullPage: true });
+});
+
+test("readiness schema_missing and connection_error stay visible and explain HTTP 503", async ({ page }) => {
+  let readinessState = "schema_missing";
+  await page.route("**/ready", route => route.fulfill({
+    status: 503,
+    contentType: "application/json",
+    body: JSON.stringify({ detail: { persistence: {
+      status: readinessState,
+      detail: readinessState === "schema_missing" ? "required_tables_missing" : "database_probe_failed"
+    } } })
+  }));
+  await page.route("**/api/pistes**", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify([{ id: "for-001", name: "Pista de prueba", sector: "Anayet", resort: "formigal", difficulty: "blue" }])
+  }));
+  await page.route("**/api/predictions/**", route => route.fulfill({
+    status: 503, contentType: "application/json",
+    body: JSON.stringify({ detail: "schema_missing; migración pendiente" })
+  }));
+  await page.route("**/api/alerts**", route => route.fulfill({
+    status: 503, contentType: "application/json",
+    body: JSON.stringify({ detail: "schema_missing; migración pendiente" })
+  }));
+  await page.goto("/");
+  await expect(page.locator("#persistence-banner")).toBeVisible();
+  await expect(page.locator("#persistence-banner")).toContainText("Modo demostración: los resultados no se guardan");
+  await expect(page.locator("#persistence-banner")).toContainText("schema_missing");
+  await expect(page.locator("#prediction")).toContainText("schema_missing; migración pendiente");
+  await expect(page.locator("#alerts")).toContainText("schema_missing; migración pendiente");
+
+  readinessState = "connection_error";
+  await page.locator("#refresh").click();
+  await expect(page.locator("#persistence-banner")).toContainText("connection_error");
+  await expect(page.locator("#prediction")).toContainText("No se pudo verificar la conexión con PostgreSQL");
 });

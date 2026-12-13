@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null };
+const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function newCycleId() {
@@ -18,6 +18,44 @@ function setConnection(online, label, source = "") {
   $("#connection-dot").className = "connection-dot " + (online ? "online" : "offline");
   $("#connection-label").textContent = label;
   $("#source-label").textContent = source;
+}
+function renderPersistenceBanner() {
+  const banner = $("#persistence-banner");
+  if (!banner) return;
+  banner.hidden = state.persistenceReady === true;
+  if (banner.hidden) return;
+  const detail = state.persistenceDetail ? " · " + state.persistenceDetail : "";
+  $("#persistence-banner-detail").textContent = "Estado: " + state.persistenceState + detail;
+  banner.dataset.state = state.persistenceState || "unknown";
+}
+async function refreshPersistenceStatus() {
+  try {
+    const response = await fetch("/ready", { cache: "no-store" });
+    let payload = {};
+    try { payload = await response.json(); } catch { payload = {}; }
+    if (response.ok && payload.status === "ready") {
+      state.persistenceReady = true;
+      state.persistenceState = "ready";
+      state.persistenceDetail = null;
+    } else {
+      const readiness = payload.persistence || payload.detail?.persistence || {};
+      state.persistenceReady = false;
+      state.persistenceState = readiness.status || (response.status === 503 ? "not_ready" : "connection_error");
+      state.persistenceDetail = readiness.detail || ("HTTP " + response.status);
+    }
+  } catch {
+    state.persistenceReady = false;
+    state.persistenceState = "connection_error";
+    state.persistenceDetail = "No se pudo consultar /ready";
+  }
+  renderPersistenceBanner();
+  return state.persistenceReady;
+}
+function persistenceFailureText() {
+  if (state.persistenceState === "schema_missing") return "La persistencia no está disponible (schema_missing; migración pendiente). La simulación no se ha ejecutado y no se han guardado resultados.";
+  if (state.persistenceState === "connection_error") return "No se pudo verificar la conexión con PostgreSQL. La simulación no se ha ejecutado y no se han guardado resultados.";
+  if (state.persistenceReady === false) return "La persistencia no está disponible (" + state.persistenceState + "). La simulación no se ha ejecutado y no se han guardado resultados.";
+  return "La API respondió HTTP 503. No se ha recibido un resultado ni se puede confirmar su persistencia.";
 }
 function provenance(meta) {
   if (!meta) return "Procedencia meteorológica no informada.";
@@ -102,7 +140,7 @@ async function loadAlerts(resort, mode, cycleId = newCycleId()) {
     state.alertSummary = null;
     $("#alert-count").textContent = "—";
     $("#alerts").textContent = error.message === "HTTP 503"
-      ? "Persistencia no disponible (HTTP 503). Las alertas no se han actualizado."
+      ? persistenceFailureText() + " Las alertas no se han actualizado."
       : "No se pudieron cargar las alertas.";
     return false;
   }
@@ -219,6 +257,7 @@ function setHorizon(key) {
 }
 async function refreshCurrent() {
   if (!state.selected || state.busy) return;
+  await refreshPersistenceStatus();
   const id = state.selected, resort = $("#resort").value, mode = $("#source").value;
   const cycleId = newCycleId();
   try {
@@ -231,6 +270,7 @@ async function refreshCurrent() {
     if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
     setConnection(true, "Actualizado", $("#source-label").textContent);
   } catch (error) {
+    if (error.message === "HTTP 503") $("#prediction").textContent = persistenceFailureText();
     setConnection(false, error.message === "HTTP 503" ? "Persistencia no disponible (503)" : "Sin conexión API");
   }
 }
@@ -254,6 +294,7 @@ function toggleTimeline() {
   }, 1400);
 }
 async function selectPiste(id, cycleId = newCycleId()) {
+  await refreshPersistenceStatus();
   state.selected = id;
   renderList();
   const piste = state.rows.find(row => row.id === id);
@@ -272,13 +313,14 @@ async function selectPiste(id, cycleId = newCycleId()) {
   } catch (error) {
     const unavailable = error.message === "HTTP 503";
     $("#prediction").textContent = unavailable
-      ? "Persistencia no disponible (HTTP 503). La simulación no se ha ejecutado."
+      ? persistenceFailureText()
       : "No se pudo obtener la predicción. Comprueba la conexión e inténtalo de nuevo.";
     setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Sin respuesta API");
   }
 }
 async function load() {
   if (state.busy) return;
+  await refreshPersistenceStatus();
   state.busy = true;
   $("#refresh").disabled = true;
   const resort = $("#resort").value, mode = $("#source").value;
@@ -303,7 +345,7 @@ async function load() {
     const unavailable = error.message === "HTTP 503";
     $("#pistes").textContent = "No se pudo cargar el catálogo.";
     $("#prediction").textContent = unavailable
-      ? "Persistencia no disponible (HTTP 503). No se ha ejecutado la simulación."
+      ? persistenceFailureText()
       : "Servicio temporalmente no disponible.";
     setConnection(false, unavailable ? "Persistencia no disponible (503)" : "Sin conexión API");
   } finally {

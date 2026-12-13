@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/vendor/maplibre/maplibre-gl.css">
 </head>
 <body>
   <div id="pwa-banner" class="pwa-banner" role="status" aria-live="polite" hidden><span id="pwa-status">Estado de conexión no verificado.</span><button id="pwa-install" type="button" hidden>Instalar aplicación</button></div>
@@ -83,7 +84,8 @@
 
     <section class="map-panel panel" aria-labelledby="map-title">
       <div class="section-heading"><div><div class="eyebrow">VISOR ESPACIAL</div><h2 id="map-title">Mapa de pista</h2></div><span class="count-pill" id="map-evidence">Geometría no verificada</span></div>
-      <div id="piste-map" class="piste-map" role="region" aria-label="Visor cartográfico"><p class="empty">Cargando estado de geometría…</p></div>
+      <div id="piste-map" class="piste-map" role="region" aria-label="Visor cartográfico"><div id="maplibre-map"></div><p id="map-empty" class="map-empty">Cargando estado de geometría…</p></div>
+      <div class="map-controls" role="group" aria-label="Capas y filtros del mapa"><label><input id="map-layer-pistes" type="checkbox" checked> Geometría de pistas</label><label>Procedencia<select id="map-provenance-filter"><option value="all">Todas</option><option value="OSM">OSM</option><option value="MODELADO">MODELADO</option><option value="SATELITE">SATELITE</option><option value="MEDIDA_ESTACION_PUBLICA">MEDIDA_ESTACION_PUBLICA</option><option value="MEDIDA_ESTACION_CLIENTE">MEDIDA_ESTACION_CLIENTE</option><option value="FIXTURE">FIXTURE</option></select></label></div>
       <div id="map-status" class="map-status" role="status" aria-live="polite">Procedencia y estado cartográfico pendientes.</div>
       <div class="map-export"><button id="export-geojson" type="button">Exportar GeoJSON</button><button id="export-png" type="button">Exportar PNG</button></div>
       <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>Continuidad ≤ 35 %</span></div>
@@ -118,6 +120,8 @@
     <span>Open-Meteo: previsión meteorológica, no observación de estación.</span>
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
+  <script src="/static/vendor/pmtiles/pmtiles.js" defer></script>
+  <script src="/static/vendor/maplibre/maplibre-gl.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/pwa.js" defer></script>
 </body>

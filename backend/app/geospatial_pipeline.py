@@ -400,8 +400,8 @@ async def analyse_uploaded_track(
                         dz_de = float(dz_dcol[1, 1])
                         gradient = math.hypot(dz_de, dz_dn)
                         terrain_slope.append(round(math.degrees(math.atan(gradient)), 3))
-                        # Aspect is downslope azimuth clockwise from true/grid north.
-                        terrain_aspect.append(round((math.degrees(math.atan2(-dz_de, dz_dn)) + 360.0) % 360.0, 2))
+                        # Aspect is downslope azimuth clockwise from grid north.
+                        terrain_aspect.append(round((math.degrees(math.atan2(-dz_de, -dz_dn)) + 360.0) % 360.0, 2))
                     valid = [value for value in dem_values if value is not None]
                     dem_result = {
                         "status": "sampled" if valid else "no_valid_coverage",

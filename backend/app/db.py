@@ -103,7 +103,7 @@ async def persistence_readiness() -> dict:
     try:
         async with asyncio.timeout(2.5):
             connection = await psycopg.AsyncConnection.connect(
-                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=False,
+                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=True,
             )
             await connection.execute("BEGIN READ ONLY")
             await connection.execute("SET LOCAL statement_timeout = '1000ms'")

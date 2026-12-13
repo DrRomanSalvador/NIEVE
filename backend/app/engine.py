@@ -239,11 +239,10 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
                 "melt_mm": _quantiles(melt_cum),
                 "uncertainty": "very_high" if hour > 168 else "high",
                 "confidence": "low_unvalidated",
-                "uncertainty_drivers": [
-                    "synthetic_initial_swe", "no_local_observations",
-                    "no_local_calibration", "single_station_weather_grid",
-                    "single_layer_parameterization"
-                ],
+                "uncertainty_drivers": (
+                    ["sector_report_depth_range_not_piste_measurement", "density_prior_used_to_derive_swe"]
+                    if initial_observation_metadata else ["synthetic_initial_swe", "no_current_sector_observation"]
+                ) + ["no_local_calibration", "single_station_weather_grid", "single_layer_parameterization"],
                 "ensemble_members": members
             }
 
@@ -254,7 +253,9 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         "elevation_status": "unverified_sector_proxy_not_piste_survey",
         "model_length_proxy_m": model_length_proxy_m,
         "model_length_proxy_status": "assumed_1000m_when_length_missing",
-        "initial_swe_status": initial_swe_status,\n        "initial_snow_depth_cm": _quantiles(initial_depth),\n        "initial_snow_observation": initial_observation_metadata,
+        "initial_swe_status": initial_swe_status,
+        "initial_snow_depth_cm": _quantiles(initial_depth),
+        "initial_snow_observation": initial_observation_metadata,
         "model_version": MODEL_VERSION,
         "horizons": output,
         "skiability": {"physical": "modelled_probability", "operational": "unknown"},

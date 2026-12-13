@@ -123,7 +123,7 @@ function renderAlertRows() {
     return '<article class="alert-row"><div><strong>Sector que podría requerir revisión: ' + escapeHTML(group.sector) +
       '</strong><small>' + title + " · " + escapeHTML(horizons) +
       '</small></div><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
-      (group.highCount ? group.highCount + " señales altas" : "SEÑAL MODERADA") + " · " + percent + '%</span></article>';
+      (group.highCount ? group.highCount + " señales altas" : "SEÑAL MODERADA") + " · " + percent + '% · MODELADO</span></article>';
   }).join("") : '<p class="muted">No hay sectores que requieran revisión para este filtro y estación.</p>';
 }
 async function loadAlerts(resort, mode, cycleId = newCycleId()) {

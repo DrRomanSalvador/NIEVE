@@ -136,12 +136,19 @@ async def ingest_aemet() -> dict:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
             # AEMET official mountain snow forecast for the Aragonese Pyrenees.
             bpa = await _aemet_get_json(client, "prediccion/especifica/nivologica/arn1", api_key)
-            digest = _fingerprint(bpa)
+            station_observations = await _aemet_get_json(client, "observacion/convencional/todas", api_key)
+            bpa_digest = _fingerprint(bpa)
+            station_digest = _fingerprint(station_observations)
+        fetched = _now().isoformat()
         _set_status("aemet_bpa", status="ONLINE", source_url=f"{AEMET_BASE}/prediccion/especifica/nivologica/arn1",
-                    fetched_at=_now().isoformat(), observed_at=None, digest=digest,
-                    detail="AEMET BPA JSON retrieved; schema extraction is intentionally not inferred.")
-        return {"status": "ONLINE", "bpa_sha256": digest, "records_extracted": 0,
-                "detail": "raw BPA retrieved; structured fields not yet mapped to a validated schema"}
+                    fetched_at=fetched, digest=bpa_digest,
+                    detail="AEMET BPA JSON retrieved; structured extraction is not yet mapped to a validated schema.")
+        _set_status("aemet_stations", status="ONLINE", source_url=f"{AEMET_BASE}/observacion/convencional/todas",
+                    fetched_at=fetched, digest=station_digest,
+                    detail="AEMET conventional station observations retrieved; station selection and unit mapping pending.")
+        return {"status": "ONLINE", "bpa_sha256": bpa_digest, "station_observations_sha256": station_digest,
+                "bpa_records_extracted": 0, "station_records_extracted": 0,
+                "detail": "raw AEMET feeds retrieved; normalized station/BPA records not yet mapped"}
     except Exception as exc:
         old = _state.get("aemet_bpa", {})
         _set_status("aemet_bpa", status="DEGRADED" if old.get("last_success_at") else "UNAVAILABLE",
@@ -215,6 +222,9 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
         ]
         if include_satellite:
             tasks.extend([discover_copernicus("sentinel-2-l2a"), discover_copernicus("sentinel-1-grd")])
+        _set_status("cnig_mdt", status="UNCONFIGURED",
+                    source_url="https://centrodedescargas.cnig.es/CentroDescargas/",
+                    detail="Static MDT02/MDT05 product/tile resolver and download are not yet implemented.")
         results = await asyncio.gather(*tasks, return_exceptions=True)
         return {"started_at": _now().isoformat(),
                 "results": [({"status": "DEGRADED", "error_type": type(x).__name__} if isinstance(x, Exception) else x) for x in results],

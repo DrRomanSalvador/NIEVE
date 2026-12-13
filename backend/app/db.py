@@ -157,7 +157,11 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
                 if not await _initialize_locked():
                     return False
                 now = datetime.now(timezone.utc)
-                provider = "open_meteo" if mode == "open_meteo" else "synthetic_demo"
+                provider = (
+                    "open_meteo"
+                    if any(item.get("source_family") == "open_meteo" for item in observations)
+                    else "synthetic_demo"
+                )
                 cursor = await _CONNECTION.execute(
                     "INSERT INTO forecast_run (provider, model_version, mode) VALUES (%s, %s, %s) RETURNING id",
                     (provider, MODEL_VERSION, mode),

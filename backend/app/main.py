@@ -325,7 +325,10 @@ async def prediction(
         "mode": selected_mode,
         "model": "NivoFusion-Pyrenees",
         "model_version": MODEL_VERSION,
-        "forecast_provider": "Open-Meteo" if selected_mode == "open_meteo" else "synthetic_demo",
+        "forecast_provider": (
+            "Open-Meteo" if weather_bundle["metadata"].get("source") == "open_meteo"
+            else "synthetic_demo"
+        ),
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
         "weather_provenance": weather_bundle["metadata"],

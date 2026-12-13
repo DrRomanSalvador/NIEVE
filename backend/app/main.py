@@ -225,7 +225,13 @@ async def health():
         "mode": MODE,
         "model_version": MODEL_VERSION,
         "pistes_seeded": len(PISTES),
-        "persistence": {**persistence_status(), "readiness": await persistence_readiness()},
+        "persistence": {
+            **persistence_status(),
+            "state": (readiness := await persistence_readiness())["status"],
+            "detail": readiness["detail"],
+            "last_checked_at": readiness["last_checked_at"],
+            "readiness": readiness,
+        },
         "warning": "experimental; not for operational decisions",
     }
 

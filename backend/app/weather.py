@@ -1,5 +1,7 @@
 """Resilient forecast adapters with TTL cache and per-key request coalescing."""
 import asyncio
+import hashlib
+import json
 import math
 import os
 import time
@@ -72,7 +74,7 @@ def _validate_open_meteo(raw):
     return rows
 
 
-async def forecast_bundle(lat, lon, mode="demo"):
+async def _forecast_bundle_raw(lat, lon, mode="demo"):
     """Return forecast rows plus explicit provider/freshness provenance."""
     if mode not in ("demo", "open_meteo"):
         raise ValueError("mode must be demo or open_meteo")
@@ -148,6 +150,33 @@ async def forecast_bundle(lat, lon, mode="demo"):
                     },
                 }
             return _synthetic(lat, lon, reason=type(exc).__name__)
+
+
+def _attach_snapshot(bundle, lat, lon):
+    """Attach stable content identity and compact hourly statistics."""
+    rows = bundle.get("data", [])
+    canonical = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()
+    fields = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "wind_kmh", "radiation_wm2")
+    summary = {"hour_count": len(rows), "start_time": rows[0].get("time") if rows else None,
+               "end_time": rows[-1].get("time") if rows else None}
+    for field in fields:
+        values = [float(row[field]) for row in rows if row.get(field) is not None]
+        if values:
+            summary[field] = {"count": len(values), "min": round(min(values), 3),
+                              "max": round(max(values), 3), "mean": round(sum(values) / len(values), 3),
+                              "sum": round(sum(values), 3)}
+    metadata = dict(bundle.get("metadata", {}))
+    metadata.update({"snapshot_id": digest[:24], "snapshot_sha256": digest,
+                     "snapshot_at": metadata.get("fetched_at"),
+                     "coordinates": {"latitude": round(float(lat), 4), "longitude": round(float(lon), 4)},
+                     "hourly_summary": summary})
+    return {"data": rows, "metadata": metadata}
+
+
+async def forecast_bundle(lat, lon, mode="demo"):
+    """Return forecast with stable content identity and provenance."""
+    return _attach_snapshot(await _forecast_bundle_raw(lat, lon, mode), lat, lon)
 
 
 async def forecast(lat, lon, mode="demo"):

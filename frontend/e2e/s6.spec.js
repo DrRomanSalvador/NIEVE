@@ -34,6 +34,7 @@ test("S6 map API returns explicit empty states without synthetic geometry", asyn
 });
 
 test("S6 public pages render in all supported languages with draft labels", async ({ page }) => {
+  await fs.mkdir("artifacts", { recursive: true });
   for (const lang of ["es", "en", "fr"]) {
     await page.goto("/site/" + lang + "/inicio");
     await expect(page.locator("h1")).toBeVisible();

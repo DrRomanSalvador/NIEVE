@@ -273,7 +273,7 @@ async def _persist_weather_snapshot_transaction(connection, snapshot: dict):
             """INSERT INTO weather_snapshot
                (snapshot_sha256, snapshot_id, coordinates, hour_count, start_time, end_time)
                VALUES (%s, %s, %s, 336, %s, %s)
-               ON CONFLICT (snapshot_sha256) DO NOTHING""",
+               ON CONFLICT DO NOTHING""",
             (snapshot["digest"], snapshot["snapshot_id"], Jsonb(snapshot["coordinates"]),
              snapshot["start_time"], snapshot["end_time"]),
         )

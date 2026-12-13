@@ -33,13 +33,22 @@
     render();
   }
 
+  if (!window.matchMedia("(display-mode: standalone)").matches && !navigator.standalone && installButton) {
+    installButton.hidden = false;
+    installButton.textContent = "Cómo instalar";
+  }
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;
     if (installButton) installButton.hidden = false;
   });
   installButton?.addEventListener("click", async () => {
-    if (!installPrompt) return;
+    if (!installPrompt) {
+      alert(/iPad|iPhone|iPod/.test(navigator.userAgent)
+        ? "En Safari: pulsa Compartir y selecciona Añadir a pantalla de inicio."
+        : "Usa la opción Instalar aplicación del menú del navegador.");
+      return;
+    }
     installPrompt.prompt();
     await installPrompt.userChoice;
     installPrompt = null;

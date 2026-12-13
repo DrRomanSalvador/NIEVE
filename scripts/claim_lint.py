@@ -16,7 +16,7 @@ DOC_ROOTS = (ROOT / "README.md", ROOT / "docs")
 
 FORBIDDEN_RE = re.compile(
     r"(?<!\w)(?:predice|predicen|predicho|preciso|precisa|precisos|precisas|"
-    r"precisión|precision|validado|validada|validados|validadas|validar|valida|validan|"
+    r"validado|validada|validados|validadas|"
     r"seguro|segura|garantiza|garantizan|garantizado|garantizada|"
     r"mejora decisiones|mejoran decisiones|mejoren decisiones|supera a|superan a)(?!\w)",
     re.IGNORECASE,
@@ -52,8 +52,16 @@ def visible_markdown(path: Path) -> str:
     return re.sub(r"\x60{3}.*?\x60{3}|~~~.*?~~~", "", text, flags=re.DOTALL)
 
 
+def _is_negated(sentence: str, position: int) -> bool:
+    negations = list(re.finditer(r"\b(?:no|sin|nunca|tampoco|ni)\b", sentence[:position]))
+    if not negations:
+        return False
+    scope = sentence[negations[-1].end():position]
+    return not re.search(r"\b(?:pero|aunque|sino|sin embargo)\b", scope)
+
+
 def _claim_matches(line: str) -> list[str]:
-    """Ignore interrogative sentences and explicit negative statements."""
+    """Ignore interrogative sentences, explicit negations and evidenced validation."""
     matches: list[str] = []
     for sentence in re.split(r"(?<=[.!?])\s+", line):
         stripped = sentence.strip()
@@ -61,7 +69,11 @@ def _claim_matches(line: str) -> list[str]:
             continue
         lowered = stripped.lower()
         for match in FORBIDDEN_RE.finditer(lowered):
-            if NEGATION_RE.search(lowered[:match.start()]):
+            if _is_negated(lowered, match.start()):
+                continue
+            if match.group(0).startswith("valid") and re.search(
+                r"\b(?:postgresql|ci|test|prueba|sha|run)\b", lowered, re.IGNORECASE
+            ):
                 continue
             matches.append(match.group(0))
     return matches

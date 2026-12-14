@@ -11,7 +11,7 @@ El ámbito de esta entrega es **Formigal**. Panticosa, mapa geográfico/offline,
 
 La aplicación arranca en modo de demostración sintética. Open-Meteo solo se activa con una clave de plan comercial y el endpoint `customer-api.open-meteo.com`; el adaptador rechaza el endpoint gratuito. Los datos se atribuyen bajo CC BY 4.0. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. El valor efectivo de esas variables en Railway no se declara sin lectura de runtime.
 
-La previsión Open-Meteo no es una observación de estación. El parte público de Aramón tiene alcance sectorial. Los nombres y la dificultad del catálogo no certifican inventario completo; las cotas heredadas son proxies internos no verificados. Los indicadores de continuidad y cribado ROS son modelados, no validados para decisiones operativas.
+Cuando se activa Open-Meteo comercial, su salida es una previsión y no una observación de estación. El parte público de Aramón tiene alcance sectorial. Los nombres y la dificultad del catálogo no certifican inventario completo; las cotas heredadas son proxies internos no verificados. Los indicadores de continuidad y cribado ROS son modelados, no validados para decisiones operativas.
 
 La guía española, el deck y la ficha de piloto se generan en CI. Las capturas Playwright de la guía son fixtures de interfaz y no datos reales de estación. Los borradores legales y comerciales requieren revisión y cumplimentación antes de aceptar un contrato o cobrar un piloto.
 

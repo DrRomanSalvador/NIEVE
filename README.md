@@ -97,3 +97,8 @@ For an existing database, run from the repository root with `PYTHONPATH=backend`
 - Apply: set `MIGRATE_CONFIRM=I_HAVE_A_BACKUP` and run `PYTHONPATH=backend python -m app.migrate apply`.
 
 Do not use the development Compose initialization flow against production. Production adoption follows the separately approved backup, isolated-restore, read-only verification and migration workflow.
+
+
+## Herramientas ejecutivas P0 — 15 diciembre 2026
+
+La sección P0 añade registro de escenarios hipotéticos, libro de decisiones local, exportación JSON/CSV y consulta acotada de evidencia con abstención. No es un motor de simulación nivológica ni un ledger multiusuario: los registros permanecen en el navegador y no se sincronizan con el servidor. Consulta [la guía P0](docs/P0_EXECUTIVE_TOOLS.md) y el [registro de fuentes/licencias](docs/P0_SOURCE_REGISTER.md). El mapa geográfico y las geometrías oficiales siguen fuera de RC1.

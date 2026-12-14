@@ -50,6 +50,10 @@ La aplicación sigue dependiendo de recursos externos de cartografía/librería 
 | Texto que insinúe apertura/cierre | El sistema declara que el estado operativo es desconocido y que no existe feed oficial de apertura. No debe inferirse apertura de continuidad o riesgo modelado. | VERIFICADO en avisos y metadatos; prueba de claim-lint en CI. |
 | Dependencia de red en runtime | Leaflet CDN/fallback y fuentes externas de cartografía/proveedor siguen siendo dependencias; los tests offline solo aíslan los fixtures. | BLOCKED_OWNER / S9b. |
 
+## Gate B2 — definición pendiente del propietario
+
+La especificación de esta sesión exige «B2», pero no define su significado, criterios, evidencia ni herramienta. La búsqueda en los artefactos versionados consultados no localizó una definición. No se asigna una semántica por conjetura. Estado: BLOCKED_OWNER hasta que el propietario aporte la definición verificable del gate B2.
+
 ## Condición de cierre S9j
 
 S9j solo puede declararse DONE cuando:

@@ -6,7 +6,7 @@ test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-desktop", "Legacy end-to-end suite retained on the original Chromium desktop target; S9j acceptance suite covers the 3x3 matrix.");
 });
 
-test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }, testInfo) => {
+test("MVP horizons, provenance, Formigal schematic and API error state", async ({ page }, testInfo) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
   const horizons = Object.fromEntries(["24h","48h","72h","7d","14d"].map(key => [key, {
     physical_continuity_probability: 0.9, ros_risk_probability: 0.1,
@@ -40,19 +40,6 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
     status: 200, contentType: "application/json",
     body: JSON.stringify({ items: [], total_alert_records: 0,
       piste_predictions: [{ piste_id: "for-001", horizons }] })
-  }));
-  await page.route("**/api/geospatial/pistes**", route => route.fulfill({
-    status: 200, contentType: "application/geo+json",
-    body: JSON.stringify({ type: "FeatureCollection", retrieved_at: "2026-12-13T10:00:00Z",
-      features: [{ type: "Feature", id: "osm-way-1",
-        geometry: { type: "LineString", coordinates: [[-0.36,42.77],[-0.35,42.78]] },
-        properties: { name: "OSM fixture piste", source: "OpenStreetMap", catalog_piste_id: null,
-          geometry_status: "OSM_COMMUNITY_GEOMETRY_NOT_OPERATOR_VERIFIED" } }] })
-  }));
-  await page.route("**/api/geospatial/satellite/catalogue**", route => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({ sentinel1_grd: { count: 1, items: [{ datetime: "2026-12-12T10:00:00Z" }] },
-      sentinel2_l2a: { count: 2, items: [] }, processing_status: "CATALOGUE_METADATA_ONLY_NO_PIXELS_PROCESSED" })
   }));
   await page.goto("/?mode=demo");
   await expect(page.getByRole("heading", { level: 1, name: "NIEVE" })).toBeVisible();
@@ -118,24 +105,11 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#summary-catalog")).toContainText("1 pista");
   await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");
   await expect(page.locator("#piste-map .schematic-node").first()).toBeVisible();
-  await expect(page.locator("#geo-map")).toHaveClass(/leaflet-container/, { timeout: 15000 });
-  await expect(page.locator("#geo-source-status")).toContainText("OpenStreetMap");
-  await expect(page.locator("#satellite-status")).toContainText("Sentinel-1 GRD: 1");
-  await expect(page.locator("#dem-source-status")).toContainText("CNIG");
-  await expect(page.locator("#geo-map svg path").first()).toBeVisible();
-  await expect(page.locator("#map-evidence")).toContainText("OSM");
-  await expect(page.locator(".schematic-notice")).toContainText("no son tracks GNSS");
-
-  // Explicit geospatial fixture is visibly synthetic and never persisted.
-  await page.locator("#load-geospatial-demo").click();
-  await expect(page.locator("#geospatial-demo-status")).toContainText("FIXTURE / DEMO NO VERIFICADO EN CAMPO");
-  await expect(page.locator("#geospatial-demo-status")).toContainText("no hay GeoTIFF");
-  await expect(page.locator("#geospatial-demo-status")).toContainText("no se ha guardado ni persistido");
-  await expect(page.locator(".leaflet-control-layers")).toContainText("OSM comunitario");
-  await expect(page.locator(".leaflet-control-layers")).toContainText("Track GNSS · FIXTURE");
-  await expect(page.locator(".leaflet-control-layers")).toContainText("Huella Sentinel-2 · FIXTURE");
-  await page.locator("#clear-geospatial-demo").click();
-  await expect(page.locator("#geospatial-demo-status")).toContainText("Fixture retirada");
+  await expect(page.locator("#geo-map")).toContainText("Mapa geográfico no incluido");
+  await expect(page.locator("#geo-map")).not.toHaveClass(/leaflet-container/);
+  await expect(page.locator("#geo-source-status")).toContainText("Cartografía externa y descarga de geometrías desactivadas");
+  await expect(page.locator("#map-evidence")).toContainText("GPS no disponible");
+  await expect(page.locator(".schematic-notice")).toContainText("No representa trazados, distancias, pendientes ni posiciones reales");
 
   // The station pilot drawer validates a client fixture against the API schema only.
   await page.locator("#pilot-drawer summary").click();
@@ -154,55 +128,6 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#pilot-result")).toContainText("VALID", { timeout: 10000 });
   await expect(page.locator("#pilot-result")).toContainText("1 aceptados");
   await expect(page.locator("#pilot-result")).toContainText("No se ha guardado");
-
-  await page.route("**/api/geospatial/track/analyse", route => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({
-      track: { point_count: 2, horizontal_length_m: 850, cumulative_ascent_gnss_m: 12, cumulative_descent_gnss_m: 0 },
-      track_geojson: { type: "Feature", geometry: { type: "LineString", coordinates: [[-0.36,42.77,1800],[-0.35,42.78,1812]] }, properties: {} },
-      dem: { status: "AUSENTE_NO_VERIFICADO", sample_count: 0 }, persisted: false
-    })
-  }));
-  await page.locator("#geospatial-processing summary").click();
-  await page.locator("#track-file").setInputFiles({
-    name: "track.gpx", mimeType: "application/gpx+xml",
-    buffer: Buffer.from("<gpx><trk><trkseg><trkpt lat='42.7' lon='-0.3'><ele>1800</ele><time>2026-12-13T10:00:00Z</time></trkpt></trkseg></trk></gpx>")
-  });
-  await page.locator("#track-analyse").click();
-  await expect(page.locator("#track-result")).toContainText("850 m");
-  await expect(page.locator("#track-result")).toContainText("No persistido");
-
-  await page.route("**/api/geospatial/sentinel2/analyse", route => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({
-      product_id: "S2-E2E", pixel_count: 100, valid_pixel_fraction: 0.8,
-      cloud_shadow_masked_fraction: 0.1, scl_snow_ice_fraction_of_valid_pixels: 0.5,
-      ndsi_valid_pixel_median: 0.42,
-      footprint_geojson: { type: "Polygon", coordinates: [[[-0.4,42.7],[-0.3,42.7],[-0.3,42.8],[-0.4,42.8],[-0.4,42.7]]] },
-      processing_status: "PIXELS_PROCESSED_IN_MEMORY"
-    })
-  }));
-  await page.locator("#sentinel2-processing summary").click();
-  for (const id of ["#s2-b03","#s2-b11","#s2-scl"]) {
-    await page.locator(id).setInputFiles({ name: id.slice(1)+".tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
-  }
-  await page.locator("#s2-process").click();
-  await expect(page.locator("#s2-result")).toContainText("SCL 11 entre válidos");
-  await expect(page.locator("#geo-map .leaflet-overlay-pane path")).toHaveCount(3);
-  await page.route("**/api/geospatial/sentinel1/analyse", route => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({
-      product_id: "S1-RTC-E2E", orbit_direction: "ascending", incidence_angle_deg: 37.5,
-      vv: { median_db: -12 }, vh: { median_db: -19 },
-      footprint_geojson: { type: "Polygon", coordinates: [[[-0.4,42.7],[-0.3,42.7],[-0.3,42.8],[-0.4,42.8],[-0.4,42.7]]] },
-      snow_state_inference: "NOT_PERFORMED"
-    })
-  }));
-  await page.locator("#sentinel1-processing summary").click();
-  await page.locator("#s1-vv").setInputFiles({ name: "VV.tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
-  await page.locator("#s1-vh").setInputFiles({ name: "VH.tif", mimeType: "image/tiff", buffer: Buffer.from("fixture") });
-  await page.locator("#s1-process").click();
-  await expect(page.locator("#s1-result")).toContainText("Inferencia de estado de nieve: NO REALIZADA");
 
   await page.screenshot({ path: "artifacts/" + testInfo.project.name + "-visor-provenance.png", fullPage: true });
 

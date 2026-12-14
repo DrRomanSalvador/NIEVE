@@ -70,7 +70,7 @@ async def _stop_official_ingestion_scheduler():
 MODE = os.getenv("DATA_MODE", "open_meteo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
-RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
+RESORTS = {"formigal": (42.77, -0.36)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 logger = logging.getLogger("nivo.performance")
@@ -156,8 +156,8 @@ def favicon():
 
 def _piste(piste_id):
     piste = next((item for item in PISTES if item.id == piste_id), None)
-    if piste is None:
-        raise HTTPException(404, "Unknown piste id")
+    if piste is None or piste.resort != "formigal":
+        raise HTTPException(404, "Unknown piste id or resort not included in this release")
     return piste
 
 
@@ -408,17 +408,14 @@ def sources():
 def stations():
     return [
         {"id": "formigal", "name": "Formigal", "sectors": ["Sextas-Tres Hombres", "Izas-Sarrios", "Anayet", "Portalet"]},
-        {"id": "panticosa", "name": "Panticosa", "sectors": ["Petrosos", "Sabocos"]},
     ]
 
 
 @app.get("/api/pistes")
-async def pistes(resort: str | None = None, sector: str | None = None):
-    rows = PISTES
-    if resort:
-        if resort.lower() not in RESORTS:
-            raise HTTPException(422, "resort must be formigal or panticosa")
-        rows = [p for p in rows if p.resort == resort.lower()]
+async def pistes(resort: str = "formigal", sector: str | None = None):
+    if resort.lower() not in RESORTS:
+        raise HTTPException(422, "resort must be formigal")
+    rows = [p for p in PISTES if p.resort == resort.lower()]
     if sector:
         rows = [p for p in rows if p.sector.lower() == sector.lower()]
     geo = await get_piste_geospatial([p.id for p in rows])
@@ -613,7 +610,7 @@ async def prediction(
 
 @app.get("/api/predictions")
 async def all_predictions(
-    resort: str = Query(pattern="^(formigal|panticosa)$"),
+    resort: str = Query(pattern="^formigal$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):

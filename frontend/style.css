@@ -260,3 +260,29 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .why-panel small { color:var(--muted); }
 button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
 [hidden] { display:none !important; }
+
+
+/* S9g/S9h: compact mobile-first primary navigation and data glossary. */
+.primary-tabs {
+  position:sticky; top:0; z-index:900; display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
+  width:100%; max-width:1080px; margin:0 auto; padding:4px clamp(12px,3vw,26px);
+  background:#091722f2; border-bottom:1px solid var(--line); backdrop-filter:blur(12px);
+}
+.primary-tabs a {
+  display:flex; min-width:0; min-height:44px; align-items:center; justify-content:center;
+  padding:4px 2px; border-radius:8px; color:var(--muted); text-decoration:none;
+  font-size:.72rem; font-weight:750;
+}
+.primary-tabs a:focus-visible,.primary-tabs a:hover { outline:2px solid var(--ice); color:var(--white); }
+.data-page { grid-column:1 / -1; }
+.data-page p { font-size:.78rem; color:var(--muted); }
+.source-list,.glossary { margin-top:12px; padding:10px; border:1px solid var(--line); border-radius:9px; }
+.glossary h3 { margin:0 0 8px; font-size:.95rem; }
+.glossary dfn { color:var(--ice); font-style:normal; font-weight:800; }
+.glossary p { margin:7px 0; line-height:1.5; }
+.piste-list { contain:content; }
+.piste { min-height:52px; }
+@media (max-width:360px) {
+  .primary-tabs { padding-inline:8px; }
+  .primary-tabs a { font-size:.65rem; }
+}

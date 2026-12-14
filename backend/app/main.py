@@ -55,7 +55,8 @@ app = FastAPI(
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
 app.include_router(phase5_validation_router)
-app.include_router(geospatial_pipeline_router)
+if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"}:
+    app.include_router(geospatial_pipeline_router)
 app.include_router(ingestion_scheduler_router)
 
 

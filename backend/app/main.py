@@ -9,6 +9,7 @@ import math
 import threading
 import time
 import uuid
+from pathlib import Path
 from collections import OrderedDict
 
 from fastapi import FastAPI, HTTPException, Query
@@ -25,8 +26,26 @@ from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
 
+BRAND_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "brand.yaml"
+
+
+def _load_brand_name():
+    try:
+        for line in BRAND_CONFIG_PATH.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("name:"):
+                value = line.split(":", 1)[1].strip().strip("\\\"' ")
+                if value:
+                    return value
+    except OSError:
+        pass
+    raise RuntimeError("config/brand.yaml is required and must define name")
+
+
+BRAND_NAME = _load_brand_name()
+
+
 app = FastAPI(
-    title="NivoFormigal API",
+    title=f"{BRAND_NAME} API",
     version=MODEL_VERSION,
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
@@ -275,6 +294,11 @@ async def ready():
     if readiness["status"] != "ready":
         raise HTTPException(status_code=503, detail={"persistence": readiness})
     return {"status": "ready", "persistence": readiness}
+
+
+@app.get("/api/brand")
+def brand():
+    return {"name": BRAND_NAME, "status": "working_name"}
 
 
 @app.get("/api/metadata")

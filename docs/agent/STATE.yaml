@@ -164,7 +164,7 @@ owner_actions_pending:
   - "Configurar DATABASE_URL_PROD y revisor de Environment únicamente si se aprueba una migración versionada con backup y runbook."
 
 active_technical_blockers:
-  - "P0: no GIS oficial ni geometría OSM incorporada; el esquema sectorial no es un mapa geográfico."
+  - "P0: no GIS oficial ni geometría enlazada al catálogo interno; OpenSnowMap se embebe como visor comunitario externo OSM, sin integración con el modelo."
   - "P0: escenarios solo registran entradas hipotéticas; no están conectados a un simulador nivológico ni a variables operativas."
   - "P0: libro de decisiones y escenarios se almacenan solo en localStorage; sin identidad autenticada, persistencia servidor, sincronización multiusuario ni auditoría inmutable."
   - "P0: consulta de evidencia es determinista y acotada; no es asistente RAG generativo."
@@ -251,14 +251,14 @@ p0_delivery:
     - "frontend/p0-executive.js: registro local de escenarios hipotéticos"
     - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC y SHA-256 cuando Web Crypto está disponible"
     - "frontend/p0-executive.js: exportación JSON y CSV"
-    - "frontend/p0-executive.js: diccionario de KPI con definiciones y límites"
+    - "frontend/p0-executive.js: diccionario de KPI con definiciones y límites"\n    - "frontend/p0-executive.js: mapa comunitario OpenSnowMap embebido con atribución ODbL/CC BY-SA y advertencia de no oficialidad"
     - "frontend/p0-executive.js: actor declarado, snapshot_id y snapshot_sha256 cuando están disponibles en el visor"
     - "frontend/p0-executive.js: consulta determinista de evidencia con enlaces y abstención"
     - "docs/P0_EXECUTIVE_TOOLS.md: guía y límites"
     - "docs/P0_SOURCE_REGISTER.md: matriz de fuentes, licencias y estados"
     - "README, ficha comercial y deck actualizados para describir capacidades y límites"
   not_implemented_or_not_verified:
-    - "Mapa geográfico con geometrías reales OSM/GIS; RC1 conserva solo esquema por sectores"
+    - "GIS oficial o geometría OSM enlazada al catálogo/modelo; RC1 muestra OpenSnowMap externo y un esquema sectorial sin posiciones internas"
     - "Persistencia de decisiones en servidor, autenticación, roles, sincronización y auditoría inmutable"
     - "Simulador nivológico editable con cálculo físico; el formulario actual solo registra supuestos y calcula una resta aritmética de importes"
     - "Datos internos Aramón de nieve, GIS, SCADA, agua, energía, ventas y costes"

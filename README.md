@@ -5,7 +5,7 @@
 
 NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indicadores físicos modelados y persistencia PostgreSQL/PostGIS. No es un sistema operativo de estación ni un predictor validado de apertura, tránsito, seguridad o peligro de aludes.
 
-## Estado real de producción — 13 diciembre 2026, 19:42 UTC
+## Registro histórico de producción — 13 diciembre 2026 (no representa el estado actual), 19:42 UTC
 
 - Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas. [Repositorio](https://github.com/DrRomanSalvador/NIEVE) · [Readiness GET /ready](https://nieve-production.up.railway.app/ready) · [Health GET /api/health](https://nieve-production.up.railway.app/api/health).
 - El entorno informa 0 warnings, 0 criticals y un fallo histórico reciente: 6cbb16ba-b2fa-46ee-9af8-20d10d206f16. No hay trabajo pendiente en el último estado consultado.
@@ -37,9 +37,9 @@ NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indi
 
 `GET /ready` es una sonda de solo lectura: HTTP 200 únicamente cuando PostGIS y el esquema requerido están disponibles; HTTP 503 si la conexión, PostGIS o el esquema no están listos. No debe ejecutar DDL ni DML.
 
-`PERSISTENCE_AUTO_INIT=true` conserva el comportamiento histórico: la inicialización de esquema y catálogo puede ejecutarse durante una petición y emite un log estructurado. `false` impide DDL/DML de inicialización y falla cerrado con HTTP 503 antes de simular cuando falta el esquema. Con esquema listo, la persistencia normal continúa.
+`PERSISTENCE_AUTO_INIT=false` es el valor por defecto del código en main (`31de15e0a238146341da359701b78c1def15b0e6`). En ese modo, la API solo inspecciona el esquema existente y falla cerrado con HTTP 503 antes de simular si falta. Con el esquema listo, la persistencia normal continúa. `true` habilita el comportamiento histórico de inicialización lazy, que puede ejecutar DDL y sembrar catálogo durante una petición.
 
-El valor por defecto del código sigue siendo `true`. Cambiar la configuración de producción requiere decisión del propietario y debe hacerse después de migración y verificación.
+El valor efectivo de `PERSISTENCE_AUTO_INIT` en Railway production no se ha verificado en esta revisión; el default del repositorio no demuestra el valor del proceso desplegado. Los eventos y lecturas del 13 de diciembre documentados arriba son históricos y no deben extrapolarse al runtime actual. Cualquier cambio de configuración de producción sigue sujeto a autorización independiente.
 
 La migración versionada está preparada en `backend/app/migrate.py` y `.github/workflows/production-migrate.yml`. No se ha ejecutado en producción. La ejecución exige backup, restauración y ensayo aislado, G0 válido y aprobación del environment de GitHub.
 

@@ -88,8 +88,7 @@ def _simulate_cached(piste, weather, members, snow_observation):
     ]
     payload = {
         "piste": piste.id, "weather": relevant_weather, "members": members,
-        "snow_observation": snow_observation,
-        "explanatory_factors": _build_explanatory_factors(weather_bundle, piste), "model_version": MODEL_VERSION,
+        "snow_observation": snow_observation, "model_version": MODEL_VERSION,
     }
     key = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
     with _TIMING_LOCK:
@@ -563,6 +562,7 @@ async def prediction(
             ),
             "anchor_date": snow_observation.get("observed_at") if snow_observation else None,
         },
+        "explanatory_factors": _build_explanatory_factors(weather_bundle, piste),
         "result": result,
     }
 

@@ -60,7 +60,6 @@ def test_slope_and_aspect_are_metadata_only():
     (float("nan"), 1000, 1200, 6.5),
     (0, float("inf"), 1200, 6.5),
     (0, 1000, 1200, -1),
-    (0, 1000, 1200, 16),
 ])
 def test_invalid_downscaling_inputs_are_rejected(values):
     with pytest.raises(ValueError):
@@ -83,3 +82,8 @@ def test_downscaling_does_not_mutate_snapshot_or_canonical_hash():
         freezing_level_height_m=1800,
     )
     assert canonical() == before
+
+
+def test_configurable_positive_gradient_is_not_clipped_to_an_arbitrary_cap():
+    value = downscaled_temperature_c(-2, 1500, 2000, lapse_rate_c_per_km=16)
+    assert value == pytest.approx(-10.0)

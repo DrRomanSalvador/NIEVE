@@ -76,6 +76,9 @@ async function setupApp(page, count = 1) {
   await page.route("**/api/health", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ build_sha: "0123456789abcdef0123456789abcdef01234567" })
   }));
+  await page.route("**/api/metadata", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ commercial_forecast_configured: false, forecast_mode: "demo" })
+  }));
   await page.route("**/api/brand", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ name: "NIEVE", status: "working_name" })
   }));
@@ -232,4 +235,25 @@ test("T2: muestra el SHA real de build cuando health lo proporciona", async ({ p
   await setupApp(page, 1);
   await page.goto("/?mode=demo");
   await expect(page.locator("#build-sha")).toHaveText("Build SHA: 0123456789ab");
+});
+
+test("T5: la fuente comercial permanece bloqueada sin plan y clave", async ({ page }) => {
+  await setupApp(page, 1);
+  await page.goto("/");
+  await expect(page.locator("#source")).toHaveValue("demo");
+  await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("requiere plan y clave");
+});
+
+test("T5: una clave comercial habilita Open-Meteo sin cambiar el modo por defecto", async ({ page }) => {
+  await setupApp(page, 1);
+  await page.unroute("**/api/metadata");
+  await page.route("**/api/metadata", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ commercial_forecast_configured: true, forecast_mode: "demo" })
+  }));
+  await page.goto("/");
+  await expect(page.locator("#source")).toHaveValue("demo");
+  await expect(page.locator('#source option[value="open_meteo"]')).toBeEnabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("plan configurado");
 });

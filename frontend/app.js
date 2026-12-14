@@ -779,7 +779,7 @@ function renderMap(payload) {
       const label = probability == null ? "Sin valor" : formatProbability(probability);
       return '<button type="button" class="schematic-node continuity-' + tone +
         (state.selected === piste.id ? ' selected' : '') + '" data-schematic-id="' + escapeHTML(piste.id) +
-        '" aria-pressed="' + (state.selected === piste.id) + '" aria-label="' + escapeHTML(piste.name + " " + label + ", continuidad modelada") + '">' +
+        '" aria-pressed="' + (state.selected === piste.id) + '">' +
         '<strong>' + escapeHTML(piste.name) + '</strong><small>' + label + '</small></button>';
     }).join("");
     return '<details class="sector-board" open><summary class="sector-board-heading"><h3>' + escapeHTML(sector) +

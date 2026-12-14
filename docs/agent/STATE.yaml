@@ -38,7 +38,7 @@ ci:
     pr: 57
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/57"
     branch: "rc1/mvp-sellable-20261214"
-    head_sha_at_checkpoint: "317a886f364ab1a661402398d49f12aaf4bf8270"
+    head_sha_at_checkpoint: "00969456acfe1dd83c56dee83d79ad063797feb8"
     exact_head_run_id: null
     exact_head_run_number: null
     status_at_checkpoint: "PENDING_EXACT_HEAD_CI"
@@ -245,13 +245,13 @@ executive_product_vision:
 
 p0_delivery:
   branch: "rc1/mvp-sellable-20261214"
-  head_before_state_checkpoint: "317a886f364ab1a661402398d49f12aaf4bf8270"
+  head_before_state_checkpoint: "00969456acfe1dd83c56dee83d79ad063797feb8"
   status: "INCOMPLETE"
   implemented_in_branch:
     - "frontend/p0-executive.js: registro local de escenarios hipotéticos"
     - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC y SHA-256 cuando Web Crypto está disponible"
     - "frontend/p0-executive.js: exportación JSON y CSV"
-    - "frontend/p0-executive.js: diccionario de KPI con definiciones y límites"\n    - "frontend/p0-executive.js: mapa comunitario OpenSnowMap embebido con atribución ODbL/CC BY-SA y advertencia de no oficialidad"
+    - "frontend/p0-executive.js: diccionario de KPI con definiciones y límites"\n    - "frontend/p0-executive.js: mapa comunitario OpenSnowMap embebido con atribución ODbL/CC BY-SA y advertencia de no oficialidad"\n    - "frontend/p0-executive.js: parámetro de bulbo húmedo Stull 2011 con rango y presión asumida documentados; no calcula ventana de innivación"
     - "frontend/p0-executive.js: actor declarado, snapshot_id y snapshot_sha256 cuando están disponibles en el visor"
     - "frontend/p0-executive.js: consulta determinista de evidencia con enlaces y abstención"
     - "docs/P0_EXECUTIVE_TOOLS.md: guía y límites"
@@ -267,7 +267,7 @@ p0_delivery:
     - "Clave y plan comercial Open-Meteo configurados en Railway"
     - "CI exacta para la cabeza final, merge, despliegue y smoke de runtime"
   ci:
-    exact_head_sha: "317a886f364ab1a661402398d49f12aaf4bf8270"
+    exact_head_sha: "00969456acfe1dd83c56dee83d79ad063797feb8"
     status: "NOT_YET_VERIFIED"
   production:
     deployed_sha_last_known: "ec1071f5f60f813cca462bff706ba688295ae0c3"

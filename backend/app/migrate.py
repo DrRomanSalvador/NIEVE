@@ -11,10 +11,18 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[2]
+def _project_root() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "database" / "migrations").is_dir():
+            return parent
+    raise RuntimeError("project root with database/migrations not found")
+
+
+ROOT = _project_root()
 MIGRATIONS_DIR = ROOT / "database" / "migrations"
 SCHEMA_MIGRATIONS_DDL = """
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -170,6 +178,11 @@ def _database_url() -> str:
     return value
 
 
+def _local_development_migration_allowed(url: str) -> bool:
+    host = urlparse(url).hostname
+    return os.getenv("MIGRATE_ENV") == "development" and host in {"db", "localhost", "127.0.0.1"}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="NIEVE additive schema migration runner")
     modes = parser.add_mutually_exclusive_group()
@@ -198,13 +211,18 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     if args.command != "apply":
         parser.error("select --dry-run, --verify, or apply")
+    database_url = os.getenv("DATABASE_URL")
     if os.getenv("MIGRATE_CONFIRM") != "I_HAVE_A_BACKUP":
-        print("apply refused: set MIGRATE_CONFIRM=I_HAVE_A_BACKUP after backup and restore verification", file=sys.stderr)
+        if not database_url or not _local_development_migration_allowed(database_url):
+            print("apply refused: verify backup and isolated restore, then set MIGRATE_CONFIRM=I_HAVE_A_BACKUP", file=sys.stderr)
+            return 2
+    if not database_url:
+        print("apply refused: DATABASE_URL is required", file=sys.stderr)
         return 2
     try:
-        with psycopg.connect(_database_url()) as connection:
+        with psycopg.connect(database_url) as connection:
             versions = apply_migrations(connection)
-        with psycopg.connect(_database_url(), autocommit=True) as connection:
+        with psycopg.connect(database_url, autocommit=True) as connection:
             connection.execute("BEGIN READ ONLY")
             connection.execute("SET LOCAL statement_timeout = '2000ms'")
             result = verify_schema(connection)

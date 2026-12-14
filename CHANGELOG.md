@@ -11,3 +11,11 @@
 - Versión de modelo y software vigente antes de la preparación de la siguiente release.
 - Persistencia PostgreSQL/PostGIS, readiness y captura meteorológica con identidad canónica SHA-256.
 - No representa una validación científica ni una release operativa.
+
+
+## Unreleased — guarded persistence initialization
+
+- Default `PERSISTENCE_AUTO_INIT` to false.
+- Add a one-shot Docker Compose migration service before the API service.
+- Extend the AST guard for initialization DDL, catalogue seed DML and alternate init.sql file-read paths.
+- Add a clean-process regression test for the fail-closed default.

@@ -239,11 +239,24 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Copernicus returned transient HTTP 503 in CI; tolerate it as UNVERIFIED, not as a successful source check.
-      - name: Check external links (503 remains unverified)
+      - name: Enumerate tracked Markdown inputs for Lychee
+        run: |
+          mkdir -p release
+          git ls-files -z -- '*.md' '*.markdown' '*.mdx' | tr '\0' '\n' | sort > release/lychee-inputs.txt
+          test -s release/lychee-inputs.txt
+      # POST-only Overpass API is exercised by Phase 5 via POST; exclude it from GET-based link checking.
+      # HTTP 503 is never accepted as valid. Lychee performs one initial request;
+      # the classifier records 503 and rechecks with exponential backoff.
+      - name: Check external links and preserve JSON report
+        id: lychee
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --accept 200,206,301,302,403,429,503 README.md CHANGELOG.md docs/**/*.md
+          args: --verbose --no-progress --max-retries 0 --accept 200,206,301,302,403,429 --exclude '^https://overpass-api\.de/api/interpreter$' --files-from release/lychee-inputs.txt
+          format: json
+          output: release/lychee-results.json
+          fail: false
+      - name: Classify external 503 as NO_VERIFICADO; fail broken links
+        run: python scripts/classify_lychee_report.py release/lychee-results.json release/LYCHEE_NO_VERIFICADO.md
       - uses: actions/upload-artifact@v4
         with:
           name: nieve-governance-evidence
@@ -268,3 +281,14 @@ jobs:
           response=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 https://nieve-production.up.railway.app/ready)
           printf '%s\n' "$response"
           printf '%s' "$response" | python -c "import json,sys; data=json.load(sys.stdin); assert data.get('status') == 'ready', data"
+
+  w42-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install backend test dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Enforce guarded persistence initialization with AST
+        run: cd backend && pytest -q tests/test_no_unguarded_init.py

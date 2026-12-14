@@ -19,7 +19,7 @@ from .engine import HORIZONS, MODEL_VERSION
 
 logger = logging.getLogger("nivo.persistence")
 _DATABASE_URL = os.getenv("DATABASE_URL")
-_AUTO_INIT_RAW = os.getenv("PERSISTENCE_AUTO_INIT", "true").strip().lower()
+_AUTO_INIT_RAW = os.getenv("PERSISTENCE_AUTO_INIT", "false").strip().lower()
 if _AUTO_INIT_RAW not in ("1", "true", "yes", "on", "0", "false", "no", "off"):
     raise ValueError("PERSISTENCE_AUTO_INIT must be a boolean")
 _PERSISTENCE_AUTO_INIT = _AUTO_INIT_RAW in ("1", "true", "yes", "on")

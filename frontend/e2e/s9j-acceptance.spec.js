@@ -170,9 +170,20 @@ test("S9j: sector de 22 pistas utilizable en móvil sin desbordamiento horizonta
     document: document.documentElement.scrollWidth,
     offenders: Array.from(document.querySelectorAll("body *")).map(el => {
       const rect = el.getBoundingClientRect();
+      const ancestors = [];
+      for (let parent = el.parentElement; parent && ancestors.length < 6; parent = parent.parentElement) {
+        const box = parent.getBoundingClientRect();
+        const style = getComputedStyle(parent);
+        ancestors.push({ tag: parent.tagName, id: parent.id, className: typeof parent.className === "string" ? parent.className : "",
+          left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width),
+          display: style.display, position: style.position, minWidth: style.minWidth, widthStyle: style.width,
+          overflowX: style.overflowX, gridColumns: style.gridTemplateColumns });
+      }
+      const style = getComputedStyle(el);
       return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "",
         left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width),
-        scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+        scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, display: style.display,
+        position: style.position, widthStyle: style.width, maxWidth: style.maxWidth, ancestors };
     }).filter(item => item.right > window.innerWidth + 1 || item.left < -1)
       .sort((a, b) => b.right - a.right).slice(0, 12)
   }));

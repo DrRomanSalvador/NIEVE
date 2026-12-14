@@ -827,8 +827,8 @@ function renderMap(payload) {
         '" aria-pressed="' + (state.selected === piste.id) + '">' +
         '<strong>' + escapeHTML(piste.name) + '</strong><small>' + label + '</small></button>';
     }).join("");
-    return '<details class="sector-board" open><summary class="sector-board-heading"><h3>' + escapeHTML(sector) +
-      '</h3><span>' + pistes.length + ' pistas</span></summary><div class="sector-nodes">' + cards + '</div></details>';
+    return '<details class="sector-board" open style="display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%"><summary class="sector-board-heading" style="display:block!important;position:static!important;box-sizing:border-box;width:100%!important;min-width:0!important;max-width:100%!important;overflow:hidden;white-space:normal"><h3 style="display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere">' + escapeHTML(sector) +
+      '</h3><span style="display:block!important;position:static!important;float:none!important;inset:auto!important;transform:none!important;box-sizing:border-box;width:max-content!important;min-width:0!important;max-width:100%!important;margin:0;white-space:normal!important;overflow-wrap:anywhere">' + pistes.length + ' pistas</span></summary><div class="sector-nodes">' + cards + '</div></details>';
   }).join("");
   $("#piste-map").innerHTML = '<div class="schematic-board" aria-label="Nodos de catálogo agrupados por sector">' + nodes + '</div>';
   document.querySelectorAll("[data-schematic-id]").forEach(button => {

@@ -1,6 +1,6 @@
 from app import main
 from app.catalog import PISTES
-from app.weather import _extract_freezing_level_heights
+from app.weather import _attach_snapshot, _extract_freezing_level_heights
 
 
 def test_simulation_cache_does_not_depend_on_request_bundle(monkeypatch):
@@ -64,3 +64,27 @@ def test_explanatory_factors_include_freezing_level_without_mutating_snapshot_ro
     assert factors["freezing_level_status"] == "available"
     assert factors["horizons"]["24h"]["freezing_level_height_m_min"] == 1800.0
     assert factors["horizons"]["24h"]["freezing_level_height_m_max"] == 1900.0
+
+
+def test_freezing_level_and_cell_elevation_sidecars_do_not_change_snapshot_hash():
+    rows = [{
+        "time": "2026-12-14T00:00:00+00:00",
+        "temperature_c": -2.0,
+        "precip_mm": 0.0,
+        "rain_mm": 0.0,
+        "snowfall_cm": 0.0,
+        "wind_kmh": 10.0,
+        "radiation_wm2": 0.0,
+    }]
+    base = _attach_snapshot({"data": rows, "metadata": {"source": "open_meteo"}}, 42.77, -0.36)
+    with_sidecars = _attach_snapshot({
+        "data": rows,
+        "metadata": {
+            "source": "open_meteo",
+            "hourly_freezing_level_height_m": [1850.0],
+            "weather_cell_altitude_m": 1720.0,
+        },
+    }, 42.77, -0.36)
+    assert base["metadata"]["snapshot_sha256"] == with_sidecars["metadata"]["snapshot_sha256"]
+    assert with_sidecars["metadata"]["hourly_freezing_level_height_m"] == [1850.0]
+    assert with_sidecars["metadata"]["weather_cell_altitude_m"] == 1720.0

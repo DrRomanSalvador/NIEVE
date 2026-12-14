@@ -46,22 +46,45 @@ async function loadBrand() {
   }
 }
 function configureRuntimeMode() {
-  const mode = new URLSearchParams(window.location.search).get("mode");
-  const demo = mode === "demo";
-  const pilot = mode === "pilot" || mode === "demo";
+  const requestedMode = new URLSearchParams(window.location.search).get("mode");
+  const demo = requestedMode !== "open_meteo";
+  const pilot = requestedMode === "pilot" || requestedMode === "demo";
   const demoControls = document.querySelector("#geo-demo-controls");
-  if (demoControls) demoControls.hidden = !demo;
+  if (demoControls) demoControls.hidden = true;
   const demoStatus = document.querySelector("#geospatial-demo-status");
-  if (demoStatus) demoStatus.hidden = !demo;
+  if (demoStatus) demoStatus.hidden = true;
   for (const id of ["pilot-drawer","geospatial-processing","sentinel2-processing","sentinel1-processing"]) {
     const element = document.getElementById(id);
-    if (element) element.hidden = !pilot;
+    if (element) element.hidden = true;
   }
   const demoOption = document.querySelector('#source option[value="demo"]');
-  if (demoOption) demoOption.hidden = !demo;
-  if (!demo && $("#source").value === "demo") $("#source").value = "open_meteo";
+  if (demoOption) {
+    demoOption.hidden = false;
+    demoOption.disabled = false;
+  }
+  const commercialOption = document.querySelector('#source option[value="open_meteo"]');
+  if (commercialOption) commercialOption.disabled = true;
+  $("#source").value = requestedMode === "open_meteo" ? "open_meteo" : "demo";
 }
-
+async function loadCommercialSourceStatus() {
+  const option = document.querySelector('#source option[value="open_meteo"]');
+  if (!option) return;
+  try {
+    const response = await fetch("/api/metadata", { cache: "no-store" });
+    if (!response.ok) throw new Error("metadata unavailable");
+    const payload = await response.json();
+    const enabled = payload.commercial_forecast_configured === true;
+    option.disabled = !enabled;
+    option.textContent = enabled
+      ? "Open-Meteo comercial · plan configurado"
+      : "Open-Meteo comercial · requiere plan y clave";
+    if (!enabled && $("#source").value === "open_meteo") $("#source").value = "demo";
+  } catch {
+    option.disabled = true;
+    option.textContent = "Open-Meteo comercial · estado no verificado";
+    if ($("#source").value === "open_meteo") $("#source").value = "demo";
+  }
+}
 function newCycleId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
@@ -1141,6 +1164,7 @@ window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clea
 configureRuntimeMode();
 loadBrand();
 loadBuildInfo();
+loadCommercialSourceStatus();
 restorePreferences();
 $("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
 ["#resort","#sector","#filter","#catalog-difficulty","#catalog-alert-state","#horizon"].forEach(selector => {

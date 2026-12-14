@@ -21,7 +21,7 @@ main:
     merge_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
   merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56]
   open_prs_at_checkpoint: [57]
-  open_pr_inventory_verified_at: "2026-12-15"
+  open_pr_inventory_verified_at: "2026-12-15T23:20Z"
   open_pr_inventory_note: "GitHub API state=open returned only PR #57; PR #58 is closed unmerged."
   closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52, 58]
 
@@ -38,23 +38,23 @@ ci:
     pr: 57
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/57"
     branch: "rc1/mvp-sellable-20261214"
-    head_sha_at_checkpoint: "c500da32775e021552a94f4d00f022947b0ce9dc"
-    exact_head_run_id: 49314306761
-    exact_head_run_number: 1147
-    status_at_checkpoint: "completed_failure"
+    head_sha_at_checkpoint: "0d1c9acc34d0583ea8ec478266794c342cb4c6ae"
+    exact_head_run_id: 49416358744
+    exact_head_run_number: 1149
+    status_at_checkpoint: "completed_success"
     browser_e2e:
       job_id: 151739993182
-      conclusion: "failure"
-      passed: 103
+      conclusion: "success"
+      passed: 104
       skipped: 22
-      failed: 1
-      failing_test: "frontend/e2e/visor.spec.js:9:1"
-      failure: "locator.click timeout waiting for #pilot-drawer summary at line 115"
-    commercial_package: "SKIPPED; depends on browser-e2e"
+      failed: 0
+      failing_test: "NONE"
+      failure: "NONE; stale pilot-drawer expectation replaced with assertion that excluded controls remain absent"
+    commercial_package: "SUCCESS; completed on exact-head run #1149"
     policy_run_id: 49314306863
     policy_run_number: 109
     policy_status_at_checkpoint: "success"
-    note: "Policy workflow success is separate from required seven-job CI; exact-head CI remains failed until the browser E2E regression is fixed."
+    note: "Exact-head run #1149 completed 7/7 SUCCESS; policy workflow #111 also SUCCESS."
   required_jobs:
     - "test"
     - "postgres-integration"
@@ -127,19 +127,19 @@ product_scope:
     synthetic_fixtures_are_station_observations: false
 
 rc1_gates:
-  T1_ci_exact_head: "FAILED; exact-head run 49314306761 / #1147"
+  T1_ci_exact_head: "PASS; exact-head run 49416358744 / #1149; 7/7 jobs SUCCESS"
   T2_build_sha_and_production_ready: "PENDING_POST_MERGE"
-  T3_playwright_flows: "FAILED; 103 passed, 22 skipped, 1 failed; pilot drawer locator timeout"
-  T4_accessibility_and_responsive: "NOT_FULLY_VERIFIED; exact-head browser job failed"
-  T5_claims_provenance_and_commercial_license_guard: "IMPLEMENTED_PENDING_CI"
+  T3_playwright_flows: "PASS; 104 passed, 22 skipped, 0 failed on exact-head run #1149"
+  T4_accessibility_and_responsive: "PASS per exact-head browser-e2e job #1149"
+  T5_claims_provenance_and_commercial_license_guard: "PASS_ON_EXACT_HEAD_CI"
   T6_offline_map: "EXCLUDED_BY_TWO_FAILURE_SCOPE_RULE; NOT_INCLUDED; GEOSPATIAL_ROUTER_DISABLED_BY_DEFAULT"
-  T7_formigal_only_panticosa_excluded: "IMPLEMENTED_PENDING_CI; INGESTION_SCHEDULER_DISABLED_BY_DEFAULT"
-  T8_spanish_europe_madrid_glossary: "IMPLEMENTED_PENDING_CI"
-  T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "IMPLEMENTED; PACKAGE_JOB_SKIPPED_AFTER_BROWSER_E2E_FAILURE"
+  T7_formigal_only_panticosa_excluded: "PASS_ON_EXACT_HEAD_CI; THIS IS CURRENT RC1 SCOPE, NOT THE LONG-TERM PRODUCT TARGET"
+  T8_spanish_europe_madrid_glossary: "PASS_ON_EXACT_HEAD_CI"
+  T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "COMMERCIAL_PACKAGE_JOB_SUCCESS_ON_EXACT_HEAD_CI"
   T10_governance_security_sbom_pip_audit: "PASS_ON_EXACT_HEAD; governance job success; release CI still fails overall"
   T11_incident_and_persistence_documentation: "UPDATED; RUNTIME_VALUE_NOT_VERIFIED"
   T12_owner_actions_max_six: "DOCUMENTED"
-  sellable_today_gate: "BLOCKED_BY_BROWSER_E2E_FAILURE_AND_POST_MERGE_READINESS"
+  sellable_today_gate: "CI_PASS; STILL_BLOCKED_ON_DEPLOYED_SHA_READINESS_AND_END_TO_END_RUNTIME_VERIFICATION"
 
 commercial_package:
   outputs:
@@ -181,3 +181,59 @@ invariants:
   canonical_sha256_modified: false
   ROS_RISK_threshold_modified: false
   LOW_PHYSICAL_CONTINUITY_threshold_modified: false
+
+
+
+executive_product_vision:
+  issue: 25
+  issue_title: "ARAMÓN EXECUTIVE MOUNTAIN INTELLIGENCE — MVP comercial hoy + roadmap integral"
+  issue_url: "https://github.com/DrRomanSalvador/NIEVE/issues/25"
+  target_users:
+    - CEO_y_comite_de_direccion
+    - operaciones_y_direccion_de_nieve
+    - meteorologia_y_nivologia
+    - remontes_y_mantenimiento
+    - seguridad_y_rescate
+    - finanzas_y_control_de_gestion
+    - comercial_marketing_y_atencion_cliente
+    - personas_y_rrhh
+    - sostenibilidad_y_permisos
+    - socios_del_valle_y_administraciones
+  target_resorts: ["Formigal", "Panticosa"]
+  target_sectors: ["Anayet"]
+  product_modules:
+    - executive_crisis_room
+    - official_resort_gis_twin
+    - snowpack_observation_and_field_app
+    - altitude_based_multimodel_weather
+    - snow_mass_energy_scenarios
+    - snowmaking_water_energy_optimization
+    - minimum_viable_opening_planner
+    - piste_operations_and_maintenance
+    - lifts_wind_capacity_and_evacuation
+    - safety_incident_evidence_ledger
+    - finance_insurance_and_board_reporting
+    - customer_sales_demand_and_reputation
+    - valley_partner_and_institutional_portal
+    - workforce_planning
+    - competitor_benchmark
+    - sustainability_permits_and_capex
+    - platform_security_integrations_and_adoption
+    - automated_reports_and_grounded_director_assistant
+  release_boundary:
+    today: "Commercially presentable and contractable pilot in shadow mode; not a validated operational decision system."
+    p0: "Executive cockpit, verified available map/data, provenance, weather context, editable scenarios, decision ledger, demo, export and commercial package."
+    p1: "Pilot with Aramon-owned GIS, field snow observations, historical datasets and authorized station integrations."
+    p2: "Operational integrations, customer/partner channels, workforce, lifts, access, rescue, sales and SCADA."
+    p3: "Climate resilience, CAPEX, multi-season investment and independent validation."
+  evidence_policy:
+    no_fake_station_observations: true
+    no_unverified_piste_depth_claims: true
+    no_unverified_opening_probability: true
+    no_autonomous_safety_decisions: true
+    demo_synthetic_data_isolated: true
+  current_rc1_vs_vision:
+    rc1_scope: "Formigal-only MVP; Panticosa excluded in current release branch."
+    vision_scope: "Formigal, Panticosa and Anayet sector."
+    gap: "Do not represent current RC1 as full multi-resort delivery."
+  status: "VISION_CAPTURED_IN_ISSUE; IMPLEMENTATION_REQUIRES_PHASED_BACKLOG"

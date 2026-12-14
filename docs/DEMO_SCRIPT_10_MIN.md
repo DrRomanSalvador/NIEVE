@@ -5,7 +5,7 @@
 ## Preparación
 
 - Comprobar `/health` y `/ready`. Si `/ready` no devuelve HTTP 200, no presentar resultados calculados.
-- Confirmar que la fuente meteorológica aparece como Open-Meteo y que su naturaleza de previsión está identificada.
+- Confirmar que el modo inicial aparece como sintético. Solo mostrar Open-Meteo cuando la interfaz indique que el plan comercial, la clave y el endpoint están configurados; identificarlo siempre como previsión, no observación.
 - Leer el aviso experimental y comprobar el SHA de build en el pie de página. Si aparece «no verificado», no atribuir la sesión a una revisión concreta.
 - No usar datos sintéticos como observaciones de estación.
 

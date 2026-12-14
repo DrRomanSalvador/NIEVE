@@ -220,16 +220,17 @@ function alertGroups(items) {
     if (!groups.has(key)) groups.set(key, { ...item, pistes: [], highCount: 0, values: [] });
     const group = groups.get(key);
     if (!group.pistes.some(p => p.piste_id === item.piste_id)) {
-      group.pistes.push({ piste_id: item.piste_id, piste: item.piste, value: Number(item.value) });
+      group.pistes.push({ piste_id: item.piste_id, piste: item.piste, value: Number(item.value), priority_value: item.type === "LOW_PHYSICAL_CONTINUITY" ? 1 - Number(item.value) : Number(item.value) });
     }
     group.values.push(Number(item.value));
     if (item.severity === "high") group.highCount += 1;
   }
   return [...groups.values()].map(group => {
-    group.pistes.sort((a,b) => b.value - a.value || a.piste.localeCompare(b.piste,"es"));
+    group.pistes.sort((a,b) => b.priority_value - a.priority_value || a.piste.localeCompare(b.piste,"es"));
     group.pisteCount = group.pistes.length;
     group.comparable = group.values.length > 1 && Math.max(...group.values) - Math.min(...group.values) < 0.000001;
-    group.priority = group.highCount ? "Alta" : presentationBand(group.value);
+    group.priorityValue = group.type === "LOW_PHYSICAL_CONTINUITY" ? 1 - Number(group.value) : Number(group.value);
+    group.priority = group.highCount ? "Alta" : presentationBand(group.priorityValue);
     return group;
   }).sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
     Number(b.value) - Number(a.value) || a.sector.localeCompare(b.sector,"es"));

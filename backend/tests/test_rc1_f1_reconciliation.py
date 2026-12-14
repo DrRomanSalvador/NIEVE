@@ -16,8 +16,6 @@ import pytest
 
 from app.main import ALERT_HORIZONS, _build_alert_contract
 
-pytestmark = pytest.mark.integration
-
 
 def _result():
     values = {

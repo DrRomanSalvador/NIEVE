@@ -38,10 +38,10 @@ ci:
     pr: 57
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/57"
     branch: "rc1/mvp-sellable-20261214"
-    head_sha_at_checkpoint: "0d1c9acc34d0583ea8ec478266794c342cb4c6ae"
-    exact_head_run_id: 49416358744
-    exact_head_run_number: 1149
-    status_at_checkpoint: "completed_success"
+    head_sha_at_checkpoint: "24e9a0ef08032f6ab78484972c9d47c9cbbe5140"
+    exact_head_run_id: null
+    exact_head_run_number: null
+    status_at_checkpoint: "PENDING_EXACT_HEAD_CI"
     browser_e2e:
       job_id: 151739993182
       conclusion: "success"
@@ -164,7 +164,12 @@ owner_actions_pending:
   - "Configurar DATABASE_URL_PROD y revisor de Environment únicamente si se aprueba una migración versionada con backup y runbook."
 
 active_technical_blockers:
-  - "PR #57 exact-head browser E2E failure: #pilot-drawer summary locator missing/timed out in Chromium desktop; commercial-package skipped."
+  - "P0: no GIS oficial ni geometría OSM incorporada; el esquema sectorial no es un mapa geográfico."
+  - "P0: escenarios solo registran entradas hipotéticas; no están conectados a un simulador nivológico ni a variables operativas."
+  - "P0: libro de decisiones y escenarios se almacenan solo en localStorage; sin identidad autenticada, persistencia servidor, sincronización multiusuario ni auditoría inmutable."
+  - "P0: consulta de evidencia es determinista y acotada; no es asistente RAG generativo."
+  - "PR #57 exact-head CI pendiente tras los commits P0; no se puede atribuir a la nueva cabeza el resultado del run #1149."
+  - "Railway production sigue en SHA ec1071f; health/readiness posteriores al siguiente despliegue no verificados."
 external_requirements_for_live_pilot:
   - "Clave y plan meteorológico comercial si se requiere Open-Meteo real."
   - "Revisión jurídica y acuerdo firmado."
@@ -237,3 +242,32 @@ executive_product_vision:
     vision_scope: "Formigal, Panticosa and Anayet sector."
     gap: "Do not represent current RC1 as full multi-resort delivery."
   status: "VISION_CAPTURED_IN_ISSUE; IMPLEMENTATION_REQUIRES_PHASED_BACKLOG"
+
+p0_delivery:
+  branch: "rc1/mvp-sellable-20261214"
+  head_before_state_checkpoint: "24e9a0ef08032f6ab78484972c9d47c9cbbe5140"
+  status: "INCOMPLETE"
+  implemented_in_branch:
+    - "frontend/p0-executive.js: registro local de escenarios hipotéticos"
+    - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC y SHA-256 cuando Web Crypto está disponible"
+    - "frontend/p0-executive.js: exportación JSON y CSV"
+    - "frontend/p0-executive.js: consulta determinista de evidencia con enlaces y abstención"
+    - "docs/P0_EXECUTIVE_TOOLS.md: guía y límites"
+    - "docs/P0_SOURCE_REGISTER.md: matriz de fuentes, licencias y estados"
+    - "README, ficha comercial y deck actualizados para describir capacidades y límites"
+  not_implemented_or_not_verified:
+    - "Mapa geográfico con geometrías reales OSM/GIS; RC1 conserva solo esquema por sectores"
+    - "Persistencia de decisiones en servidor, autenticación, roles, sincronización y auditoría inmutable"
+    - "Simulador nivológico editable con cálculo físico; el formulario actual solo registra supuestos y calcula una resta aritmética de importes"
+    - "Datos internos Aramón de nieve, GIS, SCADA, agua, energía, ventas y costes"
+    - "Asistente generativo/RAG sobre fuentes autorizadas"
+    - "Licencia comercial de redistribución del parte de nieve Aramón verificada"
+    - "Clave y plan comercial Open-Meteo configurados en Railway"
+    - "CI exacta para la cabeza final, merge, despliegue y smoke de runtime"
+  ci:
+    exact_head_sha: "24e9a0ef08032f6ab78484972c9d47c9cbbe5140"
+    status: "NOT_YET_VERIFIED"
+  production:
+    deployed_sha_last_known: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+    new_code_deployed: false
+    readiness_after_new_code: "NOT_VERIFIED"

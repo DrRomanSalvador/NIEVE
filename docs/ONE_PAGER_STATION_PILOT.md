@@ -1,33 +1,36 @@
-# NivoFusion-Pyrenees — ficha de piloto para estaciones
+# NivoFusion-Pyrenees — piloto técnico para estaciones
 
-**Posicionamiento:** prototipo experimental para explorar escenarios y evaluar datos en modo sombra.
+**Oferta:** evaluación de datos y escenarios en modo sombra.  
+**Duración propuesta:** 4–8 semanas, según alcance.  
+**Resultado:** informe técnico de cobertura, trazabilidad, calidad y límites de los datos.
 
-## Qué aborda
-Previsiones meteorológicas, partes de nieve, geometría de pistas y observaciones operativas tienen escalas, frecuencias y procedencias distintas. El prototipo presenta esas capas con trazabilidad y señala los datos ausentes.
+## Qué aporta
 
-## Qué hace
-- Consulta previsiones horarias y conserva identidad de contenido y metadatos de captura.
-- Calcula escenarios Monte Carlo en cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días.
-- Presenta indicadores modelados de continuidad física y cribado de lluvia sobre nieve (ROS).
-- Distingue datos sintéticos, previsión externa y observación sectorial.
-- Expone procedencia, estado de disponibilidad y ausencias.
+NIEVE reúne previsión meteorológica, catálogo sectorial, indicadores modelados y procedencia en un visor. Permite revisar qué datos entran, cuándo se capturan, qué transformaciones se aplican y qué ausencias impiden sostener una conclusión.
 
-## Qué no hace
-No es un predictor validado de apertura, transitabilidad o seguridad. No estima peligro de aludes ni estabilidad del manto. No sustituye al equipo de pistas, partes oficiales ni criterio profesional. No dispone de calibración independiente pista a pista, DEM integrado ni geometría GPS validada de todas las pistas.
+## Qué incluye el piloto
 
-## Estado real de producción — 13 diciembre 2026
-El GET de /api/health consultado a las 18:59 UTC devolvió HTTP 200, persistence.state=ready y PostGIS 3.7.0. El mismo resultado indicó auto_init=true. Railway no tenía una variable PERSISTENCE_AUTO_INIT definida, por lo que seguía vigente el valor por defecto del código. Los logs registraron inicialización automática durante peticiones de producción; no fue una migración versionada ejecutada mediante production-migrate. También se observaron respuestas 503 en algunas peticiones de predicción; su causa ValueError está pendiente de diagnóstico. ready acredita disponibilidad técnica del esquema en ese momento, no validez científica.
+- Inventario de fuentes, licencias, cobertura y unidades.
+- Configuración del entorno de evaluación acordado.
+- Visor con cinco horizontes discretos y procedencia.
+- Registro de snapshots y capturas meteorológicas.
+- Revisión de geometrías, tracks y observaciones autorizadas.
+- Informe final de calidad, ausencias, discrepancias y siguientes pasos.
 
-## Piloto propuesto: 4–8 semanas
-1. Preparar fuentes, permisos, unidades, geometrías y protocolo de calidad.
-2. Ingerir datos en modo sombra, sin influir en decisiones operativas.
-3. Comparar resultados con observaciones independientes y fechadas.
-4. Evaluar cobertura, completitud, emparejamiento temporal, acuerdo, sesgo y error absoluto cuando las variables sean comparables.
+## Qué necesita la estación
 
-## Entregables y aceptación
-Inventario de fuentes y licencias; registro de capturas; informe de cobertura; análisis de discrepancias por sector y horizonte; informe final. Los umbrales se acuerdan antes del análisis. Sin datos independientes, el piloto solo puede evaluar funcionamiento técnico y trazabilidad, no validez científica.
+Responsable técnico; geometrías autorizadas; datos fechados con unidades y método; feed meteorológico con derechos comerciales o fuente aportada por el cliente; observaciones independientes si se quiere evaluar desempeño científico.
 
-## Requisitos para comenzar
-La estación aporta geometrías autorizadas, observaciones fechadas con unidades y método, y registros operativos suficientes. Partes, fuentes y datos se usan conforme a sus licencias.
+## Qué no es
 
-**BORRADOR COMERCIAL:** alcance, calendario, precio, responsables y condiciones quedan [POR_COMPLETAR_POR_PROPIETARIO]. Las condiciones del piloto y el aviso legal requieren revisión jurídica.
+No es un sistema de apertura/cierre, seguridad, rescate, peligro de aludes ni gestión de remontes. Las salidas son experimentales y modeladas; no sustituyen partes oficiales ni criterio profesional. No existe calibración independiente pista a pista ni validación de campo acreditada.
+
+## Fuentes y uso comercial
+
+La API gratuita de Open-Meteo es solo para uso no comercial. Un piloto remunerado requiere su plan comercial o una fuente alternativa con derechos suficientes. OpenStreetMap exige atribución bajo ODbL. Los datos Sentinel de Copernicus tienen acceso abierto según su aviso legal. Las licencias de teselas, partes y otros proveedores se revisan por separado.
+
+## Condiciones
+
+Presupuesto individual según estación, alcance, datos, integraciones, duración y entregables. No existe una tarifa aprobada en el repositorio. El acuerdo y el aviso legal son borradores y requieren revisión jurídica antes de firma.
+
+**Modo de trabajo:** sombra, sin influencia en decisiones operativas.

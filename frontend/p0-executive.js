@@ -127,8 +127,8 @@
     $("#p0-scenario-status",host).textContent = scenarios.length + " escenario(s) guardado(s) en este navegador.";
   };
   const renderDecisions = () => {
-    $("#p0-decisions",host).innerHTML = decisions.length ? '<table class="p0-table"><thead><tr><th>Fecha / asunto</th><th>Responsable / revisión</th><th>Estado y evidencia</th><th>SHA-256</th></tr></thead><tbody>' +
-      decisions.slice().reverse().map(d => '<tr><td>'+esc(d.created_at)+'<br><strong>'+esc(d.subject)+'</strong></td><td>'+esc(d.owner)+'<br>'+esc(d.review)+'</td><td>'+esc(d.choice)+'<br><small>'+esc(d.evidence)+'</small></td><td><code>'+esc(d.sha256 || "no disponible")+'</code></td></tr>').join("") +
+    $("#p0-decisions",host).innerHTML = decisions.length ? '<table class="p0-table"><thead><tr><th>Fecha / asunto</th><th>Registro / responsable</th><th>Snapshot</th><th>Estado y evidencia</th><th>SHA-256</th></tr></thead><tbody>' +
+      decisions.slice().reverse().map(d => '<tr><td>'+esc(d.created_at)+'<br><strong>'+esc(d.subject)+'</strong></td><td>'+esc(d.actor_declared || "No indicado")+'<br>Responsable: '+esc(d.owner)+'<br>Revisión: '+esc(d.review)+'</td><td>'+esc(d.snapshot_id || "NOT_AVAILABLE")+'<br><code>'+esc(d.snapshot_sha256 || "hash de snapshot no disponible")+'</code></td><td>'+esc(d.choice)+'<br><small>'+esc(d.evidence)+'</small></td><td><code>'+esc(d.sha256 || "no disponible")+'</code></td></tr>').join("") +
       '</tbody></table>' : '<p class="p0-muted">No hay decisiones locales registradas.</p>';
     $("#p0-decision-status",host).textContent = decisions.length + " decisión(es) guardada(s) localmente. No sincronizado con servidor.";
   };

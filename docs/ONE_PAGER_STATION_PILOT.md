@@ -13,7 +13,7 @@ El modo por defecto es demostración sintética. Open-Meteo solo se activa con p
 
 ## Qué hace
 
-- Consulta previsiones horarias de Open-Meteo y conserva metadatos de captura.
+- Usa demostración sintética por defecto; consulta previsiones horarias de Open-Meteo únicamente con plan comercial, clave y endpoint autorizados, y conserva metadatos de captura.
 - Presenta cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días.
 - Calcula indicadores modelados de continuidad física y cribado de lluvia sobre nieve (ROS).
 - Muestra observaciones sectoriales del parte público de Aramón cuando están disponibles.

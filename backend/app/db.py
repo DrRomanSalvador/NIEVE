@@ -689,7 +689,7 @@ async def geospatial_integrity_status() -> dict:
         return {"available": False, "reason": type(exc).__name__, "persistence": persistence_status()}
 
 
-async def latest_weather_capture_comparison() -> dict:
+async def latest_weather_capture_comparison(latitude: float | None = None, longitude: float | None = None) -> dict:
     """Read the two latest persisted capture events without initializing or writing."""
     if _CONNECTION is None or not _SCHEMA_READY:
         return {"status": "unavailable", "reason": "persistence_not_ready"}
@@ -697,21 +697,31 @@ async def latest_weather_capture_comparison() -> dict:
         async with _LOCK:
             async with _CONNECTION.transaction():
                 await _CONNECTION.execute("SET TRANSACTION READ ONLY")
+                where_clause = ""
+                parameters = ()
+                if latitude is not None and longitude is not None:
+                    where_clause = "WHERE s.coordinates = %s"
+                    parameters = (Jsonb({
+                        "latitude": round(float(latitude), 4),
+                        "longitude": round(float(longitude), 4),
+                    }),)
                 cursor = await _CONNECTION.execute(
-                    """SELECT c.capture_id::text, c.snapshot_sha256, c.fetched_at,
-                              c.snapshot_at, c.ingested_at, c.source,
-                              c.provenance_status, c.stale, c.synthetic,
-                              s.hour_count, s.start_time, s.end_time,
-                              COUNT(h.hour_index), AVG(h.temperature_c),
-                              SUM(h.precip_mm), SUM(h.rain_mm), SUM(h.snowfall_cm)
-                       FROM weather_snapshot_capture c
-                       JOIN weather_snapshot s ON s.snapshot_sha256 = c.snapshot_sha256
-                       LEFT JOIN weather_snapshot_hourly h
-                         ON h.snapshot_sha256 = s.snapshot_sha256
-                       GROUP BY c.capture_id, c.snapshot_sha256, s.snapshot_sha256, s.hour_count,
-                                s.start_time, s.end_time
-                       ORDER BY c.ingested_at DESC
-                       LIMIT 2"""
+                    f"""SELECT c.capture_id::text, c.snapshot_sha256, c.fetched_at,
+                               c.snapshot_at, c.ingested_at, c.source,
+                               c.provenance_status, c.stale, c.synthetic,
+                               s.hour_count, s.start_time, s.end_time,
+                               COUNT(h.hour_index), AVG(h.temperature_c),
+                               SUM(h.precip_mm), SUM(h.rain_mm), SUM(h.snowfall_cm)
+                        FROM weather_snapshot_capture c
+                        JOIN weather_snapshot s ON s.snapshot_sha256 = c.snapshot_sha256
+                        LEFT JOIN weather_snapshot_hourly h
+                          ON h.snapshot_sha256 = s.snapshot_sha256
+                        {where_clause}
+                        GROUP BY c.capture_id, c.snapshot_sha256, s.snapshot_sha256, s.hour_count,
+                                 s.start_time, s.end_time
+                        ORDER BY c.ingested_at DESC
+                        LIMIT 2""",
+                    parameters,
                 )
                 rows = await cursor.fetchall()
         captures = []

@@ -105,6 +105,12 @@
         <div><div class="eyebrow">CATÁLOGO</div><h2>Pistas</h2></div>
         <span class="count-pill" id="count">—</span>
       </div>
+      <section id="coverage-panel" class="coverage-panel" aria-labelledby="coverage-title">
+        <h3 id="coverage-title">Cobertura declarada del catálogo</h3>
+        <div id="coverage-status" role="status" aria-live="polite">Comprobando inventario registrado; cobertura completa no verificada.</div>
+        <ul id="coverage-gaps" class="model-warning"><li>Faltan datos de cobertura; no se presupone que el inventario esté completo.</li></ul>
+        <p id="coverage-provenance" class="muted">Fuente nominal: transcripción del parte público de Aramón. No acredita inventario oficial completo.</p>
+      </section>
       <div class="catalog-filters" aria-label="Filtros del catálogo"><label>Dificultad<select id="catalog-difficulty"><option value="">Todas</option><option value="green">Verde</option><option value="blue">Azul</option><option value="red">Roja</option><option value="black">Negra</option><option value="itinerary">Itinerario</option></select></label><label>Alertas<select id="catalog-alert-state"><option value="all">Todas las pistas</option><option value="alerted">Con alertas</option><option value="high">Con alertas altas</option></select></label></div>
       <div id="pistes" class="piste-list"><p class="muted">Cargando catálogo…</p></div>
     </section>
@@ -244,5 +250,6 @@
     <span>Sin feed oficial de apertura. Confianza del modelo: baja y no validada.</span>
   </footer>
   <script src="/static/app.js" defer></script>
+  <script src="/static/coverage.js" defer></script>
 </body>
 </html>

@@ -1,63 +1,63 @@
 # FAQ técnico para comprador — NIEVE
 
-Cada respuesta separa la evidencia disponible del hueco no verificado.
+Las respuestas distinguen capacidad implementada, evidencia disponible y requisitos del piloto.
 
 ## 1. ¿Qué es NivoFusion-Pyrenees?
-Prototipo experimental de exploración de escenarios meteorológicos y nivológicos simplificados para Formigal y Panticosa. [EVIDENCIA] backend/app/main.py; frontend/index.html; docs/SALES_DECK_8_SLIDES.md.
+Un visor y motor experimental para organizar datos meteorológicos, catálogo sectorial, escenarios modelados y procedencia. [EVIDENCIA] backend/app/main.py; frontend/index.html; docs/COMMERCIAL_MVP_0.6.1.md.
 
-## 2. ¿Se utiliza para decidir apertura o cierre de pistas?
-No. No produce una decisión operativa ni está validado para autorizar aperturas. [EVIDENCIA] docs/LEGAL_DISCLAIMER.md; docs/ONE_PAGER_STATION_PILOT.md.
+## 2. ¿Qué se ofrece comercialmente?
+Un piloto técnico de evaluación en modo sombra, con alcance, datos y entregables acordados con la estación. No se ofrece como sistema operativo ni predictor validado. [EVIDENCIA] docs/COMMERCIAL_MVP_0.6.1.md; docs/PILOT_AGREEMENT_DRAFT.md.
 
-## 3. ¿Qué previsión meteorológica utiliza?
-La integración disponible consulta Open-Meteo y mantiene un modo de demostración sintética. [EVIDENCIA] backend/app/weather.py; backend/app/main.py.
+## 3. ¿Qué horizontes presenta?
+24 h, 48 h, 72 h, 7 días y 14 días. Son horizontes discretos del modelo. [EVIDENCIA] backend/app/engine.py; frontend/app.js.
 
-## 4. ¿Tiene mediciones de nieve por pista?
-No consta una serie independiente validada pista a pista. Puede mostrar observaciones sectoriales del parte público de Aramón cuando son utilizables. [EVIDENCIA] backend/app/snow_observations.py. [HUECO] No hay medición de campo individual por pista.
+## 4. ¿Qué fuentes meteorológicas utiliza?
+El código integra Open-Meteo y un modo sintético de demostración. La API gratuita de Open-Meteo está limitada a uso no comercial; para un piloto remunerado se necesita su plan comercial o una fuente alternativa licenciada. [EVIDENCIA] backend/app/weather.py; backend/app/main.py; https://open-meteo.com/en/terms; https://open-meteo.com/en/pricing.
 
-## 5. ¿Qué horizontes presenta?
-24 h, 48 h, 72 h, 7 días y 14 días. Son cinco horizontes discretos. [EVIDENCIA] backend/app/engine.py; frontend/app.js.
+## 5. ¿Hay una licencia comercial de Open-Meteo configurada?
+No consta una suscripción comercial ni una clave en la configuración verificada del proyecto. No se debe asumir que el acceso gratuito permite un uso comercial. [EVIDENCIA] https://open-meteo.com/en/terms; https://open-meteo.com/en/pricing. [HUECO] Confirmación de contrato/clave del proveedor.
 
-## 6. ¿Cómo se identifica una captura meteorológica?
-El contenido canónico tiene SHA-256 y cada captura dispone de un capture_id; la hora de captura se distingue de la hora de referencia del pronóstico. [EVIDENCIA] backend/app/db.py; backend/tests/test_weather_snapshot_persistence.py.
+## 6. ¿Qué significa el estado de la nieve?
+Las salidas de continuidad y ROS son indicadores modelados. Una observación sectorial de un parte no equivale a una medición individual por pista. [EVIDENCIA] backend/app/engine.py; backend/app/snow_observations.py.
 
-## 7. ¿Los cuantiles P10–P90 son intervalos calibrados?
-No. Representan dispersión del ensemble y no se han calibrado como intervalos predictivos. [EVIDENCIA] frontend/app.js; docs/LEGAL_DISCLAIMER.md.
+## 7. ¿Existe calibración independiente?
+No consta calibración pista a pista ni backtest externo con observaciones independientes, partición temporal y métricas acordadas. [HUECO] Datos de campo y protocolo de validación.
 
-## 8. ¿Existe validación científica independiente del modelo?
-No consta un backtest externo con observaciones independientes, partición temporal y métricas acordadas. [HUECO] La validación científica y de campo sigue pendiente.
+## 8. ¿Qué significa P10–P90?
+Dispersión del ensemble. No se ha calibrado como intervalo predictivo. [EVIDENCIA] frontend/app.js; docs/LEGAL_DISCLAIMER.md.
 
-## 9. ¿Está disponible la persistencia en producción?
-El GET de /api/health consultado el 13-12-2026 a las 18:59 UTC devolvió persistence.state=ready, PostGIS 3.7.0 y auto_init=true. [EVIDENCIA] Salida del job Railway read-only del CI run #460.
+## 9. ¿Qué aporta la trazabilidad?
+Identidad SHA-256 canónica del contenido del snapshot y un identificador separado por captura. Permite distinguir contenido y evento de captura; no demuestra que la fuente sea exacta. [EVIDENCIA] backend/app/db.py; backend/tests/test_weather_snapshot_persistence.py.
 
-## 10. ¿La inicialización de producción se hizo con la migración versionada?
-No. Los logs de Railway registran persistence_auto_init_executed durante peticiones HTTP. No se observó una ejecución del workflow production-migrate en las últimas 30 ejecuciones de Actions consultadas. [EVIDENCIA] logs de producción del 13-12-2026; historial de Actions. [HUECO] La verificación de esquema versionado en producción sigue pendiente.
+## 10. ¿Las geometrías son oficiales?
+No. El catálogo y las geometrías OSM no equivalen a límites oficiales ni a trazados certificados por la estación. [EVIDENCIA] data/README.md; docs/COMMERCIAL_MVP_0.6.1.md.
 
-## 11. ¿Qué significa ready?
-Significa que la sonda técnica encontró PostGIS y las tablas requeridas en el momento de la consulta. No significa que los datos sean completos, que el modelo esté validado ni que sea apto para uso operativo. [EVIDENCIA] backend/app/db.py; backend/app/main.py.
+## 11. ¿Se han procesado DEM y Sentinel reales de la estación?
+No consta un conjunto real de DEM, Sentinel-1/2 o tracks GNSS de Formigal/Panticosa procesado y validado en esta revisión. Los formularios geoespaciales aceptan ficheros compatibles, pero no acreditan datos reales. [EVIDENCIA] backend/app/geospatial_pipeline.py; docs/COMMERCIAL_MVP_0.6.1.md.
 
-## 12. ¿Qué ocurre si la persistencia no está disponible?
-/ready devuelve 503 y las rutas de predicción rechazan la petición antes de ejecutar la simulación cuando falta el esquema. [EVIDENCIA] backend/app/main.py; backend/tests/test_persistence_readiness_integration.py.
+## 12. ¿Puede utilizarse para abrir o cerrar pistas?
+No. No debe intervenir en decisiones de explotación, seguridad, rescate, apertura/cierre ni gestión de remontes. [EVIDENCIA] docs/LEGAL_DISCLAIMER.md; docs/PILOT_AGREEMENT_DRAFT.md.
 
-## 13. ¿La aplicación puede escribir en base de datos durante una petición?
-Sí. Las capturas meteorológicas, predicciones y observaciones normalizadas se persisten durante el flujo de petición. Con PERSISTENCE_AUTO_INIT=true, la inicialización puede ejecutar DDL y siembras. [EVIDENCIA] backend/app/db.py; logs de Railway. [LÍMITE] No se debe confundir persistencia funcional con migración versionada.
+## 13. ¿Está desplegado?
+Railway informa el deployment actual como SUCCESS y los servicios NIEVE y Postgres como ONLINE. La lectura HTTP posterior al despliegue no se completó mediante el transporte disponible; no se presenta la salud funcional de endpoints como verificada. [EVIDENCIA] docs/agent/STATE.yaml; CI run #1088.
 
-## 14. ¿Hay geometría GPS verificada para cada pista?
-No. El visor solo dibuja geometrías que superan las comprobaciones de procedencia y validez. [EVIDENCIA] backend/app/db.py; frontend/app.js. [HUECO] Cobertura completa de geometrías verificadas.
+## 14. ¿Qué demuestra /ready?
+La disponibilidad técnica de conexión, PostGIS y esquema en el instante de la consulta. No demuestra calidad de datos ni validez científica. [EVIDENCIA] backend/app/db.py; backend/app/main.py.
 
-## 15. ¿Integra DEM o satélite Sentinel?
-No hay integración de DEM/Sentinel descargada, procesada y validada para el piloto. [HUECO] Fase 5 permanece pendiente de AOI confirmado, acceso y comprobaciones de cobertura/licencia.
+## 15. ¿El valor runtime de PERSISTENCE_AUTO_INIT está confirmado?
+No. El default del código es false, pero no se ha leído el valor efectivo del proceso Railway. [EVIDENCIA] backend/app/db.py; docs/agent/STATE.yaml.
 
-## 16. ¿Qué API ofrece?
-API HTTP basada en FastAPI, con rutas de salud, readiness, catálogo, predicciones, alertas y estado de observaciones/geoespacial. [EVIDENCIA] backend/app/main.py.
+## 16. ¿Qué se guarda en PostgreSQL?
+El esquema registra pistas, predicciones, ejecuciones, snapshots meteorológicos, capturas y observaciones normalizadas. Las alertas se proyectan en memoria; no hay tablas persistidas alert/alert_event en el esquema auditado. [EVIDENCIA] docs/agent/RC1-F1-RECONCILIATION.md.
 
-## 17. ¿Qué se mide en un piloto?
-Cobertura, completitud, emparejamiento temporal, acuerdo, sesgo y error absoluto cuando las fuentes miden la misma magnitud y unidad. [MODELADO] El protocolo y los umbrales deben acordarse antes de analizar datos. [HUECO] No existen métricas de rendimiento real del modelo aprobadas.
+## 17. ¿Qué licencias se aplican a los mapas y satélite?
+OpenStreetMap está bajo ODbL y requiere atribución. Los datos Sentinel de Copernicus tienen acceso abierto según su aviso legal; otros materiales del portal y las teselas pueden tener condiciones distintas. [EVIDENCIA] https://www.openstreetmap.org/copyright; https://cds.climate.copernicus.eu/licences/ec-sentinel; https://dataspace.copernicus.eu/terms-and-conditions.
 
-## 18. ¿Puede conectarse a apertura/cierre o remontes?
-No forma parte del alcance actual. No existe automatización operativa autorizada. [EVIDENCIA] docs/LEGAL_DISCLAIMER.md; docs/PILOT_AGREEMENT_DRAFT.md.
+## 18. ¿Qué datos debe aportar la estación?
+Geometrías autorizadas, observaciones fechadas con unidades y método, fuente meteorológica con derechos de uso comercial y un responsable técnico. Para evaluar desempeño científico hacen falta observaciones independientes comparables. [EVIDENCIA] docs/ONE_PAGER_STATION_PILOT.md; docs/PILOT_AGREEMENT_DRAFT.md.
 
-## 19. ¿Qué controles de seguridad y licencias están cerrados?
-No se debe afirmar que el paquete completo de secret scan, auditoría de dependencias, SBOM, inventario de licencias y revisión adversarial esté cerrado. [HUECO] La gobernanza automatizada C6 está pendiente de evidencia final.
+## 19. ¿Cómo se fija el precio?
+No existe tarifa aprobada en el repositorio. Se emite presupuesto individual según alcance geográfico, datos, integraciones, duración, soporte y entregables. [EVIDENCIA] docs/COMMERCIAL_MVP_0.6.1.md.
 
-## 20. ¿Qué necesita la estación para empezar?
-Responsable técnico, geometrías autorizadas, observaciones fechadas con unidades y método, registros operativos pertinentes y revisión de licencias. [EVIDENCIA] docs/ONE_PAGER_STATION_PILOT.md; docs/PILOT_AGREEMENT_DRAFT.md.
+## 20. ¿El acuerdo está listo para firma?
+No. El acuerdo y el aviso legal son borradores que requieren cumplimentación y revisión jurídica. [EVIDENCIA] docs/PILOT_AGREEMENT_DRAFT.md; docs/LEGAL_DISCLAIMER.md.

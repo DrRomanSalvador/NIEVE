@@ -14,140 +14,342 @@ policy:
   missing_data_policy: AUSENTE
 datasets:
   - dataset_id: osm_pistes_formigal_panticosa
+    id: osm_pistes_formigal_panticosa
+    name: OpenStreetMap named piste geometries
     source: OpenStreetMap Overpass API
     url: https://overpass-api.de/api/interpreter
     license: ODbL-1.0
+    license_or_tos: ODbL-1.0
     attribution: "© OpenStreetMap contributors"
     data_type: piste_geometry
-    status: NO_INTEGRADA
+    status: DESCARGADA
     crs: EPSG:4326
     target_crs: EPSG:25830
     resolution: vector
-    coverage: "15 km reference-point discovery AOI only; official resort boundary not established"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-    notes: "Prefer official resort GPX/GeoJSON over OSM when supplied. CI uses a provisional 15 km radius around the reference point for discovery only; official station boundary and piste-to-catalog matching are still required."
+    spatial_resolution: "OSM vector geometry; positional accuracy not established"
+    coverage: "Provisional bbox [42.64,-0.48,42.84,-0.20]; not an official resort boundary"
+    sha256: 24a1dfdf32d61194b3af746e007147c34e2f89e6453bf1e35e960cf7bc159d4b
+    downloaded_at: "2026-12-13T20:08:41.373653+00:00"
+    valid_at: "2026-12-13T20:07:51Z"
+    raw_element_count: 133
+    feature_count: 133
+    bbox: [42.64, -0.48, 42.84, -0.20]
+    query_file: data/osm_overpass_query.txt
+    notes: "Named downhill/nordic piste candidates; not matched to an official resort catalogue."
+    temporal_resolution: "OSM snapshot timestamp"
+    latency: "Overpass response latency recorded by workflow; not a freshness guarantee"
+    reason: "Downloaded candidate geometries; no official resort polygon or piste-catalogue match has been established."
+  - dataset_id: osm_ski_area_resolution
+    id: osm_ski_area_resolution
+    name: OpenStreetMap ski-area polygons and infrastructure candidates
+    source: OpenStreetMap Overpass API
+    url: https://overpass-api.de/api/interpreter
+    license: ODbL-1.0
+    license_or_tos: ODbL-1.0
+    attribution: "© OpenStreetMap contributors"
+    data_type: ski_area_polygon_and_infrastructure
+    status: DESCARGADA
+    crs: EPSG:4326
+    resolution: "OSM vector; positional accuracy not established"
+    spatial_resolution: "OSM vector; positional accuracy not established"
+    coverage: "Overpass around 15000 m from 42.77,-0.36; returned objects may extend beyond the search circle"
+    reference_point: {latitude: 42.77, longitude: -0.36}
+    radius_m: 15000
+    sha256: ec83f1a9c2137efcc7c1f8395969dd333092618608b03c4c4f5c9ce79af3a3b6
+    summary_sha256: 13378a3ad2e0784ae58a67f951ef9fe4a0b7d8cf1c35dd3409918e5694d818ec
+    downloaded_at: "2026-12-13T20:08:41.126550+00:00"
+    valid_at: "2026-12-13T20:06:51Z"
+    raw_element_count: 1433
+    feature_count: 1433
+    landuse_winter_sports_polygon_count: 6
+    aerialway_object_count: 688
+    piste_type_object_count: 739
+    named_feature_count: 590
+    control_domain: "Baqueira Beret"
+    control_status: PASS
+    control_polygon_count: 1
+    artifact_run_id: "49157480481"
+    artifact_id: null
+    artifact_sha256: null
+    file: data/osm_ski_area_resolution.geojson
+    summary_file: data/osm_ski_area_resolution.json
+    station_selection: NONE
+    official_boundary: false
+    model_integration: false
+    temporal_resolution: "OSM snapshot timestamp"
+    reason: "Downloaded discovery candidates only; OSM polygons are not official resort boundaries and are not integrated into the prediction engine."
   - dataset_id: ign_cnig_mdt02_mdt05_pnoa_lidar
+    id: ign_cnig_mdt02_mdt05_pnoa_lidar
+    name: IGN/CNIG PNOA LiDAR
     source: IGN/CNIG PNOA LiDAR
     url: https://centrodedescargas.cnig.es/CentroDescargas/
     license: "Verify per product and download terms"
+    license_or_tos: "Verify per product and download terms"
+    attribution: null
     data_type: terrain_dtm
     status: NO_INTEGRADA
     crs: "Product-specific ETRS89 / UTM zone 30N; verify metadata"
     resolution: "MDT02 2 m; MDT05 5 m; coverage/product vintage vary"
+    spatial_resolution: "MDT02 2 m; MDT05 5 m; coverage/product vintage vary"
     coverage: "Formigal/Panticosa tile coverage not downloaded or checked"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: copernicus_dem_glo30
-    source: Copernicus Data Space Ecosystem
-    url: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
-    license: "Copernicus DEM licence; verify current product terms"
+    id: copernicus_dem_glo30
+    name: Copernicus DEM GLO-30
+    source: Copernicus DEM GLO-30 / Copernicus Data Space Ecosystem
+    url: https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_10_N42_00_W001_00_DEM/Copernicus_DSM_COG_10_N42_00_W001_00_DEM.tif
+    license: "Copernicus DEM GLO-30 Public licence; see official Copernicus DEM terms"
+    license_or_tos: "Copernicus DEM licence; verify current product terms"
+    attribution: "Copernicus DEM / European Union"
     data_type: digital_surface_model
-    status: NO_INTEGRADA
-    crs: "Must be read from downloaded product metadata"
+    status: DESCARGADA
+    crs: EPSG:4326
     resolution: "30 m nominal"
-    coverage: "Reference-point coverage not checked against a downloaded raster"
-    sha256: null
-    downloaded_at: null
+    spatial_resolution: [0.0002777777777777778, 0.0002777777777777778]
+    coverage: [-1.000138888888889, 42.00013888888889, -0.0001388888888889106, 43.00013888888889]
+    sha256: 8de22cc0acebb4d203bca3cdfe3735a201cae9f95bbc4b264f6da423c7dba130
+    downloaded_at: "2026-12-13T19:37:46.774830+00:00"
     valid_at: null
-    notes: "DSM, not bare-earth DTM; do not treat as equivalent to IGN MDT."
+    file: data/dem/Copernicus_DSM_COG_10_N42_00_W001_00_DEM.tif
+    bytes: 42439698
+    width: 3600
+    height: 3600
+    dtype: float32
+    nodata: null
+    mask_flags: all_valid
+    reference_point_covered: true
+    provisional_bbox_covered: true
+    vertical_unit: null
+    vertical_datum: null
+    vertical_metadata_status: "AUSENTE / NO VERIFICADO"
+    notes: "DSM, not bare-earth DTM. GeoTIFF tags do not declare vertical unit or datum; no independent vertical calibration. Do not treat as ground elevation without validation."
+    temporal_resolution: null
+    latency: null
+    reason: "Raster and checksum downloaded; CRS and provisional AOI inspected. No official resort polygon or validated piste geometries exist, so coverage is insufficient for VERIFICADA."
   - dataset_id: sentinel2_l2a
+    id: sentinel2_l2a
+    name: Copernicus Data Space Ecosystem STAC
     source: Copernicus Data Space Ecosystem STAC
     url: https://stac.dataspace.copernicus.eu/v1/
     license: "Copernicus Sentinel data terms"
+    license_or_tos: "Copernicus Sentinel data terms"
+    attribution: null
     data_type: optical_satellite
     status: NO_INTEGRADA
     crs: "Per product tile; inspect downloaded product metadata"
     resolution: "Band-dependent; no raster ingested"
+    spatial_resolution: "Band-dependent; no raster ingested"
     coverage: "No product downloaded or pixel/cloud mask checked"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: sentinel1_grd
+    id: sentinel1_grd
+    name: Copernicus Data Space Ecosystem STAC
     source: Copernicus Data Space Ecosystem STAC
     url: https://stac.dataspace.copernicus.eu/v1/
     license: "Copernicus Sentinel data terms"
+    license_or_tos: "Copernicus Sentinel data terms"
+    attribution: null
     data_type: sar_satellite
     status: NO_INTEGRADA
     crs: "Per product; inspect downloaded product metadata"
     resolution: "Product/mode-dependent; no raster ingested"
+    spatial_resolution: "Product/mode-dependent; no raster ingested"
     coverage: "No product downloaded or calibrated"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: copernicus_hrsi_snow
+    id: copernicus_hrsi_snow
+    name: Copernicus Land Monitoring Service HR-S&I
     source: Copernicus Land Monitoring Service HR-S&I
     url: https://land.copernicus.eu/en/products/snow-and-ice
     license: "Verify product-specific terms"
+    license_or_tos: "Verify product-specific terms"
+    attribution: null
     data_type: snow_cover_and_wet_snow
     status: NO_INTEGRADA
     crs: "Product-specific; not checked"
     resolution: "Product-specific; not checked"
+    spatial_resolution: "Product-specific; not checked"
     coverage: "No product downloaded"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: era5_land
+    id: era5_land
+    name: Copernicus Climate Data Store
     source: Copernicus Climate Data Store
     url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land
     license: CC-BY-4.0
+    license_or_tos: CC-BY-4.0
+    attribution: null
     data_type: meteorological_reanalysis
     status: NO_INTEGRADA
     crs: "Regular latitude-longitude grid"
     resolution: "Native approximately 9 km; hourly"
+    spatial_resolution: "Native approximately 9 km; hourly"
     coverage: "Reference-point time series not downloaded"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: aemet_public_stations
+    id: aemet_public_stations
+    name: AEMET OpenData
     source: AEMET OpenData
     url: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData
     license: "AEMET OpenData terms; verify dataset-specific conditions"
+    license_or_tos: "AEMET OpenData terms; verify dataset-specific conditions"
+    attribution: null
     data_type: public_station_observations
     status: NO_INTEGRADA
     crs: EPSG:4326
     resolution: "Station-specific"
+    spatial_resolution: "Station-specific"
     coverage: "Station metadata and time series not retrieved"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: saih_che_public_stations
+    id: saih_che_public_stations
+    name: SAIH Ebro / Confederación Hidrográfica del Ebro
     source: SAIH Ebro / Confederación Hidrográfica del Ebro
     url: https://www.chebro.es/
     license: "Verify dataset-specific access and reuse terms"
+    license_or_tos: "Verify dataset-specific access and reuse terms"
+    attribution: null
     data_type: public_hydrometeorological_observations
     status: NO_INTEGRADA
     crs: "Station-specific; verify"
     resolution: "Station-specific"
+    spatial_resolution: "Station-specific"
     coverage: "No station metadata/time series retrieved"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: meteo_france_s2m
+    id: meteo_france_s2m
+    name: Météo-France / SAFRAN-S2M
     source: Météo-France / SAFRAN-S2M
     url: https://meteo.data.gouv.fr/
     license: "Verify dataset-specific licence and access"
+    license_or_tos: "Verify dataset-specific licence and access"
+    attribution: null
     data_type: mountain_meteorological_reanalysis
     status: NO_INTEGRADA
     crs: "Dataset-specific; verify"
     resolution: "Dataset-specific"
+    spatial_resolution: "Dataset-specific"
     coverage: "No point/grid series retrieved"
     sha256: null
     downloaded_at: null
     valid_at: null
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
   - dataset_id: station_snow_observations
+    id: station_snow_observations
+    name: Station-provided measurements
     source: Station-provided measurements
     url: null
     license: "Written station authorization required"
+    license_or_tos: "Written station authorization required"
+    attribution: null
     data_type: field_snow_observations
     status: NO_INTEGRADA
     crs: EPSG:4326
     resolution: "Per piste and sampling site; station-defined"
+    spatial_resolution: "Per piste and sampling site; station-defined"
     coverage: "No station data supplied"
     sha256: null
     downloaded_at: null
     valid_at: null
     required_variables: [snow_depth_cm, snow_density_kg_m3, liquid_water_content]
     required_time_fields: [observed_at, timezone]
+    temporal_resolution: null
+    latency: null
+    reason: "No complete download and independent validation recorded."
+
+  - dataset_id: aemet_opendata_stations
+    id: aemet_opendata_stations
+    name: AEMET OpenData observations and station inventory
+    source: Agencia Estatal de Meteorología
+    url: https://opendata.aemet.es/dist/
+    license: "Free access to listed data; product-specific reuse conditions must be checked"
+    license_or_tos: "AEMET OpenData reuse conditions; confirm product-specific terms"
+    attribution: "AEMET"
+    data_type: public_station_observations
+    status: NO_INTEGRADA
+    spatial_resolution: "Point stations; station inventory not yet downloaded"
+    temporal_resolution: "Product-dependent; hourly/daily products listed"
+    coverage: "Spain; proximity to 42.77N,-0.36W not verified"
+    latency: null
+    crs: null
+    downloaded_at: null
+    valid_at: null
+    sha256: null
+    reason: "API key required for automated API access; no key configured. No station inventory or observation series downloaded."
+
+  - dataset_id: saih_ebro_stations
+    id: saih_ebro_stations
+    name: SAIH Ebro hydrometeorological stations
+    source: Confederación Hidrográfica del Ebro
+    url: https://saihebro.es/datos/
+    license: "Not confirmed on the accessed public data page"
+    license_or_tos: "Terms and reuse conditions require verification before bulk download"
+    attribution: "Confederación Hidrográfica del Ebro"
+    data_type: public_station_observations
+    status: NO_INTEGRADA
+    spatial_resolution: "Point stations; nearby station locations not yet identified"
+    temporal_resolution: "Public real-time data described at 15-minute intervals; historical data-on-demand"
+    coverage: "Ebro basin; coverage at the reference point not verified"
+    latency: "Real-time page described as updated every 15 minutes; historical data-on-demand may take up to four working days"
+    crs: null
+    downloaded_at: null
+    valid_at: null
+    sha256: null
+    reason: "No station coordinates or observation series downloaded; historical data access and reuse terms not verified."
+
+  - dataset_id: meteofrance_public_stations
+    id: meteofrance_public_stations
+    name: Météo-France public observation and climatology stations
+    source: Météo-France / data.gouv.fr
+    url: https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesObservation
+    license: "Etalab Open Licence for listed public products; verify the selected dataset"
+    license_or_tos: "API access requires an account; product-specific licence and retention must be checked"
+    attribution: "Météo-France"
+    data_type: public_station_observations
+    status: NO_INTEGRADA
+    spatial_resolution: "Point stations; station metadata not yet downloaded"
+    temporal_resolution: "Real-time observations 6-minute/hourly with 24-hour retention; historical climatology is a separate API"
+    coverage: "France; proximity to the reference point not verified"
+    latency: "Real-time products; historical climatology API is separate"
+    crs: null
+    downloaded_at: null
+    valid_at: null
+    sha256: null
+    reason: "No account/API access configured and no station metadata or historical series downloaded."

@@ -6,6 +6,15 @@ import pytest
 from app import ingestion_scheduler as scheduler
 
 
+def test_scheduler_is_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("INGESTION_SCHEDULER_ENABLED", raising=False)
+    scheduler._worker_task = None
+    scheduler._stop_event = None
+    asyncio.run(scheduler.start_scheduler())
+    assert scheduler._worker_task is None
+    assert scheduler._stop_event is None
+
+
 def test_fingerprint_is_canonical_and_stable():
     assert scheduler._fingerprint({"b": 2, "a": 1}) == scheduler._fingerprint({"a": 1, "b": 2})
 

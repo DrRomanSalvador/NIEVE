@@ -48,7 +48,7 @@ function configureRuntimeMode() {
   if (demoOption) demoOption.hidden = false;
   const openMeteoOption = document.querySelector('#source option[value="open_meteo"]');
   if (openMeteoOption) openMeteoOption.disabled = true;
-  if (!$("#source").value) $("#source").value = "demo";
+  if ($("#source").value === "open_meteo" || !$("#source").value) $("#source").value = "demo";
 }
 
 function newCycleId() {

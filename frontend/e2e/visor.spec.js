@@ -16,7 +16,8 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
       ingested_at: "2026-12-13T10:00:00Z", snapshot_at: "2026-12-13T10:00:00Z",
       snapshot_id: "fixture-snapshot", capture_id: "fixture-capture"
     },
-    weather_snapshot_id: "fixture-snapshot", snow_observation: null,\n    initial_state: { kind: "synthetic", anchor_source: null, anchor_date: null },
+    weather_snapshot_id: "fixture-snapshot", snow_observation: null,
+    initial_state: { kind: "synthetic", anchor_source: null, anchor_date: null },
     piste_geospatial: { geometry_status: "SIN_GEOMETRIA_VERIFICADA" },
     result: { model_version: "0.6.1", initial_snow_depth_cm: { p50: 50 }, horizons }
   };

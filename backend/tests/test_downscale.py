@@ -87,3 +87,17 @@ def test_downscaling_does_not_mutate_snapshot_or_canonical_hash():
 def test_configurable_positive_gradient_is_not_clipped_to_an_arbitrary_cap():
     value = downscaled_temperature_c(-2, 1500, 2000, lapse_rate_c_per_km=16)
     assert value == pytest.approx(-10.0)
+
+
+def test_phase_can_be_classified_without_cell_altitude_for_temperature_downscaling():
+    result = build_piste_forcing(
+        reference_temperature_c=-2,
+        weather_cell_altitude_m=None,
+        piste_altitude_m=2100,
+        elevation_status="verified",
+        freezing_level_height_m=1900,
+    )
+    assert result["status"] == "BLOCKED_MISSING_REFERENCE_OR_CELL_ALTITUDE"
+    assert result["temperature_at_piste_c"] is None
+    assert result["precipitation_phase"] == "solid_favoured"
+    assert result["model_input"] is False

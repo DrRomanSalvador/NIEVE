@@ -317,11 +317,13 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
     min-width: 0;
     max-width: 100%;
   }
-  .sector-board-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
+  .sector-board > summary.sector-board-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
     gap: 4px;
+    box-sizing: border-box;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -330,7 +332,10 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .sector-board-heading span {
+  .sector-board > summary.sector-board-heading > span {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
     white-space: normal;

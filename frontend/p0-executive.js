@@ -41,7 +41,7 @@
     #p0-executive .p0-table { width:100%; border-collapse:collapse; font-size:.76rem; }
     #p0-executive .p0-table th,#p0-executive .p0-table td { padding:7px 5px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
     #p0-executive .p0-status { padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:.75rem; }
-    #p0-executive .p0-subpanel { padding:10px; border:1px solid var(--line); border-radius:10px; background:#102635; }
+    #p0-executive .p0-subpanel { padding:10px; border:1px solid var(--line); border-radius:10px; background:#102635; }\n    #geo-map .p0-osm-frame { display:block; width:100%; height:520px; border:0; border-radius:8px; background:#102635; }
     #p0-executive h3 { margin:2px 0 8px; font-size:.95rem; }
     @media(max-width:520px) { #p0-executive .p0-grid { grid-template-columns:1fr; } #p0-executive .p0-table { font-size:.68rem; } }
   `;
@@ -115,6 +115,13 @@
   const main = document.querySelector("main");
   const anchor = main?.querySelector(".executive-summary");
   if (main && anchor) anchor.insertAdjacentElement("afterend", host);
+  const geoMap = document.querySelector("#geo-map");
+  const geoStatus = document.querySelector("#geo-source-status");
+  if (geoMap) {
+    geoMap.innerHTML = '<iframe class="p0-osm-frame" title="Mapa comunitario de pistas OpenSnowMap centrado en Formigal" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://beta.opensnowmap.org/embed.html?zoom=13&amp;lat=42.77&amp;lon=-0.36"></iframe><p class="p0-muted">Cartografía comunitaria externa. No es el GIS oficial de Aramón, no acredita apertura y no está vinculada a los indicadores modelados de NIEVE. Verifica los trazados con la señalización y el parte oficial.</p><p><a href="https://www.opensnowmap.org/#map=13/-0.36/42.77" target="_blank" rel="noopener noreferrer">Abrir OpenSnowMap en una pestaña</a></p>';
+  }
+  if (geoStatus) geoStatus.textContent = "OpenSnowMap · datos de pistas OpenStreetMap · ODbL; teselas OpenSnowMap · CC BY-SA. Geometría comunitaria, no oficial.";
+
 
   const scenarios = read(SCENARIO_KEY);
   const decisions = read(KEY);

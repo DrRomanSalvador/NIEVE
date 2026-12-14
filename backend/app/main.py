@@ -821,9 +821,9 @@ async def alerts(
 
 
 @app.get("/api/captures/comparison")
-async def captures_comparison():
-    """Compare only the latest two persisted captures; this endpoint is read-only."""
-    return await latest_weather_capture_comparison()
+async def captures_comparison(resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$")):
+    """Compare the latest two persisted captures for one resort; read-only."""
+    return await latest_weather_capture_comparison(*RESORTS[resort])
 
 
 @app.get("/")

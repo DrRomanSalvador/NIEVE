@@ -608,23 +608,48 @@ function renderPrediction(payload) {
   const horizons = data.horizons || {};
   if (!horizons[state.selectedHorizon]) state.selectedHorizon = horizonKeys().find(key => horizons[key]) || "24h";
   const entries = Object.entries(horizons);
+  const initialState = payload.initial_state || {
+    kind: payload.snow_initial_state?.synthetic === false ? "anchored" : "synthetic",
+    anchor_source: payload.snow_initial_state?.source || null,
+    anchor_date: payload.snow_initial_state?.observed_at || null
+  };
+  const syntheticStart = initialState.kind !== "anchored";
+  const initialDepthP50 = Number(data.initial_snow_depth_cm?.p50);
+  const anchorText = initialState.kind === "anchored"
+    ? "Anclaje sectorial: " + (initialState.anchor_source || "fuente no identificada") +
+      " · " + (initialState.anchor_date || "fecha no disponible") +
+      ". No es una medición individual de pista; el SWE se deriva con un prior de densidad."
+    : "Sin observaciones que fijen el manto de partida: no se muestran valores absolutos";
   const cards = entries.map(([key, value]) => {
     const continuityValue = Number(value.physical_continuity_probability);
-    const continuity = Number.isFinite(continuityValue) ? Math.round(continuityValue * 100) : null;
+    const continuity = Number.isFinite(continuityValue) ? continuityValue : null;
     const ros = Number(value.ros_risk_probability);
     const swe = value.swe_mm || {}, depth = value.snow_depth_cm || {}, drain = value.liquid_water_drainage_mm || {};
     const range = (metric, digits, unit) => metric && Number.isFinite(Number(metric.p10)) && Number.isFinite(Number(metric.p90))
       ? Number(metric.p10).toFixed(digits) + "–" + Number(metric.p90).toFixed(digits) + " " + unit : "No disponible";
-    const drainage = drain.p50 != null ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
-    const tone = continuity == null ? "unknown" : continuity <= 35 ? "low" : continuity < 65 ? "mid" : "good";
+    const drainage = drain.p50 != null && Number.isFinite(Number(drain.p50))
+      ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
+    const deltaDepth = Number.isFinite(initialDepthP50) && Number.isFinite(Number(depth.p50))
+      ? ((Number(depth.p50) - initialDepthP50) > 0 ? "+" : "") + (Number(depth.p50) - initialDepthP50).toFixed(1) + " cm"
+      : "No disponible";
+    const continuityLabel = continuity == null ? "Sin indicador" :
+      continuity <= 0.35 ? "Continuidad modelada baja" :
+      continuity < 0.65 ? "Continuidad modelada intermedia" : "Continuidad modelada alta";
+    const rosLabel = !Number.isFinite(ros) ? "No disponible" :
+      ros >= 0.30 ? "Umbral de cribado alcanzado" : "Por debajo del umbral de cribado";
+    const tone = continuity == null ? "unknown" : continuity <= 0.35 ? "low" : continuity < 0.65 ? "mid" : "good";
+    const magnitudeRows = syntheticStart
+      ? '<div class="metric-line"><span>Δ espesor P50 respecto al inicio</span><b>' + escapeHTML(deltaDepth) + '</b></div>' +
+        '<div class="metric-line"><span>Δ agua drenada acumulada desde el inicio</span><b>' + escapeHTML(drainage === "No disponible" ? drainage : "+" + drainage) + '</b></div>'
+      : '<div class="metric-line"><span>SWE · dispersión P10–P90</span><b>' + escapeHTML(range(swe,0,"mm")) + '</b></div>' +
+        '<div class="metric-line"><span>Espesor · dispersión P10–P90</span><b>' + escapeHTML(range(depth,1,"cm")) + '</b></div>' +
+        '<div class="metric-line"><span>Agua drenada acumulada P50</span><b>' + escapeHTML(drainage) + '</b></div>';
     return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
-      '<div class="continuity"><b>' + (continuity == null ? "—" : continuity + "%") + '</b><span>Continuidad física<br>estimada</span></div>' +
-      '<div class="bar probability-' + tone + '" role="meter" aria-label="Continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + continuity + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity))) + '%"></i></div>' +
-      '<div class="metric-line"><span>SWE P10–P90</span><b>' + range(swe,0,"mm") + '</b></div>' +
-      '<div class="metric-line"><span>Espesor P10–P90</span><b>' + range(depth,1,"cm") + '</b></div>' +
-      '<div class="metric-line"><span>Agua drenada P50</span><b>' + drainage + '</b></div>' +
-      '<div class="metric-line"><span>Riesgo ROS modelado</span><b>' + (Number.isFinite(ros) ? Math.round(ros * 100) + "%" : "No disponible") + '</b></div>' +
-      '<p class="uncertainty">Incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
+      '<div class="continuity"><b>' + escapeHTML(continuityLabel) + '</b><span>Estado físico modelado</span></div>' +
+      '<div class="bar probability-' + tone + '" role="meter" aria-label="Estado de continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + Math.round(continuity * 100) + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity * 100))) + '%"></i></div>' +
+      magnitudeRows +
+      '<div class="metric-line"><span>Indicador ROS modelado</span><b>' + escapeHTML(rosLabel) + '</b></div>' +
+      '<p class="uncertainty">Dispersión de simulaciones · incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
   }).join("");
   const modeText = payload.mode === "demo" ? "Modo demo" : "Modo meteorológico";
   const meta = payload.weather_provenance || {};
@@ -634,7 +659,7 @@ function renderPrediction(payload) {
   $("#horizon-label").textContent = horizonLabels[state.selectedHorizon] || state.selectedHorizon;
   $("#prediction").innerHTML =
     '<p class="model-meta">' + escapeHTML(data.model_version || payload.model_version || "Modelo") + " · " + modeText + ' · confianza baja / no validada</p>' +
-    '<div class="data-status"><p><strong>Meteorología:</strong> ' + escapeHTML(provenance(meta)) + '</p><p><strong>Manto:</strong> ' + escapeHTML(snowProvenance(payload)) + '</p></div>' +
+    '<div class="data-status"><p><strong>Meteorología:</strong> ' + escapeHTML(provenance(meta)) + '</p><p><strong>Manto:</strong> ' + escapeHTML(snowProvenance(payload)) + '</p><p><strong>Estado inicial:</strong> ' + escapeHTML(anchorText) + '</p></div>' +
     renderGeospatial(payload.piste_geospatial) +
     '<div class="horizons">' + (cards || '<p class="muted">Horizontes no disponibles.</p>') + '</div>' +
     '<p class="model-warning">Los cuantiles P10–P90 son dispersión del ensemble, no intervalos calibrados. La continuidad y el riesgo ROS son probabilidades modeladas experimentales; la apertura operativa es desconocida.</p>';

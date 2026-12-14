@@ -218,7 +218,7 @@ test("S9j D5: Formigal-only coverage disclosure and Panticosa exclusion", async 
   await capture(page, testInfo, "coverage-panel", "before");
   await expect(page.locator("#resort option")).toHaveCount(1);
   await expect(page.locator("#resort")).toHaveValue("formigal");
-  await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector y 1 registros del catálogo.");
+  await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector y 1 registro del catálogo.");
   await expect(page.locator("#coverage-status")).not.toContainText("Panticosa");
   await expect(page.locator("#coverage-gaps")).toContainText("Panticosa: no incluida en esta versión");
   await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: no cotejado");

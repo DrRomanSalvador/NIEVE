@@ -106,9 +106,13 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#play-timeline")).toHaveAttribute("aria-pressed", "false");
 
   await expect(page.locator("#evidence-layers")).toContainText("MODELADO");
-  await expect(page.locator("#evidence-layers")).toContainText("SATELITE");
-  await expect(page.locator("#evidence-layers")).toContainText("MEDIDA_ESTACION_PUBLICA");
-  await expect(page.locator("#evidence-layers")).toContainText("MEDIDA_ESTACION_CLIENTE");
+  await expect(page.locator("#evidence-layers")).toContainText("ROS");
+  await expect(page.locator("#evidence-layers")).toContainText("P10–P90");
+  await expect(page.locator("#evidence-layers")).toContainText("Continuidad física modelada");
+  await expect(page.locator("#evidence-layers")).not.toContainText("SATELITE");
+  await expect(page.locator("#evidence-layers")).not.toContainText("MEDIDA_ESTACION_PUBLICA");
+  await expect(page.locator("#evidence-layers")).not.toContainText("MEDIDA_ESTACION_CLIENTE");
+  await expect(page.locator("#evidence-layers")).not.toContainText("FIXTURE");
   await expect(page.locator("#snapshot-meta")).toContainText("Procedencia:");
   await expect(page.locator("#snapshot-meta")).toContainText("Primer instante del pronóstico (ISO/UTC):");
   await expect(page.locator("#snapshot-meta")).toContainText("VERIFICADO · observación sectorial disponible");

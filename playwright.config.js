@@ -16,6 +16,7 @@ module.exports = defineConfig({
   projects: engines.flatMap(browserName => viewports.map(viewport => ({
     name: browserName + "-" + viewport.name,
     use: {
+      baseURL: "http://127.0.0.1:8000",
       browserName,
       viewport: { width: viewport.width, height: viewport.height },
       headless: true,

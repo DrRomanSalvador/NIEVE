@@ -26,7 +26,11 @@ from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
 
-BRAND_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "brand.yaml"
+BRAND_CONFIG_CANDIDATES = (
+    Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
+    Path(__file__).resolve().parents[1] / "config" / "brand.yaml",
+)
+BRAND_CONFIG_PATH = next((path for path in BRAND_CONFIG_CANDIDATES if path.is_file()), BRAND_CONFIG_CANDIDATES[0])
 
 
 def _load_brand_name():
@@ -511,7 +515,7 @@ async def prediction(
     await persist_predictions([(piste, result)], selected_mode, normalized)
     return {
         "mode": selected_mode,
-        "model": "NivoFusion-Pyrenees",
+        "model": BRAND_NAME,
         "model_version": MODEL_VERSION,
         "forecast_provider": (
             "Open-Meteo" if weather_bundle["metadata"].get("source") == "open_meteo"

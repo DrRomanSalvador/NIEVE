@@ -296,3 +296,27 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Enforce guarded persistence initialization with AST
         run: cd backend && pytest -q tests/test_no_unguarded_init.py
+      - name: Production read-only readiness and build SHA (main push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="https://nieve-production.up.railway.app"
+          expected_sha="${GITHUB_SHA}"
+          for attempt in $(seq 1 60); do
+            health="$(curl --silent --show-error --fail --max-time 10 "${base_url}/api/health" 2>/dev/null || true)"
+            ready="$(curl --silent --show-error --fail --max-time 10 "${base_url}/ready" 2>/dev/null || true)"
+            actual_sha="$(printf '%s' "${health}" | jq -r '.build_sha // empty' 2>/dev/null || true)"
+            ready_status="$(printf '%s' "${ready}" | jq -r '.status // empty' 2>/dev/null || true)"
+            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ]; then
+              echo "production_readiness=ready"
+              echo "production_build_sha=${actual_sha}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "production_readiness_or_build_sha_not_verified" >&2
+          echo "expected_sha=${expected_sha}" >&2
+          echo "actual_sha=${actual_sha:-missing}" >&2
+          echo "ready_status=${ready_status:-missing}" >&2
+          exit 1

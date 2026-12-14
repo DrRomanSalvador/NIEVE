@@ -29,6 +29,8 @@ Las funciones excluidas no se simulan ni se sustituyen por datos sintéticos en 
 
 ## Datos y límites
 
+La previsión Open-Meteo comercial requiere `OPEN_METEO_API_KEY` y `OPEN_METEO_BASE_URL` bajo `customer-api.open-meteo.com`. El endpoint gratuito no se utiliza en modo comercial. Sin clave y endpoint comerciales, el backend permanece en demostración sintética; el estado efectivo de las variables de Railway no está verificado.
+
 Los nombres y la dificultad del catálogo son una transcripción del parte público de Aramón. El inventario no está certificado como completo. Las cotas heredadas son proxies internos no verificados; no se muestran como altitudes medidas. No hay geometría GPS individual validada ni longitudes verificadas por pista.
 
 Open-Meteo aporta previsión, no observación de estación. El parte de nieve tiene alcance sectorial. Los indicadores del modelo son [MODELADO]; los datos sintéticos son [FIXTURE]. Ninguna de estas salidas está validada para decisiones de explotación.

@@ -167,9 +167,16 @@ test("S9j: sector de 22 pistas utilizable en móvil sin desbordamiento horizonta
   await expect(page.locator("#pistes .piste")).toHaveCount(22);
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth
+    document: document.documentElement.scrollWidth,
+    offenders: Array.from(document.querySelectorAll("body *")).map(el => {
+      const rect = el.getBoundingClientRect();
+      return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "",
+        left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width),
+        scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    }).filter(item => item.right > window.innerWidth + 1 || item.left < -1)
+      .sort((a, b) => b.right - a.right).slice(0, 12)
   }));
-  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.document, JSON.stringify(dimensions.offenders)).toBeLessThanOrEqual(dimensions.viewport);
   await capture(page, testInfo, "sector-22-mobile", "after");
 });
 

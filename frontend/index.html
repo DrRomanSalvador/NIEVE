@@ -20,7 +20,7 @@
   </div>
   <header class="app-header">
     <div class="brand">
-      <div class="eyebrow">NIVOFUSION · VALLE DE TENA</div>
+      <div class="eyebrow">VALLE DE TENA · PIRINEO ARAGONÉS</div>
       <h1 id="brand-name">Cargando marca…</h1>
       <p>Estado físico estimado del manto</p>
     </div>
@@ -30,6 +30,9 @@
       <small id="source-label">Fuente pendiente</small>
     </div>
   </header>
+  <nav class="primary-tabs" aria-label="Navegación principal">
+    <a href="#today">Hoy</a><a href="#map-tab">Mapa</a><a href="#pistes-tab">Pistas</a><a href="#alerts-tab">Alertas</a><a href="#data-tab">Datos</a>
+  </nav>
 
   <main>
     <section class="toolbar" aria-label="Filtros principales">
@@ -48,7 +51,7 @@
       <label>Datos
         <select id="source">
           <option value="open_meteo">Previsión real · Open-Meteo</option>
-          <option value="demo">Demostración sintética</option>
+          <option value="demo" hidden>Demostración sintética</option>
         </select>
       </label>
       <button id="refresh" type="button">Actualizar</button>
@@ -75,7 +78,7 @@
       </div>
     </section>
 
-    <section class="alerts panel" aria-labelledby="alerts-title">
+    <section class="alerts panel" id="alerts-tab" aria-labelledby="alerts-title">
       <div class="section-heading">
         <div><div class="eyebrow">CRIBADO AUTOMÁTICO</div><h2 id="alerts-title">Alertas</h2></div>
         <span class="count-pill" id="alert-count">—</span>
@@ -88,7 +91,7 @@
       <div id="alerts" class="alert-list" aria-live="polite">Cargando alertas…</div>
     </section>
 
-    <section class="map-panel panel" aria-labelledby="map-title">
+    <section class="map-panel panel" id="map-tab" aria-labelledby="map-title">
       <div class="section-heading"><div><div class="eyebrow">VISOR ESPACIAL</div><h2 id="map-title">Mapa de pista</h2></div><span class="count-pill" id="map-evidence">Geometría no verificada</span></div>
       <div id="geo-map" class="geo-map" role="region" aria-label="Mapa geográfico interactivo con cartografía comunitaria OpenStreetMap"><p class="empty">Cargando cartografía georreferenciada…</p></div>
       <div id="geo-source-status" class="geo-source-status" aria-live="polite">Fuente cartográfica pendiente.</div>
@@ -97,15 +100,13 @@
         <button id="clear-geospatial-demo" type="button">Retirar ejemplo</button>
       </div>
       <div id="geospatial-demo-status" class="geo-source-status" role="status" aria-live="polite">Sin fixture cargado. Las capas reales y las capas de ejemplo se mantienen diferenciadas.</div>
-      <div id="satellite-status" class="geo-source-status" aria-live="polite">Catálogo Sentinel pendiente; los píxeles no se procesan en esta vista.</div>
-      <div id="dem-source-status" class="geo-source-status">DEM oficial disponible en <a href="https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones" target="_blank" rel="noopener noreferrer">CNIG · MDT02 COG (2 m)</a>. No se ha descargado ni cargado ninguna tesela del dominio.</div>
       <div id="piste-map" class="piste-map" role="region" aria-label="Vista esquemática por sectores del catálogo"><p class="empty">Vista esquemática por sector. No representa posiciones GPS.</p></div>
       <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad modelada ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>≤ 35 %</span><span><i class="legend-dot continuity-unknown"></i>Sin valor</span></div>
       <p class="schematic-notice">La capa geográfica usa geometrías comunitarias OpenStreetMap; no son tracks GNSS ni trazados certificados por el operador. La vista esquemática inferior no representa posiciones reales.</p>
       <p class="model-warning">Los colores representan probabilidades modeladas, no el estado de apertura ni una observación de pista.</p>
     </section>
 
-    <section class="catalog panel" aria-label="Catálogo de pistas">
+    <section class="catalog panel" id="pistes-tab" aria-label="Catálogo de pistas">
       <div class="section-heading">
         <div><div class="eyebrow">CATÁLOGO</div><h2>Pistas</h2></div>
         <span class="count-pill" id="count">—</span>
@@ -120,6 +121,26 @@
       <div id="forecast-first-instant" class="forecast-first-instant">Primer instante del pronóstico: pendiente de datos.</div>
       <details class="technical-details"><summary>Detalles técnicos</summary><div class="snapshot-meta" id="snapshot-meta">Esperando snapshot meteorológico…</div></details>
       <p class="model-warning">No existe una serie de simulación horaria por pista en la API actual. El control recorre únicamente los cinco horizontes calculados; no interpola ni inventa valores intermedios.</p>
+    </section>
+
+    <section class="data-page panel" id="data-tab" aria-label="Datos y procedencia">
+      <div class="section-heading"><div><div class="eyebrow">DATOS</div><h2>Datos y procedencia</h2></div></div>
+      <p>La previsión meteorológica procede de Open-Meteo. El parte de nieve de Aramón aporta rangos sectoriales cuando está disponible; no equivale a una medición individual de pista.</p>
+      <div id="satellite-status" class="geo-source-status">Sentinel-1/2: catálogo y procesamiento de píxeles no integrados en producción.</div>
+      <div id="dem-source-status" class="geo-source-status">DEM CNIG: fuente identificada; descarga, muestreo y cotas individuales verificadas pendientes.</div>
+      <div class="source-list">
+        <p><strong>Integrado:</strong> Open-Meteo (previsión, no observación de estación); parte público de nieve Aramón (alcance sectorial).</p>
+        <p><strong>Pendiente:</strong> AEMET (sin clave configurada ni observaciones estructuradas); SAIH Ebro (feed y condiciones de reutilización pendientes); Météo-France/S2M (adaptador y validación pendientes); ERA5-Land (reanálisis, no observación); Sentinel-1/2 (descubrimiento de catálogo sin ráster procesado); DEM CNIG (sin descarga ni muestreo).</p>
+        <p>La ausencia de una fuente no se interpreta como ausencia de nieve, lluvia o riesgo. Ninguna de las fuentes pendientes fija el estado inicial del manto.</p>
+      </div>
+      <div class="glossary">
+        <h3>Glosario</h3>
+        <p><dfn title="Rain on snow">ROS</dfn>: lluvia sobre nieve. En este proyecto, indicador probabilístico modelado de eventos de lluvia líquida sobre un manto que cumple la condición interna de nieve.</p>
+        <p><dfn>P10–P90</dfn>: cuantiles 10 y 90 del ensemble Monte Carlo; describen dispersión de simulaciones, no intervalo de confianza calibrado.</p>
+        <p><dfn>Continuidad física estimada</dfn>: proporción de miembros del ensemble que cumplen conjuntamente los criterios físicos implementados de profundidad, SWE y exclusión de ROS severo. No equivale a apertura ni seguridad.</p>
+        <p><dfn>MODELADO</dfn>: magnitud calculada por el motor. <dfn>SATELITE</dfn>: producto derivado de sensor orbital. <dfn>MEDIDA_ESTACION_PUBLICA</dfn>: observación de estación pública. <dfn>MEDIDA_ESTACION_CLIENTE</dfn>: observación aportada por la estación cliente.</p>
+        <p><dfn>FIXTURE</dfn>: dato sintético de prueba o demostración, no observado en campo. La semántica de estos términos deriva del código y de la documentación; cualquier ambigüedad pendiente requiere confirmación del propietario.</p>
+      </div>
     </section>
 
     <section class="detail panel" aria-label="Detalle de la pista seleccionada">

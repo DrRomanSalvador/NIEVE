@@ -308,3 +308,32 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 #coverage-status { font-size: .82rem; font-weight: 750; line-height: 1.5; }
 #coverage-gaps { margin: 8px 0; padding-left: 20px; font-size: .75rem; line-height: 1.5; }
 #coverage-provenance { margin: 8px 0 0; font-size: .72rem; }
+
+/* S9j mobile: keep sector headings and catalogue counts inside the viewport. */
+@media (max-width: 520px) {
+  .schematic-board,
+  .sector-board {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sector-board-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: baseline;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sector-board-heading h3 {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sector-board-heading span {
+    flex: 0 1 auto;
+    max-width: 100%;
+    margin-left: auto;
+    white-space: normal;
+  }
+}

@@ -294,3 +294,17 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .sector-board[open] > summary { margin-bottom:8px; }
 .filter-chip { min-height:44px; }
 .geo-demo-controls button { min-height:44px; }
+
+
+/* S9i: explicit catalogue coverage and evidence gaps. */
+.coverage-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel, transparent);
+}
+.coverage-panel h3 { margin: 0 0 8px; font-size: .9rem; }
+#coverage-status { font-size: .82rem; font-weight: 750; line-height: 1.5; }
+#coverage-gaps { margin: 8px 0; padding-left: 20px; font-size: .75rem; line-height: 1.5; }
+#coverage-provenance { margin: 8px 0 0; font-size: .72rem; }

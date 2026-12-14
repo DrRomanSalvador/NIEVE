@@ -343,3 +343,33 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
     overflow-wrap: anywhere;
   }
 }
+
+
+/* S9j mobile overflow: constrain the grid item chain and use block flow for summary content. */
+@media (max-width: 520px) {
+  main { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .map-panel { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+  #piste-map { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+  #piste-map .schematic-board,
+  #piste-map .sector-board,
+  #piste-map .sector-nodes { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+  #piste-map .sector-board { margin: 0 0 10px; }
+  #piste-map .sector-board > summary.sector-board-heading {
+    display: block !important; position: static !important; box-sizing: border-box;
+    width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+    margin: 0 0 8px; padding: 0; overflow: hidden; white-space: normal;
+  }
+  #piste-map .sector-board > summary.sector-board-heading > h3 {
+    display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%;
+    margin: 0 0 4px; overflow-wrap: anywhere; white-space: normal;
+  }
+  #piste-map .sector-board > summary.sector-board-heading > span {
+    display: block !important; position: static !important; float: none !important;
+    inset: auto !important; transform: none !important; box-sizing: border-box;
+    width: auto !important; min-width: 0 !important; max-width: 100% !important;
+    margin: 0; padding: 0; white-space: normal !important; overflow-wrap: anywhere;
+    text-align: left; justify-self: auto;
+  }
+  #piste-map .sector-nodes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #piste-map .schematic-node { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+}

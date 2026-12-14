@@ -13,7 +13,6 @@ MIGRATE_FILE = APP / "migrate.py"
 ALLOWED_INITIALIZER_CALLERS = {
     "persist_weather_snapshot",
     "persist_predictions",
-    "persist_normalized_observations",
     "persist_normalized_observations",  # Dedicated, fail-closed idempotent source-observation writer.
     "normalized_observation_status",
     "get_piste_geospatial",

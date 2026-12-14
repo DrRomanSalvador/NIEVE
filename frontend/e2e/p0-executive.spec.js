@@ -24,7 +24,7 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   await page.route("**/api/captures/comparison**", route => route.fulfill(json({status:"insufficient_history"})));
   await page.route("**/api/ingestion/status", route => route.fulfill(json({scheduler_enabled:false,sources:{}})));
   await page.route("**/api/predictions/**", route => route.fulfill(json({
-    mode:"demo",model_version:"0.6.1",weather_provenance:{source:"synthetic_demo",synthetic:true},
+    mode:"demo",model_version:"0.6.1",weather_provenance:{source:"synthetic_demo",synthetic:true,snapshot_id:"snapshot-p0-fixture",snapshot_sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",capture_id:"capture-p0-fixture"},
     initial_state:{kind:"synthetic"},snow_observation:null,result:{horizons:{}}
   })));
   await page.route("**/ready", route => route.fulfill(json({status:"ready"})));
@@ -46,7 +46,7 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   await panel.locator('textarea[name="evidence"]').fill("Entradas hipotéticas del usuario; sin observación real.");
   await panel.locator("#p0-decision-form button[type=submit]").click();
   await expect(panel.locator("#p0-decisions")).toContainText("Revisar escenario de lluvia");
-  await expect(panel.locator("#p0-decisions")).toContainText("Dirección de prueba");\n  await expect(panel.locator("#p0-decisions")).toContainText("Usuario de prueba");\n  await expect(panel.locator("#p0-executive")).toContainText("Diccionario de KPI disponibles");
+  await expect(panel.locator("#p0-decisions")).toContainText("Dirección de prueba");\n  await expect(panel.locator("#p0-decisions")).toContainText("Usuario de prueba");\n  await expect(panel.locator("#p0-decisions")).toContainText("snapshot-p0-fixture");\n  await expect(panel.locator("#p0-decisions")).toContainText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");\n  await expect(panel.locator("#p0-executive")).toContainText("Diccionario de KPI disponibles");
   await expect(panel.locator("#p0-decisions code")).toHaveText(/^[0-9a-f]{64}$/);
 
   const downloadPromise = page.waitForEvent("download");

@@ -25,6 +25,8 @@ El modo por defecto es demostración sintética. La previsión Open-Meteo solo s
 
 ## Fuera de alcance
 
+- Scheduler de ingesta automática desactivado y router geoespacial no montado por defecto.
+
 - Panticosa: no se incluye por falta de cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
 - Mapa geográfico, cartografía offline, teselas y geometrías GPS.
 - DEM, Sentinel-1/2 y procesamiento de píxeles en la interfaz principal.

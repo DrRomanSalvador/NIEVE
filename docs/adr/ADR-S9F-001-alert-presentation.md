@@ -14,7 +14,7 @@ Cortes de presentación, no umbrales del motor:
 - Media: valor >= 0.35
 - Baja: valor < 0.35
 
-Los valores >= 0.95 se presentan como ">=95 %"; no se representa "100 %". Estos cortes no modifican ROS_RISK, LOW_PHYSICAL_CONTINUITY ni severidad del contrato de alertas. La etiqueta de banda es descriptiva, no una probabilidad de seguridad o apertura.
+Los valores >= 0.95 se presentan como ">=95 %"; no se representa "100 %". Estos cortes no modifican ROS_RISK, LOW_PHYSICAL_CONTINUITY ni severidad del contrato de alertas. Para `LOW_PHYSICAL_CONTINUITY`, la banda de prioridad se calcula sobre el complemento (1 − continuidad); la cifra mostrada conserva la probabilidad de continuidad y se rotula como tal. La etiqueta de banda es descriptiva, no una probabilidad de seguridad o apertura.
 
 ## Factores explicativos
 El endpoint de predicción expone suma de lluvia prevista, horas con temperatura > 0 °C y tendencia de temperatura por horizonte, junto con fuente y hora de validez. El nivel de 0 °C no está solicitado por el adaptador meteorológico actual y la altitud individual de pista no está verificada: ambos se muestran como no disponibles. No se fabrican causas.

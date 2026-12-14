@@ -34,6 +34,11 @@ async function loadBrand() {
 }
 function configureRuntimeMode() {
   const mode = new URLSearchParams(window.location.search).get("mode");
+  const openMeteoOption = document.querySelector('#source option[value="open_meteo"]');
+  const commercialReady = openMeteoOption?.dataset.commercialReady === "true";
+  if (openMeteoOption) openMeteoOption.disabled = !commercialReady;
+  if ($("#source").value === "open_meteo" && !commercialReady) $("#source").value = "demo";
+  if (!$("#source").value) $("#source").value = "demo";
   const demo = mode === "demo" || $("#source").value === "demo";
   const pilot = mode === "pilot" || demo;
   const demoControls = document.querySelector("#geo-demo-controls");
@@ -46,9 +51,25 @@ function configureRuntimeMode() {
   }
   const demoOption = document.querySelector('#source option[value="demo"]');
   if (demoOption) demoOption.hidden = false;
-  const openMeteoOption = document.querySelector('#source option[value="open_meteo"]');
-  if (openMeteoOption) openMeteoOption.disabled = true;
-  if ($("#source").value === "open_meteo" || !$("#source").value) $("#source").value = "demo";
+}
+async function configureWeatherSource() {
+  const option = document.querySelector('#source option[value="open_meteo"]');
+  try {
+    const response = await fetch("/api/metadata", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const metadata = await response.json();
+    const ready = metadata.open_meteo_commercial_ready === true;
+    option.dataset.commercialReady = String(ready);
+    option.disabled = !ready;
+    option.textContent = ready ? "Open-Meteo comercial · habilitado" : "Open-Meteo comercial · requiere plan y clave";
+    $("#source").value = ready && metadata.weather_mode_default === "open_meteo" ? "open_meteo" : "demo";
+  } catch {
+    option.dataset.commercialReady = "false";
+    option.disabled = true;
+    $("#source").value = "demo";
+  }
+  configureRuntimeMode();
+  load();
 }
 
 function newCycleId() {
@@ -1138,7 +1159,7 @@ $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
 initGeographicMap();
-configureRuntimeMode();
+configureWeatherSource();
 loadBrand();
 setInterval(loadIngestionHealth, 60000);
 loadIngestionHealth();
@@ -1160,4 +1181,3 @@ document.querySelectorAll("[data-alert-filter]").forEach(button => {
     renderAlertRows();
   });
 });
-load();

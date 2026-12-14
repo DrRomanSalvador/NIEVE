@@ -35,26 +35,11 @@
   </nav>
 
   <main>
-    <section class="toolbar" aria-label="Filtros principales">
-      <label>Estación
-        <select id="resort">
-          <option value="formigal">Formigal</option>
-          <option value="panticosa">Panticosa</option>
-        </select>
-      </label>
-      <label>Sector
-        <select id="sector"><option value="">Todos los sectores</option></select>
-      </label>
-      <label class="search-label">Buscar pista
-        <input id="filter" type="search" placeholder="Nombre de pista…" autocomplete="off">
-      </label>
-      <label>Datos
-        <select id="source">
-          <option value="open_meteo">Previsión real · Open-Meteo</option>
-          <option value="demo" hidden>Demostración sintética</option>
-        </select>
-      </label>
-      <button id="refresh" type="button">Actualizar</button>
+    <section class="today panel" id="today" aria-label="Resumen de hoy">
+      <div class="section-heading"><div><div class="eyebrow">HOY</div><h2>Qué requiere atención</h2></div><span class="count-pill">Máximo 5 eventos</span></div>
+      <p id="today-summary">Esperando el primer resumen.</p>
+      <div id="today-events" class="alert-list"><p class="muted">Cargando eventos…</p></div>
+      <div class="capture-change"><strong>Qué cambió desde la captura anterior</strong><p id="capture-change">Comparación de capturas pendiente.</p></div>
     </section>
 
     <section class="toolbar" aria-label="Filtros principales">

@@ -63,6 +63,16 @@ La revisión de condiciones públicas identifica dos candidatos; ninguno se ha a
 - [AUSENTE / NO VERIFICADO] El valor efectivo de PERSISTENCE_AUTO_INIT en Railway no se ha podido leer. El default del código en main es false; no se extrapola al runtime.
 - [AUSENTE / NO VERIFICADO] INCIDENT-001 permanece abierto: no se inspeccionó el contenido ni la integridad de las filas históricas de producción. No se ejecutó SQL ni se escribieron datos en producción.
 
+## Estado posterior a PR #55 — 14 diciembre 2026
+
+- [VERIFICADO] PR #55 fusionada en `ff1861b37f708ace2fcc73d10a35383b024faca4`; su CI exact-head #1085/run `49298698804` terminó 7/7 SUCCESS. La PR reconcilió `STATE.yaml` y este informe.
+- [VERIFICADO] CI post-merge #1086/run `49299469639` sobre `ff1861b...` terminó 7/7 SUCCESS: test, Postgres, PostGIS, browser-e2e, governance, W42 y paquete comercial. Browser E2E, Lighthouse, upload de artefactos y cleanup Compose SUCCESS. Artefacto browser-e2e: `16759480842`.
+- [VERIFICADO] El merge #55 disparó automáticamente el despliegue Railway `bfb0a49b-95e7-44c6-b455-21309ceaeecd`, SUCCESS, región SFO, commit `ff1861b...`. Esto contradice el no-deploy lock de Issue #25. No se emitió un despliegue manual ni se modificó configuración Railway. No se ejecutó rollback.
+- [AUSENTE / NO VERIFICADO] La resolución de Railway no permitió obtener detalle de réplicas, variables runtime ni dominios; el runtime `PERSISTENCE_AUTO_INIT` continúa sin verificar. No se pudieron completar GET permitidos de salud tras el despliegue.
+- [VERIFICADO] El staged patch `a7d5d092-cf0f-4fcc-80a8-898f4bc18daa` continúa pendiente con dos cambios de Postgres; no se aplicó.
+
+**Estado:** F1 técnico/documental integrado en main y CI post-merge 7/7 verde. No equivale al cierre global de RC1 ni a un MVP vendible.
+
 ## Límites
 
 No se modificaron módulos científicos protegidos, catálogo, umbrales ni SHA-256 canónico. No se modificó configuración Railway. Los merges de PR #53 y #54 activaron despliegues automáticos por la integración existente de main. No se ejecutaron endpoints de predicción/alertas ni consultas SQL en producción.

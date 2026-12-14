@@ -269,7 +269,7 @@ async def _worker_loop() -> None:
 
 async def start_scheduler() -> None:
     global _worker_task, _stop_event
-    if os.getenv("INGESTION_SCHEDULER_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
+    if os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() not in {"1", "true", "yes", "on"}:
         logger.info("ingestion_scheduler_disabled")
         return
     if _worker_task is not None and not _worker_task.done():

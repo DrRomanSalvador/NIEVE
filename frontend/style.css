@@ -319,9 +319,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   }
   .sector-board-heading {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 4px;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -334,6 +334,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
     min-width: 0;
     max-width: 100%;
     white-space: normal;
-    text-align: right;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
 }

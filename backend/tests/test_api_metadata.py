@@ -293,3 +293,16 @@ def test_unavailable_weather_provenance_makes_alert_evaluations_unavailable():
     assert items
     assert all(item["status"] == "unavailable" for item in items)
     assert all(item["status"] == "unavailable" for item in evaluations)
+
+
+def test_metadata_advertises_commercial_open_meteo_only_for_customer_endpoint_and_key(monkeypatch):
+    monkeypatch.setenv("OPEN_METEO_API_KEY", "test-commercial-key")
+    monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast")
+    response = client.get("/api/metadata")
+    assert response.status_code == 200
+    assert response.json()["open_meteo_commercial_ready"] is True
+
+    monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
+    response = client.get("/api/metadata")
+    assert response.status_code == 200
+    assert response.json()["open_meteo_commercial_ready"] is False

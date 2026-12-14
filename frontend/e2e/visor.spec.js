@@ -2,7 +2,11 @@ const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
 
-test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }) => {
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop", "Legacy end-to-end suite retained on the original Chromium desktop target; S9j acceptance suite covers the 3x3 matrix.");
+});
+
+test("visor horizons, scrubber, playback, provenance and API error state", async ({ page }, testInfo) => {
   await fs.promises.mkdir("artifacts", { recursive: true });
   const horizons = Object.fromEntries(["24h","48h","72h","7d","14d"].map(key => [key, {
     physical_continuity_probability: 0.9, ros_risk_probability: 0.1,
@@ -197,7 +201,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await page.locator("#s1-process").click();
   await expect(page.locator("#s1-result")).toContainText("Inferencia de estado de nieve: NO REALIZADA");
 
-  await page.screenshot({ path: "artifacts/visor-provenance.png", fullPage: true });
+  await page.screenshot({ path: "artifacts/" + testInfo.project.name + "-visor-provenance.png", fullPage: true });
 
   // Force a real HTTP 503 response at the alert endpoint and assert the visible error state.
   await page.route("**/api/alerts**", route => route.fulfill({
@@ -210,7 +214,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#alerts")).toContainText("HTTP 503");
   await expect(page.locator("#persistence-banner")).toBeHidden();
   await expect(page.locator("#alerts")).toContainText("no se han actualizado");
-  await page.screenshot({ path: "artifacts/visor-error-503.png", fullPage: true });
+  await page.screenshot({ path: "artifacts/" + testInfo.project.name + "-visor-error-503.png", fullPage: true });
 });
 
 test("readiness schema_missing and connection_error stay visible and explain HTTP 503", async ({ page }) => {

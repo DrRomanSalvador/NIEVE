@@ -1,0 +1,110 @@
+"""Per-piste explanatory downscaling, deliberately isolated from the snow model.
+
+The standard-atmosphere lapse rate is a configurable reference, not a local
+mountain observation. No output from this module is fed into engine.simulate.
+"""
+from __future__ import annotations
+
+DEFAULT_LAPSE_RATE_C_PER_KM = 6.5
+LAPSE_RATE_REFERENCE = (
+    "FAA AC 00-6B, Aviation Weather, Table 1-2, Standard Atmosphere: "
+    "6.5 C per 1,000 m in the troposphere."
+)
+LAPSE_RATE_REFERENCE_URL = (
+    "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_00-6B.pdf"
+)
+
+
+def downscaled_temperature_c(
+    reference_temperature_c: float,
+    reference_altitude_m: float,
+    piste_altitude_m: float,
+    lapse_rate_c_per_km: float = DEFAULT_LAPSE_RATE_C_PER_KM,
+) -> float:
+    """Apply a configurable standard-atmosphere temperature gradient."""
+    values = (reference_temperature_c, reference_altitude_m, piste_altitude_m,
+              lapse_rate_c_per_km)
+    if any(isinstance(value, bool) for value in values):
+        raise ValueError("downscaling inputs must be numeric, not boolean")
+    try:
+        temperature, reference_altitude, piste_altitude, lapse_rate = map(float, values)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("downscaling inputs must be finite numbers") from exc
+    import math
+    if not all(math.isfinite(value) for value in
+               (temperature, reference_altitude, piste_altitude, lapse_rate)):
+        raise ValueError("downscaling inputs must be finite numbers")
+    if lapse_rate < 0 or lapse_rate > 15:
+        raise ValueError("lapse_rate_c_per_km must be between 0 and 15")
+    return temperature - lapse_rate * (piste_altitude - reference_altitude) / 1000.0
+
+
+def precipitation_phase_at_piste(
+    piste_altitude_m: float,
+    freezing_level_height_m: float | None,
+) -> str:
+    """Classify phase relative to the provider's 0 C level; equality is transition."""
+    if freezing_level_height_m is None:
+        return "unavailable"
+    try:
+        piste_altitude = float(piste_altitude_m)
+        freezing_level = float(freezing_level_height_m)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("altitudes must be finite numbers") from exc
+    import math
+    if not math.isfinite(piste_altitude) or not math.isfinite(freezing_level):
+        raise ValueError("altitudes must be finite numbers")
+    if piste_altitude > freezing_level:
+        return "solid_favoured"
+    if piste_altitude < freezing_level:
+        return "liquid_favoured"
+    return "transition"
+
+
+def build_piste_forcing(
+    *,
+    reference_temperature_c: float | None,
+    weather_cell_altitude_m: float | None,
+    piste_altitude_m: float | None,
+    elevation_status: str,
+    freezing_level_height_m: float | None = None,
+    slope_degrees: float | None = None,
+    aspect_degrees: float | None = None,
+    lapse_rate_c_per_km: float = DEFAULT_LAPSE_RATE_C_PER_KM,
+) -> dict:
+    """Return an explanatory forcing record; fail closed on unverified elevations."""
+    if elevation_status != "verified":
+        return {
+            "status": "BLOCKED_UNVERIFIED_PISTE_ELEVATION",
+            "temperature_at_piste_c": None,
+            "precipitation_phase": "unavailable",
+            "slope_degrees": slope_degrees,
+            "aspect_degrees": aspect_degrees,
+            "model_input": False,
+        }
+    if reference_temperature_c is None or weather_cell_altitude_m is None or piste_altitude_m is None:
+        return {
+            "status": "BLOCKED_MISSING_ALTITUDE_OR_TEMPERATURE",
+            "temperature_at_piste_c": None,
+            "precipitation_phase": "unavailable",
+            "slope_degrees": slope_degrees,
+            "aspect_degrees": aspect_degrees,
+            "model_input": False,
+        }
+    temperature = downscaled_temperature_c(
+        reference_temperature_c, weather_cell_altitude_m, piste_altitude_m,
+        lapse_rate_c_per_km,
+    )
+    return {
+        "status": "EXPLANATORY_ONLY_NOT_ENGINE_FORCING",
+        "temperature_at_piste_c": temperature,
+        "precipitation_phase": precipitation_phase_at_piste(
+            piste_altitude_m, freezing_level_height_m
+        ),
+        "slope_degrees": slope_degrees,
+        "aspect_degrees": aspect_degrees,
+        "lapse_rate_c_per_km": float(lapse_rate_c_per_km),
+        "lapse_rate_reference": LAPSE_RATE_REFERENCE,
+        "lapse_rate_reference_url": LAPSE_RATE_REFERENCE_URL,
+        "model_input": False,
+    }

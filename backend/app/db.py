@@ -708,7 +708,7 @@ async def latest_weather_capture_comparison() -> dict:
                        JOIN weather_snapshot s ON s.snapshot_sha256 = c.snapshot_sha256
                        LEFT JOIN weather_snapshot_hourly h
                          ON h.snapshot_sha256 = s.snapshot_sha256
-                       GROUP BY c.capture_id, s.snapshot_sha256, s.hour_count,
+                       GROUP BY c.capture_id, c.snapshot_sha256, s.snapshot_sha256, s.hour_count,
                                 s.start_time, s.end_time
                        ORDER BY c.ingested_at DESC
                        LIMIT 2"""

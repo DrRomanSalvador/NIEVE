@@ -212,8 +212,8 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                         "fallback_reason": type(exc).__name__,
                         "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
                         "freezing_level_status": "available" if any(value is not None for value in (cached.get("hourly_freezing_level_height_m") or [])) else "unavailable",
-                "weather_cell_altitude_m": cached.get("weather_cell_altitude_m"),
-                "weather_cell_altitude_status": "available" if cached.get("weather_cell_altitude_m") is not None else "unavailable",
+                        "weather_cell_altitude_m": cached.get("weather_cell_altitude_m"),
+                        "weather_cell_altitude_status": "available" if cached.get("weather_cell_altitude_m") is not None else "unavailable",
                     },
                 }
             return _synthetic(lat, lon, reason=type(exc).__name__)

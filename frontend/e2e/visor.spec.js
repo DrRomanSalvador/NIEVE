@@ -52,6 +52,8 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   }));
   await page.goto("/?mode=demo");
   await expect(page.getByRole("heading", { level: 1, name: "NIEVE" })).toBeVisible();
+  await expect(page.locator("#today")).toBeVisible();
+  await expect(page.locator("#today-events")).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
   await expect(page.getByLabel("Estación")).toBeVisible();
   await expect(page.locator("#source")).toBeVisible();

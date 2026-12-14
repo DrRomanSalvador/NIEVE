@@ -110,7 +110,7 @@ function provenance(meta) {
   if (meta.synthetic || meta.source === "synthetic_demo") return "Datos sintéticos de demostración; no son observaciones reales.";
   const source = meta.source === "open_meteo" ? "Open-Meteo · previsión horaria" : "Proveedor meteorológico";
   const freshness = meta.stale ? "caché desactualizada" : meta.served_from_cache ? "caché reciente" : "consulta al proveedor";
-  return source + " · " + freshness + (meta.fetched_at ? " · " + meta.fetched_at : "");
+  return source + " · " + freshness + (meta.fetched_at ? " · " + formatLocalInstant(meta.fetched_at) : "");
 }
 function snowProvenance(payload) {
   const obs = payload.snow_observation;

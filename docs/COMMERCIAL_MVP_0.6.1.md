@@ -58,3 +58,10 @@ Proveedor, entidad contratante, precio, impuestos, calendario, responsables, tra
 - `release/BUILD_MANIFEST.txt`
 
 Las capturas de la guía proceden de Playwright/CI y están identificadas como fixtures; no representan condiciones reales de estación.
+
+
+## Herramientas ejecutivas P0 añadidas
+
+La interfaz incorpora un registro editable de escenarios basados en entradas del usuario, un libro local de decisiones con timestamp UTC y hash SHA-256 del contenido, exportación JSON/CSV y una consulta determinista de evidencia del sistema con enlaces a endpoints y abstención cuando no hay respaldo. La exposición neta es una resta aritmética de importes introducidos por el usuario; no es una previsión financiera ni una estimación de pérdidas.
+
+**Límites:** escenarios y decisiones se almacenan solo en el navegador; no hay sincronización servidor, autenticación, firma electrónica ni ledger inmutable. La consulta de evidencia no es un asistente generativo/RAG. El esquema por sectores no es un mapa geográfico y no hay geometría GPS individual verificada. Detalle de uso: [P0_EXECUTIVE_TOOLS.md](P0_EXECUTIVE_TOOLS.md). Inventario de procedencia: [P0_SOURCE_REGISTER.md](P0_SOURCE_REGISTER.md).

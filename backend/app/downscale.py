@@ -82,11 +82,21 @@ def build_piste_forcing(
             "aspect_degrees": aspect_degrees,
             "model_input": False,
         }
-    if reference_temperature_c is None or weather_cell_altitude_m is None or piste_altitude_m is None:
+    if piste_altitude_m is None:
         return {
-            "status": "BLOCKED_MISSING_ALTITUDE_OR_TEMPERATURE",
+            "status": "BLOCKED_MISSING_PISTE_ELEVATION",
             "temperature_at_piste_c": None,
             "precipitation_phase": "unavailable",
+            "slope_degrees": slope_degrees,
+            "aspect_degrees": aspect_degrees,
+            "model_input": False,
+        }
+    phase = precipitation_phase_at_piste(piste_altitude_m, freezing_level_height_m)
+    if reference_temperature_c is None or weather_cell_altitude_m is None:
+        return {
+            "status": "BLOCKED_MISSING_REFERENCE_OR_CELL_ALTITUDE",
+            "temperature_at_piste_c": None,
+            "precipitation_phase": phase,
             "slope_degrees": slope_degrees,
             "aspect_degrees": aspect_degrees,
             "model_input": False,
@@ -98,9 +108,7 @@ def build_piste_forcing(
     return {
         "status": "EXPLANATORY_ONLY_NOT_ENGINE_FORCING",
         "temperature_at_piste_c": temperature,
-        "precipitation_phase": precipitation_phase_at_piste(
-            piste_altitude_m, freezing_level_height_m
-        ),
+        "precipitation_phase": phase,
         "slope_degrees": slope_degrees,
         "aspect_degrees": aspect_degrees,
         "lapse_rate_c_per_km": float(lapse_rate_c_per_km),

@@ -35,13 +35,15 @@ ALLOWED_PRODUCTION_HEALTH_STEP = """      - name: Production read-only readiness
             metadata="$(curl --silent --show-error --fail --max-time 10 "${base_url}/api/metadata" 2>/dev/null || true)"
             actual_sha="$(printf '%s' "${health}" | jq -r '.build_sha // empty' 2>/dev/null || true)"
             ready_status="$(printf '%s' "${ready}" | jq -r '.status // empty' 2>/dev/null || true)"
+            auto_init="$(printf '%s' "${health}" | jq -r '.persistence.auto_init // true' 2>/dev/null || true)"
             forecast_mode="$(printf '%s' "${metadata}" | jq -r '.forecast_mode // empty' 2>/dev/null || true)"
             scheduler_enabled="$(printf '%s' "${metadata}" | jq -r '.ingestion_scheduler_enabled // true' 2>/dev/null || true)"
             geospatial_enabled="$(printf '%s' "${metadata}" | jq -r '.geoprocessing_api_enabled // true' 2>/dev/null || true)"
             commercial_configured="$(printf '%s' "${metadata}" | jq -r '.commercial_forecast_configured // false' 2>/dev/null || true)"
-            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ] && [ "${forecast_mode}" = "demo" ] && [ "${scheduler_enabled}" = "false" ] && [ "${geospatial_enabled}" = "false" ]; then
+            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ] && [ "${auto_init}" = "false" ] && [ "${forecast_mode}" = "demo" ] && [ "${scheduler_enabled}" = "false" ] && [ "${geospatial_enabled}" = "false" ]; then
               echo "production_readiness=ready"
               echo "production_build_sha=${actual_sha}"
+              echo "persistence_auto_init=${auto_init}"
               echo "forecast_mode=${forecast_mode}"
               echo "ingestion_scheduler_enabled=${scheduler_enabled}"
               echo "geoprocessing_api_enabled=${geospatial_enabled}"
@@ -54,6 +56,7 @@ ALLOWED_PRODUCTION_HEALTH_STEP = """      - name: Production read-only readiness
           echo "expected_sha=${expected_sha}" >&2
           echo "actual_sha=${actual_sha:-missing}" >&2
           echo "ready_status=${ready_status:-missing}" >&2
+          echo "persistence_auto_init=${auto_init:-missing}" >&2
           echo "forecast_mode=${forecast_mode:-missing}" >&2
           echo "ingestion_scheduler_enabled=${scheduler_enabled:-missing}" >&2
           echo "geoprocessing_api_enabled=${geospatial_enabled:-missing}" >&2

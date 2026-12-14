@@ -229,7 +229,11 @@ function alertGroups(items) {
     group.pistes.sort((a,b) => b.priority_value - a.priority_value || a.piste.localeCompare(b.piste,"es"));
     group.pisteCount = group.pistes.length;
     group.comparable = group.values.length > 1 && Math.max(...group.values) - Math.min(...group.values) < 0.000001;
-    group.priorityValue = group.type === "LOW_PHYSICAL_CONTINUITY" ? 1 - Number(group.value) : Number(group.value);
+    const priorityValues = group.pistes.map(p => p.priority_value).filter(Number.isFinite);
+    group.priorityValue = priorityValues.length ? Math.max(...priorityValues) : NaN;
+    group.displayValue = group.type === "LOW_PHYSICAL_CONTINUITY"
+      ? Math.min(...group.pistes.map(p => p.value))
+      : Math.max(...group.pistes.map(p => p.value));
     group.priority = group.highCount ? "Alta" : presentationBand(group.priorityValue);
     return group;
   }).sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
@@ -240,13 +244,13 @@ function alertGroupMarkup(group) {
   const horizon = horizonLabels[group.horizon] || group.horizon;
   const longTerm = group.horizon === "7d" || group.horizon === "14d";
   const title = type + " · " + group.sector + " · " + horizon + ": " + group.pisteCount + " pistas";
-  const names = group.pistes.map((p,index) => '<li>' + escapeHTML(p.piste) +
-    (group.comparable ? ' <small>Comparativa interna · ' + (index + 1) + '/' + group.pisteCount + '</small>' : '') + '</li>').join("");
+  const names = group.pistes.map(p => '<li>' + escapeHTML(p.piste) +
+    (group.comparable ? ' <small>Comparativa interna · mismo valor modelado; sin ordenación secundaria validada</small>' : '') + '</li>').join("");
   return '<details class="alert-row ' + (longTerm ? "long-term" : "short-term") + '">' +
     '<summary><span><strong>' + escapeHTML(title) + '</strong><small>' +
     (longTerm ? 'Tendencia · previsión de largo plazo con poca fiabilidad' : 'Alerta · ' + escapeHTML(group.priority)) +
     '</small></span><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
-    escapeHTML(group.priority) + ' · ' + formatProbability(group.value) + '</span></summary>' +
+    escapeHTML(group.priority) + ' · ' + formatProbability(group.displayValue) + '</span></summary>' +
     '<div class="alert-detail"><p>' + escapeHTML(type) + ' · ' + escapeHTML(group.pisteCount) + ' pistas del sector.</p><ul>' + names + '</ul></div></details>';
 }
 function renderAlertRows() {

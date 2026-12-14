@@ -36,6 +36,8 @@ services:
       OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-https://customer-api.open-meteo.com/v1/forecast}
       OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
       PERSISTENCE_AUTO_INIT: ${PERSISTENCE_AUTO_INIT:-false}
+      INGESTION_SCHEDULER_ENABLED: ${INGESTION_SCHEDULER_ENABLED:-false}
+      ENABLE_GEOPROCESSING_API: ${ENABLE_GEOPROCESSING_API:-false}
     ports: ["8000:8000"]
     depends_on:
       migrate:

@@ -111,23 +111,9 @@ test("MVP horizons, provenance, Formigal schematic and API error state", async (
   await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
   await expect(page.locator(".schematic-notice")).toContainText("No representa trazados, distancias, pendientes ni posiciones reales");
 
-  // The station pilot drawer validates a client fixture against the API schema only.
-  await page.locator("#pilot-drawer summary").click();
-  await page.locator("#pilot-kind").selectOption("snow_json");
-  await page.locator("#pilot-file").setInputFiles({
-    name: "station-fixture.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({
-      observation_id: "fixture-1", piste_id: "for-001", sample_site_id: "site-1",
-      observed_at: "2026-12-13T10:00:00Z", latitude: 42.7, longitude: -0.3,
-      snow_depth_cm: 25, measurement_method: "manual-fixture",
-      quality_flag: "unchecked", operator_or_source: "CI fixture"
-    }))
-  });
-  await page.locator("#pilot-validate").click();
-  await expect(page.locator("#pilot-result")).toContainText("VALID", { timeout: 10000 });
-  await expect(page.locator("#pilot-result")).toContainText("1 aceptados");
-  await expect(page.locator("#pilot-result")).toContainText("No se ha guardado");
+  // Phase 5 station-upload controls are deliberately excluded from this MVP.
+  await expect(page.locator("#pilot-drawer")).toHaveCount(0);
+  await expect(page.locator("#pilot-file")).toHaveCount(0);
 
   await page.screenshot({ path: "artifacts/" + testInfo.project.name + "-visor-provenance.png", fullPage: true });
 

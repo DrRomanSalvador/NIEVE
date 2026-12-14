@@ -55,6 +55,17 @@
     <div class="section-heading"><div><div class="eyebrow">P0 · HERRAMIENTAS DE DIRECCIÓN</div><h2>Escenarios y registro de decisiones</h2></div><span class="count-pill">Modo sombra</span></div>
     <p class="p0-muted">Los importes y condiciones de esta sección son entradas del usuario. No son datos de Aramón, previsiones, mediciones ni recomendaciones. El almacenamiento es local a este navegador y dispositivo.</p>
     <div class="p0-subpanel">
+      <h3>Diccionario de KPI disponibles</h3>
+      <table class="p0-table"><thead><tr><th>KPI</th><th>Definición</th><th>Fuente / límite</th></tr></thead><tbody>
+      <tr><td>Registros de catálogo</td><td>Filas devueltas por /api/pistes para Formigal.</td><td>Catálogo transcrito; no certifica inventario oficial completo.</td></tr>
+      <tr><td>Alertas modeladas</td><td>Registros que devuelve /api/alerts en el ciclo actual.</td><td>Salida del modelo; no son incidentes operativos.</td></tr>
+      <tr><td>Horizonte activo</td><td>Horizonte discreto seleccionado en el visor.</td><td>24 h, 48 h, 72 h, 7 d o 14 d; no es una serie horaria.</td></tr>
+      <tr><td>Readiness</td><td>Estado informado por GET /ready.</td><td>Disponibilidad de persistencia; no acredita calidad de datos ni validez científica.</td></tr>
+      <tr><td>Exposición neta aritmética</td><td>Ingresos expuestos introducidos menos coste introducido.</td><td>Entradas hipotéticas del usuario; no es P&amp;L ni pérdida estimada.</td></tr>
+      </tbody></table>
+      <p class="p0-muted">Ventas, margen, coste de nieve, agua, energía, aforo y rendimiento operativo: AUSENTE / NO VERIFICADO; requieren datos autorizados del propietario.</p>
+    </div>
+    <div class="p0-subpanel">
       <h3>Escenario editable</h3>
       <form id="p0-scenario-form">
         <div class="p0-grid">
@@ -76,7 +87,7 @@
       <form id="p0-decision-form">
         <div class="p0-grid">
           <label class="p0-field">Decisión / asunto<input name="subject" maxlength="120" required></label>
-          <label class="p0-field">Responsable<input name="owner" maxlength="80" required></label>
+          <label class="p0-field">Registrado por (declarado)<input name="actor" maxlength="80" required></label>\n          <label class="p0-field">Responsable<input name="owner" maxlength="80" required></label>
           <label class="p0-field">Fecha de revisión<input name="review" type="date" required></label>
           <label class="p0-field">Escenario asociado<select name="scenario"><option value="">Sin escenario asociado</option></select></label>
         </div>
@@ -146,7 +157,11 @@
   $("#p0-decision-form",host).addEventListener("submit",async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const record = { created_at:now(), subject:String(form.get("subject")).trim(), owner:String(form.get("owner")).trim(),
+    const snapshotText = document.querySelector("#snapshot-meta")?.innerText || "";
+    const snapshotId = snapshotText.match(/snapshot_id:\\s*([^\\n]+)/i)?.[1]?.trim() || "NOT_AVAILABLE";
+    const snapshotHash = snapshotText.match(/snapshot_sha256:\\s*([a-f0-9]{64})/i)?.[1]?.trim() || null;
+    const record = { created_at:now(), actor_declared:String(form.get("actor")).trim(), subject:String(form.get("subject")).trim(), owner:String(form.get("owner")).trim(),
+      snapshot_id:snapshotId, snapshot_sha256:snapshotHash,
       review:String(form.get("review")), scenario_id:String(form.get("scenario") || ""),
       choice:String(form.get("choice")).trim(), evidence:String(form.get("evidence")).trim(),
       provenance:"USER_AUTHORED_DECISION_RECORD", resort:"Formigal", release_scope:"shadow_mode" };
@@ -157,7 +172,7 @@
   });
   $("#p0-export-json",host).addEventListener("click",() => download("nieve-p0-decision-ledger.json","application/json;charset=utf-8",JSON.stringify({exported_at:now(),scope:"local_browser_only",decisions,scenarios},null,2)));
   $("#p0-export-csv",host).addEventListener("click",() => {
-    const rows = [["created_at","subject","owner","review","scenario_id","choice","evidence","sha256"],...decisions.map(d=>[d.created_at,d.subject,d.owner,d.review,d.scenario_id,d.choice,d.evidence,d.sha256])];
+    const rows = [["created_at","actor_declared","subject","owner","review","scenario_id","snapshot_id","snapshot_sha256","choice","evidence","sha256"],...decisions.map(d=>[d.created_at,d.actor_declared,d.subject,d.owner,d.review,d.scenario_id,d.snapshot_id,d.snapshot_sha256,d.choice,d.evidence,d.sha256])];
     download("nieve-p0-decision-ledger.csv","text/csv;charset=utf-8","\uFEFF"+rows.map(row=>row.map(csvCell).join(";")).join("\r\n"));
   });
   $("#p0-clear-decisions",host).addEventListener("click",() => {

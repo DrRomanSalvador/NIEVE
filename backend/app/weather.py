@@ -46,6 +46,8 @@ def _synthetic(lat, lon, *, reason=None):
             "synthetic": True,
             "served_from_cache": False,
             "fallback_reason": reason,
+            "hourly_freezing_level_height_m": None,
+            "freezing_level_status": "unavailable_synthetic",
         },
         "raw_payload_bytes": None,
     }
@@ -87,6 +89,25 @@ def _validate_open_meteo(raw):
     return rows
 
 
+def _extract_freezing_level_heights(raw, count):
+    """Read the optional hourly 0 C level without adding it to canonical snapshot rows."""
+    values = raw.get("freezing_level_height")
+    if not isinstance(values, list) or len(values) < count:
+        return None
+    result = []
+    for value in values[:count]:
+        if value is None:
+            result.append(None)
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            result.append(None)
+            continue
+        result.append(number if math.isfinite(number) else None)
+    return result
+
+
 async def _forecast_bundle_raw(lat, lon, mode="demo"):
     """Return forecast rows plus explicit provider/freshness provenance."""
     if mode not in ("demo", "open_meteo"):
@@ -105,6 +126,8 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                 "source": "open_meteo", "data_type": "forecast",
                 "fetched_at": cached["fetched_at"], "is_live": True,
                 "stale": False, "synthetic": False, "served_from_cache": True,
+                "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
+                "freezing_level_status": "available" if any(value is not None for value in (cached.get("hourly_freezing_level_height_m") or [])) else "unavailable",
             },
         }
 
@@ -121,13 +144,15 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                     "source": "open_meteo", "data_type": "forecast",
                     "fetched_at": cached["fetched_at"], "is_live": True,
                     "stale": False, "synthetic": False, "served_from_cache": True,
+                "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
+                "freezing_level_status": "available" if any(value is not None for value in (cached.get("hourly_freezing_level_height_m") or [])) else "unavailable",
                 },
             }
         try:
             url = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
             params = {
                 "latitude": lat, "longitude": lon,
-                "hourly": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,shortwave_radiation",
+                "hourly": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,shortwave_radiation,freezing_level_height",
                 "forecast_days": 14, "timezone": "UTC",
             }
             async with asyncio.timeout(_REQUEST_TIMEOUT_SECONDS):
@@ -137,9 +162,11 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                     raw_payload_bytes = bytes(response.content)
                     raw = json.loads(raw_payload_bytes.decode("utf-8"))["hourly"]
             rows = _validate_open_meteo(raw)
+            freezing_levels = _extract_freezing_level_heights(raw, len(rows))
             fetched_at = datetime.now(timezone.utc).isoformat()
             _cache[key] = {
                 "data": rows, "fetched_at": fetched_at,
+                "hourly_freezing_level_height_m": freezing_levels,
                 "raw_payload_bytes": raw_payload_bytes,
                 "expires": time.monotonic() + _CACHE_TTL_SECONDS,
             }
@@ -151,6 +178,8 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                     "fetched_at": fetched_at, "is_live": True,
                     "stale": False, "synthetic": False,
                     "served_from_cache": False,
+                    "hourly_freezing_level_height_m": freezing_levels,
+                    "freezing_level_status": "available" if freezing_levels and any(value is not None for value in freezing_levels) else "unavailable",
                 },
             }
         except Exception as exc:
@@ -166,6 +195,8 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                         "stale": True, "synthetic": False,
                         "served_from_cache": True, "cache_age_seconds": round(age),
                         "fallback_reason": type(exc).__name__,
+                        "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
+                        "freezing_level_status": "available" if any(value is not None for value in (cached.get("hourly_freezing_level_height_m") or [])) else "unavailable",
                     },
                 }
             return _synthetic(lat, lon, reason=type(exc).__name__)

@@ -73,6 +73,9 @@ async function setupApp(page, count = 1) {
   await page.route("**/ready**", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ status: "ready" })
   }));
+  await page.route("**/api/health", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ build_sha: "0123456789abcdef0123456789abcdef01234567" })
+  }));
   await page.route("**/api/brand", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ name: "NIEVE", status: "working_name" })
   }));
@@ -223,4 +226,10 @@ test("S9j D5: Formigal-only coverage disclosure and Panticosa exclusion", async 
   await expect(page.locator("#coverage-gaps")).toContainText("Panticosa: no incluida en esta versión");
   await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: no cotejado");
   await capture(page, testInfo, "coverage-panel", "after");
+});
+
+test("T2: muestra el SHA real de build cuando health lo proporciona", async ({ page }) => {
+  await setupApp(page, 1);
+  await page.goto("/?mode=demo");
+  await expect(page.locator("#build-sha")).toHaveText("Build SHA: 0123456789ab");
 });

@@ -76,9 +76,9 @@ h2 { margin: 2px 0 0; font-size: 1.12rem; line-height: 1.2; letter-spacing: -.02
 .horizon { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
 .horizon:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .horizon > small { color: var(--ice); font-size: .72rem; font-weight: 800; }
-.continuity { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin: 6px 0; }
-.continuity b { font-size: 1.55rem; line-height: 1; letter-spacing: -.04em; }
-.continuity span { color: var(--muted); font-size: .68rem; text-align: right; }
+.continuity { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; min-width: 0; margin: 6px 0; }
+.continuity b { flex: 0 1 auto; min-width: 0; font-size: 1.55rem; line-height: 1; letter-spacing: -.04em; }
+.continuity span { flex: 1 1 0; min-width: 0; max-width: 100%; color: var(--muted); font-size: .68rem; text-align: right; overflow-wrap: anywhere; }
 .bar { height: 5px; overflow: hidden; border-radius: 9px; background: #304757; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: #7bcadd; }
 .bar.probability-good i { background: #62c995; }

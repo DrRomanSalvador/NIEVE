@@ -5,15 +5,15 @@ const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7
 function difficultyPresentation(value) {
   const language = (navigator.language || "es").slice(0,2).toLowerCase();
   const labels = {
-    green: { es:"Verde", en:"Green", fr:"Verte", symbol:"●", shape:"círculo" },
-    blue: { es:"Azul", en:"Blue", fr:"Bleue", symbol:"◆", shape:"rombo" },
-    red: { es:"Roja", en:"Red", fr:"Rouge", symbol:"▲", shape:"triángulo" },
-    black: { es:"Negra", en:"Black", fr:"Noire", symbol:"■", shape:"cuadrado" },
-    itinerary: { es:"Itinerario", en:"Itinerary", fr:"Itinéraire", symbol:"➝", shape:"línea" }
+    green: { es:"Verde", en:"Green", fr:"Verte", symbol:"●", shape:{es:"círculo",en:"circle",fr:"cercle"} },
+    blue: { es:"Azul", en:"Blue", fr:"Bleue", symbol:"◆", shape:{es:"rombo",en:"diamond",fr:"losange"} },
+    red: { es:"Roja", en:"Red", fr:"Rouge", symbol:"▲", shape:{es:"triángulo",en:"triangle",fr:"triangle"} },
+    black: { es:"Negra", en:"Black", fr:"Noire", symbol:"■", shape:{es:"cuadrado",en:"square",fr:"carré"} },
+    itinerary: { es:"Itinerario", en:"Itinerary", fr:"Itinéraire", symbol:"➝", shape:{es:"línea",en:"line",fr:"ligne"} }
   };
   const item = labels[value];
   if (!item) return "Dificultad no indicada";
-  return item.symbol + " " + (item[language] || item.es) + " · " + item.shape;
+  return item.symbol + " " + (item[language] || item.es) + " · " + (item.shape[language] || item.shape.es);
 }
 async function loadBrand() {
   try {

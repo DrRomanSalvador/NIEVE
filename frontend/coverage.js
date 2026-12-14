@@ -30,11 +30,11 @@
     const formigal = summarize(rows, "formigal");
     const panticosa = summarize(rows, "panticosa");
     const sectorWord = count => count === 1 ? "sector" : "sectores";
-    const pisteWord = count => count === 1 ? "pista" : "pistas";
+    const pistePhrase = count => count === 1 ? "1 pista registrada" : count + " pistas registradas";
     status.textContent =
-      labels.formigal + ": " + formigal.sectors + " " + sectorWord(formigal.sectors) + ", " + formigal.count + " " + pisteWord(formigal.count) + " registradas. " +
+      labels.formigal + ": " + formigal.sectors + " " + sectorWord(formigal.sectors) + ", " + pistePhrase(formigal.count) + ". " +
       "Panticosa: " + (panticosa.count ? "incluida" : "no incluida") +
-      (panticosa.count ? " — " + panticosa.sectors + " " + sectorWord(panticosa.sectors) + ", " + panticosa.count + " " + pisteWord(panticosa.count) + " registradas." : ".");
+      (panticosa.count ? " — " + panticosa.sectors + " " + sectorWord(panticosa.sectors) + ", " + pistePhrase(panticosa.count) + "." : ".");
     const missing = [
       "Inventario oficial completo y vigente: cotejo no verificado; el recuento solo describe los registros recibidos por el catálogo.",
       "Geometría GPS individual no verificada: " + (formigal.geometryMissing + panticosa.geometryMissing) +

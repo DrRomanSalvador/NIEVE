@@ -92,7 +92,7 @@ datasets:
   - dataset_id: era5_land
     source: Copernicus Climate Data Store
     url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land
-    license: CC-BY-4.0
+    license: "Copernicus Products licence and product-specific CDS terms; attribution required"
     data_type: meteorological_reanalysis
     status: NO_INTEGRADA
     crs: "Regular latitude-longitude grid"
@@ -151,3 +151,89 @@ datasets:
     valid_at: null
     required_variables: [snow_depth_cm, snow_density_kg_m3, liquid_water_content]
     required_time_fields: [observed_at, timezone]
+
+initial_snow_anchors:
+  admission_policy:
+    default_kind: synthetic
+    runtime_license_check_required: true
+    backtest: W6
+    temporal_partition: strict_forward_chaining
+    acceptance: "Admit only when out-of-sample error improves against synthetic baseline."
+    metrics: [bias, rmse, interval_coverage, interval_width]
+    no_credentials_behavior: NOT_CONFIGURED
+    owner_gate_behavior: BLOCKED_OWNER
+  candidates:
+    - id: aemet_open_data
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: TERMS_VERIFIED
+      commercial_reuse: "Allowed under AEMET public-information reuse terms; preserve technical meaning and cite AEMET."
+      attribution: "Fuente: AEMET"
+      terms_url: https://www.aemet.es/es/nota_legal
+      catalogue_url: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData
+      runtime_license_check: NOT_RUN
+      credentials_required: true
+      spatial_matching: NOT_IMPLEMENTED
+    - id: saih_ebro
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: REUSE_TERMS_NOT_VERIFIED
+      commercial_reuse: NOT_VERIFIED
+      terms_url: https://saihebro.es/datos/
+      runtime_license_check: NOT_RUN
+      feed_endpoint: null
+      spatial_matching: NOT_IMPLEMENTED
+    - id: meteo_france_open_data
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: ETALAB_2_0_TERMS_VERIFIED
+      commercial_reuse: "Allowed under Etalab Open Licence 2.0; attribute Météo-France and data update date."
+      attribution: "Météo-France — données originales, mise à jour [date]"
+      terms_url: https://confluence-meteofrance.atlassian.net/wiki/spaces/OpenDataMeteoFrance/pages/457803314/Quels+sont+les+droits+de+r-utilisation+et+comment+sourcer+les+donn-es+publiques+de+M-t-o-France
+      runtime_license_check: NOT_RUN
+      credentials_required: true
+      spatial_matching: NOT_IMPLEMENTED
+    - id: era5_land
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: COPERNICUS_PRODUCT_TERMS_VERIFIED
+      commercial_reuse: "Lawful use including reproduction, distribution, public communication and adaptation; product-specific licence and CDS terms apply; CDS registration required."
+      attribution: "Generated using Copernicus Climate Change Service information [year]"
+      terms_url: https://ewds.climate.copernicus.eu/licences/licence-to-use-copernicus-products
+      product_terms_url: https://cds.climate.copernicus.eu/licences/terms-of-use-cds
+      documentation_url: https://confluence.ecmwf.int/spaces/CKB/pages/140385202/ERA5-Land+data+documentation
+      runtime_license_check: NOT_RUN
+      credentials_required: true
+      data_class: MODELLED_REANALYSIS
+      spatial_matching: NOT_IMPLEMENTED
+    - id: meteo_france_s2m
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: DATASET_SPECIFIC_TERMS_NOT_VERIFIED
+      commercial_reuse: NOT_VERIFIED
+      terms_url: null
+      runtime_license_check: NOT_RUN
+      spatial_coverage: NOT_VERIFIED
+      data_class: MODELLED
+    - id: copernicus_sentinel_2
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: SENTINEL_DATA_LICENCE_VERIFIED
+      commercial_reuse: "Free, full and open lawful use including reproduction, distribution, public communication and adaptation; no warranty; source attribution required."
+      attribution: "Contains modified Copernicus Sentinel data [year]"
+      terms_url: https://cds.climate.copernicus.eu/licences/ec-sentinel
+      runtime_license_check: NOT_RUN
+      credentials_required: true
+      data_class: SATELLITE_SNOW_COVER_ONLY
+      spatial_matching: NOT_IMPLEMENTED
+    - id: modis_snow_cover
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: PRODUCT_SPECIFIC_TERMS_NOT_VERIFIED
+      commercial_reuse: NOT_VERIFIED
+      attribution: NOT_CONFIRMED
+      terms_url: https://earthdata.nasa.gov/
+      runtime_license_check: NOT_RUN
+      credentials_required: true
+      data_class: SATELLITE_SNOW_COVER_ONLY
+      spatial_matching: NOT_IMPLEMENTED

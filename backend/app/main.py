@@ -484,12 +484,27 @@ def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
             "valid_time_end": times[-1] if times else None,
         }
     geospatial = geospatial if isinstance(geospatial, dict) else {}
+    freezing_levels = metadata.get("hourly_freezing_level_height_m")
+    freezing_levels = freezing_levels if isinstance(freezing_levels, list) else []
+    for key, hours in HORIZONS.items():
+        window_levels = [
+            float(value) for value in freezing_levels[:hours]
+            if value is not None and math.isfinite(float(value))
+        ]
+        if key in horizons:
+            horizons[key]["freezing_level_height_m_min"] = min(window_levels) if window_levels else None
+            horizons[key]["freezing_level_height_m_max"] = max(window_levels) if window_levels else None
+    freezing_level_start = (
+        float(freezing_levels[0])
+        if freezing_levels and freezing_levels[0] is not None and math.isfinite(float(freezing_levels[0]))
+        else None
+    )
     downscaling = build_piste_forcing(
         reference_temperature_c=(rows[0].get("temperature_c") if rows else None),
         weather_cell_altitude_m=None,
         piste_altitude_m=None,
         elevation_status=geospatial.get("elevation_status", "unverified_proxy"),
-        freezing_level_height_m=None,
+        freezing_level_height_m=freezing_level_start,
         slope_degrees=geospatial.get("slope_degrees"),
         aspect_degrees=geospatial.get("aspect_degrees"),
     )
@@ -498,8 +513,8 @@ def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
         "fetched_at": metadata.get("fetched_at"),
         "data_type": metadata.get("data_type"),
         "horizons": horizons,
-        "freezing_level_height_m": None,
-        "freezing_level_status": "not_requested_by_current_weather_adapter",
+        "freezing_level_height_m": freezing_level_start,
+        "freezing_level_status": metadata.get("freezing_level_status", "unavailable"),
         "piste_altitude_m": None,
         "piste_altitude_status": geospatial.get("elevation_status", "unknown"),
         "downscaling": downscaling,

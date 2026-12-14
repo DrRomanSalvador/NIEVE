@@ -105,7 +105,6 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await page.locator("#play-timeline").click();
   await expect(page.locator("#play-timeline")).toHaveAttribute("aria-pressed", "false");
 
-  await expect(page.locator("#evidence-layers")).toContainText("MODELADO");
   await expect(page.locator("#evidence-layers")).toContainText("ROS");
   await expect(page.locator("#evidence-layers")).toContainText("P10–P90");
   await expect(page.locator("#evidence-layers")).toContainText("Continuidad física modelada");

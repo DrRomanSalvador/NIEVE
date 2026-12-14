@@ -12,7 +12,7 @@ No. No produce una decisión operativa ni está validado para autorizar apertura
 
 ## 3. ¿Qué previsión meteorológica utiliza?
 
-Open-Meteo comercial solo con clave de plan y endpoint `customer-api.open-meteo.com`. El endpoint gratuito se rechaza; sin clave, el backend usa demostración sintética. Es previsión, no observación de estación. [EVIDENCIA] `backend/app/weather.py`; `backend/tests/test_data_sources.py`; `frontend/app.js`.
+Open-Meteo comercial solo con clave de plan y endpoint `customer-api.open-meteo.com`. El endpoint gratuito se rechaza; sin clave, el backend usa demostración sintética. Es previsión, no observación de estación. La atribución CC BY 4.0 se muestra junto a la fuente. [EVIDENCIA] https://open-meteo.com/en/pricing; https://open-meteo.com/en/terms. [EVIDENCIA] `backend/app/weather.py`; `backend/tests/test_data_sources.py`; `frontend/app.js`.
 
 ## 4. ¿Tiene mediciones de nieve por pista?
 

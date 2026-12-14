@@ -158,7 +158,8 @@
     const form = new FormData(event.currentTarget);
     const item = { id: crypto?.randomUUID?.() || String(Date.now()), created_at:now(),
       name:String(form.get("name")).trim(), rain:number(form.get("rain")), temperature:number(form.get("temperature")),
-      wind:number(form.get("wind")), air_temp:number(form.get("air_temp")), humidity:number(form.get("humidity")),\n      wet_bulb_c:stullWetBulb(form.get("air_temp"),form.get("humidity")), cost:number(form.get("cost")), exposure:number(form.get("exposure")),
+      wind:number(form.get("wind")), air_temp:number(form.get("air_temp")), humidity:number(form.get("humidity")),
+      wet_bulb_c:stullWetBulb(form.get("air_temp"),form.get("humidity")), cost:number(form.get("cost")), exposure:number(form.get("exposure")),
       provenance:"USER_INPUT_SCENARIO_NOT_OBSERVATION" };
     scenarios.push(item);
     if (!write(SCENARIO_KEY,scenarios)) { scenarios.pop(); $("#p0-scenario-status",host).textContent = "No se pudo guardar: almacenamiento local no disponible."; return; }

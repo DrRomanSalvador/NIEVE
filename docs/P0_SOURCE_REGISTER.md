@@ -30,4 +30,8 @@ Fecha de revisión del código: 15-12-2026. Este registro describe el alcance co
 - `GET /ready`: readiness de persistencia, no certifica disponibilidad de fuentes ni validez científica.
 
 El panel P0 consulta estos endpoints en modo de solo lectura y muestra como no verificado cualquier estado que no pueda obtener. La lectura no demuestra que la fuente aporte datos actuales correctos, ni que su licencia permita un uso concreto.
-\n\n### Cartografía comunitaria embebida\n\nEl visor incorpora OpenSnowMap mediante su mecanismo de inserción documentado. La capa se etiqueta como comunitaria y externa. Atribución visible: OpenStreetMap contributors (ODbL) y OpenSnowMap (CC BY-SA). El mapa no se presenta como GIS de Aramón, no se usa para inferir apertura y no se vincula a las alertas o predicciones de NIEVE. Documentación: https://www.opensnowmap.org/iframes/howto-embed.html y https://www.opensnowmap.org/iframes/data.html.\n
+
+
+### Cartografía comunitaria embebida
+
+El visor incorpora OpenSnowMap mediante su mecanismo de inserción documentado. La capa se etiqueta como comunitaria y externa. Atribución visible: OpenStreetMap contributors (ODbL) y OpenSnowMap (CC BY-SA). El mapa no se presenta como GIS de Aramón, no se usa para inferir apertura y no se vincula a las alertas o predicciones de NIEVE. Documentación: https://www.opensnowmap.org/iframes/howto-embed.html.

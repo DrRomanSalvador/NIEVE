@@ -163,3 +163,19 @@ def test_copernicus_unchanged_latest_item_reports_no_new_scene(monkeypatch):
     asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
     second = asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
     assert second["status"] == "NO_NEW_SCENE"
+
+
+def test_ingestion_scope_is_formigal_only():
+    assert set(scheduler.RESORTS) == {"formigal"}
+
+
+def test_status_endpoint_reports_scheduler_disabled_by_default(monkeypatch):
+    from fastapi.testclient import TestClient
+    from fastapi import FastAPI
+
+    monkeypatch.delenv("INGESTION_SCHEDULER_ENABLED", raising=False)
+    app = FastAPI()
+    app.include_router(scheduler.router)
+    response = TestClient(app).get("/api/ingestion/status")
+    assert response.status_code == 200
+    assert response.json()["scheduler_enabled"] is False

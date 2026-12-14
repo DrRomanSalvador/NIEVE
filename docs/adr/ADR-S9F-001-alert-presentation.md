@@ -22,5 +22,5 @@ El endpoint de predicción expone suma de lluvia prevista, horas con temperatura
 ## Comparación de capturas
 `GET /api/captures/comparison` lee las dos últimas capturas persistidas y sus resúmenes meteorológicos en una transacción PostgreSQL `READ ONLY`. No inicializa el esquema, no escribe y no genera una captura nueva. Si hay menos de dos capturas o la persistencia no está lista, devuelve estado no disponible.
 
-## Ranking relativo
-Cuando los valores de un mismo evento empatan dentro de tolerancia numérica exacta, el detalle usa una posición interna por sector y etiqueta "Comparativa interna". No se presenta como ranking de riesgo validado.
+## Comparativa interna y límites del ranking
+La prioridad agregada del evento usa el peor valor de sus pistas: máximo para ROS y mínimo de continuidad para LOW_PHYSICAL_CONTINUITY (la banda se calcula sobre 1 − continuidad). Cuando todas las pistas empatan en el valor principal, la UI las etiqueta "Comparativa interna", pero no asigna posiciones ordinales arbitrarias. No existe aún un criterio secundario documentado y validado que permita desempatar sin introducir una métrica nueva. Ranking ordinal: BLOCKED_MISSING_VALIDATED_SECONDARY_DISCRIMINATOR.

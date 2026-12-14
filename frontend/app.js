@@ -242,7 +242,54 @@ function initGeographicMap() {
       script.onload = () => {
         if (window.L) {
           state.leafletLoading = false;
-          initGeographicMap();
+          async function loadIngestionHealth() {
+  const grid = $("#ingestion-source-grid");
+  const badge = $("#ingestion-scheduler-state");
+  try {
+    const response = await fetch("/api/ingestion/status", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    badge.textContent = payload.scheduler_enabled ? "Planificador habilitado" : "Planificador deshabilitado";
+    const labels = {
+      open_meteo_formigal: "Open-Meteo · Formigal",
+      open_meteo_panticosa: "Open-Meteo · Panticosa",
+      aemet_bpa: "AEMET · BPA Pirineo aragonés",
+      aemet_stations: "AEMET · estaciones convencionales",
+      saih_ebro: "SAIH Ebro",
+      cnig_mdt: "CNIG · MDT02 / MDT05",
+      "sentinel-2-l2a": "Copernicus · Sentinel-2 L2A",
+      "sentinel-1-grd": "Copernicus · Sentinel-1 GRD"
+    };
+    const entries = Object.entries(payload.sources || {});
+    const cards = entries.map(([key, source]) => {
+      const status = source.status || "PENDING";
+      const age = source.staleness_seconds == null ? "Edad no disponible" :
+        "Antigüedad: " + Math.floor(source.staleness_seconds / 3600) + " h";
+      const id = source.product_id || (source.detail && source.detail.match(/snapshot_id=([a-f0-9]+)/)?.[1]) || "—";
+      const last = source.last_success_at || source.fetched_at || "Sin sincronización confirmada";
+      return '<article class="ingestion-source-card"><div class="ingestion-source-head"><strong>' +
+        (labels[key] || key) + '</strong><span class="source-state state-' + status.toLowerCase() + '">' +
+        status + '</span></div><p>' + age + '</p><p>Última consulta correcta: ' + last + '</p><p>ID: <code>' + id + '</code></p>' +
+        (source.detail ? '<small>' + source.detail + '</small>' : '') +
+        (source.error_type ? '<small>Error: ' + source.error_type + '</small>' : '') + '</article>';
+    });
+    if (!payload.aemet_api_key_configured && !payload.sources.aemet_bpa) {
+      cards.push('<article class="ingestion-source-card"><strong>AEMET OpenData</strong><span class="source-state state-unconfigured">UNCONFIGURED</span><p>UNCONFIGURED_API_KEY</p></article>');
+    }
+    if (!payload.saih_feed_configured && !payload.sources.saih_ebro) {
+      cards.push('<article class="ingestion-source-card"><strong>SAIH Ebro</strong><span class="source-state state-unconfigured">UNCONFIGURED</span><p>Feed oficial sin endpoint verificado configurado.</p></article>');
+    }
+    grid.innerHTML = cards.join("") || "<p>El planificador aún no ha completado un ciclo.</p>";
+    $("#ingestion-status-updated").textContent = new Date().toISOString();
+  } catch (error) {
+    badge.textContent = "Estado no disponible";
+    grid.textContent = "No se pudo consultar la salud de conectores (" + error.message + ").";
+  }
+}
+setInterval(loadIngestionHealth, 60000);
+loadIngestionHealth();
+
+initGeographicMap();
         } else {
           loadSource(index + 1);
         }

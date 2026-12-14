@@ -526,6 +526,48 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
 
 
 
+async def persist_normalized_observations(observations) -> dict:
+    """Persist source records independently of forecast-run creation; idempotent by source key."""
+    items = list(observations or [])
+    if not items:
+        return {"persisted": True, "attempted": 0}
+    _buffer_observations(items)
+    pending = list(_MEMORY_OBSERVATIONS.values())[:_MEMORY_FLUSH_BATCH]
+    if not _DATABASE_URL:
+        _record_failure(RuntimeError("DATABASE_URL not configured"), phase="observation_disabled")
+        return {"persisted": False, "attempted": len(items)}
+    try:
+        async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    return {"persisted": False, "attempted": len(items), "inserted": 0}
+                async with _CONNECTION.cursor() as cursor:
+                    await cursor.executemany(
+                        """INSERT INTO normalized_observation
+                           (source_family, source_id, source_record_id, resort_id,
+                            variable, value, unit, observed_at, valid_at, quality_flag,
+                            license_or_terms, payload_sha256)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                           ON CONFLICT (source_family, source_id, source_record_id) DO NOTHING""",
+                        [(
+                            item["source_family"], item["source_id"], item["source_record_id"],
+                            item["resort"], item["variable"], Jsonb(item["value"]), item["unit"],
+                            item["observed_at"], item.get("valid_at"), item["quality_flag"],
+                            item["license_or_terms"], item["payload_sha256"],
+                        ) for item in pending],
+                    )
+        for item in pending:
+            _MEMORY_OBSERVATIONS.pop(_observation_key(item), None)
+        _record_success()
+        return {"persisted": True, "attempted": len(pending)}
+    except Exception as exc:
+        _buffer_observations(items)
+        _record_failure(exc, phase="normalized_observation_write")
+        await _close_connection()
+        return {"persisted": False, "attempted": len(items),
+                "error_type": type(exc).__name__}
+
+
 async def normalized_observation_status() -> dict:
     """Return bounded read-only counts from normalized_observation."""
     if not _DATABASE_URL:

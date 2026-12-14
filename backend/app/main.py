@@ -24,6 +24,7 @@ from .db import (persist_predictions, persist_weather_snapshot, persistence_stat
 from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
+from .ingestion_scheduler import router as ingestion_scheduler_router, start_scheduler, stop_scheduler
 
 app = FastAPI(
     title="NivoFormigal API",
@@ -32,6 +33,17 @@ app = FastAPI(
 )
 app.include_router(phase5_validation_router)
 app.include_router(geospatial_pipeline_router)
+app.include_router(ingestion_scheduler_router)
+
+
+@app.on_event('startup')
+async def _start_official_ingestion_scheduler():
+    await start_scheduler()
+
+
+@app.on_event('shutdown')
+async def _stop_official_ingestion_scheduler():
+    await stop_scheduler()
 MODE = os.getenv("DATA_MODE", "open_meteo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}

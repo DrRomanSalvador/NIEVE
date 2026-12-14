@@ -86,6 +86,8 @@ product_scope:
   release_type: "MVP technical evaluation; shadow mode"
   resort_scope: ["formigal"]
   default_data_mode: "demo"
+  ingestion_scheduler_enabled_by_default: false
+  geoprocessing_api_enabled_by_default: false
   commercial_weather:
     provider: "Open-Meteo"
     allowed_endpoint: "https://customer-api.open-meteo.com/v1/forecast"
@@ -98,6 +100,8 @@ product_scope:
     - "geographic/offline map and OSM geometries"
     - "DEM and Sentinel-1/2 cards in the primary interface"
     - "Phase 5/FIXTURE ingestion controls in the primary interface"
+    - "automatic ingestion scheduler disabled by default"
+    - "geospatial API router not mounted by default"
     - "unverified per-piste GPS geometry, elevation and length"
     - "opening/closing, transitability, safety, avalanche danger or operational decisions"
     - "independent scientific validation and external backtest"
@@ -115,8 +119,8 @@ rc1_gates:
   T3_playwright_flows: "PENDING_EXACT_HEAD_CI"
   T4_accessibility_and_responsive: "PENDING_EXACT_HEAD_CI"
   T5_claims_provenance_and_commercial_license_guard: "IMPLEMENTED_PENDING_CI"
-  T6_offline_map: "EXCLUDED_BY_TWO_FAILURE_SCOPE_RULE; NOT_INCLUDED"
-  T7_formigal_only_panticosa_excluded: "IMPLEMENTED_PENDING_CI"
+  T6_offline_map: "EXCLUDED_BY_TWO_FAILURE_SCOPE_RULE; NOT_INCLUDED; GEOSPATIAL_ROUTER_DISABLED_BY_DEFAULT"
+  T7_formigal_only_panticosa_excluded: "IMPLEMENTED_PENDING_CI; INGESTION_SCHEDULER_DISABLED_BY_DEFAULT"
   T8_spanish_europe_madrid_glossary: "IMPLEMENTED_PENDING_CI"
   T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "IMPLEMENTED_PENDING_CI"
   T10_governance_security_sbom_pip_audit: "PENDING_EXACT_HEAD_CI"

@@ -7,6 +7,10 @@
 
 Las previsiones meteorológicas, los partes de nieve y los datos de catálogo tienen escalas, frecuencias y procedencias distintas. NIEVE los presenta con identificación de fuente, hora de captura y estado de disponibilidad.
 
+## Fuente meteorológica y licencia
+
+El modo por defecto es demostración sintética. Open-Meteo solo se activa con plan comercial, clave y endpoint `customer-api.open-meteo.com`; el endpoint gratuito no se utiliza. El cliente debe aportar o contratar una fuente con derechos comerciales suficientes para un piloto con previsión real.
+
 ## Qué hace
 
 - Consulta previsiones horarias de Open-Meteo y conserva metadatos de captura.

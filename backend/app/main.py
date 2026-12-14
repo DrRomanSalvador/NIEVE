@@ -9,6 +9,7 @@ import math
 import threading
 import time
 import uuid
+from pathlib import Path
 from collections import OrderedDict
 
 from fastapi import FastAPI, HTTPException, Query
@@ -20,10 +21,11 @@ from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
 from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
-                 get_piste_geospatial, geospatial_integrity_status)
+                 get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
+from .downscale import build_piste_forcing
 from .ingestion_scheduler import router as ingestion_scheduler_router, start_scheduler, stop_scheduler
 
 app = FastAPI(
@@ -288,6 +290,11 @@ async def ready():
     return {"status": "ready", "persistence": readiness}
 
 
+@app.get("/api/brand")
+def brand():
+    return {"name": BRAND_NAME, "status": "working_name"}
+
+
 @app.get("/api/metadata")
 def metadata():
     return {
@@ -443,6 +450,70 @@ async def observation_storage_status():
     return await normalized_observation_status()
 
 
+def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
+    rows = weather_bundle.get("data") or []
+    metadata = weather_bundle.get("metadata") or {}
+    horizons = {}
+    for key, hours in HORIZONS.items():
+        window = rows[:hours]
+        if not window:
+            horizons[key] = {"status": "unavailable"}
+            continue
+        temperatures = [float(row["temperature_c"]) for row in window
+                        if row.get("temperature_c") is not None]
+        rain = [float(row["rain_mm"]) for row in window if row.get("rain_mm") is not None]
+        times = [row.get("time") for row in window]
+        horizons[key] = {
+            "status": "available" if temperatures and rain else "partial",
+            "rain_total_mm": sum(rain) if rain else None,
+            "hours_temperature_above_zero": sum(value > 0 for value in temperatures),
+            "temperature_start_c": temperatures[0] if temperatures else None,
+            "temperature_end_c": temperatures[-1] if temperatures else None,
+            "temperature_trend_c": (temperatures[-1] - temperatures[0]) if len(temperatures) >= 2 else None,
+            "valid_time_start": times[0] if times else None,
+            "valid_time_end": times[-1] if times else None,
+        }
+    geospatial = geospatial if isinstance(geospatial, dict) else {}
+    freezing_levels = metadata.get("hourly_freezing_level_height_m")
+    freezing_levels = freezing_levels if isinstance(freezing_levels, list) else []
+    for key, hours in HORIZONS.items():
+        window_levels = [
+            float(value) for value in freezing_levels[:hours]
+            if value is not None and math.isfinite(float(value))
+        ]
+        if key in horizons:
+            horizons[key]["freezing_level_height_m_min"] = min(window_levels) if window_levels else None
+            horizons[key]["freezing_level_height_m_max"] = max(window_levels) if window_levels else None
+    freezing_level_start = (
+        float(freezing_levels[0])
+        if freezing_levels and freezing_levels[0] is not None and math.isfinite(float(freezing_levels[0]))
+        else None
+    )
+    downscaling = build_piste_forcing(
+        reference_temperature_c=(rows[0].get("temperature_c") if rows else None),
+        weather_cell_altitude_m=metadata.get("weather_cell_altitude_m"),
+        piste_altitude_m=None,
+        elevation_status=geospatial.get("elevation_status", "unverified_proxy"),
+        freezing_level_height_m=freezing_level_start,
+        slope_degrees=geospatial.get("slope_degrees"),
+        aspect_degrees=geospatial.get("aspect_degrees"),
+    )
+    return {
+        "source": metadata.get("source"),
+        "fetched_at": metadata.get("fetched_at"),
+        "data_type": metadata.get("data_type"),
+        "horizons": horizons,
+        "freezing_level_height_m": freezing_level_start,
+        "freezing_level_status": metadata.get("freezing_level_status", "unavailable"),
+        "piste_altitude_m": None,
+        "piste_altitude_status": geospatial.get("elevation_status", "unknown"),
+        "weather_cell_altitude_m": metadata.get("weather_cell_altitude_m"),
+        "weather_cell_altitude_status": metadata.get("weather_cell_altitude_status", "unavailable"),
+        "downscaling": downscaling,
+        "note": "Rain and temperature factors are forecast-derived; freezing level, weather-cell altitude and verified piste altitude are unavailable.",
+    }
+
+
 @app.get("/api/predictions/{piste_id}")
 async def prediction(
     piste_id: str,
@@ -462,7 +533,7 @@ async def prediction(
     await persist_predictions([(piste, result)], selected_mode, normalized)
     return {
         "mode": selected_mode,
-        "model": "NivoFusion-Pyrenees",
+        "model": BRAND_NAME,
         "model_version": MODEL_VERSION,
         "forecast_provider": (
             "Open-Meteo" if weather_bundle["metadata"].get("source") == "open_meteo"
@@ -502,6 +573,15 @@ async def prediction(
             "stale": bool(snow_report.get("stale", False)),
             "synthetic": not bool(snow_observation),
         },
+        "initial_state": {
+            "kind": "anchored" if snow_observation else "synthetic",
+            "anchor_source": (
+                snow_observation.get("source_id") or "aramon_public_daily_snow_report"
+                if snow_observation else None
+            ),
+            "anchor_date": snow_observation.get("observed_at") if snow_observation else None,
+        },
+        "explanatory_factors": _build_explanatory_factors(weather_bundle, piste, geo),
         "result": result,
     }
 
@@ -761,6 +841,12 @@ async def alerts(
         },
         "notice": "Model-derived screening alerts only; not official station alerts.",
     }
+
+
+@app.get("/api/captures/comparison")
+async def captures_comparison(resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$")):
+    """Compare the latest two persisted captures for one resort; read-only."""
+    return await latest_weather_capture_comparison(*RESORTS[resort])
 
 
 @app.get("/")

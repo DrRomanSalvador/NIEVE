@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
+const state = { rows: [], filteredRows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -38,6 +38,8 @@ function configureRuntimeMode() {
   const pilot = mode === "pilot";
   const demoControls = document.querySelector("#geo-demo-controls");
   if (demoControls) demoControls.hidden = !demo;
+  const demoStatus = document.querySelector("#geospatial-demo-status");
+  if (demoStatus) demoStatus.hidden = !demo;
   for (const id of ["pilot-drawer","geospatial-processing","sentinel2-processing","sentinel1-processing"]) {
     const element = document.getElementById(id);
     if (element) element.hidden = !pilot;
@@ -124,6 +126,54 @@ function renderSectors() {
     sectors.map(s => '<option value="' + escapeHTML(s) + '">' + escapeHTML(s) + '</option>').join("");
   $("#sector").value = sectors.includes(current) ? current : "";
 }
+function renderVirtualPistes(resetScroll = false) {
+  const container = $("#pistes");
+  const rows = state.filteredRows || [];
+  const itemHeight = 58;
+  const windowSize = 32;
+  const overscan = 6;
+  if (resetScroll) container.scrollTop = 0;
+  if (!rows.length) {
+    container.innerHTML = '<p class="muted">No hay pistas para estos filtros.</p>';
+    return;
+  }
+  const start = Math.max(0, Math.floor(container.scrollTop / itemHeight) - overscan);
+  const end = Math.min(rows.length, start + windowSize);
+  const top = start * itemHeight;
+  const bottom = Math.max(0, (rows.length - end) * itemHeight);
+  const cards = rows.slice(start, end).map(p =>
+    '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
+    '" data-id="' + escapeHTML(p.id) + '" aria-pressed="' + (state.selected === p.id) + '">' +
+    '<strong>' + escapeHTML(p.name) + '</strong><small>' + escapeHTML(p.sector) + " · " +
+    escapeHTML(difficultyPresentation(p.difficulty)) + '</small></button>'
+  ).join("");
+  container.innerHTML = '<div class="virtual-spacer" aria-hidden="true" style="height:' + top + 'px"></div>' +
+    cards + '<div class="virtual-spacer" aria-hidden="true" style="height:' + bottom + 'px"></div>';
+  container.querySelectorAll(".piste[data-id]").forEach(button => {
+    button.addEventListener("click", () => selectPiste(button.dataset.id));
+  });
+}
+function persistPreferences() {
+  try {
+    localStorage.setItem("nieve-ui-preferences", JSON.stringify({
+      resort: $("#resort").value, sector: $("#sector").value,
+      query: $("#filter").value, difficulty: $("#catalog-difficulty").value,
+      alertState: $("#catalog-alert-state").value, horizon: $("#horizon").value
+    }));
+  } catch { /* Preferences remain usable when storage is unavailable. */ }
+}
+function restorePreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("nieve-ui-preferences") || "null");
+    if (!saved) return;
+    if (["formigal","panticosa"].includes(saved.resort)) $("#resort").value = saved.resort;
+    if (typeof saved.query === "string") $("#filter").value = saved.query;
+    if (["","green","blue","red","black","itinerary"].includes(saved.difficulty)) $("#catalog-difficulty").value = saved.difficulty;
+    if (["all","alerted","high"].includes(saved.alertState)) $("#catalog-alert-state").value = saved.alertState;
+    if (horizonKeys().includes(saved.horizon)) state.selectedHorizon = saved.horizon;
+  } catch { /* Ignore malformed local preferences. */ }
+}
+
 function renderList() {
   const query = $("#filter").value.trim().toLocaleLowerCase("es");
   const sector = $("#sector").value;
@@ -143,15 +193,8 @@ function renderList() {
       (p.name + " " + p.sector).toLocaleLowerCase("es").includes(query);
   });
   $("#count").textContent = filtered.length + " / " + state.rows.length;
-  $("#pistes").innerHTML = filtered.length ? filtered.map(p =>
-    '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
-    '" data-id="' + escapeHTML(p.id) + '" aria-pressed="' + (state.selected === p.id) + '">' +
-    '<strong>' + escapeHTML(p.name) + '</strong><small>' + escapeHTML(p.sector) + " · " +
-    escapeHTML(difficultyPresentation(p.difficulty)) + '</small></button>'
-  ).join("") : '<p class="muted">No hay pistas para estos filtros.</p>';
-  document.querySelectorAll(".piste[data-id]").forEach(button => {
-    button.addEventListener("click", () => selectPiste(button.dataset.id));
-  });
+  state.filteredRows = filtered;
+  renderVirtualPistes(true);
   renderExecutiveSummary();
 }
 function formatProbability(value) {
@@ -726,8 +769,8 @@ function renderMap(payload) {
         '" aria-pressed="' + (state.selected === piste.id) + '" aria-label="' + escapeHTML(piste.name + ", continuidad modelada " + label) + '">' +
         '<strong>' + escapeHTML(piste.name) + '</strong><small>' + label + '</small></button>';
     }).join("");
-    return '<section class="sector-board"><div class="sector-board-heading"><h3>' + escapeHTML(sector) +
-      '</h3><span>' + pistes.length + ' pistas</span></div><div class="sector-nodes">' + cards + '</div></section>';
+    return '<details class="sector-board" open><summary class="sector-board-heading"><h3>' + escapeHTML(sector) +
+      '</h3><span>' + pistes.length + ' pistas</span></summary><div class="sector-nodes">' + cards + '</div></details>';
   }).join("");
   $("#piste-map").innerHTML = '<div class="schematic-board" aria-label="Nodos de catálogo agrupados por sector">' + nodes + '</div>';
   document.querySelectorAll("[data-schematic-id]").forEach(button => {
@@ -782,6 +825,7 @@ function renderPrediction(payload) {
     return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + (longTerm ? " long-term" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + (longTerm ? ' · Tendencia' : ' · Alerta') + '</small>' +
       '<div class="continuity"><b>' + escapeHTML(continuityLabel) + '</b><span>Estado físico modelado</span></div>' +
       '<div class="bar probability-' + tone + '" role="meter" aria-label="Estado de continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + Math.round(continuity * 100) + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity * 100))) + '%"></i></div>' +
+      (longTerm ? '<p class="long-term-note">previsión de largo plazo con poca fiabilidad</p>' : "") +
       magnitudeRows +
       '<div class="metric-line"><span>Indicador ROS modelado</span><b>' + escapeHTML(rosLabel) + '</b></div>' +
       '<p class="uncertainty">Dispersión de simulaciones · incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
@@ -801,7 +845,7 @@ function renderPrediction(payload) {
   const factors = payload.explanatory_factors || {};
   const factor = factors.horizons?.[state.selectedHorizon] || {};
   const factorSource = factors.source || "Fuente no identificada";
-  const factorTime = factor.valid_time_start || factors.fetched_at || "hora no disponible";
+  const factorTime = formatLocalInstant(factor.valid_time_start || factors.fetched_at);
   const why = document.querySelector("#why-factors");
   if (why) why.innerHTML =
     '<p><strong>Lluvia prevista:</strong> ' + (factor.rain_total_mm == null ? "No disponible" : Number(factor.rain_total_mm).toFixed(1) + " mm") + '</p>' +
@@ -1017,6 +1061,12 @@ window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clea
 initGeographicMap();
 configureRuntimeMode();
 loadBrand();
+restorePreferences();
+$("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
+["#resort","#sector","#filter","#catalog-difficulty","#catalog-alert-state","#horizon"].forEach(selector => {
+  $(selector).addEventListener("change", persistPreferences);
+  $(selector).addEventListener("input", persistPreferences);
+});
 configurePolling();
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {

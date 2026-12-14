@@ -104,7 +104,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await expect(page.locator("#evidence-layers")).toContainText("MEDIDA_ESTACION_PUBLICA");
   await expect(page.locator("#evidence-layers")).toContainText("MEDIDA_ESTACION_CLIENTE");
   await expect(page.locator("#snapshot-meta")).toContainText("Procedencia:");
-  await expect(page.locator("#snapshot-meta")).toContainText("Hora de referencia del pronóstico:");
+  await expect(page.locator("#snapshot-meta")).toContainText("Primer instante del pronóstico (ISO/UTC):");
   await expect(page.locator("#snapshot-meta")).toContainText("VERIFICADO · observación sectorial disponible");
   await expect(page.locator("#summary-catalog")).toContainText("1 pista");
   await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");

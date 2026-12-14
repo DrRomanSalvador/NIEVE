@@ -501,7 +501,7 @@ def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
     )
     downscaling = build_piste_forcing(
         reference_temperature_c=(rows[0].get("temperature_c") if rows else None),
-        weather_cell_altitude_m=None,
+        weather_cell_altitude_m=metadata.get("weather_cell_altitude_m"),
         piste_altitude_m=None,
         elevation_status=geospatial.get("elevation_status", "unverified_proxy"),
         freezing_level_height_m=freezing_level_start,
@@ -517,6 +517,8 @@ def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
         "freezing_level_status": metadata.get("freezing_level_status", "unavailable"),
         "piste_altitude_m": None,
         "piste_altitude_status": geospatial.get("elevation_status", "unknown"),
+        "weather_cell_altitude_m": metadata.get("weather_cell_altitude_m"),
+        "weather_cell_altitude_status": metadata.get("weather_cell_altitude_status", "unavailable"),
         "downscaling": downscaling,
         "note": "Rain and temperature factors are forecast-derived; freezing level, weather-cell altitude and verified piste altitude are unavailable.",
     }

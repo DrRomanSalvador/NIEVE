@@ -1,0 +1,185 @@
+(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+  const KEY = "nieve-p0-decision-ledger-v1";
+  const SCENARIO_KEY = "nieve-p0-scenarios-v1";
+  const now = () => new Date().toISOString();
+  const money = value => new Intl.NumberFormat("es-ES", {
+    style:"currency", currency:"EUR", maximumFractionDigits:0
+  }).format(Number(value) || 0);
+  const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+  const read = key => {
+    try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; }
+    catch { return []; }
+  };
+  const write = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch { return false; }
+  };
+  const download = (name, type, body) => {
+    const blob = new Blob([body], {type});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const css = document.createElement("style");
+  css.textContent = `
+    #p0-executive { display:grid; gap:12px; }
+    #p0-executive .p0-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    #p0-executive .p0-field { display:grid; gap:4px; min-width:0; color:var(--muted); font-size:.75rem; }
+    #p0-executive input,#p0-executive select,#p0-executive textarea { width:100%; min-width:0; min-height:42px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--white); background:#0b1c28; font:inherit; }
+    #p0-executive textarea { min-height:76px; resize:vertical; }
+    #p0-executive .p0-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+    #p0-executive button { min-height:40px; padding:7px 12px; border:1px solid #3b7086; border-radius:8px; color:var(--white); background:#17384a; cursor:pointer; }
+    #p0-executive button:disabled { opacity:.5; cursor:not-allowed; }
+    #p0-executive .p0-muted { color:var(--muted); font-size:.72rem; }
+    #p0-executive .p0-table { width:100%; border-collapse:collapse; font-size:.76rem; }
+    #p0-executive .p0-table th,#p0-executive .p0-table td { padding:7px 5px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+    #p0-executive .p0-status { padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:.75rem; }
+    #p0-executive .p0-subpanel { padding:10px; border:1px solid var(--line); border-radius:10px; background:#102635; }
+    #p0-executive h3 { margin:2px 0 8px; font-size:.95rem; }
+    @media(max-width:520px) { #p0-executive .p0-grid { grid-template-columns:1fr; } #p0-executive .p0-table { font-size:.68rem; } }
+  `;
+  document.head.append(css);
+
+  const host = document.createElement("section");
+  host.id = "p0-executive";
+  host.className = "panel";
+  host.setAttribute("aria-label", "Herramientas ejecutivas P0");
+  host.innerHTML = `
+    <div class="section-heading"><div><div class="eyebrow">P0 · HERRAMIENTAS DE DIRECCIÓN</div><h2>Escenarios y registro de decisiones</h2></div><span class="count-pill">Modo sombra</span></div>
+    <p class="p0-muted">Los importes y condiciones de esta sección son entradas del usuario. No son datos de Aramón, previsiones, mediciones ni recomendaciones. El almacenamiento es local a este navegador y dispositivo.</p>
+    <div class="p0-subpanel">
+      <h3>Escenario editable</h3>
+      <form id="p0-scenario-form">
+        <div class="p0-grid">
+          <label class="p0-field">Nombre del escenario<input name="name" maxlength="80" required value="Escenario base"></label>
+          <label class="p0-field">Lluvia supuesta (mm)<input name="rain" type="number" min="0" max="1000" step="0.1" value="0"></label>
+          <label class="p0-field">Cambio de temperatura (°C)<input name="temperature" type="number" min="-40" max="40" step="0.1" value="0"></label>
+          <label class="p0-field">Viento supuesto (km/h)<input name="wind" type="number" min="0" max="300" step="1" value="0"></label>
+          <label class="p0-field">Coste introducido (€)<input name="cost" type="number" min="0" step="1" value="0"></label>
+          <label class="p0-field">Ingresos expuestos introducidos (€)<input name="exposure" type="number" min="0" step="1" value="0"></label>
+        </div>
+        <div class="p0-actions"><button type="submit">Guardar escenario</button><button type="button" id="p0-clear-scenarios">Borrar escenarios locales</button></div>
+      </form>
+      <div id="p0-scenario-status" class="p0-status" role="status" aria-live="polite">Sin escenarios guardados.</div>
+      <div id="p0-scenarios"></div>
+      <p class="p0-muted">Exposición neta = ingresos expuestos introducidos − coste introducido. Es una resta aritmética de entradas del usuario, no una estimación de pérdidas ni un análisis financiero.</p>
+    </div>
+    <div class="p0-subpanel">
+      <h3>Libro de decisiones</h3>
+      <form id="p0-decision-form">
+        <div class="p0-grid">
+          <label class="p0-field">Decisión / asunto<input name="subject" maxlength="120" required></label>
+          <label class="p0-field">Responsable<input name="owner" maxlength="80" required></label>
+          <label class="p0-field">Fecha de revisión<input name="review" type="date" required></label>
+          <label class="p0-field">Escenario asociado<select name="scenario"><option value="">Sin escenario asociado</option></select></label>
+        </div>
+        <label class="p0-field">Alternativa elegida o estado (texto libre)<textarea name="choice" maxlength="1200" required></textarea></label>
+        <label class="p0-field">Evidencia, supuestos y límites<textarea name="evidence" maxlength="2000" required></textarea></label>
+        <div class="p0-actions"><button type="submit">Registrar decisión</button><button type="button" id="p0-export-json">Exportar JSON</button><button type="button" id="p0-export-csv">Exportar CSV</button><button type="button" id="p0-clear-decisions">Borrar libro local</button></div>
+      </form>
+      <div id="p0-decision-status" class="p0-status" role="status" aria-live="polite">No hay decisiones locales registradas.</div>
+      <div id="p0-decisions"></div>
+      <p class="p0-muted">Cada registro incluye timestamp UTC y SHA-256 cuando Web Crypto está disponible. No constituye firma electrónica, sello de tiempo cualificado, almacenamiento inmutable ni cadena de custodia. No introduzcas datos personales o confidenciales.</p>
+    </div>
+    <div class="p0-subpanel">
+      <h3>Estado de fuentes y sistema</h3>
+      <div id="p0-source-status" class="p0-status" role="status" aria-live="polite">Consultando endpoints de solo lectura…</div>
+      <p class="p0-muted">Los estados se leen del backend disponible. Un endpoint no consultable se etiqueta como no verificado; no se interpreta como ausencia física del fenómeno.</p>
+    </div>
+  `;
+  const main = document.querySelector("main");
+  const anchor = main?.querySelector(".executive-summary");
+  if (main && anchor) anchor.insertAdjacentElement("afterend", host);
+
+  const scenarios = read(SCENARIO_KEY);
+  const decisions = read(KEY);
+  const renderScenarios = () => {
+    $("#p0-scenarios",host).innerHTML = scenarios.length ? '<table class="p0-table"><thead><tr><th>Escenario</th><th>Entradas</th><th>Exposición neta aritmética</th></tr></thead><tbody>' +
+      scenarios.map(s => '<tr><td>'+esc(s.name)+'</td><td>lluvia '+esc(s.rain)+' mm · ΔT '+esc(s.temperature)+' °C · viento '+esc(s.wind)+' km/h · coste '+money(s.cost)+' · exposición '+money(s.exposure)+'</td><td>'+money(s.exposure-s.cost)+'</td></tr>').join("") +
+      '</tbody></table>' : '<p class="p0-muted">No hay escenarios guardados.</p>';
+    const select = $('select[name="scenario"]',host);
+    select.innerHTML = '<option value="">Sin escenario asociado</option>' + scenarios.map(s => '<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("");
+    $("#p0-scenario-status",host).textContent = scenarios.length + " escenario(s) guardado(s) en este navegador.";
+  };
+  const renderDecisions = () => {
+    $("#p0-decisions",host).innerHTML = decisions.length ? '<table class="p0-table"><thead><tr><th>Fecha / asunto</th><th>Responsable / revisión</th><th>Estado y evidencia</th><th>SHA-256</th></tr></thead><tbody>' +
+      decisions.slice().reverse().map(d => '<tr><td>'+esc(d.created_at)+'<br><strong>'+esc(d.subject)+'</strong></td><td>'+esc(d.owner)+'<br>'+esc(d.review)+'</td><td>'+esc(d.choice)+'<br><small>'+esc(d.evidence)+'</small></td><td><code>'+esc(d.sha256 || "no disponible")+'</code></td></tr>').join("") +
+      '</tbody></table>' : '<p class="p0-muted">No hay decisiones locales registradas.</p>';
+    $("#p0-decision-status",host).textContent = decisions.length + " decisión(es) guardada(s) localmente. No sincronizado con servidor.";
+  };
+  const digest = async value => {
+    if (!crypto?.subtle) return null;
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    const hash = await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  };
+
+  $("#p0-scenario-form",host).addEventListener("submit",event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const item = { id: crypto?.randomUUID?.() || String(Date.now()), created_at:now(),
+      name:String(form.get("name")).trim(), rain:number(form.get("rain")), temperature:number(form.get("temperature")),
+      wind:number(form.get("wind")), cost:number(form.get("cost")), exposure:number(form.get("exposure")),
+      provenance:"USER_INPUT_SCENARIO_NOT_OBSERVATION" };
+    scenarios.push(item);
+    if (!write(SCENARIO_KEY,scenarios)) { scenarios.pop(); $("#p0-scenario-status",host).textContent = "No se pudo guardar: almacenamiento local no disponible."; return; }
+    renderScenarios();
+  });
+  $("#p0-clear-scenarios",host).addEventListener("click",() => {
+    if (!window.confirm("¿Borrar todos los escenarios guardados en este navegador?")) return;
+    scenarios.splice(0,scenarios.length); write(SCENARIO_KEY,scenarios); renderScenarios();
+  });
+  $("#p0-decision-form",host).addEventListener("submit",async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const record = { created_at:now(), subject:String(form.get("subject")).trim(), owner:String(form.get("owner")).trim(),
+      review:String(form.get("review")), scenario_id:String(form.get("scenario") || ""),
+      choice:String(form.get("choice")).trim(), evidence:String(form.get("evidence")).trim(),
+      provenance:"USER_AUTHORED_DECISION_RECORD", resort:"Formigal", release_scope:"shadow_mode" };
+    record.sha256 = await digest(record);
+    decisions.push(record);
+    if (!write(KEY,decisions)) { decisions.pop(); $("#p0-decision-status",host).textContent = "No se pudo guardar: almacenamiento local no disponible."; return; }
+    renderDecisions(); event.currentTarget.reset();
+  });
+  $("#p0-export-json",host).addEventListener("click",() => download("nieve-p0-decision-ledger.json","application/json;charset=utf-8",JSON.stringify({exported_at:now(),scope:"local_browser_only",decisions,scenarios},null,2)));
+  $("#p0-export-csv",host).addEventListener("click",() => {
+    const rows = [["created_at","subject","owner","review","scenario_id","choice","evidence","sha256"],...decisions.map(d=>[d.created_at,d.subject,d.owner,d.review,d.scenario_id,d.choice,d.evidence,d.sha256])];
+    download("nieve-p0-decision-ledger.csv","text/csv;charset=utf-8","\uFEFF"+rows.map(row=>row.map(csvCell).join(";")).join("\r\n"));
+  });
+  $("#p0-clear-decisions",host).addEventListener("click",() => {
+    if (!window.confirm("¿Borrar todas las decisiones guardadas en este navegador?")) return;
+    decisions.splice(0,decisions.length); write(KEY,decisions); renderDecisions();
+  });
+
+  async function sourceStatus() {
+    const checks = [
+      ["/api/health","Health / build"],
+      ["/ready","Readiness / persistencia"],
+      ["/api/metadata","Metadatos / modo"],
+      ["/api/ingestion/status","Conectores / planificador"]
+    ];
+    const results = await Promise.all(checks.map(async ([url,label]) => {
+      try {
+        const response = await fetch(url,{cache:"no-store"});
+        const body = await response.json().catch(()=>({}));
+        return {label,ok:response.ok,status:response.status,body};
+      } catch { return {label,ok:false,status:"NO_VERIFICADO",body:{}}; }
+    }));
+    $("#p0-source-status",host).innerHTML = results.map(r => {
+      let detail = "HTTP "+r.status;
+      if (r.label.startsWith("Health")) detail += " · build "+String(r.body.build_sha || "NO_VERIFICADO");
+      if (r.label.startsWith("Readiness")) detail += " · "+String(r.body.status || "estado no disponible");
+      if (r.label.startsWith("Metadatos")) detail += " · modo "+String(r.body.forecast_mode || "no informado")+" · previsión comercial "+String(r.body.commercial_forecast_configured === true ? "configurada" : "no verificada/no configurada");
+      if (r.label.startsWith("Conectores")) detail += " · planificador "+String(r.body.scheduler_enabled === true ? "habilitado" : r.body.scheduler_enabled === false ? "deshabilitado" : "no verificado");
+      return '<div><strong>'+esc(r.label)+'</strong>: '+esc(r.ok ? detail : "AUSENTE / NO VERIFICADO · "+detail)+'</div>';
+    }).join("");
+  }
+  renderScenarios(); renderDecisions(); sourceStatus();
+})();

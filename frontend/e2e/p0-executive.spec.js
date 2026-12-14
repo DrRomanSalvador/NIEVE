@@ -39,7 +39,8 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   await panel.locator('input[name="cost"]').fill("1200");
   await panel.locator('input[name="exposure"]').fill("5000");
   await panel.locator("#p0-scenario-form button[type=submit]").click();
-  await expect(panel.locator("#p0-scenarios")).toContainText("3800");\n  await expect(page.locator("#snapshot-meta")).toContainText("snapshot-p0-fixture");
+  await expect(panel.locator("#p0-scenarios")).toContainText("3800");
+  await expect(page.locator("#snapshot-meta")).toContainText("snapshot-p0-fixture");
   await expect(panel.locator("#p0-scenarios")).toContainText("-1.7 °C · MODELADO");
 
   await panel.locator('input[name="subject"]').fill("Revisar escenario de lluvia");

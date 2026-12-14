@@ -30,7 +30,7 @@
     </div>
   </header>
   <nav class="primary-tabs" aria-label="Navegación principal">
-    <a href="#today">Hoy</a><a href="#map-tab">Mapa</a><a href="#pistes-tab">Pistas</a><a href="#alerts-tab">Alertas</a><a href="#data-tab">Datos</a>
+    <a href="#today">Hoy</a><a href="#map-tab">Esquema</a><a href="#pistes-tab">Pistas</a><a href="#alerts-tab">Alertas</a><a href="#data-tab">Datos</a>
   </nav>
 
   <main>
@@ -118,10 +118,10 @@
 
     <section class="data-page panel" id="data-tab" aria-label="Datos y procedencia">
       <div class="section-heading"><div><div class="eyebrow">DATOS</div><h2>Datos y procedencia</h2></div></div>
-      <p>La previsión meteorológica procede de Open-Meteo. El parte público de Aramón aporta observaciones sectoriales cuando están disponibles; no son mediciones individuales de pista.</p>
+      <p>El modo por defecto utiliza datos sintéticos de demostración. Open-Meteo solo se consulta cuando hay un plan comercial, clave y endpoint autorizados; su salida es previsión, no observación de estación. El parte público de Aramón aporta observaciones sectoriales cuando están disponibles; no son mediciones individuales de pista.</p>
       <details class="technical-details"><summary>Glosario</summary><dl><dt>Continuidad física modelada</dt><dd>Indicador producido por el modelo; no es una observación ni una autorización operativa.</dd><dt>ROS</dt><dd>Cribado de lluvia sobre nieve (rain-on-snow); no es un índice de peligro de aludes.</dd><dt>P10–P90</dt><dd>Rango de dispersión del ensemble; no es un intervalo predictivo calibrado.</dd><dt>Modo sintético</dt><dd>Datos de demostración generados artificialmente; no proceden de una estación.</dd></dl></details>
       <div class="source-list">
-        <p><strong>Integrado:</strong> Open-Meteo (previsión, no observación de estación); parte público de nieve Aramón (alcance sectorial).</p>
+        <p><strong>Disponible en código:</strong> adaptador Open-Meteo comercial, habilitado solo con plan, clave y endpoint autorizados; modo sintético para demo. Parte público de nieve Aramón (alcance sectorial), sujeto a vigencia y condiciones de uso.</p>
         <p><strong>Pendiente:</strong> AEMET (sin clave configurada ni observaciones estructuradas); SAIH Ebro (feed y condiciones de reutilización pendientes); Météo-France/S2M (adaptador y validación pendientes); ERA5-Land (reanálisis, no observación); Sentinel-1/2 (descubrimiento de catálogo sin ráster procesado); DEM CNIG (sin descarga ni muestreo).</p>
         <p>La ausencia de una fuente no se interpreta como ausencia de nieve, lluvia o riesgo. Ninguna de las fuentes pendientes fija el estado inicial del manto.</p>
       </div>
@@ -131,7 +131,7 @@
         <p><dfn title="Percentiles 10 and 90 of the Monte Carlo ensemble">P10–P90</dfn>: cuantiles 10 y 90 del ensemble Monte Carlo; describen dispersión de simulaciones, no intervalo de confianza calibrado.</p>
         <p><dfn title="Fracción de miembros que cumplen simultáneamente criterios internos de profundidad, SWE y exclusión de ROS severo">Continuidad física estimada</dfn>: proporción de miembros del ensemble que cumplen conjuntamente los criterios físicos implementados de profundidad, SWE y exclusión de ROS severo. No equivale a apertura ni seguridad.</p>
         <p><dfn title="Variable calculada por el motor, no observada directamente">MODELADO</dfn>: magnitud calculada por el motor. <dfn title="Dato derivado de un sensor orbital; no equivale por sí solo a una medición de espesor">SATELITE</dfn>: producto derivado de sensor orbital. <dfn title="Observación de una estación pública con origen y tiempo trazables">MEDIDA_ESTACION_PUBLICA</dfn>: observación de estación pública. <dfn title="Medición aportada por la estación cliente y sujeta a validación de procedencia">MEDIDA_ESTACION_CLIENTE</dfn>: observación aportada por la estación cliente.</p>
-        <p><dfn>FIXTURE</dfn>: dato sintético de prueba o demostración, no observado en campo. La semántica de estos términos deriva del código y de la documentación; cualquier ambigüedad pendiente requiere confirmación del propietario.</p>
+        
       </div>
 
 

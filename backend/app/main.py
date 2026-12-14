@@ -291,7 +291,7 @@ async def health():
         "mode": MODE,
         "model_version": MODEL_VERSION,
         "build_sha": BUILD_SHA,
-        "pistes_seeded": len(PISTES),
+        "pistes_seeded": len([p for p in PISTES if p.resort == "formigal"]),
         "persistence": {
             **persistence_status(),
             "state": (readiness := await persistence_readiness())["status"],

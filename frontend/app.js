@@ -832,7 +832,7 @@ function renderPrediction(payload) {
     const longTerm = key === "7d" || key === "14d";
     return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + (longTerm ? " long-term" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + (longTerm ? ' · Tendencia' : ' · Alerta') + '</small>' +
       '<div class="continuity"><b>' + escapeHTML(continuityLabel) + '</b><span>Estado físico modelado</span></div>' +
-      '<div class="bar probability-' + tone + '" role="meter" aria-label="Estado de continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + Math.round(continuity * 100) + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity * 100))) + '%"></i></div>' +
+      '<div class="bar probability-' + tone + '" role="meter" aria-label="Estado de continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? 'aria-valuetext="Sin valor"' : 'aria-valuenow="' + (continuity >= 0.95 ? 95 : Math.min(94, Math.round(continuity * 100))) + '" aria-valuetext="' + formatProbability(continuity) + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity * 100))) + '%"></i></div>' +
       (longTerm ? '<p class="long-term-note">previsión de largo plazo con poca fiabilidad</p>' : "") +
       magnitudeRows +
       '<div class="metric-line"><span>Indicador ROS modelado</span><b>' + escapeHTML(rosLabel) + '</b></div>' +

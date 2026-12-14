@@ -40,13 +40,13 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   await expect(panel.locator("#p0-scenarios")).toContainText("3.800");
 
   await panel.locator('input[name="subject"]').fill("Revisar escenario de lluvia");
-  await panel.locator('input[name="owner"]').fill("Dirección de prueba");
+  await panel.locator('input[name="actor"]').fill("Usuario de prueba");\n  await panel.locator('input[name="owner"]').fill("Dirección de prueba");
   await panel.locator('input[name="review"]').fill("2026-12-20");
   await panel.locator('textarea[name="choice"]').fill("Pendiente de decisión humana");
   await panel.locator('textarea[name="evidence"]').fill("Entradas hipotéticas del usuario; sin observación real.");
   await panel.locator("#p0-decision-form button[type=submit]").click();
   await expect(panel.locator("#p0-decisions")).toContainText("Revisar escenario de lluvia");
-  await expect(panel.locator("#p0-decisions")).toContainText("Dirección de prueba");
+  await expect(panel.locator("#p0-decisions")).toContainText("Dirección de prueba");\n  await expect(panel.locator("#p0-decisions")).toContainText("Usuario de prueba");\n  await expect(panel.locator("#p0-executive")).toContainText("Diccionario de KPI disponibles");
   await expect(panel.locator("#p0-decisions code")).toHaveText(/^[0-9a-f]{64}$/);
 
   const downloadPromise = page.waitForEvent("download");

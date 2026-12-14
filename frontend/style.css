@@ -225,7 +225,7 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
   .sector-nodes { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
-.geo-map { width:100%; height:440px; margin-top:10px; overflow:hidden; border:1px solid var(--line); border-radius:10px; background:#dce7ed; z-index:0; }
+.geo-map { width:100%; height:440px; margin-top:10px; overflow:hidden; border:1px solid var(--line); border-radius:10px; background:#dce7ed; color:#152b38; z-index:0; }
 .geo-source-status { margin-top:8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:.72rem; overflow-wrap:anywhere; }
 .geo-popup { min-width:180px; color:#152b38; font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
 .geo-popup strong { display:block; margin-bottom:4px; }
@@ -247,7 +247,7 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .alert-detail ul { margin:6px 0 0; padding-left:20px; }
 .alert-detail li { margin:4px 0; }
 .alert-detail small { color:var(--ice); }
-.long-term { opacity:.68; }
+.long-term { opacity:1; }
 .long-term .alert-tag { background:#293944; color:#b9c9d2; }
 .today { grid-column:1 / -1; }
 .capture-change { margin-top:10px; padding:10px; border:1px solid var(--line); border-radius:9px; }
@@ -308,3 +308,38 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 #coverage-status { font-size: .82rem; font-weight: 750; line-height: 1.5; }
 #coverage-gaps { margin: 8px 0; padding-left: 20px; font-size: .75rem; line-height: 1.5; }
 #coverage-provenance { margin: 8px 0 0; font-size: .72rem; }
+
+/* S9j mobile: keep sector headings and catalogue counts inside the viewport. */
+@media (max-width: 520px) {
+  .schematic-board,
+  .sector-board {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sector-board > summary.sector-board-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 4px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sector-board-heading h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sector-board > summary.sector-board-heading > span {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}

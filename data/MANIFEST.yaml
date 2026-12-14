@@ -92,7 +92,7 @@ datasets:
   - dataset_id: era5_land
     source: Copernicus Climate Data Store
     url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land
-    license: CC-BY-4.0
+    license: "Copernicus Products licence and product-specific CDS terms; attribution required"
     data_type: meteorological_reanalysis
     status: NO_INTEGRADA
     crs: "Regular latitude-longitude grid"
@@ -222,6 +222,17 @@ initial_snow_anchors:
       commercial_reuse: "Free, full and open lawful use including reproduction, distribution, public communication and adaptation; no warranty; source attribution required."
       attribution: "Contains modified Copernicus Sentinel data [year]"
       terms_url: https://cds.climate.copernicus.eu/licences/ec-sentinel
+      runtime_license_check: NOT_RUN
+      credentials_required: true
+      data_class: SATELLITE_SNOW_COVER_ONLY
+      spatial_matching: NOT_IMPLEMENTED
+    - id: modis_snow_cover
+      execution_status: NOT_CONFIGURED
+      owner_status: BLOCKED_OWNER
+      license_status: PRODUCT_SPECIFIC_TERMS_NOT_VERIFIED
+      commercial_reuse: NOT_VERIFIED
+      attribution: NOT_CONFIRMED
+      terms_url: https://earthdata.nasa.gov/
       runtime_license_check: NOT_RUN
       credentials_required: true
       data_class: SATELLITE_SNOW_COVER_ONLY

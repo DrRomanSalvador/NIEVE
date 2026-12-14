@@ -25,6 +25,7 @@ from .db import (persist_predictions, persist_weather_snapshot, persistence_stat
 from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
+from .downscale import build_piste_forcing
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -459,7 +460,7 @@ async def observation_storage_status():
     return await normalized_observation_status()
 
 
-def _build_explanatory_factors(weather_bundle, piste):
+def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
     rows = weather_bundle.get("data") or []
     metadata = weather_bundle.get("metadata") or {}
     horizons = {}
@@ -482,6 +483,16 @@ def _build_explanatory_factors(weather_bundle, piste):
             "valid_time_start": times[0] if times else None,
             "valid_time_end": times[-1] if times else None,
         }
+    geospatial = geospatial if isinstance(geospatial, dict) else {}
+    downscaling = build_piste_forcing(
+        reference_temperature_c=(rows[0].get("temperature_c") if rows else None),
+        weather_cell_altitude_m=None,
+        piste_altitude_m=None,
+        elevation_status=geospatial.get("elevation_status", "unverified_proxy"),
+        freezing_level_height_m=None,
+        slope_degrees=geospatial.get("slope_degrees"),
+        aspect_degrees=geospatial.get("aspect_degrees"),
+    )
     return {
         "source": metadata.get("source"),
         "fetched_at": metadata.get("fetched_at"),
@@ -490,8 +501,9 @@ def _build_explanatory_factors(weather_bundle, piste):
         "freezing_level_height_m": None,
         "freezing_level_status": "not_requested_by_current_weather_adapter",
         "piste_altitude_m": None,
-        "piste_altitude_status": getattr(piste, "elevation_status", "unknown"),
-        "note": "Rain and temperature factors are forecast-derived; freezing level and verified piste altitude are unavailable.",
+        "piste_altitude_status": geospatial.get("elevation_status", "unknown"),
+        "downscaling": downscaling,
+        "note": "Rain and temperature factors are forecast-derived; freezing level, weather-cell altitude and verified piste altitude are unavailable.",
     }
 
 
@@ -562,7 +574,7 @@ async def prediction(
             ),
             "anchor_date": snow_observation.get("observed_at") if snow_observation else None,
         },
-        "explanatory_factors": _build_explanatory_factors(weather_bundle, piste),
+        "explanatory_factors": _build_explanatory_factors(weather_bundle, piste, geo),
         "result": result,
     }
 

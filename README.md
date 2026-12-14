@@ -9,7 +9,7 @@ NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indi
 
 El ámbito de esta entrega es **Formigal**. Panticosa, mapa geográfico/offline, geometría GPS, DEM, Sentinel-1/2 y carga de datos de estación no están incluidos. La interfaz presenta un esquema de sectores sin posiciones geográficas. El producto se ofrece únicamente para evaluación técnica en modo sombra.
 
-La aplicación arranca en modo de demostración sintética. Open-Meteo solo se activa con una clave de plan comercial y el endpoint `customer-api.open-meteo.com`; el adaptador rechaza el endpoint gratuito. El valor efectivo de esas variables en Railway no se declara sin lectura de runtime.
+La aplicación arranca en modo de demostración sintética. Open-Meteo solo se activa con una clave de plan comercial y el endpoint `customer-api.open-meteo.com`; el adaptador rechaza el endpoint gratuito. Los datos se atribuyen bajo CC BY 4.0. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. El valor efectivo de esas variables en Railway no se declara sin lectura de runtime.
 
 La previsión Open-Meteo no es una observación de estación. El parte público de Aramón tiene alcance sectorial. Los nombres y la dificultad del catálogo no certifican inventario completo; las cotas heredadas son proxies internos no verificados. Los indicadores de continuidad y cribado ROS son modelados, no validados para decisiones operativas.
 

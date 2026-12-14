@@ -42,6 +42,9 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     metadata = response.json()
     assert metadata["catalog_count"] == 101
     assert metadata["scope"] == ["formigal"]
+    assert metadata["forecast_mode"] == "demo"
+    assert metadata["ingestion_scheduler_enabled"] is False
+    assert metadata["geoprocessing_api_enabled"] is False
     assert metadata["operational_status"] == "unknown_no_official_feed"
     assert metadata["ingestion"] == "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
 

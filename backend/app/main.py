@@ -341,6 +341,9 @@ def metadata():
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
         "historical_observation_adapter": "infonieve_catalogued_not_ingested",
         "ingestion": "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently",
+        "weather_mode_default": MODE,
+        "open_meteo_commercial_ready": bool(os.getenv("OPEN_METEO_API_KEY", "").strip())
+            and os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").startswith("https://customer-api.open-meteo.com/"),
         "normalized_observation": "live_persistence_enabled_when_postgresql_connected",
 
     }

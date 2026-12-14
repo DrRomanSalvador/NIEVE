@@ -58,6 +58,7 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 - Geometría, longitud y cota individual permanecen no verificadas.
 - Panticosa no se incluye mientras no existan cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
 - No mostrar tarjetas de Fase 5, FIXTURE, Sentinel o DEM en la interfaz principal.
+- `INGESTION_SCHEDULER_ENABLED=false` por defecto; no hay ingesta automática ni escrituras periódicas en el piloto sombra.
 
 ## T8 — Idioma, hora y glosario
 

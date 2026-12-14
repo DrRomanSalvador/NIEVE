@@ -18,8 +18,10 @@
       ).length;
       const elevationMissing = selected.filter(row => row.elevation_status !== "verified").length;
       const lengthMissing = selected.filter(row => row.length_status !== "verified").length;
-      status.textContent = "Formigal: " + sectors.size + " sectores y " + selected.length +
-        " registros del catálogo. No se declara inventario oficial completo.";
+      const sectorLabel = sectors.size === 1 ? "sector" : "sectores";
+      const recordLabel = selected.length === 1 ? "registro" : "registros";
+      status.textContent = "Formigal: " + sectors.size + " " + sectorLabel + " y " + selected.length +
+        " " + recordLabel + " del catálogo. No se declara inventario oficial completo.";
       const items = [
         "Inventario oficial completo y vigente: no cotejado.",
         "Geometría GPS individual no verificada: " + geometryMissing + " de " + selected.length + " registros.",

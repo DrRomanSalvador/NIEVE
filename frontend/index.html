@@ -57,26 +57,35 @@
       <button id="refresh" type="button">Actualizar</button>
     </section>
 
-    <section class="today panel" id="today" aria-label="Resumen de hoy">
-      <div class="section-heading"><div><div class="eyebrow">HOY</div><h2>Qué requiere atención</h2></div><span class="count-pill">Máximo 5 eventos</span></div>
-      <p id="today-summary">Esperando el primer resumen.</p>
-      <div id="today-events" class="alert-list"><p class="muted">Cargando eventos…</p></div>
-      <div class="capture-change"><strong>Qué cambió desde la captura anterior</strong><p id="capture-change">Comparación de capturas pendiente.</p></div>
+    <section class="toolbar" aria-label="Filtros principales">
+      <label>Estación
+        <select id="resort">
+          <option value="formigal">Formigal</option>
+          <option value="panticosa">Panticosa</option>
+        </select>
+      </label>
+      <label>Sector
+        <select id="sector"><option value="">Todos los sectores</option></select>
+      </label>
+      <label class="search-label">Buscar pista
+        <input id="filter" type="search" placeholder="Nombre de pista…" autocomplete="off">
+      </label>
+      <label>Datos
+        <select id="source">
+          <option value="open_meteo">Previsión real · Open-Meteo</option>
+          <option value="demo" hidden>Demostración sintética</option>
+        </select>
+      </label>
+      <button id="refresh" type="button">Actualizar</button>
     </section>
+
+
 
     <section class="executive-summary panel" aria-label="Resumen ejecutivo"><div class="section-heading"><div><div class="eyebrow">RESUMEN EJECUTIVO</div><h2>Estado del sistema</h2></div><span class="count-pill" id="summary-status">Consultando</span></div><div class="summary-grid"><div class="summary-item"><small>Catálogo</small><strong id="summary-catalog">—</strong></div><div class="summary-item"><small>Alertas altas</small><strong id="summary-alerts">—</strong></div><div class="summary-item"><small>Pista seleccionada</small><strong id="summary-selection">—</strong></div><div class="summary-item"><small>Horizonte activo</small><strong id="summary-horizon">24 horas</strong></div></div></section>
 
     <p class="safety-note"><strong>Modelo experimental no validado.</strong> Las probabilidades son estimaciones físicas, no aperturas oficiales ni avisos de seguridad. Comprueba siempre la información de la estación.</p>
 
-    <section class="evidence-layers panel" id="evidence-layers" aria-label="Clasificación de capas por tipo de evidencia">
-      <div class="section-heading"><div><div class="eyebrow">PROCEDENCIA DE CAPAS</div><h2>Naturaleza de la evidencia</h2></div><span class="count-pill">Estado actual</span></div>
-      <div class="layer-grid">
-        <div class="layer-item"><span class="layer-tag">MODELADO</span><strong>Indicadores experimentales</strong><small>Continuidad y cribado ROS calculados por el modelo; no son observaciones.</small></div>
-        <div class="layer-item"><span class="layer-tag">SATELITE</span><strong>NO INTEGRADA</strong><small>Sin productos Sentinel-1/2 ni máscaras de nieve procesadas.</small></div>
-        <div class="layer-item"><span class="layer-tag">MEDIDA_ESTACION_PUBLICA</span><strong>NO INTEGRADA</strong><small>Sin series públicas de estaciones descargadas, emparejadas y validadas.</small></div>
-        <div class="layer-item"><span class="layer-tag">MEDIDA_ESTACION_CLIENTE</span><strong>NO RECIBIDA</strong><small>Sin mediciones de campo aportadas por la estación.</small></div>
-      </div>
-    </section>
+
 
     <section class="alerts panel" id="alerts-tab" aria-labelledby="alerts-title">
       <div class="section-heading">
@@ -99,7 +108,7 @@
         <button id="load-geospatial-demo" type="button">Cargar caso de ejemplo FIXTURE</button>
         <button id="clear-geospatial-demo" type="button">Retirar ejemplo</button>
       </div>
-      <div id="geospatial-demo-status" class="geo-source-status" role="status" aria-live="polite">Sin fixture cargado. Las capas reales y las capas de ejemplo se mantienen diferenciadas.</div>
+      <div id="geospatial-demo-status" class="geo-source-status" role="status" aria-live="polite" hidden>Sin fixture cargado. Las capas reales y las capas de ejemplo se mantienen diferenciadas.</div>
       <div id="piste-map" class="piste-map" role="region" aria-label="Vista esquemática por sectores del catálogo"><p class="empty">Vista esquemática por sector. No representa posiciones GPS.</p></div>
       <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad modelada ≥ 65 %</span><span><i class="legend-dot continuity-mid"></i>35–64 %</span><span><i class="legend-dot continuity-low"></i>≤ 35 %</span><span><i class="legend-dot continuity-unknown"></i>Sin valor</span></div>
       <p class="schematic-notice">La capa geográfica usa geometrías comunitarias OpenStreetMap; no son tracks GNSS ni trazados certificados por el operador. La vista esquemática inferior no representa posiciones reales.</p>
@@ -136,12 +145,22 @@
       <div class="glossary">
         <h3>Glosario</h3>
         <p><dfn title="Rain on snow">ROS</dfn>: lluvia sobre nieve. En este proyecto, indicador probabilístico modelado de eventos de lluvia líquida sobre un manto que cumple la condición interna de nieve.</p>
-        <p><dfn>P10–P90</dfn>: cuantiles 10 y 90 del ensemble Monte Carlo; describen dispersión de simulaciones, no intervalo de confianza calibrado.</p>
-        <p><dfn>Continuidad física estimada</dfn>: proporción de miembros del ensemble que cumplen conjuntamente los criterios físicos implementados de profundidad, SWE y exclusión de ROS severo. No equivale a apertura ni seguridad.</p>
-        <p><dfn>MODELADO</dfn>: magnitud calculada por el motor. <dfn>SATELITE</dfn>: producto derivado de sensor orbital. <dfn>MEDIDA_ESTACION_PUBLICA</dfn>: observación de estación pública. <dfn>MEDIDA_ESTACION_CLIENTE</dfn>: observación aportada por la estación cliente.</p>
+        <p><dfn title="Percentiles 10 and 90 of the Monte Carlo ensemble">P10–P90</dfn>: cuantiles 10 y 90 del ensemble Monte Carlo; describen dispersión de simulaciones, no intervalo de confianza calibrado.</p>
+        <p><dfn title="Fracción de miembros que cumplen simultáneamente criterios internos de profundidad, SWE y exclusión de ROS severo">Continuidad física estimada</dfn>: proporción de miembros del ensemble que cumplen conjuntamente los criterios físicos implementados de profundidad, SWE y exclusión de ROS severo. No equivale a apertura ni seguridad.</p>
+        <p><dfn title="Variable calculada por el motor, no observada directamente">MODELADO</dfn>: magnitud calculada por el motor. <dfn title="Dato derivado de un sensor orbital; no equivale por sí solo a una medición de espesor">SATELITE</dfn>: producto derivado de sensor orbital. <dfn title="Observación de una estación pública con origen y tiempo trazables">MEDIDA_ESTACION_PUBLICA</dfn>: observación de estación pública. <dfn title="Medición aportada por la estación cliente y sujeta a validación de procedencia">MEDIDA_ESTACION_CLIENTE</dfn>: observación aportada por la estación cliente.</p>
         <p><dfn>FIXTURE</dfn>: dato sintético de prueba o demostración, no observado en campo. La semántica de estos términos deriva del código y de la documentación; cualquier ambigüedad pendiente requiere confirmación del propietario.</p>
       </div>
+
+    <section class="evidence-layers panel" id="evidence-layers" aria-label="Clasificación de capas por tipo de evidencia">
+      <div class="section-heading"><div><div class="eyebrow">PROCEDENCIA DE CAPAS</div><h2>Naturaleza de la evidencia</h2></div><span class="count-pill">Estado actual</span></div>
+      <div class="layer-grid">
+        <div class="layer-item"><span class="layer-tag">MODELADO</span><strong>Indicadores experimentales</strong><small>Continuidad y cribado ROS calculados por el modelo; no son observaciones.</small></div>
+        <div class="layer-item"><span class="layer-tag">SATELITE</span><strong>NO INTEGRADA</strong><small>Sin productos Sentinel-1/2 ni máscaras de nieve procesadas.</small></div>
+        <div class="layer-item"><span class="layer-tag">MEDIDA_ESTACION_PUBLICA</span><strong>NO INTEGRADA</strong><small>Sin series públicas de estaciones descargadas, emparejadas y validadas.</small></div>
+        <div class="layer-item"><span class="layer-tag">MEDIDA_ESTACION_CLIENTE</span><strong>NO RECIBIDA</strong><small>Sin mediciones de campo aportadas por la estación.</small></div>
+      </div>
     </section>
+        </section>
 
     <section class="detail panel" aria-label="Detalle de la pista seleccionada">
       <div class="detail-head">

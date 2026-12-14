@@ -67,7 +67,7 @@ async def _start_official_ingestion_scheduler():
 @app.on_event('shutdown')
 async def _stop_official_ingestion_scheduler():
     await stop_scheduler()
-MODE = os.getenv("DATA_MODE", "open_meteo")
+MODE = os.getenv("DATA_MODE", "demo")
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
@@ -340,7 +340,7 @@ def metadata():
         "model_confidence": "low_unvalidated",
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
         "historical_observation_adapter": "infonieve_catalogued_not_ingested",
-        "ingestion": "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently",
+        "ingestion": "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently",
         "normalized_observation": "live_persistence_enabled_when_postgresql_connected",
 
     }

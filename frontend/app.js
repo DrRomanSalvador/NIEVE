@@ -1016,12 +1016,6 @@ async function validatePilotFile() {
     button.disabled = false;
   }
 }
-$("#pilot-validate").addEventListener("click", validatePilotFile);
-$("#load-geospatial-demo").addEventListener("click", loadGeospatialDemoFixture);
-$("#clear-geospatial-demo").addEventListener("click", clearGeospatialDemoFixture);
-$("#track-analyse").addEventListener("click", analyseTrackDem);
-$("#s2-process").addEventListener("click", processSentinel2);
-$("#s1-process").addEventListener("click", processSentinel1);
 function configurePolling() {
   if (state.pollTimer) window.clearInterval(state.pollTimer);
   state.pollTimer = null;

@@ -70,7 +70,6 @@ def test_rc1_f1_compose_postgres_fixture_counts_alerts_pistes_and_capture_events
     digest = hashlib.sha256(b"nieve-rc1-f1-compose-fixture-v1").hexdigest()
     snapshot_id = digest[:24]
     capture_id = uuid.uuid4()
-    run_id = None
 
     conn = psycopg.connect(database_url)
     try:
@@ -134,7 +133,7 @@ def test_rc1_f1_compose_postgres_fixture_counts_alerts_pistes_and_capture_events
             )
             alert_tables = cur.fetchone()
             cur.execute("SELECT count(*) FROM forecast_run WHERE id = %s", (run_id,))
-            forecast_events = cur.fetchone()[0]
+            forecast_run_records = cur.fetchone()[0]
 
         assert len(alert_items) == 20
         assert len(evaluations) == 20
@@ -142,7 +141,16 @@ def test_rc1_f1_compose_postgres_fixture_counts_alerts_pistes_and_capture_events
         assert persisted_pistes == 2
         assert (prediction_count, prediction_piste_ids) == (10, 2)
         assert capture_events == 1
-        assert forecast_events == 1
+        assert forecast_run_records == 1
+        print(
+            "RC1_F1_FIXTURE_COUNTS "
+            f"alert_records_in_memory={len(alert_items)} "
+            f"distinct_alert_piste_ids={len({item['piste_id'] for item in alert_items})} "
+            f"evaluations={len(evaluations)} persisted_piste_rows={persisted_pistes} "
+            f"prediction_rows={prediction_count} prediction_distinct_piste_ids={prediction_piste_ids} "
+            f"forecast_run_records={forecast_run_records} weather_capture_events={capture_events} "
+            f"persisted_alert_tables={alert_tables}"
+        )
         assert alert_tables == (None, None)
     finally:
         conn.rollback()

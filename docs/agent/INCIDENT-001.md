@@ -29,3 +29,12 @@ No se consultaron contenidos de filas ni se realizó una auditoría de integrida
 ## Tratamiento
 
 Mantener el incidente abierto hasta completar la reconciliación de esquema, la revisión de los datos existentes y el cierre de W4.2. La adopción/migración de producción queda separada y sujeta a K3, aprobación del revisor y controles G0.
+
+
+## Verificación posterior del código — 14 diciembre 2026
+
+- [VERIFICADO] En main `31de15e0a238146341da359701b78c1def15b0e6`, `backend/app/db.py` establece `PERSISTENCE_AUTO_INIT=false` como valor por defecto. El flujo Compose también declara `false`.
+- [AUSENTE / NO VERIFICADO] No se ha podido confirmar el valor efectivo de la variable en el proceso Railway actual: la lectura de variables/deployment no resolvió el recurso de servicio. No se debe inferir el runtime a partir del default del repositorio.
+- [VERIFICADO] Los cuatro eventos lazy-init y las respuestas HTTP de la ventana auditada pertenecen al 13 de diciembre. Se conservan como evidencia histórica, no como prueba de que el runtime actual siga usando `true`.
+- [AUSENTE / NO VERIFICADO] El contenido e integridad de las filas históricas de producción siguen sin inspeccionarse. No se ha ejecutado SQL contra la base de producción ni se han realizado escrituras.
+- Tratamiento: mantener el incidente abierto hasta que una revisión de solo lectura autorizada pueda confirmar el estado actual y un proceso de reconciliación de datos autorizado determine el contenido histórico. Esta documentación no autoriza cambios de Railway ni migraciones.

@@ -68,6 +68,7 @@ async def _start_official_ingestion_scheduler():
 async def _stop_official_ingestion_scheduler():
     await stop_scheduler()
 MODE = os.getenv("DATA_MODE", "open_meteo")
+BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
@@ -289,6 +290,7 @@ async def health():
         "status": "ok",
         "mode": MODE,
         "model_version": MODEL_VERSION,
+        "build_sha": BUILD_SHA,
         "pistes_seeded": len(PISTES),
         "persistence": {
             **persistence_status(),
@@ -320,8 +322,10 @@ def brand():
 def metadata():
     return {
         "model_version": MODEL_VERSION,
-        "catalog_count": len(PISTES),
-        "scope": ["formigal", "panticosa"],
+        "build_sha": BUILD_SHA,
+        "catalog_count": len([p for p in PISTES if p.resort == "formigal"]),
+        "scope": ["formigal"],
+        "scope_note": "Panticosa is excluded from this release because verified piste-level elevations and an independently supported forecast configuration are not available.",
         "catalog_provenance": {
             "names_and_difficulty": "Transcribed from the public Aramon snow report; verify against current operator publication.",
             "elevation": "No verified individual-piste elevations are held in this catalogue.",

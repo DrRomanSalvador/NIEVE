@@ -67,7 +67,7 @@ async def _start_official_ingestion_scheduler():
 @app.on_event('shutdown')
 async def _stop_official_ingestion_scheduler():
     await stop_scheduler()
-MODE = os.getenv("DATA_MODE", "open_meteo")
+MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {"formigal": (42.77, -0.36)}
@@ -291,6 +291,8 @@ async def health():
         "mode": MODE,
         "model_version": MODEL_VERSION,
         "build_sha": BUILD_SHA,
+        "forecast_mode": MODE,
+        "commercial_forecast_configured": bool(os.getenv("OPEN_METEO_API_KEY", "").strip()) and os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip().startswith("https://customer-api.open-meteo.com/"),
         "pistes_seeded": len([p for p in PISTES if p.resort == "formigal"]),
         "persistence": {
             **persistence_status(),
@@ -323,6 +325,8 @@ def metadata():
     return {
         "model_version": MODEL_VERSION,
         "build_sha": BUILD_SHA,
+        "forecast_mode": MODE,
+        "commercial_forecast_configured": bool(os.getenv("OPEN_METEO_API_KEY", "").strip()) and os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip().startswith("https://customer-api.open-meteo.com/"),
         "catalog_count": len([p for p in PISTES if p.resort == "formigal"]),
         "scope": ["formigal"],
         "scope_note": "Panticosa is excluded from this release because verified piste-level elevations and an independently supported forecast configuration are not available.",

@@ -1,77 +1,54 @@
-# NivoFusion-Pyrenees — MVP comercial 0.6.1
+# NIEVE — MVP comercial de evaluación en modo sombra
 
-**Release de referencia:** `ea3f7ad4ed76ebca1d247072a49c23a553f4fdc2`  
-**Despliegue Railway:** `c9a2016c-cd3b-4ee9-b811-5c350b636558`  
-**Estado de despliegue observado:** SUCCESS · producción · SFO · NIEVE 1/1 ONLINE.  
-**CI de referencia:** workflow `#900` (`49176444191`), 7/7 jobs SUCCESS; pytest 173 passed, 10 skipped, 8 warnings; browser E2E 2 passed.
+**Versión base:** 0.6.1.  
+**Ámbito incluido:** Formigal.  
+**Modalidad comercial admisible:** piloto técnico de evaluación en modo sombra, sujeto a acuerdo específico y revisión jurídica.
 
-## Qué puede demostrarse hoy
+## Propuesta
 
-- Visor Leaflet con ortofoto IGN/PNOA y capa de geometrías comunitarias OpenStreetMap (OSM).
-- Catálogo Copernicus STAC para descubrir metadatos de Sentinel-1 GRD y Sentinel-2 L2A.
-- Análisis en memoria de tracks GNSS GPX, GeoJSON y CSV; DEM GeoTIFF/COG con CRS, unidades, datum vertical, identificador y NoData declarados.
-- Procesamiento en memoria de Sentinel-1 RTC VV/VH y Sentinel-2 B03/B11/SCL, sujeto a contratos de metadatos y máscaras.
-- Cinco horizontes del modelo: 24 h, 48 h, 72 h, 7 d y 14 d; selector, scrubber y reproducción.
-- Procedencia meteorológica y referencias snapshot/capture visibles cuando están presentes en la respuesta.
+NIEVE reúne previsión meteorológica, parte sectorial de nieve, catálogo de Formigal, indicadores modelados y trazabilidad de capturas en una interfaz española. Su utilidad demostrable en esta fase es explorar escenarios y revisar la procedencia y disponibilidad de los datos.
 
-## Qué no debe presentarse como validado
+## Incluido en esta entrega
 
-- Las geometrías OSM son cartografía comunitaria; no son trazados oficiales ni certificados por la estación.
-- El track GNSS aportado se valida frente al esquema; el origen no queda autenticado.
-- Un catálogo STAC no implica descarga ni procesamiento de píxeles. La huella Sentinel-2 no representa profundidad de nieve.
-- Sentinel-1 VV/VH no se transforma en clasificación de nieve húmeda, estabilidad o seguridad.
-- NDSI/SCL de Sentinel-2 no es espesor, densidad ni porosidad.
-- Las salidas del modelo son [MODELADO], no mediciones ni probabilidades calibradas en campo.
-- No se ha acreditado en esta versión un conjunto real de GPX/DEM/Sentinel o mediciones de Formigal aportado por el operador. La calibración independiente de campo sigue [AUSENTE / NO VERIFICADO].
-- Los ficheros cargados se procesan en memoria; no se persisten ni se incorporan automáticamente al motor.
+- Visor web en español con resumen de eventos, filtros y cinco horizontes discretos.
+- Previsión Open-Meteo, identificada como previsión y no como observación.
+- Parte público de nieve Aramón cuando está disponible, con alcance sectorial.
+- Catálogo de Formigal con nombres y dificultad transcritos del parte público.
+- Indicadores modelados de continuidad física y cribado ROS.
+- Identidad de snapshot y captura, SHA-256 canónico y comparación cuando existe historial.
+- Readiness de persistencia y estado de conexión.
+- Esquema por sectores, sin geometría geográfica.
 
-## Demostración guiada
+## Fuera de alcance
 
-En el visor, usar **Cargar caso de ejemplo FIXTURE** para superponer un track y una huella ráster ilustrativos. La interfaz los etiqueta como `FIXTURE / DEMO NO VERIFICADO EN CAMPO`. No son datos de estación, no contienen un GeoTIFF ni píxeles satelitales reales, no ejecutan procesamiento científico y no escriben en PostgreSQL. Retirar el ejemplo con **Retirar ejemplo** antes de presentar datos aportados por un cliente.
+- Panticosa: no se incluye por falta de cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
+- Mapa geográfico, cartografía offline, teselas y geometrías GPS.
+- DEM, Sentinel-1/2 y procesamiento de píxeles en la interfaz principal.
+- Carga de ficheros de estación/Fase 5.
+- Apertura/cierre, estado operativo, transitabilidad, seguridad, estabilidad del manto o peligro de aludes.
+- Validación científica independiente, calibración por pista o backtest externo.
 
-## Contrato de piloto
+## Estado de evidencia
 
-- Estación/operador: [POR COMPLETAR CON EL CLIENTE]
-- Alcance geográfico y pistas: [POR COMPLETAR CON EL CLIENTE]
-- Datos y formatos que aportará el cliente: [POR COMPLETAR CON EL CLIENTE]
-- Responsable técnico y responsable de estación: [POR COMPLETAR CON EL CLIENTE]
-- Calendario, hitos y criterios de aceptación: [POR COMPLETAR CON EL CLIENTE]
-- Precio, impuestos y condiciones de pago: [POR COMPLETAR CON EL CLIENTE]
-- Protocolo de calibración y validación de campo: [POR COMPLETAR CON EL CLIENTE]
-- Tratamiento de datos, licencias, responsabilidad y contrato: [REVISIÓN JURÍDICA PENDIENTE]
+Los registros del catálogo no certifican inventario oficial completo. Las cotas heredadas son proxies internos no verificados y no se presentan como mediciones. No hay geometría GPS individual validada ni longitudes verificadas por pista. El parte de nieve tiene alcance sectorial. Los cuantiles P10–P90 describen dispersión del ensemble y no son intervalos predictivos calibrados.
 
-## Endpoints de demostración
+Los datos sintéticos se reservan a fixtures de CI/demo y no se presentan como observaciones reales. La interfaz oculta magnitudes absolutas cuando el estado inicial es sintético.
 
-- `GET /api/health`
-- `GET /ready`
-- `GET /api/pistes?resort=formigal`
-- `GET /api/predictions/for-001`
-- `GET /api/alerts?resort=formigal`
-- `GET /api/geospatial/pistes?resort=formigal`
-- `GET /api/geospatial/satellite/catalogue?resort=formigal`
-- `POST /api/geospatial/track/analyse`
-- `POST /api/geospatial/sentinel1/analyse`
-- `POST /api/geospatial/sentinel2/analyse`
+## Piloto propuesto
 
-La disponibilidad de fuentes externas (OSM/Copernicus) depende de sus servicios y puede devolver errores transitorios. No interpretar un error de proveedor como un resultado científico negativo.
+Duración orientativa: 4–8 semanas, exclusivamente en modo sombra. La estación designa responsables y facilita únicamente datos autorizados, fechados y documentados. Los entregables propuestos son inventario de fuentes, informe de cobertura, registro de capturas, análisis de discrepancias y evaluación de funcionamiento técnico.
 
-## Comprobaciones de solo lectura
+Sin observaciones independientes comparables no se evalúa validez científica ni precisión. Los criterios cuantitativos se acuerdan antes del análisis y no se prometen resultados.
 
-```bash
-BASE_URL="https://nieve-production.up.railway.app"
-curl -fsS "$BASE_URL/api/health"
-curl -fsS "$BASE_URL/ready"
-curl -fsS "$BASE_URL/api/pistes?resort=formigal"
-curl -fsS "$BASE_URL/api/geospatial/pistes?resort=formigal"
-curl -fsS "$BASE_URL/api/geospatial/satellite/catalogue?resort=formigal"
-```
+## Condiciones comerciales
 
-Para análisis de ficheros, usar los formularios del visor o los endpoints POST indicados. No ejecutar pruebas de escritura ni de inyección de fallos sobre la base de producción.
+Proveedor, entidad contratante, precio, impuestos, calendario, responsables, tratamiento de datos, licencias y responsabilidad deben cumplimentarse en el acuerdo específico. `docs/LEGAL_DISCLAIMER.md` y `docs/PILOT_AGREEMENT_DRAFT.md` son borradores para revisión jurídica; no están aprobados para firma.
 
-## Etiquetado de evidencia
+## Material de entrega
 
-- `[VERIFICADO]`: código, CI, despliegue, respuesta de endpoint o dato de origen comprobado con evidencia.
-- `[MODELADO]`: estimación calculada por el motor; no equivale a observación.
-- `[AUSENTE / NO VERIFICADO]`: dato real, calibración, autenticación de origen o resultado de ejecución que no se ha comprobado.
+- `release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx`
+- `release/NivoFusion-Pyrenees_One_Pager.pdf`
+- `release/NivoFusion-Pyrenees_Guia_Usuario_ES.pdf`
+- `release/BUILD_MANIFEST.txt`
 
-**Estado comercial:** MVP demostrable como visor y pipeline geoespacial experimental. No presentar como sistema de apertura de pistas, medición nivológica calibrada ni producto validado operacionalmente.
+Las capturas de la guía proceden de Playwright/CI y están identificadas como fixtures; no representan condiciones reales de estación.

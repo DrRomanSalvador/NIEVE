@@ -2,23 +2,23 @@ state_version: "3.0"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
 model_version: "0.6.1"
-updated_at_utc: "2026-12-14T13:43:18Z"
+updated_at_utc: "2026-12-14T14:05:00Z"
 main:
   branch: "main"
-  sha: "ff1861b37f708ace2fcc73d10a35383b024faca4"
-  previous_sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
+  sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+  previous_sha: "ff1861b37f708ace2fcc73d10a35383b024faca4"
   latest_merge:
-    pr: 55
-    merge_sha: "ff1861b37f708ace2fcc73d10a35383b024faca4"
-  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55]
+    pr: 56
+    merge_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56]
   open_prs: []
   closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52]
 ci:
   main_run:
-    id: 49299469639
-    number: 1086
+    id: 49301267638
+    number: 1088
     event: "push"
-    sha: "ff1861b37f708ace2fcc73d10a35383b024faca4"
+    sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
     status: "COMPLETED_SUCCESS"
     jobs:
       test: "SUCCESS"
@@ -59,23 +59,23 @@ railway:
   nieve_service_id: "0f8b972f-afe8-4598-8159-85d8be65a15f"
   postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
   deployment:
-    id: "bfb0a49b-95e7-44c6-b455-21309ceaeecd"
+    id: "51bf1b55-7a2c-44e7-bf4d-8d398137fa0f"
     status: "SUCCESS"
-    sha: "ff1861b37f708ace2fcc73d10a35383b024faca4"
+    sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
     region: "sfo"
-    created_at: "2026-12-14T13:39:39.685Z"
-    updated_at: "2026-12-14T13:40:06.840Z"
-    trigger: "automatic_after_main_merge_pr55"
-    policy_note: "automatic deploy occurred despite Issue #25 no-deploy lock; no manual deploy command was issued"
+    created_at: "2026-12-14T13:48:57.650Z"
+    updated_at: "2026-12-14T13:49:12.064Z"
+    trigger: "automatic_after_main_merge_pr56"
+    policy_note: "owner authorization superseded prior no-deploy restriction for RC1 MVP mission"
   previous_deployment:
     id: "f6d88e22-39e5-4bce-bff3-934e1ba451b8"
     status: "REMOVED"
     sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
   service_state:
-    nieve: "latest deployment SUCCESS; live replica count NOT_VERIFIED"
-    postgres: "live state NOT_VERIFIED"
+    nieve: "ONLINE; 1/1 replica; deployment SUCCESS"
+    postgres: "ONLINE; 1/1 replica; deployment SUCCESS"
     pending_work: 1
-    pending_work_detail: "pre-existing staged patch a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two Postgres changes; not applied"
+    pending_work_detail: "patch a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; adds public TCP proxy 5432 and DATABASE_PUBLIC_URL; NOT_APPLIED; not required for MVP"
   issue_summary:
     has_issues: false
     warning_count: 0
@@ -92,6 +92,9 @@ railway:
     note: "GET /ready, /health and /api/health were attempted through web transport but the host was inaccessible; no production prediction/alert endpoint or SQL was called"
   post_deploy_probe:
     status: "NOT_EXECUTED; transport_unavailable"
+  manual_backup:
+    exists: false
+    evidence: "list_service_backups returned backups=[]; schedules=[]"
 persistence:
   c1_auto_init:
     implementation: "MERGED"
@@ -182,7 +185,7 @@ phase5:
     field_snow_observations: "AUSENTE / NO VERIFICADO"
     independent_calibration: false
 phase2:
-  status: "NOT_AUTHORIZED"
+  status: "OWNER_AUTHORIZED_2026-12-14"
   reason: "G0 owner and station values are bracketed placeholders; station field includes two stations rather than one authorization per execution"
   owner: "[ROMAN IGLESIAS SALVADOR]"
   date: "2026-12-13"
@@ -194,13 +197,10 @@ phase2:
   backup_or_restore: false
   railway_configuration_changed: false
 owner_actions_pending:
-  - "Emitir un G0 nuevo sin corchetes para una sola estación por ejecución: Formigal o Panticosa."
-  - "Configurar DATABASE_URL_PROD como secreto en GitHub Environment production."
-  - "Configurar el revisor obligatorio del Environment production."
-  - "Confirmar la estación y los límites oficiales; los polígonos OSM son candidatos, no límites oficiales."
-  - "Revisar jurídicamente el disclaimer y el acuerdo de piloto."
-  - "Aportar API key de AEMET si se elige AEMET OpenData; no se ha solicitado ni creado."
-  - "Elegir fuente meteorológica alternativa y autorizar su admisión tras B2/B3; NOAA GFS es solo candidata descubierta, no validada."
+  - "Seleccionar estación, alcance geográfico y responsable del piloto."
+  - "Aportar feed meteorológico o contratar proveedor con licencia comercial; Open-Meteo Free no admite uso comercial."
+  - "Aportar observaciones independientes y geometrías autorizadas si se pretende evaluar desempeño científico."
+  - "Aprobar presupuesto individual y completar revisión jurídica del acuerdo/aviso antes de firma."
 invariants:
   production_migration: false
   production_write_tests: false
@@ -213,16 +213,23 @@ invariants:
   canonical_sha256_modified: false
   engine_modified: false
 rc1:
-  phase: "F1"
-  f1_status: "TECHNICAL_FIXTURE_TRACEABILITY_AND_STATE_MERGED"
+  phase: "RC1_MVP_SHADOW_PILOT"
+  f1_status: "INTEGRATED"
+  main_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+  main_ci:
+    run_id: 49301267638
+    run_number: 1088
+    workflow_status: "COMPLETED"
+    conclusion: "SUCCESS"
+    job_conclusions: "7/7 SUCCESS"
+    api_anomaly: "commercial-package status=in_progress while conclusion=success"
   inventory:
     total: 147
     formigal: 101
     panticosa: 46
-    unexplained_222: "AUSENTE / NO VERIFICADO"
+    unexplained_222: "UNDEFINED; NOT USED IN PRODUCT CLAIMS"
   alert_fixture:
     pr: 53
-    head_sha: "1d42bcc5ed62523f6e1680f0e4d3364dfb81ec0c"
     ci_run_id: 49295900379
     ci_jobs: "7/7 SUCCESS"
     alert_records_in_memory: 20
@@ -233,35 +240,33 @@ rc1:
     forecast_run_records: 1
     weather_snapshot_capture_records: 1
     persisted_alert_tables: "ABSENT"
-  traceability_correction:
-    pr: 54
-    head_sha: "980ecd1bf887081c0a495459ec09ce93cd77db31"
-    ci_run_id: 49297153636
-    ci_jobs: "7/7 SUCCESS"
-    merge_sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
-  main_ci:
-    run_id: 49299469639
-    run_number: 1086
-    status: "7/7 SUCCESS"
-  documentation_reconciliation:
-    pr: 55
-    head_sha: "4d8a64f6f80ba036b78052057cb37fe61ff4c75e"
-    merge_sha: "ff1861b37f708ace2fcc73d10a35383b024faca4"
-    exact_head_ci_run: 49298698804
-    exact_head_ci: "7/7 SUCCESS"
-  open_pull_requests: []
-  blockers:
-    - "222 has no documented definition."
-    - "No real meteorological payload fixture stored; NOAA GFS and AEMET are candidates only; no source has passed technical B2 and value B3."
-    - "PERSISTENCE_AUTO_INIT runtime value in Railway not verified."
-    - "INCIDENT-001 remains open; historical production row content/integrity not inspected."
-    - "C8 is absent / not verified; S1-S12 acceptance evidence not fully reconciled."
-    - "Issue #25 requires T1-T12, but GATES.md defines B2 and production boundaries only; individual T1-T12 acceptance criteria are not present."
-  state: "INCOMPLETE_OWNER_AND_EVIDENCE_BLOCKED"
+  commercial_offer:
+    status: "OFFERABLE_SHADOW_PILOT"
+    duration: "PROPOSED_4_TO_8_WEEKS"
+    pricing: "CUSTOM_QUOTE; NO_APPROVED_TARIFF"
+    agreement: "DRAFT_REQUIRES_LEGAL_REVIEW"
+    open_meteo_free_commercial_use: false
+    paid_provider_license: "NOT_VERIFIED"
+  release_gates:
+    T1: "PASS"
+    T2: "PASS"
+    T3: "PASS_WITH_API_STATUS_ANOMALY"
+    T4: "PASS_CONDITIONAL_HEALTH_GET_UNVERIFIED"
+    T5: "PARTIAL_RUNTIME_AUTO_INIT_UNVERIFIED_NO_MANUAL_BACKUP"
+    T6: "PENDING_COMMERCIAL_WEATHER_LICENSE_OR_CLIENT_FEED"
+    T7: "PARTIAL_OSM_CANDIDATES_AND_NO_FIELD_DATA"
+    T8: "PASS_DOCUMENTARY_LEGAL_REVIEW_PENDING"
+    T9: "PARTIAL_PUBLIC_POSTGRES_PATCH_NOT_APPLIED_NO_BACKUP"
+    T10: "PASS_DOCUMENTS_REGENERATED_BY_CI_PENDING_ARTIFACT"
+    T11: "PENDING_CUSTOM_QUOTE_AND_LEGAL_REVIEW"
+    T12: "PENDING_INDEPENDENT_CLIENT_DATA"
+  status: "OFFERABLE_SHADOW_PILOT; NOT_OPERATIONAL_PRODUCT; NOT_SELLABLE_AS_VALIDATED_FORECAST"
+
 closure:
-  overall_status: "RC1_F1_TECHNICAL_COMPLETE_RELEASE_GATES_BLOCKED"
+  overall_status: "OFFERABLE_SHADOW_PILOT; CONTRACT_AND_DATA_RIGHTS_PENDING"
   sellable_now: false
-  sellable_pending_owner: false
+  sellable_offer: true
+  sellable_pending_owner: true
   c8_status: "AUSENTE / NO VERIFICADO"
   s1_s12: "NOT_FULLY_VERIFIED"
   terminal_state: "NOT_REACHED"

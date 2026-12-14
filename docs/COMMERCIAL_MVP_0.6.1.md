@@ -8,6 +8,10 @@
 
 NIEVE reúne previsión meteorológica, parte sectorial de nieve, catálogo de Formigal, indicadores modelados y trazabilidad de capturas en una interfaz española. Su utilidad demostrable en esta fase es explorar escenarios y revisar la procedencia y disponibilidad de los datos.
 
+## Fuente meteorológica y licencia
+
+El modo por defecto es demostración sintética. La previsión Open-Meteo solo se activa si se configura una clave de plan comercial y el endpoint `customer-api.open-meteo.com`. El endpoint gratuito queda bloqueado. La presencia efectiva de la clave en Railway no se afirma sin lectura de runtime. Para un piloto con previsión meteorológica real, el cliente debe aportar o contratar una fuente con derechos comerciales suficientes.
+
 ## Incluido en esta entrega
 
 - Visor web en español con resumen de eventos, filtros y cinco horizontes discretos.

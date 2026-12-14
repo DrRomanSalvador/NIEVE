@@ -233,7 +233,7 @@ function alertGroups(items) {
     group.priority = group.highCount ? "Alta" : presentationBand(group.priorityValue);
     return group;
   }).sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
-    Number(b.value) - Number(a.value) || a.sector.localeCompare(b.sector,"es"));
+    Number(b.priorityValue) - Number(a.priorityValue) || a.sector.localeCompare(b.sector,"es"));
 }
 function alertGroupMarkup(group) {
   const type = group.type === "ROS_RISK" ? "Lluvia sobre nieve" : "Continuidad física baja";

@@ -17,7 +17,7 @@ La guía española, el deck y la ficha de piloto se generan en CI. Las capturas 
 
 **Readiness de código:** `PERSISTENCE_AUTO_INIT=false` es el valor por defecto de `backend/app/db.py`. El valor efectivo en el proceso Railway no se declara sin lectura de runtime. El último inventario de Railway observado el 14-12-2026 mostró NIEVE y Postgres ONLINE; no sustituye un GET posterior de `/ready`.
 
-El pie de página muestra el SHA de build si Railway proporciona `RAILWAY_GIT_COMMIT_SHA`; si no, indica que el SHA no está verificado.
+El scheduler de ingesta queda desactivado por defecto y el router geoespacial no se monta salvo activación explícita; así, el MVP no inicia consultas Overpass/DEM/Sentinel ni escrituras automáticas de Fase 5. El pie de página muestra el SHA de build si Railway proporciona `RAILWAY_GIT_COMMIT_SHA`; si no, indica que el SHA no está verificado.
 
 ## Registro histórico de producción — 13 diciembre 2026 (no representa el estado actual), 19:42 UTC
 

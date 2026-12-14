@@ -34,8 +34,8 @@ def downscaled_temperature_c(
     if not all(math.isfinite(value) for value in
                (temperature, reference_altitude, piste_altitude, lapse_rate)):
         raise ValueError("downscaling inputs must be finite numbers")
-    if lapse_rate < 0 or lapse_rate > 15:
-        raise ValueError("lapse_rate_c_per_km must be between 0 and 15")
+    if lapse_rate < 0:
+        raise ValueError("lapse_rate_c_per_km must be non-negative")
     return temperature - lapse_rate * (piste_altitude - reference_altitude) / 1000.0
 
 

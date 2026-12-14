@@ -1,66 +1,52 @@
-# Guion de demostración — 10 minutos
+# Guion de demostración — NIEVE
 
-**Objetivo:** enseñar el visor, la procedencia y los límites. No presentar el modelo como predictor validado ni como sistema operativo.
+**Objetivo:** enseñar el visor de Formigal, la procedencia y los límites del MVP. No presentar el modelo como predictor validado ni como sistema operativo.
 
 ## Preparación
-- Para una demo local desde un clon limpio: ejecutar ./scripts/demo.sh. El comando levanta Docker Compose, configura datos sintéticos y exige PERSISTENCE_AUTO_INIT=false; el esquema local se crea mediante el SQL de inicialización de Compose.
-- Comprobar /health y /ready. Si /ready no devuelve 200, no presentar resultados calculados.
-- Confirmar que el selector indica Demostración sintética. Los datos demo no son observaciones reales.
-- No generar peticiones de prueba de predicción contra producción.
-- Registrar en directo snapshot_id, snapshot_sha256, capture_id, fetched_at/ingested_at, snapshot_at y provenance_status.
 
-## Minuto a minuto
+- Comprobar `/health` y `/ready`. Si `/ready` no devuelve HTTP 200, no presentar resultados calculados.
+- Confirmar que la fuente meteorológica aparece como Open-Meteo y que su naturaleza de previsión está identificada.
+- Leer el aviso experimental y comprobar el SHA de build en el pie de página. Si aparece «no verificado», no atribuir la sesión a una revisión concreta.
+- No usar datos sintéticos como observaciones de estación.
+
+## Recorrido
 
 ### 0:00–1:00 — Alcance
-Presentar NivoFusion como prototipo de exploración de escenarios y evaluación en modo sombra. Leer el aviso experimental.
 
-### 1:00–2:00 — Estación y catálogo
-Mostrar Formigal y Panticosa, catálogo y sectores. Aclarar que el catálogo no equivale a geometría GPS verificada por pista.
+Presentar NIEVE como MVP experimental de evaluación en modo sombra, limitado a Formigal.
+
+### 1:00–2:00 — Catálogo
+
+Mostrar los sectores y los filtros. Aclarar que los nombres y la dificultad proceden de una transcripción del parte público y que el catálogo no acredita completitud, cotas, longitudes ni apertura.
 
 ### 2:00–4:00 — Captura meteorológica
-Mostrar fuente, modo, estado de procedencia e identificadores de la captura actual. Separar hora de captura y hora de referencia. Si la fuente es sintética, indicarlo antes de interpretar el resultado.
+
+Mostrar fuente, estado de procedencia, hora de captura y primer instante del pronóstico. Separar previsión de observación sectorial.
 
 ### 4:00–6:00 — Horizontes
-Recorrer 24 h, 48 h, 72 h, 7 días y 14 días. Son horizontes discretos, no una serie horaria por pista. Continuidad y ROS son indicadores modelados.
 
-### 6:00–7:00 — Evidencia y ausencias
-Mostrar procedencia, observación sectorial y mapa. Señalar GPS no verificado, ausencia de DEM integrado y ausencia de calibración independiente cuando corresponda.
+Recorrer 24 h, 48 h, 72 h, 7 días y 14 días. Son horizontes discretos. Continuidad y ROS son indicadores modelados.
+
+### 6:00–7:00 — Esquema y datos ausentes
+
+Mostrar el esquema de sectores. Indicar que no representa posiciones reales ni geometrías GPS. Mostrar los campos ausentes y no verificados.
 
 ### 7:00–8:00 — Persistencia y errores
-Mostrar /ready y el estado de persistencia. Si aparece el banner «Modo demostración: los resultados no se guardan», explicar que la simulación no se ejecuta y no hay resultados persistidos. Si la API devuelve HTTP 503, leer el detalle y detener la interpretación de resultados.
+
+Mostrar `/ready` y el estado de persistencia. Si aparece HTTP 503, detener la interpretación de resultados y explicar que la persistencia no está disponible.
 
 ### 8:00–9:00 — Piloto en modo sombra
-Explicar el ciclo de 4–8 semanas, los datos que debe aportar la estación y la comparación con observaciones independientes.
+
+Explicar el ciclo propuesto de 4–8 semanas y los datos fechados que debe aportar la estación.
 
 ### 9:00–10:00 — Cierre
-Acordar responsable de datos, variables, protocolo de calidad, periodo y criterios de aceptación.
 
-## Plan B obligatorio
+Acordar responsable de datos, variables, protocolo de calidad, calendario y criterios de aceptación.
 
-**Sin red externa, pero con Docker local disponible**
-- Mantener la aplicación local y seleccionar Demostración sintética.
-- Explicar que Open-Meteo no está disponible y que los datos son sintéticos.
-- No describir el fallback como previsión observada ni como medición de estación.
+## Plan B
 
-**Sin persistencia o con /ready=503**
-- Mostrar el banner fijo del visor.
-- No intentar desactivar la protección ni forzar una simulación.
-- Explicar que no se guardan resultados y que el endpoint rechaza la petición antes de simular.
-- Si no puede levantarse el stack local, usar únicamente capturas E2E de CI identificadas como evidencia de fixture/demo, nunca como estado actual de la estación.
+**Sin red externa:** no presentar previsión como actual. Mostrar únicamente la interfaz y las capturas E2E identificadas como fixtures.
 
-**Error HTTP 503**
-- Mostrar el código y el detalle recibido.
-- No repetir peticiones de forma masiva ni cambiar a modo sintético para ocultar el error.
-- Registrar hora, endpoint y estado de /ready; reanudar solo cuando el servicio esté disponible.
+**Sin persistencia o con `/ready=503`:** no forzar simulaciones ni desactivar protecciones. Registrar hora, endpoint y estado; detener la interpretación de resultados.
 
-## Registro de la demo
-- Fecha/hora UTC:
-- Estación y modo:
-- Estado de /ready:
-- snapshot_id:
-- snapshot_sha256:
-- capture_id:
-- fetched_at/ingested_at:
-- snapshot_at:
-- provenance_status:
-- Incidencias observadas:
+**Sin geometría:** mostrar el aviso de ausencia; no sustituirla por líneas o puntos sintéticos.

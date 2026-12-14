@@ -47,6 +47,7 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 
 - Objetivo original: librería cartográfica local versionada y geometría estática OSM con ODbL, atribución, fecha, fuente y estado `OSM_COMMUNITY`.
 - No usar teselas públicas OSM, CDN cartográfica ni Overpass en tiempo de ejecución.
+- `ENABLE_GEOPROCESSING_API=false` por defecto; el router geoespacial no se monta salvo activación explícita.
 - No generar geometría sintética.
 - **Recorte aplicado por la regla de dos fallos:** mapa geográfico y cartografía offline quedan desactivados y NO INCLUIDOS en este MVP. La interfaz solo muestra un esquema por sectores y declara la ausencia de geometría. No se declara T6 como implementación cartográfica completada.
 

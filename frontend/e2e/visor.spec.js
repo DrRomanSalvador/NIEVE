@@ -105,9 +105,9 @@ test("MVP horizons, provenance, Formigal schematic and API error state", async (
   await expect(page.locator("#summary-catalog")).toContainText("1 pista");
   await expect(page.locator("#piste-map")).toContainText("Tres Hombres–Sextas");
   await expect(page.locator("#piste-map .schematic-node").first()).toBeVisible();
-  await expect(page.locator("#geo-map")).toContainText("Mapa geográfico no incluido");
+  await expect(page.locator("#geo-map")).toContainText("Cartografía comunitaria externa");\n  await expect(page.locator("#geo-map iframe")).toHaveAttribute("title", /OpenSnowMap/);
   await expect(page.locator("#geo-map")).not.toHaveClass(/leaflet-container/);
-  await expect(page.locator("#geo-source-status")).toContainText("Cartografía externa y descarga de geometrías desactivadas");
+  await expect(page.locator("#geo-source-status")).toContainText("OpenSnowMap");
   await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
   await expect(page.locator(".schematic-notice")).toContainText("No representa trazados, distancias, pendientes ni posiciones reales");
 

@@ -35,7 +35,7 @@ async function loadBrand() {
 function configureRuntimeMode() {
   const mode = new URLSearchParams(window.location.search).get("mode");
   const demo = mode === "demo";
-  const pilot = mode === "pilot";
+  const pilot = mode === "pilot" || mode === "demo";
   const demoControls = document.querySelector("#geo-demo-controls");
   if (demoControls) demoControls.hidden = !demo;
   const demoStatus = document.querySelector("#geospatial-demo-status");
@@ -115,7 +115,7 @@ function provenance(meta) {
 function snowProvenance(payload) {
   const obs = payload.snow_observation;
   if (obs) return "Aramón · rango sectorial " + obs.depth_min_cm + "–" + obs.depth_max_cm +
-    " cm · " + (obs.observed_at || "fecha no disponible") + ". No es una medición individual de esta pista.";
+    " cm · " + formatLocalInstant(obs.observed_at) + ". No es una medición individual de esta pista.";
   if (payload.snow_report_provenance?.stale) return "Parte de nieve desactualizado; no se usa en el cálculo. Estado inicial sintético.";
   return "Sin observación sectorial fresca utilizable; SWE inicial estimado, no medido.";
 }
@@ -369,6 +369,8 @@ function renderSnapshotMeta(payload) {
     '<div><strong>Hora de captura (ISO/UTC):</strong> ' + escapeHTML(meta.snapshot_at || "no disponible") + '</div>' +
     '<div><strong>snapshot_id:</strong> ' + escapeHTML(meta.snapshot_id || "no disponible") + '</div>' +
     '<div><strong>capture_id:</strong> ' + escapeHTML(meta.capture_id || "no disponible") + '</div>' +
+    '<div><strong>Versión del modelo:</strong> ' + escapeHTML(payload.model_version || payload.result?.model_version || "no disponible") + '</div>' +
+    '<div><strong>snapshot_sha256:</strong> ' + escapeHTML(meta.snapshot_sha256 || "no disponible") + '</div>' +
     '<div><strong>Procedencia:</strong> <span class="provenance-pill provenance-' + escapeHTML(provenanceStatus) + '">' + escapeHTML(provenanceStatus) + '</span></div>' +
     '<div><strong>Evidencia de nieve:</strong> ' + escapeHTML(observed) + '</div>';
 }
@@ -796,7 +798,7 @@ function renderPrediction(payload) {
   const initialDepthP50 = Number(data.initial_snow_depth_cm?.p50);
   const anchorText = initialState.kind === "anchored"
     ? "Anclaje sectorial: " + (initialState.anchor_source || "fuente no identificada") +
-      " · " + (initialState.anchor_date || "fecha no disponible") +
+      " · " + formatLocalInstant(initialState.anchor_date) +
       ". No es una medición individual de pista; el SWE se deriva con un prior de densidad."
     : "Sin observaciones que fijen el manto de partida: no se muestran valores absolutos";
   const cards = entries.map(([key, value]) => {

@@ -860,15 +860,20 @@ function renderPrediction(payload) {
   const factorSource = factors.source || "Fuente no identificada";
   const factorTime = formatLocalInstant(factor.valid_time_start || factors.fetched_at);
   const downscaling = factors.downscaling || {};
+  const cellAltitudeText = Number.isFinite(Number(factors.weather_cell_altitude_m))
+    ? "Altitud de celda meteorológica Open-Meteo: " + Number(factors.weather_cell_altitude_m).toFixed(0) + " m s.n.m."
+    : "Altitud de celda meteorológica: no disponible.";
   const freezingMin = factor.freezing_level_height_m_min;
   const freezingMax = factor.freezing_level_height_m_max;
   const freezingLevelText = Number.isFinite(Number(freezingMin)) && Number.isFinite(Number(freezingMax))
     ? Number(freezingMin).toFixed(0) + "–" + Number(freezingMax).toFixed(0) + " m s.n.m. en el horizonte; comparación con la pista pendiente de cota verificada."
     : "No disponible en este horizonte.";
   const downscalingText = downscaling.status === "BLOCKED_UNVERIFIED_PISTE_ELEVATION"
-    ? "No calculable: la cota individual de la pista no está verificada."
-    : downscaling.status === "BLOCKED_MISSING_ALTITUDE_OR_TEMPERATURE"
-      ? "No calculable: falta la altitud de la celda meteorológica o la temperatura de referencia."
+    ? cellAltitudeText + " No calculable: la cota individual de la pista no está verificada."
+    : downscaling.status === "BLOCKED_MISSING_REFERENCE_OR_CELL_ALTITUDE"
+      ? cellAltitudeText + " No calculable: falta la temperatura de referencia o la altitud de celda."
+    : downscaling.status === "BLOCKED_MISSING_PISTE_ELEVATION"
+      ? cellAltitudeText + " No calculable: falta la cota de pista."
       : downscaling.status === "EXPLANATORY_ONLY_NOT_ENGINE_FORCING"
         ? "Estimación explicativa; no alimenta las probabilidades del motor."
         : "No disponible.";

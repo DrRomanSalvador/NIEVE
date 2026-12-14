@@ -860,6 +860,11 @@ function renderPrediction(payload) {
   const factorSource = factors.source || "Fuente no identificada";
   const factorTime = formatLocalInstant(factor.valid_time_start || factors.fetched_at);
   const downscaling = factors.downscaling || {};
+  const freezingMin = factor.freezing_level_height_m_min;
+  const freezingMax = factor.freezing_level_height_m_max;
+  const freezingLevelText = Number.isFinite(Number(freezingMin)) && Number.isFinite(Number(freezingMax))
+    ? Number(freezingMin).toFixed(0) + "–" + Number(freezingMax).toFixed(0) + " m s.n.m. en el horizonte; comparación con la pista pendiente de cota verificada."
+    : "No disponible en este horizonte.";
   const downscalingText = downscaling.status === "BLOCKED_UNVERIFIED_PISTE_ELEVATION"
     ? "No calculable: la cota individual de la pista no está verificada."
     : downscaling.status === "BLOCKED_MISSING_ALTITUDE_OR_TEMPERATURE"
@@ -872,7 +877,7 @@ function renderPrediction(payload) {
     '<p><strong>Lluvia prevista:</strong> ' + (factor.rain_total_mm == null ? "No disponible" : Number(factor.rain_total_mm).toFixed(1) + " mm") + '</p>' +
     '<p><strong>Horas con T &gt; 0 °C:</strong> ' + (factor.hours_temperature_above_zero == null ? "No disponible" : factor.hours_temperature_above_zero) + '</p>' +
     '<p><strong>Tendencia de temperatura:</strong> ' + (factor.temperature_trend_c == null ? "No disponible" : (factor.temperature_trend_c > 0 ? "+" : "") + Number(factor.temperature_trend_c).toFixed(1) + " °C") + '</p>' +
-    '<p><strong>Cota de 0 °C frente a altitud de pista:</strong> No disponible; la API actual no solicita freezing_level_height y la cota individual no está verificada.</p>' +
+    '<p><strong>Cota de 0 °C frente a altitud de pista:</strong> ' + escapeHTML(freezingLevelText) + '</p>' +
     '<p><strong>Ajuste altitudinal explicativo:</strong> ' + escapeHTML(downscalingText) + '</p>' +
     '<small>Fuente: ' + escapeHTML(factorSource) + ' · hora inicial: ' + escapeHTML(factorTime) + '</small>';
   renderSnapshotMeta(payload);

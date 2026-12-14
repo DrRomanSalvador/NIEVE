@@ -31,7 +31,7 @@ Cada snapshot meteorológico utiliza un SHA-256 canónico y cada captura tiene u
 **Límite:** trazabilidad de una previsión no equivale a validación científica. Los cuantiles P10–P90 describen dispersión del ensemble; no son intervalos calibrados.
 
 ## 6. Cobertura y fuentes
-Open-Meteo aporta previsión meteorológica, no observación de estación. El parte público de Aramón aporta información sectorial cuando está disponible. Los nombres y la dificultad del catálogo son una transcripción; no certifican inventario completo. Las cotas heredadas son proxies internos no verificados y no se presentan como mediciones.
+Open-Meteo aporta previsión meteorológica solo con plan comercial, clave y endpoint `customer-api.open-meteo.com`; el endpoint gratuito no se utiliza. Sin configuración comercial, la aplicación queda en demostración sintética. No es una observación de estación. El parte público de Aramón aporta información sectorial cuando está disponible. Los nombres y la dificultad del catálogo son una transcripción; no certifican inventario completo. Las cotas heredadas son proxies internos no verificados y no se presentan como mediciones.
 
 ## 7. Piloto propuesto: 4–8 semanas en modo sombra
 1. Preparar fuentes, licencias, geometrías y observaciones autorizadas.

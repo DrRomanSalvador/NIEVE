@@ -348,7 +348,7 @@ def metadata():
         "model_confidence": "low_unvalidated",
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
         "historical_observation_adapter": "infonieve_catalogued_not_ingested",
-        "ingestion": "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently",
+        "ingestion": "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently",
         "normalized_observation": "live_persistence_enabled_when_postgresql_connected",
 
     }

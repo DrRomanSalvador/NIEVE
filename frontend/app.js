@@ -109,34 +109,96 @@ function renderList() {
   });
   renderExecutiveSummary();
 }
-function renderAlertRows() {
-  const filtered = state.alerts.filter(item => state.alertFilter === "all" || item.type === state.alertFilter);
+function formatProbability(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0 || number > 1) return "No disponible";
+  if (number >= 0.95) return "≥95 %";
+  return Math.min(94, Math.round(number * 100)) + " %";
+}
+function presentationBand(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "Sin categoría";
+  if (number >= 0.80) return "Muy alta";
+  if (number >= 0.65) return "Alta";
+  if (number >= 0.35) return "Media";
+  return "Baja";
+}
+function alertGroups(items) {
   const groups = new Map();
-  for (const item of filtered) {
-    const key = item.piste_id + "|" + item.type;
-    if (!groups.has(key)) groups.set(key, { ...item, horizons: [], highCount: 0 });
+  for (const item of items) {
+    const key = [item.sector || "Sector no identificado", item.type, item.horizon].join("|");
+    if (!groups.has(key)) groups.set(key, { ...item, pistes: [], highCount: 0, values: [] });
     const group = groups.get(key);
-    group.horizons.push(item.horizon);
+    if (!group.pistes.some(p => p.piste_id === item.piste_id)) {
+      group.pistes.push({ piste_id: item.piste_id, piste: item.piste, value: Number(item.value) });
+    }
+    group.values.push(Number(item.value));
     if (item.severity === "high") group.highCount += 1;
   }
-  const grouped = [...groups.values()].map(group => ({ ...group, horizons: [...new Set(group.horizons)] }));
-  grouped.sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
-    Number(b.value) - Number(a.value) || a.piste.localeCompare(b.piste,"es"));
+  return [...groups.values()].map(group => {
+    group.pistes.sort((a,b) => b.value - a.value || a.piste.localeCompare(b.piste,"es"));
+    group.pisteCount = group.pistes.length;
+    group.comparable = group.values.length > 1 && Math.max(...group.values) - Math.min(...group.values) < 0.000001;
+    group.priority = group.highCount ? "Alta" : presentationBand(group.value);
+    return group;
+  }).sort((a,b) => Number(b.highCount > 0) - Number(a.highCount > 0) ||
+    Number(b.value) - Number(a.value) || a.sector.localeCompare(b.sector,"es"));
+}
+function alertGroupMarkup(group) {
+  const type = group.type === "ROS_RISK" ? "Lluvia sobre nieve" : "Continuidad física baja";
+  const horizon = horizonLabels[group.horizon] || group.horizon;
+  const longTerm = group.horizon === "7d" || group.horizon === "14d";
+  const title = type + " · " + group.sector + " · " + horizon + ": " + group.pisteCount + " pistas";
+  const names = group.pistes.map((p,index) => '<li>' + escapeHTML(p.piste) +
+    (group.comparable ? ' <small>Comparativa interna · ' + (index + 1) + '/' + group.pisteCount + '</small>' : '') + '</li>').join("");
+  return '<details class="alert-row ' + (longTerm ? "long-term" : "short-term") + '">' +
+    '<summary><span><strong>' + escapeHTML(title) + '</strong><small>' +
+    (longTerm ? 'Tendencia · previsión de largo plazo con poca fiabilidad' : 'Alerta · ' + escapeHTML(group.priority)) +
+    '</small></span><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
+    escapeHTML(group.priority) + ' · ' + formatProbability(group.value) + '</span></summary>' +
+    '<div class="alert-detail"><p>' + escapeHTML(type) + ' · ' + escapeHTML(group.pisteCount) + ' pistas del sector.</p><ul>' + names + '</ul></div></details>';
+}
+function renderAlertRows() {
+  const filtered = state.alerts.filter(item => state.alertFilter === "all" || item.type === state.alertFilter);
+  const grouped = alertGroups(filtered);
   const totalRecords = state.alertSummary?.total_alert_records ?? state.alerts.length;
   const affected = new Set(filtered.map(item => item.piste_id)).size;
   const highRecords = filtered.filter(item => item.severity === "high").length;
-  const recordLabel = state.alertFilter === "all" ? totalRecords + " registros" : filtered.length + "/" + totalRecords + " registros";
-  const highLabel = highRecords === 1 ? "1 alerta alta" : highRecords + " alertas altas";
-  $("#alert-count").textContent = recordLabel + " · " + affected + " pistas · " + highLabel;
-  $("#alerts").innerHTML = grouped.length ? grouped.slice(0,24).map(group => {
-    const title = group.type === "ROS_RISK" ? "Riesgo ROS" : "Continuidad física baja";
-    const horizons = group.horizons.map(key => horizonLabels[key] || key).join(", ");
-    const percent = Math.round(Number(group.value) * 100);
-    return '<article class="alert-row"><div><strong>' + escapeHTML(group.piste) +
-      '</strong><small>' + escapeHTML(group.sector) + " · " + title + " · " + escapeHTML(horizons) +
-      '</small></div><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
-      (group.highCount ? (group.highCount === 1 ? "1 alta" : group.highCount + " altas") : "MODERADA") + " · " + percent + '%</span></article>';
-  }).join("") : '<p class="muted">No hay alertas para este filtro y estación.</p>';
+  const highLabel = highRecords === 1 ? "1 prioridad alta" : highRecords + " prioridades altas";
+  $("#alert-count").textContent = grouped.length + " eventos · " + affected + " pistas · " + highLabel;
+  const markup = grouped.map(alertGroupMarkup).join("");
+  $("#alerts").innerHTML = markup || '<p class="muted">No hay alertas para este filtro y estación.</p>';
+  const today = grouped.filter(group => !["7d","14d"].includes(group.horizon)).slice(0,5);
+  $("#today-events").innerHTML = today.map(alertGroupMarkup).join("") ||
+    '<p class="muted">No hay eventos de alerta en los horizontes de 24–72 h.</p>';
+  $("#today-summary").textContent = grouped.length
+    ? "Hay " + grouped.length + " eventos agrupados que afectan a " + affected + " pistas. " +
+      highRecords + " registros tienen prioridad alta. Los horizontes de 7 y 14 días se muestran como tendencia."
+    : "No se han generado eventos de alerta para este filtro.";
+}
+async function loadCaptureComparison() {
+  const output = document.querySelector("#capture-change");
+  if (!output) return;
+  try {
+    const response = await fetch("/api/captures/comparison", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const comparison = await response.json();
+    if (comparison.status !== "available") {
+      output.textContent = "Comparación no disponible: " +
+        (comparison.status === "insufficient_history" ? "se necesitan dos capturas persistidas." : "no hay conexión de lectura disponible.");
+      return;
+    }
+    const deltas = comparison.deltas || {};
+    const formatDelta = (key, unit) => deltas[key] == null ? "sin comparación" :
+      (deltas[key] > 0 ? "+" : "") + Number(deltas[key]).toFixed(1) + " " + unit;
+    output.textContent = "Desde la captura anterior: temperatura media " +
+      formatDelta("temperature_mean_c", "°C"); 
+    output.textContent += "; lluvia acumulada " + formatDelta("rain_total_mm", "mm") +
+      "; precipitación total " + formatDelta("precipitation_total_mm", "mm") +
+      "; nieve " + formatDelta("snowfall_total_cm", "cm") + ".";
+  } catch {
+    output.textContent = "Comparación no disponible; no se ha consultado ni modificado ninguna captura de producción desde la interfaz de prueba.";
+  }
 }
 async function loadAlerts(resort, mode, cycleId = newCycleId()) {
   $("#alerts").textContent = "Calculando alertas…";
@@ -586,7 +648,7 @@ function renderMap(payload) {
       const raw = horizon?.physical_continuity_probability;
       const probability = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw);
       const tone = continuityTone(probability);
-      const label = probability == null ? "Sin valor" : Math.round(probability * 100) + "%";
+      const label = probability == null ? "Sin valor" : formatProbability(probability);
       return '<button type="button" class="schematic-node continuity-' + tone +
         (state.selected === piste.id ? ' selected' : '') + '" data-schematic-id="' + escapeHTML(piste.id) +
         '" aria-pressed="' + (state.selected === piste.id) + '" aria-label="' + escapeHTML(piste.name + ", continuidad modelada " + label) + '">' +
@@ -644,7 +706,8 @@ function renderPrediction(payload) {
       : '<div class="metric-line"><span>SWE · dispersión P10–P90</span><b>' + escapeHTML(range(swe,0,"mm")) + '</b></div>' +
         '<div class="metric-line"><span>Espesor · dispersión P10–P90</span><b>' + escapeHTML(range(depth,1,"cm")) + '</b></div>' +
         '<div class="metric-line"><span>Agua drenada acumulada P50</span><b>' + escapeHTML(drainage) + '</b></div>';
-    return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + '</small>' +
+    const longTerm = key === "7d" || key === "14d";
+    return '<article class="horizon ' + (key === state.selectedHorizon ? "selected" : "") + (longTerm ? " long-term" : "") + '"><small>' + escapeHTML(horizonLabels[key] || key) + (longTerm ? ' · Tendencia' : ' · Alerta') + '</small>' +
       '<div class="continuity"><b>' + escapeHTML(continuityLabel) + '</b><span>Estado físico modelado</span></div>' +
       '<div class="bar probability-' + tone + '" role="meter" aria-label="Estado de continuidad física modelada" aria-valuemin="0" aria-valuemax="100" ' + (continuity == null ? "" : 'aria-valuenow="' + Math.round(continuity * 100) + '"') + '><i style="width:' + (continuity == null ? 0 : Math.max(0,Math.min(100,continuity * 100))) + '%"></i></div>' +
       magnitudeRows +
@@ -663,6 +726,17 @@ function renderPrediction(payload) {
     renderGeospatial(payload.piste_geospatial) +
     '<div class="horizons">' + (cards || '<p class="muted">Horizontes no disponibles.</p>') + '</div>' +
     '<p class="model-warning">Los cuantiles P10–P90 son dispersión del ensemble, no intervalos calibrados. La continuidad y el riesgo ROS son probabilidades modeladas experimentales; la apertura operativa es desconocida.</p>';
+  const factors = payload.explanatory_factors || {};
+  const factor = factors.horizons?.[state.selectedHorizon] || {};
+  const factorSource = factors.source || "Fuente no identificada";
+  const factorTime = factor.valid_time_start || factors.fetched_at || "hora no disponible";
+  const why = document.querySelector("#why-factors");
+  if (why) why.innerHTML =
+    '<p><strong>Lluvia prevista:</strong> ' + (factor.rain_total_mm == null ? "No disponible" : Number(factor.rain_total_mm).toFixed(1) + " mm") + '</p>' +
+    '<p><strong>Horas con T &gt; 0 °C:</strong> ' + (factor.hours_temperature_above_zero == null ? "No disponible" : factor.hours_temperature_above_zero) + '</p>' +
+    '<p><strong>Tendencia de temperatura:</strong> ' + (factor.temperature_trend_c == null ? "No disponible" : (factor.temperature_trend_c > 0 ? "+" : "") + Number(factor.temperature_trend_c).toFixed(1) + " °C") + '</p>' +
+    '<p><strong>Cota de 0 °C frente a altitud de pista:</strong> No disponible; la API actual no solicita freezing_level_height y la cota individual no está verificada.</p>' +
+    '<small>Fuente: ' + escapeHTML(factorSource) + ' · hora inicial: ' + escapeHTML(factorTime) + '</small>';
   renderSnapshotMeta(payload);
   renderMap(payload);
   renderExecutiveSummary();
@@ -692,6 +766,7 @@ async function refreshCurrent() {
     if (state.selected !== id) return;
     renderPrediction(payload);
     const alertsUpdated = await loadAlerts(resort, mode, cycleId);
+    await loadCaptureComparison();
     if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
     loadGeographicSources(resort);
     setConnection(true, "Actualizado", $("#source-label").textContent);

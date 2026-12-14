@@ -34,8 +34,8 @@ async function loadBrand() {
 }
 function configureRuntimeMode() {
   const mode = new URLSearchParams(window.location.search).get("mode");
-  const demo = mode === "demo";
-  const pilot = mode === "pilot" || mode === "demo";
+  const demo = mode === "demo" || $("#source").value === "demo";
+  const pilot = mode === "pilot" || demo;
   const demoControls = document.querySelector("#geo-demo-controls");
   if (demoControls) demoControls.hidden = !demo;
   const demoStatus = document.querySelector("#geospatial-demo-status");
@@ -45,8 +45,10 @@ function configureRuntimeMode() {
     if (element) element.hidden = !pilot;
   }
   const demoOption = document.querySelector('#source option[value="demo"]');
-  if (demoOption) demoOption.hidden = !demo;
-  if (!demo && $("#source").value === "demo") $("#source").value = "open_meteo";
+  if (demoOption) demoOption.hidden = false;
+  const openMeteoOption = document.querySelector('#source option[value="open_meteo"]');
+  if (openMeteoOption) openMeteoOption.disabled = true;
+  if (!$("#source").value) $("#source").value = "demo";
 }
 
 function newCycleId() {

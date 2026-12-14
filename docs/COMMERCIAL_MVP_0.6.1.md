@@ -1,77 +1,119 @@
-# NivoFusion-Pyrenees — MVP comercial 0.6.1
+# NivoFusion-Pyrenees — oferta MVP comercial 0.6.1
 
-**Release de referencia:** `ea3f7ad4ed76ebca1d247072a49c23a553f4fdc2`  
-**Despliegue Railway:** `c9a2016c-cd3b-4ee9-b811-5c350b636558`  
-**Estado de despliegue observado:** SUCCESS · producción · SFO · NIEVE 1/1 ONLINE.  
-**CI de referencia:** workflow `#900` (`49176444191`), 7/7 jobs SUCCESS; pytest 173 passed, 10 skipped, 8 warnings; browser E2E 2 passed.
+**Producto:** NIEVE / NivoFusion-Pyrenees  
+**Modalidad comercial:** piloto técnico de evaluación en modo sombra.  
+**Duración propuesta:** 4–8 semanas, acordada en el alcance particular.  
+**Estado:** oferta comercializable como evaluación técnica; no como sistema predictivo operativo.
 
-## Qué puede demostrarse hoy
+## 1. Propuesta
 
-- Visor Leaflet con ortofoto IGN/PNOA y capa de geometrías comunitarias OpenStreetMap (OSM).
-- Catálogo Copernicus STAC para descubrir metadatos de Sentinel-1 GRD y Sentinel-2 L2A.
-- Análisis en memoria de tracks GNSS GPX, GeoJSON y CSV; DEM GeoTIFF/COG con CRS, unidades, datum vertical, identificador y NoData declarados.
-- Procesamiento en memoria de Sentinel-1 RTC VV/VH y Sentinel-2 B03/B11/SCL, sujeto a contratos de metadatos y máscaras.
-- Cinco horizontes del modelo: 24 h, 48 h, 72 h, 7 d y 14 d; selector, scrubber y reproducción.
-- Procedencia meteorológica y referencias snapshot/capture visibles cuando están presentes en la respuesta.
+NIEVE organiza en un visor común datos meteorológicos, catálogo sectorial, indicadores modelados y procedencia de las capturas. El piloto evalúa la disponibilidad, calidad, cobertura y trazabilidad de los datos de una estación y documenta qué análisis pueden sostenerse con la evidencia realmente aportada.
 
-## Qué no debe presentarse como validado
+El objetivo del piloto no es decidir apertura o cierre. Es comprobar si las fuentes y observaciones disponibles permiten construir un flujo de datos trazable y un protocolo posterior de comparación independiente.
 
-- Las geometrías OSM son cartografía comunitaria; no son trazados oficiales ni certificados por la estación.
-- El track GNSS aportado se valida frente al esquema; el origen no queda autenticado.
-- Un catálogo STAC no implica descarga ni procesamiento de píxeles. La huella Sentinel-2 no representa profundidad de nieve.
-- Sentinel-1 VV/VH no se transforma en clasificación de nieve húmeda, estabilidad o seguridad.
-- NDSI/SCL de Sentinel-2 no es espesor, densidad ni porosidad.
-- Las salidas del modelo son [MODELADO], no mediciones ni probabilidades calibradas en campo.
-- No se ha acreditado en esta versión un conjunto real de GPX/DEM/Sentinel o mediciones de Formigal aportado por el operador. La calibración independiente de campo sigue [AUSENTE / NO VERIFICADO].
-- Los ficheros cargados se procesan en memoria; no se persisten ni se incorporan automáticamente al motor.
+## 2. Qué recibe el cliente
 
-## Demostración guiada
+1. Reunión de alcance y matriz de datos, fuentes, licencias y responsables.
+2. Configuración de un entorno de evaluación para el área acordada.
+3. Catálogo sectorial y visor de escenarios con cinco horizontes discretos.
+4. Registro de procedencia, identidad de snapshots y estado de disponibilidad.
+5. Revisión de geometrías, tracks y observaciones que el cliente esté autorizado a facilitar.
+6. Informe final con cobertura, calidad, ausencias, incidencias, discrepancias y próximos pasos.
 
-En el visor, usar **Cargar caso de ejemplo FIXTURE** para superponer un track y una huella ráster ilustrativos. La interfaz los etiqueta como `FIXTURE / DEMO NO VERIFICADO EN CAMPO`. No son datos de estación, no contienen un GeoTIFF ni píxeles satelitales reales, no ejecutan procesamiento científico y no escriben en PostgreSQL. Retirar el ejemplo con **Retirar ejemplo** antes de presentar datos aportados por un cliente.
+El contenido exacto se fija en una orden de trabajo. No se promete una variable, integración o fuente hasta verificar su formato, licencia, cobertura y acceso.
 
-## Contrato de piloto
+## 3. Qué incluye el software hoy
 
-- Estación/operador: [POR COMPLETAR CON EL CLIENTE]
-- Alcance geográfico y pistas: [POR COMPLETAR CON EL CLIENTE]
-- Datos y formatos que aportará el cliente: [POR COMPLETAR CON EL CLIENTE]
-- Responsable técnico y responsable de estación: [POR COMPLETAR CON EL CLIENTE]
-- Calendario, hitos y criterios de aceptación: [POR COMPLETAR CON EL CLIENTE]
-- Precio, impuestos y condiciones de pago: [POR COMPLETAR CON EL CLIENTE]
-- Protocolo de calibración y validación de campo: [POR COMPLETAR CON EL CLIENTE]
-- Tratamiento de datos, licencias, responsabilidad y contrato: [REVISIÓN JURÍDICA PENDIENTE]
+- API FastAPI y visor web.
+- Persistencia PostgreSQL/PostGIS y readiness.
+- Escenarios Monte Carlo y cinco horizontes: 24 h, 48 h, 72 h, 7 días y 14 días.
+- Indicadores modelados de continuidad física y cribado ROS.
+- Procedencia meteorológica y referencias separadas de snapshot y capture.
+- Herramientas geoespaciales para análisis en memoria de GPX/GeoJSON/CSV, DEM GeoTIFF/COG y productos Sentinel con metadatos compatibles.
 
-## Endpoints de demostración
+La presencia de un adaptador o formulario no significa que exista una fuente real conectada, un archivo procesado o una calibración de campo.
 
-- `GET /api/health`
-- `GET /ready`
-- `GET /api/pistes?resort=formigal`
-- `GET /api/predictions/for-001`
-- `GET /api/alerts?resort=formigal`
-- `GET /api/geospatial/pistes?resort=formigal`
-- `GET /api/geospatial/satellite/catalogue?resort=formigal`
-- `POST /api/geospatial/track/analyse`
-- `POST /api/geospatial/sentinel1/analyse`
-- `POST /api/geospatial/sentinel2/analyse`
+## 4. Datos y licencias
 
-La disponibilidad de fuentes externas (OSM/Copernicus) depende de sus servicios y puede devolver errores transitorios. No interpretar un error de proveedor como un resultado científico negativo.
+El cliente aporta o autoriza las geometrías, observaciones y feeds que se incorporen. Cada fuente debe tener responsable, licencia, permiso de uso comercial, atribución, frecuencia, cobertura y limitaciones documentadas.
 
-## Comprobaciones de solo lectura
+**Open-Meteo:** la API gratuita es solo para uso no comercial. Un piloto remunerado no debe utilizar ese endpoint gratuito. Para utilizar Open-Meteo en un servicio comercial se requiere su plan comercial y endpoint/clave correspondiente, o sustituirlo por una fuente con derechos comerciales adecuados. No consta una suscripción comercial ni una clave en este proyecto.
 
-```bash
-BASE_URL="https://nieve-production.up.railway.app"
-curl -fsS "$BASE_URL/api/health"
-curl -fsS "$BASE_URL/ready"
-curl -fsS "$BASE_URL/api/pistes?resort=formigal"
-curl -fsS "$BASE_URL/api/geospatial/pistes?resort=formigal"
-curl -fsS "$BASE_URL/api/geospatial/satellite/catalogue?resort=formigal"
-```
+**OpenStreetMap:** datos ODbL con atribución; se debe revisar el efecto de compartir bases derivadas y distinguir los datos de la licencia de las teselas cartográficas.
 
-Para análisis de ficheros, usar los formularios del visor o los endpoints POST indicados. No ejecutar pruebas de escritura ni de inyección de fallos sobre la base de producción.
+**Copernicus Sentinel:** datos Sentinel con acceso abierto según su aviso legal; no asumir que todo el contenido del portal comparte esas condiciones.
 
-## Etiquetado de evidencia
+La selección de fuente meteorológica queda cerrada en la orden de trabajo tras verificar licencia, atribución, acceso y esquema. Una API key o credencial no se crea ni se presume.
 
-- `[VERIFICADO]`: código, CI, despliegue, respuesta de endpoint o dato de origen comprobado con evidencia.
-- `[MODELADO]`: estimación calculada por el motor; no equivale a observación.
-- `[AUSENTE / NO VERIFICADO]`: dato real, calibración, autenticación de origen o resultado de ejecución que no se ha comprobado.
+Referencias:
+- https://open-meteo.com/en/terms
+- https://open-meteo.com/en/pricing
+- https://www.openstreetmap.org/copyright
+- https://dataspace.copernicus.eu/terms-and-conditions
+- https://cds.climate.copernicus.eu/licences/ec-sentinel
 
-**Estado comercial:** MVP demostrable como visor y pipeline geoespacial experimental. No presentar como sistema de apertura de pistas, medición nivológica calibrada ni producto validado operacionalmente.
+## 5. Requisitos del cliente
+
+- Responsable técnico y contacto operativo.
+- Alcance geográfico y geometrías cuya reutilización esté autorizada.
+- Datos fechados, con unidades, método de medida, ubicación y control de calidad.
+- Fuente meteorológica con licencia comercial o feed del cliente con permiso suficiente.
+- Registros independientes para comparar resultados cuando se pretenda evaluar desempeño científico.
+- Confirmación de las condiciones de tratamiento, retención y borrado de datos.
+
+No introducir datos personales salvo que exista una base jurídica, acuerdo y revisión específica.
+
+## 6. Fuera de alcance
+
+- Automatización de apertura/cierre, remontes o señalización.
+- Seguridad, rescate, peligro de aludes o estabilidad del manto.
+- Predicción validada de transitabilidad, apertura o estado físico de una pista.
+- Integración con sistemas operativos de la estación.
+- Garantías de precisión, disponibilidad, ahorro o mejora de resultados.
+- Calibración científica sin observaciones independientes y protocolo acordado.
+
+## 7. Método de trabajo
+
+**Inicio:** inventario de datos, permisos, unidades y cobertura.  
+**Integración:** conexión de fuentes autorizadas, normalización temporal y registro de procedencia.  
+**Modo sombra:** ejecución sin influir en decisiones operativas; registro de ausencias e incidencias.  
+**Evaluación:** comparación con observaciones independientes, solo cuando miden la misma variable, unidad, lugar y ventana temporal.  
+**Cierre:** informe de resultados, límites y recomendación técnica.
+
+Las métricas y umbrales se acuerdan antes de analizar datos. Sin observaciones independientes suficientes, el piloto evalúa únicamente funcionamiento técnico, cobertura y trazabilidad.
+
+## 8. Condiciones comerciales
+
+No existe una tarifa aprobada ni un precio acordado en el repositorio. La propuesta económica se emite como presupuesto cerrado tras definir:
+- estación, área y número de sectores;
+- fuentes, volumen y frecuencia de datos;
+- integraciones y trabajo de normalización;
+- duración, soporte y entregables;
+- costes de proveedores externos y licencias.
+
+No se publican cifras inventadas ni se presupone que los costes de terceros estén incluidos.
+
+El documento docs/PILOT_AGREEMENT_DRAFT.md es un borrador no vinculante. Precio, impuestos, responsabilidades, protección de datos, propiedad intelectual, seguros y terminación requieren cumplimentación y revisión jurídica antes de firma.
+
+## 9. Estado técnico de la versión de referencia
+
+- [VERIFICADO] Main: ec1071f5f60f813cca462bff706ba688295ae0c3.
+- [VERIFICADO] CI post-merge #1088, run 49301267638: conclusión global success; siete conclusiones de jobs success. El estado del job commercial-package aparece como in_progress pese a su conclusión success.
+- [VERIFICADO] Railway deployment 51bf1b55-7a2c-44e7-bf4d-8d398137fa0f: SUCCESS; NIEVE y Postgres ONLINE, 1/1 réplica cada uno; cero warnings, críticos y fallos recientes.
+- [AUSENTE / NO VERIFICADO] Health GET posterior al despliegue no completado por limitación de acceso al host.
+- [AUSENTE / NO VERIFICADO] Valor efectivo de PERSISTENCE_AUTO_INIT en runtime.
+- [VERIFICADO] El patch staged de Railway añade proxy TCP público 5432 y DATABASE_PUBLIC_URL; no se ha aplicado.
+- [VERIFICADO] No hay backup manual registrado en Railway.
+
+## 10. Criterio de aceptación
+
+La aceptación del piloto no se basa en que el modelo produzca un resultado, sino en:
+- fuentes autorizadas y trazables;
+- cobertura y completitud cuantificadas;
+- unidades y timestamps coherentes;
+- separación entre observación, previsión, modelado y fixture;
+- registro de errores y ausencias;
+- comparación independiente cuando exista dato comparable;
+- informe final reproducible.
+
+**Estado comercial:** puede emitirse hoy una propuesta de piloto técnico en modo sombra, con presupuesto individual. No debe venderse como predictor validado ni como sistema operativo. La puesta en marcha con datos reales exige confirmar licencias, fuentes, datos del cliente y condiciones jurídicas.

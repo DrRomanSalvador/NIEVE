@@ -25,7 +25,7 @@
 
 - Monotonicidad de temperatura con altitud para gradiente positivo.
 - Fase favorecida a ambos lados del nivel de 0 °C y transición en igualdad.
-- Valores ausentes, no finitos y límites del gradiente.
+- Valores ausentes, no finitos y rechazo de gradientes negativos; no se impone un máximo local sin evidencia.
 - Pendiente/orientación sin efecto radiativo.
 - Hash canónico sin mutación.
 

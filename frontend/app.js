@@ -2,6 +2,51 @@ const $ = (selector) => document.querySelector(selector);
 const state = { rows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
+function difficultyPresentation(value) {
+  const language = (navigator.language || "es").slice(0,2).toLowerCase();
+  const labels = {
+    green: { es:"Verde", en:"Green", fr:"Verte", symbol:"●", shape:"círculo" },
+    blue: { es:"Azul", en:"Blue", fr:"Bleue", symbol:"◆", shape:"rombo" },
+    red: { es:"Roja", en:"Red", fr:"Rouge", symbol:"▲", shape:"triángulo" },
+    black: { es:"Negra", en:"Black", fr:"Noire", symbol:"■", shape:"cuadrado" },
+    itinerary: { es:"Itinerario", en:"Itinerary", fr:"Itinéraire", symbol:"➝", shape:"línea" }
+  };
+  const item = labels[value];
+  if (!item) return "Dificultad no indicada";
+  return item.symbol + " " + (item[language] || item.es) + " · " + item.shape;
+}
+async function loadBrand() {
+  try {
+    const response = await fetch("/api/brand", { cache: "no-store" });
+    if (!response.ok) throw new Error("brand unavailable");
+    const payload = await response.json();
+    const name = String(payload.name || "").trim();
+    if (!name) throw new Error("brand missing");
+    const heading = document.querySelector("#brand-name");
+    if (heading) heading.textContent = name;
+    document.title = name;
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitle) appleTitle.content = name;
+  } catch {
+    const heading = document.querySelector("#brand-name");
+    if (heading) heading.textContent = "Marca no disponible";
+  }
+}
+function configureRuntimeMode() {
+  const mode = new URLSearchParams(window.location.search).get("mode");
+  const demo = mode === "demo";
+  const pilot = mode === "pilot";
+  const demoControls = document.querySelector("#geo-demo-controls");
+  if (demoControls) demoControls.hidden = !demo;
+  for (const id of ["pilot-drawer","geospatial-processing","sentinel2-processing","sentinel1-processing"]) {
+    const element = document.getElementById(id);
+    if (element) element.hidden = !pilot;
+  }
+  const demoOption = document.querySelector('#source option[value="demo"]');
+  if (demoOption) demoOption.hidden = !demo;
+  if (!demo && $("#source").value === "demo") $("#source").value = "open_meteo";
+}
+
 function newCycleId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
@@ -102,7 +147,7 @@ function renderList() {
     '<button type="button" class="piste ' + (state.selected === p.id ? "active" : "") +
     '" data-id="' + escapeHTML(p.id) + '" aria-pressed="' + (state.selected === p.id) + '">' +
     '<strong>' + escapeHTML(p.name) + '</strong><small>' + escapeHTML(p.sector) + " · " +
-    escapeHTML(p.difficulty || "Dificultad no indicada") + '</small></button>'
+    escapeHTML(difficultyPresentation(p.difficulty)) + '</small></button>'
   ).join("") : '<p class="muted">No hay pistas para estos filtros.</p>';
   document.querySelectorAll(".piste[data-id]").forEach(button => {
     button.addEventListener("click", () => selectPiste(button.dataset.id));
@@ -241,15 +286,42 @@ function horizonKeys() { return ["24h", "48h", "72h", "7d", "14d"]; }
 function selectedHorizonValue(payload = state.currentPayload) {
   return payload?.result?.horizons?.[state.selectedHorizon] || null;
 }
+function formatLocalInstant(value) {
+  if (!value) return "no disponible";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "no disponible";
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone:"Europe/Madrid", dateStyle:"medium", timeStyle:"short"
+  }).format(date);
+}
+function relativeInstant(value) {
+  if (!value) return "";
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "";
+  const minutes = Math.round((Date.now() - timestamp) / 60000);
+  if (minutes < 0) return "en " + Math.abs(minutes) + " min";
+  if (minutes < 60) return "hace " + minutes + " min";
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return "hace " + hours + " h";
+  return "hace " + Math.round(hours / 24) + " días";
+}
 function renderSnapshotMeta(payload) {
   const meta = payload.weather_provenance || {};
   const observed = payload.snow_observation ? "VERIFICADO · observación sectorial disponible" : "AUSENTE / NO VERIFICADO · sin observación sectorial utilizable";
   const provenanceStatus = meta.provenance_status || "desconocida";
   const updated = meta.ingested_at || meta.fetched_at || "no disponible";
-  const snapshotAt = meta.snapshot_at || "no disponible";
+  const firstForecast = meta.hourly_summary?.start_time || meta.start_time || null;
+  const localLabel = formatLocalInstant(firstForecast);
+  const relative = relativeInstant(firstForecast);
+  const firstNode = document.querySelector("#forecast-first-instant");
+  if (firstNode) firstNode.textContent = firstForecast
+    ? "Primer instante del pronóstico: " + localLabel + (relative ? " · " + relative : "") +
+      ". La hora de emisión del modelo no está disponible en los metadatos."
+    : "Primer instante del pronóstico: no disponible. La hora de emisión del modelo tampoco está disponible.";
   $("#snapshot-meta").innerHTML =
-    '<div><strong>Última captura registrada:</strong> ' + escapeHTML(updated) + '</div>' +
-    '<div><strong>Hora de referencia del pronóstico:</strong> ' + escapeHTML(snapshotAt) + '</div>' +
+    '<div><strong>Última captura registrada (ISO/UTC):</strong> ' + escapeHTML(updated) + '</div>' +
+    '<div><strong>Primer instante del pronóstico (ISO/UTC):</strong> ' + escapeHTML(firstForecast || "no disponible") + '</div>' +
+    '<div><strong>Hora de captura (ISO/UTC):</strong> ' + escapeHTML(meta.snapshot_at || "no disponible") + '</div>' +
     '<div><strong>snapshot_id:</strong> ' + escapeHTML(meta.snapshot_id || "no disponible") + '</div>' +
     '<div><strong>capture_id:</strong> ' + escapeHTML(meta.capture_id || "no disponible") + '</div>' +
     '<div><strong>Procedencia:</strong> <span class="provenance-pill provenance-' + escapeHTML(provenanceStatus) + '">' + escapeHTML(provenanceStatus) + '</span></div>' +
@@ -844,7 +916,7 @@ async function selectPiste(id, cycleId = newCycleId()) {
   if (!piste) return;
   $("#name").textContent = piste.name;
   $("#sector-label").textContent = piste.resort.toUpperCase() + " · " + piste.sector;
-  $("#difficulty").textContent = piste.difficulty || "—";
+  $("#difficulty").textContent = difficultyPresentation(piste.difficulty);
   $("#prediction").textContent = "Calculando horizontes…";
   try {
     const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
@@ -943,6 +1015,8 @@ $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
 initGeographicMap();
+configureRuntimeMode();
+loadBrand();
 configurePolling();
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {

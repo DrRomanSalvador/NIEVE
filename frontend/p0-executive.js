@@ -89,6 +89,13 @@
       <p class="p0-muted">Cada registro incluye timestamp UTC y SHA-256 cuando Web Crypto está disponible. No constituye firma electrónica, sello de tiempo cualificado, almacenamiento inmutable ni cadena de custodia. No introduzcas datos personales o confidenciales.</p>
     </div>
     <div class="p0-subpanel">
+      <h3>Consulta de evidencia</h3>
+      <label class="p0-field">Pregunta sobre el estado verificable del sistema<input id="p0-question" maxlength="240" placeholder="Ej.: ¿está lista la persistencia?"></label>
+      <div class="p0-actions"><button type="button" id="p0-ask">Consultar evidencia</button></div>
+      <div id="p0-answer" class="p0-status" role="status" aria-live="polite">Consultas limitadas a estado, procedencia, cobertura y build. Si no hay evidencia, se abstiene.</div>
+      <p class="p0-muted">No es un asistente generativo ni una evaluación científica. Responde únicamente a consultas cubiertas por endpoints y afirmaciones documentadas.</p>
+    </div>
+    <div class="p0-subpanel">
       <h3>Estado de fuentes y sistema</h3>
       <div id="p0-source-status" class="p0-status" role="status" aria-live="polite">Consultando endpoints de solo lectura…</div>
       <p class="p0-muted">Los estados se leen del backend disponible. Un endpoint no consultable se etiqueta como no verificado; no se interpreta como ausencia física del fenómeno.</p>
@@ -158,6 +165,7 @@
     decisions.splice(0,decisions.length); write(KEY,decisions); renderDecisions();
   });
 
+  let sourceSnapshot = [];
   async function sourceStatus() {
     const checks = [
       ["/api/health","Health / build"],
@@ -172,6 +180,7 @@
         return {label,ok:response.ok,status:response.status,body};
       } catch { return {label,ok:false,status:"NO_VERIFICADO",body:{}}; }
     }));
+    sourceSnapshot = results;
     $("#p0-source-status",host).innerHTML = results.map(r => {
       let detail = "HTTP "+r.status;
       if (r.label.startsWith("Health")) detail += " · build "+String(r.body.build_sha || "NO_VERIFICADO");
@@ -182,4 +191,40 @@
     }).join("");
   }
   renderScenarios(); renderDecisions(); sourceStatus();
+
+  $("#p0-ask",host).addEventListener("click", async () => {
+    const question = $("#p0-question",host).value.trim().toLocaleLowerCase("es");
+    const answer = $("#p0-answer",host);
+    if (!question) { answer.textContent = "Escribe una pregunta."; return; }
+    const match = (prefix) => sourceSnapshot.find(item => item.label.startsWith(prefix));
+    const cite = (path) => '<a href="'+path+'" target="_blank" rel="noopener noreferrer">'+esc(path)+'</a>';
+    let result = null;
+    if (/persist|base de datos|postgres|readiness|lista/.test(question)) {
+      const item = match("Readiness");
+      result = item ? {text:"Readiness HTTP "+item.status+": "+String(item.body.status || "estado no informado")+". Esto solo describe el endpoint en el momento de la consulta.",path:"/ready"} : null;
+    } else if (/sha|build|versi[oó]n desplegada/.test(question)) {
+      const item = match("Health");
+      result = item ? {text:"Build SHA informado por health: "+String(item.body.build_sha || "NO_VERIFICADO")+".",path:"/api/health"} : null;
+    } else if (/meteo|meteor|tiempo|previsi[oó]n|open.meteo|fuente/.test(question)) {
+      const item = match("Metadatos");
+      result = item ? {text:"Modo informado: "+String(item.body.forecast_mode || "no disponible")+". Previsión comercial configurada: "+String(item.body.commercial_forecast_configured === true ? "sí" : "no verificada/no configurada")+". La previsión no equivale a observación de estación.",path:"/api/metadata"} : null;
+    } else if (/conector|ingesta|planificador|scheduler/.test(question)) {
+      const item = match("Conectores");
+      result = item ? {text:"Planificador de ingesta: "+String(item.body.scheduler_enabled === true ? "habilitado" : item.body.scheduler_enabled === false ? "deshabilitado" : "NO_VERIFICADO")+".",path:"/api/ingestion/status"} : null;
+    } else if (/pista|cat[aá]logo|inventario/.test(question)) {
+      try {
+        const response = await fetch("/api/pistes?resort=formigal",{cache:"no-store"});
+        if (!response.ok) throw new Error("HTTP "+response.status);
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw new Error("payload no válido");
+        result = {text:"El endpoint devuelve "+rows.filter(row=>row.resort==="formigal").length+" registros de Formigal. Este conteo no acredita inventario oficial completo.",path:"/api/pistes?resort=formigal"};
+      } catch { result = null; }
+    } else if (/mapa|geometr[ií]a|gps/.test(question)) {
+      result = {text:"La versión actual no incluye mapa geográfico ni geometría GPS individual verificada. El esquema por sectores no representa posiciones reales.",path:"/api/pistes?resort=formigal"};
+    }
+    answer.innerHTML = result
+      ? '<strong>[VERIFICADO en consulta]</strong> '+esc(result.text)+'<br><small>Fuente: '+cite(result.path)+' · Consulta UTC: '+esc(now())+'</small>'
+      : 'AUSENTE / NO VERIFICADO: no hay una respuesta respaldada por las fuentes disponibles para esa pregunta. No se infiere ni se completa con datos externos.';
+  });
+
 })();

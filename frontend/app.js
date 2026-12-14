@@ -271,7 +271,7 @@ async function loadCaptureComparison() {
   const output = document.querySelector("#capture-change");
   if (!output) return;
   try {
-    const response = await fetch("/api/captures/comparison", { cache: "no-store" });
+    const response = await fetch("/api/captures/comparison?resort=" + encodeURIComponent($("#resort").value), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const comparison = await response.json();
     if (comparison.status !== "available") {
@@ -282,11 +282,14 @@ async function loadCaptureComparison() {
     const deltas = comparison.deltas || {};
     const formatDelta = (key, unit) => deltas[key] == null ? "sin comparación" :
       (deltas[key] > 0 ? "+" : "") + Number(deltas[key]).toFixed(1) + " " + unit;
-    output.textContent = "Desde la captura anterior: temperatura media " +
+    const current = comparison.current || {};
+    output.textContent = "Desde la captura anterior (" + formatLocalInstant(current.ingested_at) + "): temperatura media " +
       formatDelta("temperature_mean_c", "°C"); 
     output.textContent += "; lluvia acumulada " + formatDelta("rain_total_mm", "mm") +
       "; precipitación total " + formatDelta("precipitation_total_mm", "mm") +
-      "; nieve " + formatDelta("snowfall_total_cm", "cm") + ".";
+      "; nieve " + formatDelta("snowfall_total_cm", "cm") + ". Fuente actual: " +
+      escapeHTML(current.source || "no identificada") + " (" + escapeHTML(current.provenance_status || "procedencia desconocida") + ")." +
+      (current.synthetic ? " Captura sintética." : "") + (current.stale ? " Captura desactualizada." : "");
   } catch {
     output.textContent = "Comparación no disponible; no se ha consultado ni modificado ninguna captura de producción desde la interfaz de prueba.";
   }

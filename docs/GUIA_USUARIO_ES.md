@@ -12,7 +12,7 @@ El SHA de build aparece en el pie de página. Si muestra «no verificado», no a
 
 ## 2. Qué revisar hoy
 
-La sección «Hoy» resume los eventos disponibles para el ámbito seleccionado. Revisa primero el estado de conexión, la fuente meteorológica y la fecha de captura. Una previsión de Open-Meteo no es una observación de estación.
+La sección «Hoy» resume los eventos disponibles para el ámbito seleccionado. Revisa primero el estado de conexión, la fuente meteorológica y la fecha de captura. El modo por defecto es sintético; Open-Meteo solo aparece activo con plan comercial, clave y endpoint autorizados. Si está activo, sigue siendo previsión y no observación de estación.
 
 La comparación con la captura anterior solo aparece cuando existe historial suficiente. La ausencia de comparación no significa que no haya cambios.
 

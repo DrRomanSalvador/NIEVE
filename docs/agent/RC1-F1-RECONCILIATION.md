@@ -19,19 +19,19 @@ Fecha de auditoría: 14 diciembre 2026. Base de trabajo: main `31de15e0a23814634
 
 ## Fixture reproducible Compose/PostGIS
 
-La PR #51 incorpora un test determinista en la base PostGIS local levantada por `scripts/demo.sh`. Inserta dos pistas ficticias, un forecast run, diez filas de predicción, un snapshot y una captura. Construye alertas en memoria para las mismas dos pistas. Todo ocurre en una única transacción que se revierte al finalizar.
+La PR #52 incorpora un test determinista en la base PostGIS local levantada por `scripts/demo.sh`. Inserta dos pistas ficticias, un forecast run, diez filas de predicción, un snapshot y una captura. Construye alertas en memoria para las mismas dos pistas. Todo ocurre en una única transacción que se revierte al finalizar.
 
-El test exige y publica en el log:
-- 20 alert records en memoria;
-- 2 piste IDs distintos en esos alert records;
+**[VERIFICADO]** CI exacto #1078 (run ID `49295059593`), HEAD `b05ca0eddbd41eec960530397a012785786e9468`: 7/7 jobs SUCCESS. El paso Compose/PostGIS publicó:
+- 20 alert records calculados en memoria;
+- 2 piste IDs distintos entre esos alert records;
 - 20 evaluaciones;
 - 2 filas de catálogo de fixture;
 - 10 filas de predicción para 2 piste IDs;
-- 1 registro forecast_run;
-- 1 weather capture event;
-- ausencia de tablas persistidas `alert` y `alert_event`.
+- 1 registro `forecast_run`;
+- 1 registro `weather_snapshot_capture`;
+- `alert` y `alert_event` ausentes (`to_regclass` devolvió NULL para ambas).
 
-Estos son recuentos de un fixture sintético de dos pistas, no cifras reales del catálogo ni evidencia de que 222 represente alguno de ellos. El resultado solo se considerará [VERIFICADO] cuando la prueba de Compose/PostGIS pase en CI sobre el HEAD exacto de la PR.
+Son recuentos del fixture sintético de dos pistas, no cifras reales del catálogo ni evidencia de que 222 represente alguno de ellos. En el mismo run, browser E2E terminó con 77 passed y 22 skipped; matriz Chromium/Firefox/WebKit × móvil/tablet/escritorio; Lighthouse, upload de artefactos y limpieza Compose SUCCESS. La suite general, PostgreSQL, PostGIS, governance, commercial-package y W42 también SUCCESS.
 
 ## Inicialización e incidente
 
@@ -45,7 +45,7 @@ Estos son recuentos de un fixture sintético de dos pistas, no cifras reales del
 - [AUSENTE / NO VERIFICADO] No existe correspondencia documentada para 222.
 - [AUSENTE / NO VERIFICADO] No se ha guardado un payload meteorológico real. La misión requiere verificar licencia, atribución y redistribución antes de conservarlo.
 - [AUSENTE / NO VERIFICADO] El checkpoint de la misión deja pendiente la aceptación humana de los términos de MET Norway o una fuente comercial alternativa. No se aceptaron términos ni se creó cuenta durante esta ejecución.
-- [VERIFICADO] La PR #51 debe superar B2 en su HEAD exacto antes de fusionarse. La prueba de fixture no cierra por sí sola los bloqueos legales ni acredita datos meteorológicos reales.
+- [VERIFICADO] La PR #52 superó CI exacto #1078 en su HEAD `b05ca0eddbd41eec960530397a012785786e9468`; cualquier cambio posterior exige nueva ejecución exact-head. La PR sigue sin fusionar. La prueba de fixture no cierra por sí sola los bloqueos legales ni acredita datos meteorológicos reales.
 
 ## Límites
 

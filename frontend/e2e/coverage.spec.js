@@ -1,6 +1,9 @@
 const { test, expect } = require("@playwright/test");
 
 test("S9i declares Formigal and Panticosa catalogue coverage without claiming completeness", async ({ page }) => {
+  await page.route("**/api/**", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "CI fixture: endpoint not mocked" }) }));
+  await page.route("**/ready**", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "CI fixture" }) }));
+  await page.route("https://**/*", route => route.abort());
   await page.route("**/api/pistes", route => route.fulfill({
     status: 200,
     contentType: "application/json",

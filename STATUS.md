@@ -7,7 +7,7 @@
 ## Incluido
 
 - Visor web en español.
-- Previsión meteorológica Open-Meteo con procedencia y estado de disponibilidad.
+- Adaptador de previsión Open-Meteo comercial con procedencia y estado de disponibilidad, habilitado solo con plan y clave; modo sintético por defecto.
 - Parte público de nieve Aramón cuando está disponible, con alcance sectorial.
 - Catálogo de Formigal y filtros por sector/dificultad.
 - Cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días.

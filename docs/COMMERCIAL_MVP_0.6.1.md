@@ -15,7 +15,7 @@ El modo por defecto es demostración sintética. La previsión Open-Meteo solo s
 ## Incluido en esta entrega
 
 - Visor web en español con resumen de eventos, filtros y cinco horizontes discretos.
-- Previsión Open-Meteo, identificada como previsión y no como observación.
+- Adaptador Open-Meteo comercial, habilitado solo con plan, clave y endpoint autorizados; en caso contrario, demostración sintética identificada como tal.
 - Parte público de nieve Aramón cuando está disponible, con alcance sectorial.
 - Catálogo de Formigal con nombres y dificultad transcritos del parte público.
 - Indicadores modelados de continuidad física y cribado ROS.

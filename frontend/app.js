@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], filteredRows: [], selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
+const state = { rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -120,11 +120,12 @@ function snowProvenance(payload) {
   return "Sin observación sectorial fresca utilizable; SWE inicial estimado, no medido.";
 }
 function renderSectors() {
-  const current = $("#sector").value;
+  const current = state.savedSector || $("#sector").value;
   const sectors = [...new Set(state.rows.map(row => row.sector).filter(Boolean))].sort((a,b) => a.localeCompare(b,"es"));
   $("#sector").innerHTML = '<option value="">Todos los sectores</option>' +
     sectors.map(s => '<option value="' + escapeHTML(s) + '">' + escapeHTML(s) + '</option>').join("");
   $("#sector").value = sectors.includes(current) ? current : "";
+  state.savedSector = null;
 }
 function renderVirtualPistes(resetScroll = false) {
   const container = $("#pistes");
@@ -168,6 +169,7 @@ function restorePreferences() {
     if (!saved) return;
     if (["formigal","panticosa"].includes(saved.resort)) $("#resort").value = saved.resort;
     if (typeof saved.query === "string") $("#filter").value = saved.query;
+    if (typeof saved.sector === "string") state.savedSector = saved.sector;
     if (["","green","blue","red","black","itinerary"].includes(saved.difficulty)) $("#catalog-difficulty").value = saved.difficulty;
     if (["all","alerted","high"].includes(saved.alertState)) $("#catalog-alert-state").value = saved.alertState;
     if (horizonKeys().includes(saved.horizon)) state.selectedHorizon = saved.horizon;

@@ -490,6 +490,14 @@ async def prediction(
             "stale": bool(snow_report.get("stale", False)),
             "synthetic": not bool(snow_observation),
         },
+        "initial_state": {
+            "kind": "anchored" if snow_observation else "synthetic",
+            "anchor_source": (
+                snow_observation.get("source_id") or "aramon_public_daily_snow_report"
+                if snow_observation else None
+            ),
+            "anchor_date": snow_observation.get("observed_at") if snow_observation else None,
+        },
         "result": result,
     }
 

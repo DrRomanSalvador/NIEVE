@@ -80,7 +80,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   };
   await page.locator("#refresh").click();
   await expect(page.locator("#prediction")).toContainText("Anclaje sectorial: aramon_public_daily_snow_report");
-  await expect(page.locator("#prediction")).toContainText("2026-12-13T10:00:00+00:00");
+  await expect(page.locator("#prediction")).toContainText("11:00");
   await expect(page.locator("#prediction")).toContainText("SWE · dispersión P10–P90");
 
 

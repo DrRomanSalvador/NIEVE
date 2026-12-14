@@ -2,7 +2,7 @@ state_version: "4.0"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
 model_version: "0.6.1"
-updated_at_utc: "2026-12-14T14:21:22Z"
+updated_at_utc: "2026-12-15"
 
 authorization:
   owner_authorized_rc1_mvp_release: true
@@ -14,11 +14,15 @@ authorization:
 main:
   branch: "main"
   sha_at_pr57_base: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+  current_main_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+  current_main_verified: true
   latest_merge:
     pr: 56
     merge_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
   merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56]
   open_prs_at_checkpoint: [57]
+  open_pr_inventory_verified_at: "2026-12-15"
+  open_pr_inventory_note: "GitHub API state=open returned only PR #57; PR #58 is closed unmerged."
   closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52, 58]
 
 ci:
@@ -34,14 +38,23 @@ ci:
     pr: 57
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/57"
     branch: "rc1/mvp-sellable-20261214"
-    head_sha_at_checkpoint: "408c772059a6db83d48cc14e3642168b51f406ce"
-    exact_head_run_id: 49307808354
-    exact_head_run_number: 1118
-    status_at_checkpoint: "pending"
-    policy_run_id: 49307808350
-    policy_run_number: 80
-    policy_status_at_checkpoint: "in_progress"
-    note: "STATE.yaml update triggers a new exact-head CI run; use latest run for release decision"
+    head_sha_at_checkpoint: "c500da32775e021552a94f4d00f022947b0ce9dc"
+    exact_head_run_id: 49314306761
+    exact_head_run_number: 1147
+    status_at_checkpoint: "completed_failure"
+    browser_e2e:
+      job_id: 151739993182
+      conclusion: "failure"
+      passed: 103
+      skipped: 22
+      failed: 1
+      failing_test: "frontend/e2e/visor.spec.js:9:1"
+      failure: "locator.click timeout waiting for #pilot-drawer summary at line 115"
+    commercial_package: "SKIPPED; depends on browser-e2e"
+    policy_run_id: 49314306863
+    policy_run_number: 109
+    policy_status_at_checkpoint: "success"
+    note: "Policy workflow success is separate from required seven-job CI; exact-head CI remains failed until the browser E2E regression is fixed."
   required_jobs:
     - "test"
     - "postgres-integration"
@@ -114,19 +127,19 @@ product_scope:
     synthetic_fixtures_are_station_observations: false
 
 rc1_gates:
-  T1_ci_exact_head: "PENDING"
+  T1_ci_exact_head: "FAILED; exact-head run 49314306761 / #1147"
   T2_build_sha_and_production_ready: "PENDING_POST_MERGE"
-  T3_playwright_flows: "PENDING_EXACT_HEAD_CI"
-  T4_accessibility_and_responsive: "PENDING_EXACT_HEAD_CI"
+  T3_playwright_flows: "FAILED; 103 passed, 22 skipped, 1 failed; pilot drawer locator timeout"
+  T4_accessibility_and_responsive: "NOT_FULLY_VERIFIED; exact-head browser job failed"
   T5_claims_provenance_and_commercial_license_guard: "IMPLEMENTED_PENDING_CI"
   T6_offline_map: "EXCLUDED_BY_TWO_FAILURE_SCOPE_RULE; NOT_INCLUDED; GEOSPATIAL_ROUTER_DISABLED_BY_DEFAULT"
   T7_formigal_only_panticosa_excluded: "IMPLEMENTED_PENDING_CI; INGESTION_SCHEDULER_DISABLED_BY_DEFAULT"
   T8_spanish_europe_madrid_glossary: "IMPLEMENTED_PENDING_CI"
-  T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "IMPLEMENTED_PENDING_CI"
-  T10_governance_security_sbom_pip_audit: "PENDING_EXACT_HEAD_CI"
+  T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "IMPLEMENTED; PACKAGE_JOB_SKIPPED_AFTER_BROWSER_E2E_FAILURE"
+  T10_governance_security_sbom_pip_audit: "PASS_ON_EXACT_HEAD; governance job success; release CI still fails overall"
   T11_incident_and_persistence_documentation: "UPDATED; RUNTIME_VALUE_NOT_VERIFIED"
   T12_owner_actions_max_six: "DOCUMENTED"
-  sellable_today_gate: "PENDING_EXACT_HEAD_CI_AND_POST_MERGE_READINESS"
+  sellable_today_gate: "BLOCKED_BY_BROWSER_E2E_FAILURE_AND_POST_MERGE_READINESS"
 
 commercial_package:
   outputs:
@@ -150,7 +163,8 @@ owner_actions_pending:
   - "Confirmar por escrito piloto Formigal-only en modo sombra."
   - "Configurar DATABASE_URL_PROD y revisor de Environment únicamente si se aprueba una migración versionada con backup y runbook."
 
-active_technical_blockers: []
+active_technical_blockers:
+  - "PR #57 exact-head browser E2E failure: #pilot-drawer summary locator missing/timed out in Chromium desktop; commercial-package skipped."
 external_requirements_for_live_pilot:
   - "Clave y plan meteorológico comercial si se requiere Open-Meteo real."
   - "Revisión jurídica y acuerdo firmado."

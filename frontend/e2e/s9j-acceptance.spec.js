@@ -125,6 +125,7 @@ test("S9j: ¿por qué esta pista? muestra factores y procedencia", async ({ page
   await setupApp(page);
   await page.goto("/?mode=demo");
   await expect(page.locator("#name")).toContainText("Pista de prueba 1");
+  await page.locator(".why-panel summary").click();
   await capture(page, testInfo, "why-this-piste", "before");
   await expect(page.locator("#why-factors")).toContainText("Lluvia prevista");
   await expect(page.locator("#why-factors")).toContainText("3.2 mm");
@@ -161,6 +162,7 @@ test("S9j: sector de 22 pistas utilizable en móvil sin desbordamiento horizonta
     "El requisito de 22 pistas se ejecuta en el proyecto mobile; otros proyectos cubren la misma UI general.");
   await setupApp(page, 22);
   await page.goto("/?mode=demo");
+  await capture(page, testInfo, "sector-22-mobile", "before");
   await expect(page.locator("#piste-map .schematic-node")).toHaveCount(22);
   await expect(page.locator("#pistes .piste")).toHaveCount(22);
   const dimensions = await page.evaluate(() => ({
@@ -183,4 +185,21 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
   expect(severe, JSON.stringify(severe.map(item => ({ id: item.id, impact: item.impact, nodes: item.nodes.length }))))
     .toEqual([]);
   await capture(page, testInfo, "axe-audit", "after");
+});
+
+test("S9j D5: before/after evidence for the two-resort coverage disclosure", async ({ page }, testInfo) => {
+  await setupApp(page, 1);
+  await page.route("**/api/pistes*", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify([
+      { id: "for-001", resort: "formigal", sector: "Anayet", name: "Formigal fixture", difficulty: "blue", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" },
+      { id: "pan-001", resort: "panticosa", sector: "Petrosos", name: "Panticosa fixture", difficulty: "red", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" }
+    ])
+  }));
+  await page.goto("/?mode=demo");
+  await capture(page, testInfo, "coverage-panel", "before");
+  await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector, 1 pista registrada.");
+  await expect(page.locator("#coverage-status")).toContainText("Panticosa: incluida — 1 sector, 1 pista registrada.");
+  await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente");
+  await capture(page, testInfo, "coverage-panel", "after");
 });

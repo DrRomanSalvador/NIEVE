@@ -25,6 +25,17 @@ def test_catalog_api_exposes_provenance_without_claiming_verified_elevations():
     assert all(row["geometry_geojson"] is None for row in rows)
 
 
+def test_geospatial_api_is_not_mounted_in_shadow_mvp():
+    response = client.get("/api/geospatial/pistes")
+    assert response.status_code == 404
+
+
+def test_phase5_ingestion_scheduler_is_disabled_by_default():
+    response = client.get("/api/ingestion/status")
+    assert response.status_code == 200
+    assert response.json()["scheduler_enabled"] is False
+
+
 def test_metadata_endpoint_states_current_integration_boundaries():
     response = client.get("/api/metadata")
     assert response.status_code == 200

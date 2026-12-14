@@ -2,7 +2,7 @@ state_version: "3.0"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
 model_version: "0.6.1"
-updated_at_utc: "2026-12-14T14:05:00Z"
+updated_at_utc: "2026-12-14T14:15:00Z"
 main:
   branch: "main"
   sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
@@ -11,7 +11,7 @@ main:
     pr: 56
     merge_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
   merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56]
-  open_prs: []
+  open_prs: [58]
   closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52]
 ci:
   main_run:

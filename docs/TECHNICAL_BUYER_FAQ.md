@@ -50,7 +50,7 @@ Significa que la sonda técnica encontró PostGIS y las tablas requeridas en el 
 
 `/ready` devuelve 503 y las rutas de predicción rechazan la petición antes de ejecutar la simulación cuando falta el esquema. [EVIDENCIA] `backend/app/main.py`; `backend/tests/test_persistence_readiness_integration.py`.
 
-## 13. ¿Está validado para seguridad, aludes o apertura?
+## 13. ¿Puede utilizarse para seguridad, aludes o apertura?
 
 No. No estima peligro de aludes ni estabilidad del manto y no debe utilizarse para decisiones de apertura/cierre, transitabilidad o seguridad. [EVIDENCIA] `docs/LEGAL_DISCLAIMER.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.
 

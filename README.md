@@ -5,6 +5,18 @@
 
 NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indicadores físicos modelados y persistencia PostgreSQL/PostGIS. No es un sistema operativo de estación ni un predictor validado de apertura, tránsito, seguridad o peligro de aludes.
 
+## Estado del MVP de evaluación — 14 diciembre 2026
+
+El ámbito de esta entrega es **Formigal**. Panticosa, mapa geográfico/offline, geometría GPS, DEM, Sentinel-1/2 y carga de datos de estación no están incluidos. La interfaz presenta un esquema de sectores sin posiciones geográficas. El producto se ofrece únicamente para evaluación técnica en modo sombra.
+
+La previsión Open-Meteo no es una observación de estación. El parte público de Aramón tiene alcance sectorial. Los nombres y la dificultad del catálogo no certifican inventario completo; las cotas heredadas son proxies internos no verificados. Los indicadores de continuidad y cribado ROS son modelados, no validados para decisiones operativas.
+
+La guía española, el deck y la ficha de piloto se generan en CI. Las capturas Playwright de la guía son fixtures de interfaz y no datos reales de estación. Los borradores legales y comerciales requieren revisión y cumplimentación antes de aceptar un contrato o cobrar un piloto.
+
+**Readiness de código:** `PERSISTENCE_AUTO_INIT=false` es el valor por defecto de `backend/app/db.py`. El valor efectivo en el proceso Railway no se declara sin lectura de runtime. El último inventario de Railway observado el 14-12-2026 mostró NIEVE y Postgres ONLINE; no sustituye un GET posterior de `/ready`.
+
+El pie de página muestra el SHA de build si Railway proporciona `RAILWAY_GIT_COMMIT_SHA`; si no, indica que el SHA no está verificado.
+
 ## Registro histórico de producción — 13 diciembre 2026 (no representa el estado actual), 19:42 UTC
 
 - Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas. [Repositorio](https://github.com/DrRomanSalvador/NIEVE) · [Readiness GET /ready](https://nieve-production.up.railway.app/ready) · [Health GET /api/health](https://nieve-production.up.railway.app/api/health).

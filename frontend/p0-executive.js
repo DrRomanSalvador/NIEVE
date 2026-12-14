@@ -172,9 +172,12 @@
   $("#p0-decision-form",host).addEventListener("submit",async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const snapshotText = document.querySelector("#snapshot-meta")?.innerText || "";
-    const snapshotId = snapshotText.match(/snapshot_id:\s*([^\n]+)/i)?.[1]?.trim() || "NOT_AVAILABLE";
-    const snapshotHash = snapshotText.match(/snapshot_sha256:\s*([a-f0-9]{64})/i)?.[1]?.trim() || null;
+    const snapshotRows = [...document.querySelectorAll("#snapshot-meta > div")].map(node => node.textContent || "");
+    const snapshotIdRow = snapshotRows.find(row => /^snapshot_id\s*:/i.test(row)) || "";
+    const snapshotHashRow = snapshotRows.find(row => /^snapshot_sha256\s*:/i.test(row)) || "";
+    const snapshotId = snapshotIdRow.replace(/^snapshot_id\s*:/i,"").trim() || "NOT_AVAILABLE";
+    const snapshotHashCandidate = snapshotHashRow.replace(/^snapshot_sha256\s*:/i,"").trim();
+    const snapshotHash = /^[a-f0-9]{64}$/i.test(snapshotHashCandidate) ? snapshotHashCandidate : null;
     const record = { created_at:now(), actor_declared:String(form.get("actor")).trim(), subject:String(form.get("subject")).trim(), owner:String(form.get("owner")).trim(),
       snapshot_id:snapshotId, snapshot_sha256:snapshotHash,
       review:String(form.get("review")), scenario_id:String(form.get("scenario") || ""),

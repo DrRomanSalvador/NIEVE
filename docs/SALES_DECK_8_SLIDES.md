@@ -15,14 +15,14 @@ MVP experimental para explorar escenarios meteorológicos y nivológicos simplif
 - Cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días.
 - Indicadores modelados de continuidad física y cribado ROS.
 - Procedencia meteorológica, identidad de captura y estado de disponibilidad.
-- Catálogo sectorial y esquema no geográfico por sectores.
+- Catálogo sectorial, esquema por sectores y mapa comunitario OpenSnowMap basado en OSM, etiquetado como externo y no oficial.
 - Registro de capturas y SHA-256 canónico.\n- Herramientas ejecutivas P0: escenarios hipotéticos, libro local de decisiones, exportación JSON/CSV y consulta acotada de evidencia con abstención.
 
 ## 4. Qué no hace
 - No decide ni predice apertura o cierre de pistas.
 - No es un sistema de seguridad, peligro de aludes ni estabilidad del manto.
 - No sustituye observaciones, partes oficiales ni criterio profesional.
-- No incluye Panticosa, mapa geográfico, cartografía offline, DEM, Sentinel-1/2 ni carga de datos de estación.
+- No incluye GIS oficial de Aramón, cartografía offline propia, DEM, Sentinel-1/2 ni carga de datos de estación. El mapa OSM externo no está vinculado al modelo ni acredita apertura.
 - No dispone de geometría GPS individual validada ni calibración independiente de campo.\n- El libro de decisiones y los escenarios P0 son locales al navegador; no hay sincronización servidor ni simulación nivológica conectada.
 
 ## 5. Trazabilidad y límites de la evidencia

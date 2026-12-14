@@ -26,11 +26,15 @@ def test_weather_live_provider_is_explicitly_forecast_and_cached(monkeypatch):
         def __init__(self): self.content = json.dumps(_open_meteo_payload()).encode('utf-8')
         def raise_for_status(self): pass
         def json(self): return _open_meteo_payload()
+    requests = {}
     class Client:
         def __init__(self, **kwargs): pass
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
-        async def get(self, *args, **kwargs): return Response()
+        async def get(self, url, params=None, **kwargs):
+            requests["url"] = url
+            requests["params"] = params
+            return Response()
     monkeypatch.setattr(weather.httpx, "AsyncClient", Client)
     monkeypatch.setenv("OPEN_METEO_API_KEY", "test-commercial-key")
     monkeypatch.delenv("OPEN_METEO_BASE_URL", raising=False)
@@ -41,6 +45,8 @@ def test_weather_live_provider_is_explicitly_forecast_and_cached(monkeypatch):
     assert result["metadata"]["data_type"] == "forecast"
     assert result["metadata"]["is_live"] is True
     assert result["metadata"]["synthetic"] is False
+    assert requests["url"] == "https://customer-api.open-meteo.com/v1/forecast"
+    assert requests["params"]["apikey"] == "test-commercial-key"
     cached = asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
     assert cached["metadata"]["served_from_cache"] is True
 

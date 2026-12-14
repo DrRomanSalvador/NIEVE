@@ -10,7 +10,7 @@ NIEVE reúne previsión meteorológica, parte sectorial de nieve, catálogo de F
 
 ## Fuente meteorológica y licencia
 
-El modo por defecto es demostración sintética. La previsión Open-Meteo solo se activa si se configura una clave de plan comercial y el endpoint `customer-api.open-meteo.com`. El endpoint gratuito queda bloqueado. La presencia efectiva de la clave en Railway no se afirma sin lectura de runtime. Para un piloto con previsión meteorológica real, el cliente debe aportar o contratar una fuente con derechos comerciales suficientes.
+El modo por defecto es demostración sintética. La previsión Open-Meteo solo se activa si se configura una clave de plan comercial y el endpoint `customer-api.open-meteo.com`. El endpoint gratuito queda bloqueado. Los datos se atribuyen bajo CC BY 4.0 junto a su presentación. La presencia efectiva de la clave en Railway no se afirma sin lectura de runtime. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. Para un piloto con previsión meteorológica real, el cliente debe aportar o contratar una fuente con derechos comerciales suficientes.
 
 ## Incluido en esta entrega
 

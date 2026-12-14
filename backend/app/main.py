@@ -26,10 +26,31 @@ from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
+
+BRAND_CONFIG_CANDIDATES = (
+    Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
+    Path(__file__).resolve().parents[1] / "config" / "brand.yaml",
+)
+BRAND_CONFIG_PATH = next((path for path in BRAND_CONFIG_CANDIDATES if path.is_file()), BRAND_CONFIG_CANDIDATES[0])
+
+
+def _load_brand_name():
+    try:
+        for line in BRAND_CONFIG_PATH.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("name:"):
+                value = line.split(":", 1)[1].strip().strip("\\\"' ")
+                if value:
+                    return value
+    except OSError:
+        pass
+    raise RuntimeError("config/brand.yaml is required and must define name")
+
+
+BRAND_NAME = _load_brand_name()
 from .ingestion_scheduler import router as ingestion_scheduler_router, start_scheduler, stop_scheduler
 
 app = FastAPI(
-    title="NivoFormigal API",
+    title=f"{BRAND_NAME} API",
     version=MODEL_VERSION,
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )

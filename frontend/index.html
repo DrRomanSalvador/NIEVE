@@ -22,7 +22,7 @@
     <div class="brand">
       <div class="eyebrow">VALLE DE TENA · PIRINEO ARAGONÉS</div>
       <h1 id="brand-name">Cargando marca…</h1>
-      <p>Estado físico estimado del manto</p>
+      <p>Exploración de escenarios y procedencia · modo sombra</p>
     </div>
     <div class="connection" aria-live="polite">
       <span class="connection-dot" id="connection-dot"></span>
@@ -57,8 +57,8 @@
       </label>
       <label>Datos
         <select id="source">
-          <option value="open_meteo">Previsión real · Open-Meteo</option>
-          <option value="demo" hidden>Demostración sintética</option>
+          <option value="demo" selected>Demostración sintética · datos ilustrativos</option>
+          <option value="open_meteo" disabled>Open-Meteo comercial · requiere plan y clave</option>
         </select>
       </label>
       <button id="refresh" type="button">Actualizar</button>
@@ -68,7 +68,7 @@
 
     <section class="executive-summary panel" aria-label="Resumen ejecutivo"><div class="section-heading"><div><div class="eyebrow">RESUMEN EJECUTIVO</div><h2>Estado del sistema</h2></div><span class="count-pill" id="summary-status">Consultando</span></div><div class="summary-grid"><div class="summary-item"><small>Catálogo</small><strong id="summary-catalog">—</strong></div><div class="summary-item"><small>Alertas altas</small><strong id="summary-alerts">—</strong></div><div class="summary-item"><small>Pista seleccionada</small><strong id="summary-selection">—</strong></div><div class="summary-item"><small>Horizonte activo</small><strong id="summary-horizon">24 horas</strong></div></div></section>
 
-    <p class="safety-note"><strong>Modelo experimental no validado.</strong> Las probabilidades son estimaciones físicas, no aperturas oficiales ni avisos de seguridad. Comprueba siempre la información de la estación.</p>
+    <p class="safety-note"><strong>Modo de evaluación en sombra.</strong> El modo inicial usa datos sintéticos ilustrativos, no observaciones ni previsiones reales. Los indicadores son experimentales y no deben intervenir en apertura, cierre, seguridad o explotación. Comprueba siempre las fuentes oficiales de la estación.</p>
 
 
 
@@ -125,11 +125,11 @@
 
     <section class="data-page panel" id="data-tab" aria-label="Datos y procedencia">
       <div class="section-heading"><div><div class="eyebrow">DATOS</div><h2>Datos y procedencia</h2></div></div>
-      <p>La previsión meteorológica procede de Open-Meteo. El parte de nieve de Aramón aporta rangos sectoriales cuando está disponible; no equivale a una medición individual de pista.</p>
+      <p>El modo inicial usa datos meteorológicos sintéticos de demostración. Open-Meteo solo se habilita mediante su endpoint comercial y una clave autorizada. El parte de nieve de Aramón aporta rangos sectoriales cuando está disponible; no equivale a una medición individual de pista.</p>
       <div id="satellite-status" class="geo-source-status">Sentinel-1/2: catálogo y procesamiento de píxeles no integrados en producción.</div>
       <div id="dem-source-status" class="geo-source-status">DEM CNIG: fuente identificada; descarga, muestreo y cotas individuales verificadas pendientes.</div>
       <div class="source-list">
-        <p><strong>Integrado:</strong> Open-Meteo (previsión, no observación de estación); parte público de nieve Aramón (alcance sectorial).</p>
+        <p><strong>Disponible en código:</strong> adaptador Open-Meteo, sujeto a plan comercial y clave; modo sintético para demostración. Parte público de nieve Aramón (alcance sectorial), sujeto a vigencia y condiciones de uso.</p>
         <p><strong>Pendiente:</strong> AEMET (sin clave configurada ni observaciones estructuradas); SAIH Ebro (feed y condiciones de reutilización pendientes); Météo-France/S2M (adaptador y validación pendientes); ERA5-Land (reanálisis, no observación); Sentinel-1/2 (descubrimiento de catálogo sin ráster procesado); DEM CNIG (sin descarga ni muestreo).</p>
         <p>La ausencia de una fuente no se interpreta como ausencia de nieve, lluvia o riesgo. Ninguna de las fuentes pendientes fija el estado inicial del manto.</p>
       </div>

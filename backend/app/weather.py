@@ -146,10 +146,10 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                     "source": "open_meteo", "data_type": "forecast",
                     "fetched_at": cached["fetched_at"], "is_live": True,
                     "stale": False, "synthetic": False, "served_from_cache": True,
-                "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
-                "freezing_level_status": "available" if any(value is not None for value in (cached.get("hourly_freezing_level_height_m") or [])) else "unavailable",
-                "weather_cell_altitude_m": cached.get("weather_cell_altitude_m"),
-                "weather_cell_altitude_status": "available" if cached.get("weather_cell_altitude_m") is not None else "unavailable",
+                    "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
+                    "freezing_level_status": "available" if any(value is not None for value in (cached.get("hourly_freezing_level_height_m") or [])) else "unavailable",
+                    "weather_cell_altitude_m": cached.get("weather_cell_altitude_m"),
+                    "weather_cell_altitude_status": "available" if cached.get("weather_cell_altitude_m") is not None else "unavailable",
                 },
             }
         try:

@@ -21,14 +21,14 @@ El modo por defecto es demostración sintética. La previsión Open-Meteo solo s
 - Indicadores modelados de continuidad física y cribado ROS.
 - Identidad de snapshot y captura, SHA-256 canónico y comparación cuando existe historial.
 - Readiness de persistencia y estado de conexión.
-- Esquema por sectores, sin geometría geográfica.
+- Esquema por sectores y mapa comunitario externo OpenSnowMap (OSM) con atribución; no es GIS oficial ni está vinculado a las alertas del modelo.
 
 ## Fuera de alcance
 
 - Scheduler de ingesta automática desactivado y router geoespacial no montado por defecto.
 
 - Panticosa: no se incluye por falta de cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
-- Mapa geográfico, cartografía offline, teselas y geometrías GPS.
+- GIS oficial de Aramón, cartografía offline propia y geometrías GPS verificadas. El mapa comunitario OpenSnowMap se muestra como fuente externa OSM y no acredita apertura.
 - DEM, Sentinel-1/2 y procesamiento de píxeles en la interfaz principal.
 - Carga de ficheros de estación/Fase 5.
 - Apertura/cierre, estado operativo, transitabilidad, seguridad, estabilidad del manto o peligro de aludes.

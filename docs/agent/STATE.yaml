@@ -2,28 +2,23 @@ state_version: "3.0"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
 model_version: "0.6.1"
-updated_at_utc: "2026-12-13T19:43:17Z"
+updated_at_utc: "2026-12-14T13:34:02Z"
 main:
   branch: "main"
-  sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
-  previous_sha: "87edb4530036f3a9141ad62a7d68ebfaf39d74b7"
+  sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
+  previous_sha: "31de15e0a238146341da359701b78c1def15b0e6"
   latest_merge:
-    pr: 24
-    merge_sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
-  merged_prs: [16, 18, 20, 21, 24]
-  open_prs:
-    - number: 14
-      branch: "feat/phase5-discovery-hardening-v2"
-      purpose: "C9 / descubrimiento OSM y datos públicos; no integrado en main"
-    - number: 17
-      branch: "docs/agent-audit-state-2026-12-13"
-      purpose: "handoff STATE.yaml y LOG.md actualizado"
-  closed_unmerged_prs: [23]
+    pr: 54
+    merge_sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
+  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54]
+  open_prs: []
+  closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52]
 ci:
   main_run:
-    id: 49154817858
-    number: 505
-    sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
+    id: 49297825014
+    number: 1084
+    event: "push"
+    sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
     status: "COMPLETED_SUCCESS"
     jobs:
       test: "SUCCESS"
@@ -31,13 +26,14 @@ ci:
       postgis_schema_integration: "SUCCESS"
       browser_e2e: "SUCCESS"
       governance: "SUCCESS"
-      railway_readonly_health: "SUCCESS"
+      w42_audit: "SUCCESS"
       commercial_package: "SUCCESS"
-  pr24_duplicate_run:
-    id: 49153952612
-    status: "IN_PROGRESS_AT_LAST_READ"
-    outstanding_job: "postgis-schema-integration / Stop containers"
-    interpretation: "run duplicado del evento pull_request; el push run #501 sobre el mismo head y el CI main #505 sobre el merge SHA terminaron SUCCESS"
+  prior_main_run_pr53:
+    id: 49296830529
+    number: 1082
+    sha: "bcc7aff3966ca126fb22c80926728df422fa5453"
+    status: "COMPLETED_SUCCESS"
+    jobs: "7/7 SUCCESS"
   governance:
     claim_lint: "PASS"
     provenance_lint: "PASS"
@@ -55,41 +51,37 @@ railway:
   nieve_service_id: "0f8b972f-afe8-4598-8159-85d8be65a15f"
   postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
   deployment:
-    id: "82830110-15aa-41e3-a1af-cfdf9983b496"
+    id: "f6d88e22-39e5-4bce-bff3-934e1ba451b8"
     status: "SUCCESS"
-    sha: "469f8dc7c1e076c33e19d5e3cf215c66f2c4540a"
+    sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
     region: "sfo"
-    completed_at: "2026-12-13T19:42:03.176Z"
+    completed_at: "2026-12-14T13:31:18.158Z"
+    trigger: "automatic_after_main_merge_pr54"
   service_state:
     nieve: "online; 1/1 replicas"
     postgres: "online; 1/1 replicas"
-    pending_work: 0
+    pending_work: 1
+    pending_work_detail: "pre-existing staged patch a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two Postgres changes; not applied"
   issue_summary:
-    has_issues: true
+    has_issues: false
     warning_count: 0
     critical_count: 0
-    recent_failures: 1
-    recent_failed_deployment_id: "6cbb16ba-b2fa-46ee-9af8-20d10d206f16"
+    recent_failures: 0
+    recent_failed_deployment_id: null
   variables:
-    PERSISTENCE_AUTO_INIT: "ABSENT"
-    effective_default: true
+    PERSISTENCE_AUTO_INIT: "RUNTIME_NOT_VERIFIED"
+    repository_default: false
+    effective_runtime_value: "NOT_VERIFIED"
+    note: "service variable lookup returned resource-resolution error; environment inventory did not expose per-service values"
   last_readonly_probe:
-    run_id: 49154817858
-    timestamp: "2026-12-13T19:41:40.8101173Z"
-    timing: "DURING_NEW_DEPLOYMENT_BUILD; BEFORE_DEPLOYMENT_SUCCESS"
-    api_health_http: 200
-    health_alias_http: 200
-    ready_http: 200
-    ready_status: "ready"
-    schema_ready: true
-    postgis_version: "3.7.0"
-    missing_tables: []
+    status: "NOT_EXECUTED_AFTER_2026-12-14_DEPLOYMENT"
+    note: "GET /ready, /health and /api/health were attempted through web transport but the host was inaccessible; no production prediction/alert endpoint or SQL was called"
   post_deploy_probe:
-    status: "NOT_EXECUTED"
+    status: "NOT_EXECUTED; transport_unavailable"
 persistence:
   c1_auto_init:
     implementation: "MERGED"
-    default: true
+    default: false
     false_behavior: "fail-closed HTTP 503 before simulation when schema missing"
   w1_readiness:
     implementation: "MERGED"
@@ -122,9 +114,11 @@ persistence:
     changelog: "UPDATED"
 phase5:
   c9:
-    status: "IMPLEMENTED_IN_PR14_NOT_MERGED"
+    status: "MERGED_TO_RELEASE_V0.6.2_PREP_NOT_MAIN"
     branch: "feat/phase5-discovery-hardening-v2"
-    head_sha: "c3296b3fca94cdb09045c4432f0a07628217bcd6"
+    head_sha: "ff4914a9f81a3bf0f8f906230fb00c8cf96205f7"
+    merge_sha: "29b712a6205a3b151cd45f989e11a01359c6c36d"
+    merged_at: "2026-12-14T11:13:48Z"
     workflow_run_id: 49154177030
     workflow_run_number: 51
     tests_push_run_id: 49154177029
@@ -191,18 +185,61 @@ owner_actions_pending:
   - "Configurar el revisor obligatorio del Environment production."
   - "Confirmar la estación y los límites oficiales; los polígonos OSM son candidatos, no límites oficiales."
   - "Revisar jurídicamente el disclaimer y el acuerdo de piloto."
+  - "Aportar API key de AEMET si se elige AEMET OpenData; no se ha solicitado ni creado."
+  - "Elegir fuente meteorológica alternativa y autorizar su admisión tras B2/B3; NOAA GFS es solo candidata descubierta, no validada."
 invariants:
   production_migration: false
   production_write_tests: false
   production_fault_injection: false
   manual_deployment: false
+  automatic_deployment_after_merge: true
   railway_configuration_modified: false
   protected_files_modified: false
   thresholds_modified: false
   canonical_sha256_modified: false
   engine_modified: false
+rc1:
+  phase: "F1"
+  f1_status: "TECHNICAL_FIXTURE_AND_TRACEABILITY_MERGED"
+  inventory:
+    total: 147
+    formigal: 101
+    panticosa: 46
+    unexplained_222: "AUSENTE / NO VERIFICADO"
+  alert_fixture:
+    pr: 53
+    head_sha: "1d42bcc5ed62523f6e1680f0e4d3364dfb81ec0c"
+    ci_run_id: 49295900379
+    ci_jobs: "7/7 SUCCESS"
+    alert_records_in_memory: 20
+    distinct_alert_piste_ids: 2
+    evaluations: 20
+    fixture_piste_rows: 2
+    prediction_rows: 10
+    forecast_run_records: 1
+    weather_snapshot_capture_records: 1
+    persisted_alert_tables: "ABSENT"
+  traceability_correction:
+    pr: 54
+    head_sha: "980ecd1bf887081c0a495459ec09ce93cd77db31"
+    ci_run_id: 49297153636
+    ci_jobs: "7/7 SUCCESS"
+    merge_sha: "4e182e366b4552f380c9cb565f22829bf5b417de"
+  main_ci:
+    run_id: 49297825014
+    run_number: 1084
+    status: "7/7 SUCCESS"
+  open_pull_requests: []
+  blockers:
+    - "222 has no documented definition."
+    - "No real meteorological payload fixture stored; NOAA GFS and AEMET are candidates only; no source has passed technical B2 and value B3."
+    - "PERSISTENCE_AUTO_INIT runtime value in Railway not verified."
+    - "INCIDENT-001 remains open; historical production row content/integrity not inspected."
+    - "C8 is absent / not verified; S1-S12 acceptance evidence not fully reconciled."
+    - "GATES.md references T1-T11 but does not define their individual acceptance criteria."
+  state: "INCOMPLETE_OWNER_AND_EVIDENCE_BLOCKED"
 closure:
-  overall_status: "DEPLOYED_NOT_SCIENTIFICALLY_VALIDATED"
+  overall_status: "RC1_F1_TECHNICAL_COMPLETE_RELEASE_GATES_BLOCKED"
   sellable_now: false
   sellable_pending_owner: false
   c8_status: "AUSENTE / NO VERIFICADO"

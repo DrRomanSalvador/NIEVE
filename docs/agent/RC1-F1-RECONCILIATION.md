@@ -2,7 +2,7 @@
 
 Fecha de auditoría: 14 diciembre 2026.
 Base de trabajo antes de la integración: `31de15e0a238146341da359701b78c1def15b0e6`.
-Integración en main: merge commit `bcc7aff3966ca126fb22c80926728df422fa5453` (PR #53).
+Integración F1 en main: PR #53, merge `bcc7aff3966ca126fb22c80926728df422fa5453`. Corrección de trazabilidad: PR #54, merge `4e182e366b4552f380c9cb565f22829bf5b417de`.
 
 ## Inventario
 
@@ -44,13 +44,25 @@ Son recuentos del fixture sintético de dos pistas, no cifras reales del catálo
 - [VERIFICADO] Los eventos lazy-init descritos en INCIDENT-001 pertenecen a la ventana histórica del 13 de diciembre. No demuestran el valor actual.
 - [AUSENTE / NO VERIFICADO] El contenido e integridad de las filas históricas de producción no se han consultado. No se ejecutó SQL ni se escribieron datos en producción.
 
+## Fuentes meteorológicas alternativas revisadas — 14 diciembre 2026
+
+La revisión de condiciones públicas identifica dos candidatos; ninguno se ha activado ni se ha usado para fabricar un payload de prueba.
+
+- **NOAA GFS / AWS Open Data** — [VERIFICADO] El registro de AWS Open Data describe los datos NOAA GFS como abiertos al público y utilizables, solicita atribución y prohíbe sugerir respaldo institucional de NOAA. El bucket público indica acceso sin cuenta AWS y cuatro ciclos diarios (cada seis horas). La misma ficha contiene referencias de resolución de 28 km y 13 km para contextos distintos; la resolución efectiva del archivo elegido debe verificarse en sus metadatos GRIB antes de cualquier uso. No se descargó ni validó un archivo, no se verificó estabilidad de acceso en tres sondeos y no existe adaptador NIEVE probado. Fuente: https://registry.opendata.aws/noaa-gfs-bdp-pds/
+- **AEMET OpenData** — [VERIFICADO] La nota legal de AEMET permite reutilización comercial y no comercial con atribución, sin desnaturalizar el sentido de los datos ni sugerir respaldo de AEMET. El catálogo API expone operaciones de predicción de montaña y predicción nivológica; la documentación indica que el acceso API requiere una API key. No se ha solicitado ni configurado una clave. Fuentes: https://www.aemet.es/es/nota_legal ; https://opendata.aemet.es/dist/ ; https://opendata.aemet.es/centrodedescargas/info
+- **MET Norway** — [AUSENTE / NO VERIFICADO] No se aceptaron términos ni se creó una cuenta durante esta ejecución.
+
+**Conclusión de admisión:** NOAA GFS y AEMET son candidatos documentados, no fuentes activas. La licencia pública de estos candidatos reduce la dependencia de aceptar MET Norway, pero no sustituye B2 (acceso estable y esquema validado), B3 (valor OOS o cobertura única) ni la verificación de atribución en el producto. AEMET requiere una API key del propietario. No se ha guardado ningún payload meteorológico real.
+
 ## Bloqueos de F1 fuera del fixture
 
 - [AUSENTE / NO VERIFICADO] No existe correspondencia documentada para 222.
-- [AUSENTE / NO VERIFICADO] No se ha guardado un payload meteorológico real. La misión requiere verificar licencia, atribución y redistribución antes de conservarlo.
-- [AUSENTE / NO VERIFICADO] El checkpoint de la misión deja pendiente la aceptación humana de los términos de MET Norway o una fuente comercial alternativa. No se aceptaron términos ni se creó cuenta durante esta ejecución.
-- [VERIFICADO] La PR #53 fue fusionada en main mediante `bcc7aff3966ca126fb22c80926728df422fa5453`. La CI exact-head #1081 verificó el código de la PR antes de la fusión. La prueba de fixture no cierra por sí sola los bloqueos legales ni acredita datos meteorológicos reales.
+- [AUSENTE / NO VERIFICADO] No se ha guardado un payload meteorológico real. Hay candidatos con condiciones públicas favorables, pero ninguno ha superado sondeos técnicos, validación de esquema ni puerta B3; no se copia un archivo sin completar esa comprobación.
+- [VERIFICADO] PR #53 fue fusionada en main mediante `bcc7aff3966ca126fb22c80926728df422fa5453`; PR #54 corrigió su trazabilidad y fue fusionada mediante `4e182e366b4552f380c9cb565f22829bf5b417de`. CI exact-head #1081 y #1083, respectivamente, terminaron 7/7 SUCCESS. CI main #1084 sobre `4e182e3` también terminó 7/7 SUCCESS.
+- [VERIFICADO] El merge #54 disparó el despliegue automático Railway `f6d88e22-39e5-4bce-bff3-934e1ba451b8`, SUCCESS. NIEVE y Postgres quedaron ONLINE 1/1, sin warnings, criticals ni fallos recientes. No se ejecutó un comando manual de despliegue ni se modificó configuración Railway; el patch staged previo sigue sin aplicar.
+- [AUSENTE / NO VERIFICADO] El valor efectivo de PERSISTENCE_AUTO_INIT en Railway no se ha podido leer. El default del código en main es false; no se extrapola al runtime.
+- [AUSENTE / NO VERIFICADO] INCIDENT-001 permanece abierto: no se inspeccionó el contenido ni la integridad de las filas históricas de producción. No se ejecutó SQL ni se escribieron datos en producción.
 
 ## Límites
 
-No se modificaron módulos científicos protegidos, catálogo, umbrales, SHA-256 canónico, Railway ni producción. No se ejecutaron endpoints de predicción/alertas en producción.
+No se modificaron módulos científicos protegidos, catálogo, umbrales ni SHA-256 canónico. No se modificó configuración Railway. Los merges de PR #53 y #54 activaron despliegues automáticos por la integración existente de main. No se ejecutaron endpoints de predicción/alertas ni consultas SQL en producción.

@@ -33,6 +33,8 @@ services:
     environment:
       DATABASE_URL: postgresql://nivo:nivo_dev_password@db:5432/nivoformigal
       DATA_MODE: ${DATA_MODE:-demo}
+      OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-https://customer-api.open-meteo.com/v1/forecast}
+      OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
       PERSISTENCE_AUTO_INIT: ${PERSISTENCE_AUTO_INIT:-false}
     ports: ["8000:8000"]
     depends_on:

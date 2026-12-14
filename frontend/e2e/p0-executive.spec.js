@@ -30,7 +30,7 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   await page.route("**/ready", route => route.fulfill(json({status:"ready"})));
   await page.goto("/?mode=demo");
   const panel = page.locator("#p0-executive");
-  await expect(panel).toBeVisible();
+  await expect(panel).toBeVisible();\n  await expect(page.locator("#geo-map iframe")).toHaveAttribute("title", /OpenSnowMap/);\n  await expect(page.locator("#geo-source-status")).toContainText("ODbL");
 
   await panel.locator('input[name="name"]').fill("Lluvia hipotética");
   await panel.locator('input[name="rain"]').fill("12");

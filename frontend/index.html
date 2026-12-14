@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#091722">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="NivoFormigal">
+  <meta name="apple-mobile-web-app-title" content="">
   <meta name="format-detection" content="telephone=no">
-  <title>NivoFormigal · Estado del manto</title>
+  <title></title>
   <link rel="icon" type="image/svg+xml" href="/favicon.ico">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="/static/style.css">
@@ -21,7 +21,7 @@
   <header class="app-header">
     <div class="brand">
       <div class="eyebrow">NIVOFUSION · VALLE DE TENA</div>
-      <h1>NivoFormigal</h1>
+      <h1 id="brand-name">Cargando marca…</h1>
       <p>Estado físico estimado del manto</p>
     </div>
     <div class="connection" aria-live="polite">
@@ -52,6 +52,13 @@
         </select>
       </label>
       <button id="refresh" type="button">Actualizar</button>
+    </section>
+
+    <section class="today panel" id="today" aria-label="Resumen de hoy">
+      <div class="section-heading"><div><div class="eyebrow">HOY</div><h2>Qué requiere atención</h2></div><span class="count-pill">Máximo 5 eventos</span></div>
+      <p id="today-summary">Esperando el primer resumen.</p>
+      <div id="today-events" class="alert-list"><p class="muted">Cargando eventos…</p></div>
+      <div class="capture-change"><strong>Qué cambió desde la captura anterior</strong><p id="capture-change">Comparación de capturas pendiente.</p></div>
     </section>
 
     <section class="executive-summary panel" aria-label="Resumen ejecutivo"><div class="section-heading"><div><div class="eyebrow">RESUMEN EJECUTIVO</div><h2>Estado del sistema</h2></div><span class="count-pill" id="summary-status">Consultando</span></div><div class="summary-grid"><div class="summary-item"><small>Catálogo</small><strong id="summary-catalog">—</strong></div><div class="summary-item"><small>Alertas altas</small><strong id="summary-alerts">—</strong></div><div class="summary-item"><small>Pista seleccionada</small><strong id="summary-selection">—</strong></div><div class="summary-item"><small>Horizonte activo</small><strong id="summary-horizon">24 horas</strong></div></div></section>
@@ -85,7 +92,7 @@
       <div class="section-heading"><div><div class="eyebrow">VISOR ESPACIAL</div><h2 id="map-title">Mapa de pista</h2></div><span class="count-pill" id="map-evidence">Geometría no verificada</span></div>
       <div id="geo-map" class="geo-map" role="region" aria-label="Mapa geográfico interactivo con cartografía comunitaria OpenStreetMap"><p class="empty">Cargando cartografía georreferenciada…</p></div>
       <div id="geo-source-status" class="geo-source-status" aria-live="polite">Fuente cartográfica pendiente.</div>
-      <div class="geo-demo-controls" aria-label="Controles de demostración geoespacial">
+      <div class="geo-demo-controls" id="geo-demo-controls" aria-label="Controles de demostración geoespacial" hidden>
         <button id="load-geospatial-demo" type="button">Cargar caso de ejemplo FIXTURE</button>
         <button id="clear-geospatial-demo" type="button">Retirar ejemplo</button>
       </div>
@@ -110,7 +117,8 @@
     <section class="timeline panel" aria-label="Evolución temporal y actualización">
       <div class="section-heading"><div><div class="eyebrow">EVOLUCIÓN DEL MODELO</div><h2>Horizonte seleccionado</h2></div><span class="count-pill" id="horizon-label">24 horas</span></div>
       <div class="timeline-controls"><label>Horizonte<select id="horizon"><option value="24h">24 horas</option><option value="48h">48 horas</option><option value="72h">72 horas</option><option value="7d">7 días</option><option value="14d">14 días</option></select></label><label class="scrubber-label">Explorar horizontes<input id="horizon-scrubber" type="range" min="0" max="4" step="1" value="0"></label><button id="play-timeline" type="button" aria-pressed="false">Reproducir</button><label>Refresco<select id="poll-interval"><option value="0">Desactivado</option><option value="300" selected>5 min</option><option value="600">10 min</option><option value="900">15 min</option></select></label></div>
-      <div class="snapshot-meta" id="snapshot-meta">Esperando snapshot meteorológico…</div>
+      <div id="forecast-first-instant" class="forecast-first-instant">Primer instante del pronóstico: pendiente de datos.</div>
+      <details class="technical-details"><summary>Detalles técnicos</summary><div class="snapshot-meta" id="snapshot-meta">Esperando snapshot meteorológico…</div></details>
       <p class="model-warning">No existe una serie de simulación horaria por pista en la API actual. El control recorre únicamente los cinco horizontes calculados; no interpola ni inventa valores intermedios.</p>
     </section>
 
@@ -120,10 +128,11 @@
         <span id="difficulty" class="pill">—</span>
       </div>
       <div id="prediction" class="empty">Selecciona una pista para consultar sus horizontes probabilísticos.</div>
+      <details class="why-panel"><summary>Por qué</summary><div id="why-factors"><p>Factores del pronóstico no disponibles.</p></div></details>
     </section>
   </main>
 
-  <details class="pilot-drawer panel" id="pilot-drawer">
+  <details class="pilot-drawer panel" id="pilot-drawer" hidden>
     <summary><span><span class="eyebrow">FASE 5 · MODO PILOTO</span><strong>Carga y validación de datos de estación</strong></span><span class="count-pill">Validación sin ingestión</span></summary>
     <p class="model-warning">Selecciona un fichero real aportado por la estación. La API contrasta registros y metadatos con los contratos existentes. No guarda el fichero, no escribe en PostgreSQL y no incorpora datos al motor.</p>
     <div class="pilot-form"><label>Tipo de fichero<select id="pilot-kind"><option value="gpx">GPX · track GNSS</option><option value="geojson">GeoJSON · geometría y tiempos</option><option value="snow_csv">CSV · observaciones nivológicas</option><option value="snow_json">JSON · observaciones nivológicas</option><option value="raster_metadata">JSON · metadatos DEM / Sentinel</option></select></label><label>Fichero real<input id="pilot-file" type="file" accept=".gpx,.geojson,.json,.csv,application/json,text/csv,application/gpx+xml"></label><label class="pilot-metadata">Metadatos complementarios (JSON)<textarea id="pilot-metadata" rows="4" placeholder="{
@@ -138,7 +147,7 @@
   </details>
 
 
-  <details class="pilot-drawer panel" id="geospatial-processing">
+  <details class="pilot-drawer panel" id="geospatial-processing" hidden>
     <summary><span><span class="eyebrow">PIPELINE GEOESPACIAL · INGESTIÓN EN MEMORIA</span><strong>Analizar track GNSS y DEM real</strong></span><span class="count-pill">Sin persistencia</span></summary>
     <p class="model-warning">GPX, GeoJSON o CSV con tiempos UTC, precisión GNSS y datum vertical reales. Opcionalmente añade un DEM GeoTIFF/COG con CRS proyectado en metros, NoData y datum vertical. Los ficheros se procesan en memoria; no se guardan ni se incorporan al motor.</p>
     <div class="pilot-form">
@@ -164,7 +173,7 @@
     <div id="track-result" class="pilot-result" role="status" aria-live="polite">Pendiente de track GNSS.</div>
   </details>
 
-  <details class="pilot-drawer panel" id="sentinel2-processing">
+  <details class="pilot-drawer panel" id="sentinel2-processing" hidden>
     <summary><span><span class="eyebrow">COPERNICUS · SENTINEL-2 L2A</span><strong>Procesar bandas B03, B11 y SCL</strong></span><span class="count-pill">Máscara de píxeles</span></summary>
     <p class="model-warning">Sube bandas georreferenciadas del mismo producto y rejilla: B03 (verde), B11 (SWIR) y SCL. Se calcula NDSI y fracción de clase SCL 11 tras excluir píxeles NoData, nubes y sombras. No se estima espesor, densidad ni estabilidad del manto.</p>
     <div class="pilot-form">
@@ -183,7 +192,7 @@
     <div id="s2-result" class="pilot-result" role="status" aria-live="polite">Pendiente de producto Sentinel-2 real.</div>
   </details>
 
-  <details class="pilot-drawer panel" id="sentinel1-processing">
+  <details class="pilot-drawer panel" id="sentinel1-processing" hidden>
     <summary><span><span class="eyebrow">COPERNICUS · SENTINEL-1 RTC</span><strong>Procesar backscatter VV / VH</strong></span><span class="count-pill">Gamma0 dB</span></summary>
     <p class="model-warning">Solo se aceptan rásteres RTC con radiometría gamma0 en dB y corrección de terreno declaradas, misma rejilla y NoData. Se resumen distribuciones VV/VH; no se infiere nieve húmeda, estabilidad ni espesor.</p>
     <div class="pilot-form">

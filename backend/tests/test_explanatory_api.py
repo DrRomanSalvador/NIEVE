@@ -33,4 +33,6 @@ def test_explanatory_factors_mark_unavailable_inputs_explicitly():
     assert factors["source"] == "open_meteo"
     assert factors["freezing_level_height_m"] is None
     assert factors["freezing_level_status"] == "not_requested_by_current_weather_adapter"
+    assert factors["downscaling"]["status"] == "BLOCKED_UNVERIFIED_PISTE_ELEVATION"
+    assert factors["downscaling"]["model_input"] is False
     assert factors["horizons"]["24h"]["hours_temperature_above_zero"] == 0

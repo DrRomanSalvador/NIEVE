@@ -812,7 +812,7 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
 
 @app.get("/api/alerts")
 async def alerts(
-    resort: str = Query(pattern="^(formigal|panticosa)$"),
+    resort: str = Query(pattern="^formigal$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):

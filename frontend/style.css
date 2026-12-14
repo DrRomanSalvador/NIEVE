@@ -236,3 +236,27 @@ footer { display: grid; gap: 3px; padding-top: 4px; padding-bottom: calc(16px + 
 .geo-demo-controls button { min-height:40px; padding:7px 12px; border:1px solid #6b5834; border-radius:8px; background:#29271f; color:#f0d39a; font-weight:700; font-size:.76rem; }
 .geo-demo-controls button:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
 #clear-geospatial-demo { border-color:var(--line); background:#102635; color:var(--muted); }
+
+
+/* S9f alert grouping, today summary and long-horizon de-emphasis. */
+.alert-row { padding: 0; }
+.alert-row summary { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:48px; padding:10px; cursor:pointer; list-style:none; }
+.alert-row summary::-webkit-details-marker { display:none; }
+.alert-row summary > span:first-child { min-width:0; }
+.alert-detail { padding:0 12px 10px; color:var(--muted); font-size:.75rem; }
+.alert-detail ul { margin:6px 0 0; padding-left:20px; }
+.alert-detail li { margin:4px 0; }
+.alert-detail small { color:var(--ice); }
+.long-term { opacity:.68; }
+.long-term .alert-tag { background:#293944; color:#b9c9d2; }
+.today { grid-column:1 / -1; }
+.capture-change { margin-top:10px; padding:10px; border:1px solid var(--line); border-radius:9px; }
+.capture-change p { margin:5px 0 0; color:var(--muted); font-size:.75rem; }
+.forecast-first-instant { color:var(--muted); font-size:.78rem; }
+.technical-details { margin-top:10px; }
+.technical-details summary,.why-panel summary { min-height:44px; cursor:pointer; color:var(--ice); font-weight:700; }
+.why-panel { margin-top:12px; padding:10px; border:1px solid var(--line); border-radius:9px; }
+.why-panel p { margin:6px 0; font-size:.75rem; }
+.why-panel small { color:var(--muted); }
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
+[hidden] { display:none !important; }

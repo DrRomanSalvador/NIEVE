@@ -286,3 +286,11 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .primary-tabs { padding-inline:8px; }
   .primary-tabs a { font-size:.65rem; }
 }
+
+.virtual-spacer { grid-column:1 / -1; width:100%; pointer-events:none; }
+.long-term-note { margin:7px 0; color:var(--muted); font-size:.68rem; }
+.sector-board > summary { list-style:none; cursor:pointer; min-height:44px; }
+.sector-board > summary::-webkit-details-marker { display:none; }
+.sector-board[open] > summary { margin-bottom:8px; }
+.filter-chip { min-height:44px; }
+.geo-demo-controls button { min-height:44px; }

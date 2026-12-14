@@ -16,14 +16,14 @@ MVP experimental para explorar escenarios meteorológicos y nivológicos simplif
 - Indicadores modelados de continuidad física y cribado ROS.
 - Procedencia meteorológica, identidad de captura y estado de disponibilidad.
 - Catálogo sectorial y esquema no geográfico por sectores.
-- Registro de capturas y SHA-256 canónico.
+- Registro de capturas y SHA-256 canónico.\n- Herramientas ejecutivas P0: escenarios hipotéticos, libro local de decisiones, exportación JSON/CSV y consulta acotada de evidencia con abstención.
 
 ## 4. Qué no hace
 - No decide ni predice apertura o cierre de pistas.
 - No es un sistema de seguridad, peligro de aludes ni estabilidad del manto.
 - No sustituye observaciones, partes oficiales ni criterio profesional.
 - No incluye Panticosa, mapa geográfico, cartografía offline, DEM, Sentinel-1/2 ni carga de datos de estación.
-- No dispone de geometría GPS individual validada ni calibración independiente de campo.
+- No dispone de geometría GPS individual validada ni calibración independiente de campo.\n- El libro de decisiones y los escenarios P0 son locales al navegador; no hay sincronización servidor ni simulación nivológica conectada.
 
 ## 5. Trazabilidad y límites de la evidencia
 Cada snapshot meteorológico utiliza un SHA-256 canónico y cada captura tiene un capture_id distinto. La interfaz separa la hora de captura de la hora de referencia del pronóstico.

@@ -10,12 +10,13 @@
 
 ## Decisión
 
-1. Crear `backend/app/downscale.py` aislado del motor. El gradiente de referencia por defecto es 6.5 °C/km, configurable por llamada y citado como atmósfera estándar troposférica (FAA AC 00-6B, tabla 1-2). No se presenta como gradiente local observado ni calibrado.
-2. El cálculo falla cerrado si la elevación de pista no tiene estado `verified`. La situación actual del catálogo devuelve `BLOCKED_UNVERIFIED_PISTE_ELEVATION`; no se producen temperaturas de pista para las cotas proxy existentes.
-3. La fase se clasifica por comparación de altitud con el nivel de 0 °C si ese dato se aporta. Igualdad devuelve `transition`; ausencia devuelve `unavailable`.
-4. Pendiente y orientación se conservan como metadatos. No se calcula radiación topográfica.
-5. Todas las salidas llevan `model_input: false`. No alimentan `engine.simulate` ni alteran probabilidades.
-6. No se modifica la serialización ni el SHA-256 canónico de snapshots.
+1. Crear `backend/app/downscale.py` aislado del motor. El gradiente de referencia por defecto es 6.5 °C/km, configurable por llamada y citado como atmósfera estándar troposférica (FAA AC 00-6B, tabla 1-2). La FAA advierte que es un promedio y que rara vez coincide exactamente con el gradiente observado; puede haber capas isotermas o inversiones. No se presenta como gradiente local observado ni calibrado.
+2. La API Open-Meteo solicita `freezing_level_height` horario y conserva `elevation` de la celda meteorológica como metadatos auxiliares. Estos sidecars no se insertan en las filas horarias canónicas.
+3. El cálculo de temperatura falla cerrado si la elevación de pista no tiene estado `verified`. La situación actual del catálogo devuelve `BLOCKED_UNVERIFIED_PISTE_ELEVATION`; no se producen temperaturas de pista para las cotas proxy existentes.
+4. La fase se clasifica de forma independiente por comparación de altitud de pista con el nivel horario de 0 °C. Igualdad devuelve `transition`; ausencia de cualquiera de las dos cotas devuelve `unavailable`.
+5. Pendiente y orientación se conservan como metadatos. No se calcula radiación topográfica.
+6. Todas las salidas llevan `model_input: false`. No alimentan `engine.simulate` ni alteran probabilidades.
+7. Los sidecars de nivel de congelación y elevación de celda no modifican el SHA-256 canónico: este sigue calculándose exclusivamente sobre `{"coordinates": ..., "hourly": ...}` con la serialización contractual existente.
 
 ## Bloqueo de integración con el motor
 

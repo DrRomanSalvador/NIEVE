@@ -50,8 +50,8 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
     body: JSON.stringify({ sentinel1_grd: { count: 1, items: [{ datetime: "2026-12-12T10:00:00Z" }] },
       sentinel2_l2a: { count: 2, items: [] }, processing_status: "CATALOGUE_METADATA_ONLY_NO_PIXELS_PROCESSED" })
   }));
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "NivoFormigal" })).toBeVisible();
+  await page.goto("/?mode=demo");
+  await expect(page.getByRole("heading", { level: 1, name: "NIEVE" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
   await expect(page.getByLabel("Estación")).toBeVisible();
   await expect(page.locator("#source")).toBeVisible();

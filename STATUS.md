@@ -18,6 +18,8 @@
 
 ## Excluido expresamente
 
+- Scheduler de ingesta automática y router geoespacial desactivados por defecto; no hay consultas Overpass ni persistencia periódica de Fase 5 en este MVP.
+
 - Panticosa.
 - Mapa geográfico, teselas, trazados GPS y cartografía offline.
 - Integración de DEM, Sentinel-1/2 y procesamiento de píxeles en la interfaz principal.

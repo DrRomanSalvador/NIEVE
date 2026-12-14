@@ -19,7 +19,7 @@ jobs:
       - name: Lint SQL migrations for destructive statements
         run: python scripts/lint_migrations.py
       - name: Validate frontend JavaScript syntax
-        run: node --check frontend/app.js
+        run: node --check frontend/app.js && node --check frontend/coverage.js
       - name: Validate Docker Compose configuration
         run: cp .env.example .env && docker compose config --quiet
       - name: Build API image
@@ -170,10 +170,16 @@ jobs:
           node-version: 22
       - name: Install Playwright
         run: |
-          npm install --no-save @playwright/test
-          npx playwright install --with-deps chromium
-      - name: Run browser E2E tests
+          npm install --no-save @playwright/test axe-core lighthouse
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Run browser E2E tests across three engines and three viewports
         run: npx playwright test
+      - name: Generate Lighthouse report (local CI demo only)
+        run: |
+          mkdir -p artifacts
+          export CHROME_PATH="$(find "$HOME/.cache/ms-playwright" -type f -name chrome | head -n 1)"
+          test -n "$CHROME_PATH"
+          npx lighthouse http://127.0.0.1:8000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=artifacts/lighthouse-report.json --quiet
       - name: Upload browser screenshots and report
         if: always()
         uses: actions/upload-artifact@v4

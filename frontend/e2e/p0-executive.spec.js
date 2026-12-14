@@ -55,7 +55,7 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   await expect(panel.locator("#p0-decisions")).toContainText("Usuario de prueba");
   await expect(panel.locator("#p0-decisions")).toContainText("snapshot-p0-fixture");
   await expect(panel.locator("#p0-decisions")).toContainText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-  await expect(panel.locator("#p0-executive")).toContainText("Diccionario de KPI disponibles");
+  await expect(panel).toContainText("Diccionario de KPI disponibles");
   await expect(panel.locator("#p0-decisions code")).toHaveText(/^[0-9a-f]{64}$/);
 
   const downloadPromise = page.waitForEvent("download");

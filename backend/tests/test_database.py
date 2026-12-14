@@ -30,7 +30,8 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     response = client.get("/api/metadata")
     assert response.status_code == 200
     metadata = response.json()
-    assert metadata["catalog_count"] == 147
+    assert metadata["catalog_count"] == 101
+    assert metadata["scope"] == ["formigal"]
     assert metadata["operational_status"] == "unknown_no_official_feed"
     assert metadata["ingestion"] == "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently"
 

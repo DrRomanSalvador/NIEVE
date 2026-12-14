@@ -6,7 +6,7 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await fs.promises.mkdir("artifacts", { recursive: true });
   const horizons = Object.fromEntries(["24h","48h","72h","7d","14d"].map(key => [key, {
     physical_continuity_probability: 0.9, ros_risk_probability: 0.1,
-    swe_mm: { p10: 100, p90: 120 }, snow_depth_cm: { p10: 50, p90: 60 },
+    swe_mm: { p10: 100, p90: 120 }, snow_depth_cm: { p10: 50, p50: 55, p90: 60 },
     liquid_water_drainage_mm: { p50: 0 }, uncertainty: "fixture", ensemble_members: 500
   }]));
   const predictionPayload = {
@@ -16,9 +16,9 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
       ingested_at: "2026-12-13T10:00:00Z", snapshot_at: "2026-12-13T10:00:00Z",
       snapshot_id: "fixture-snapshot", capture_id: "fixture-capture"
     },
-    weather_snapshot_id: "fixture-snapshot", snow_observation: null,
+    weather_snapshot_id: "fixture-snapshot", snow_observation: null,\n    initial_state: { kind: "synthetic", anchor_source: null, anchor_date: null },
     piste_geospatial: { geometry_status: "SIN_GEOMETRIA_VERIFICADA" },
-    result: { model_version: "0.6.1", horizons }
+    result: { model_version: "0.6.1", initial_snow_depth_cm: { p50: 50 }, horizons }
   };
   await page.route("**/ready**", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ status: "ready" })
@@ -61,6 +61,25 @@ test("visor horizons, scrubber, playback, provenance and API error state", async
   await page.locator("#source").selectOption("demo");
   await page.locator("#refresh").click();
   await expect(page.locator("#prediction .horizon")).toHaveCount(5, { timeout: 30000 });
+  await expect(page.locator("#prediction")).toContainText("Sin observaciones que fijen el manto de partida");
+  await expect(page.locator("#prediction")).toContainText("Δ espesor P50 respecto al inicio");
+  await expect(page.locator("#prediction")).not.toContainText("SWE · dispersión P10–P90");
+  await expect(page.locator("#prediction")).not.toContainText("Espesor · dispersión P10–P90");
+
+  // Anchored state: source/date are visible and absolute magnitudes are restored.
+  predictionPayload.initial_state = {
+    kind: "anchored", anchor_source: "aramon_public_daily_snow_report",
+    anchor_date: "2026-12-13T10:00:00+00:00"
+  };
+  predictionPayload.snow_observation = {
+    source_id: "aramon_public_daily_snow_report", observed_at: "2026-12-13T10:00:00+00:00",
+    depth_min_cm: 40, depth_max_cm: 60, spatial_scope: "sector_report_not_individual_piste"
+  };
+  await page.locator("#refresh").click();
+  await expect(page.locator("#prediction")).toContainText("Anclaje sectorial: aramon_public_daily_snow_report");
+  await expect(page.locator("#prediction")).toContainText("2026-12-13T10:00:00+00:00");
+  await expect(page.locator("#prediction")).toContainText("SWE · dispersión P10–P90");
+
 
   const expected = [
     ["24h", "24 horas"], ["48h", "48 horas"], ["72h", "72 horas"],

@@ -244,13 +244,14 @@ function alertGroupMarkup(group) {
   const horizon = horizonLabels[group.horizon] || group.horizon;
   const longTerm = group.horizon === "7d" || group.horizon === "14d";
   const title = type + " · " + group.sector + " · " + horizon + ": " + group.pisteCount + " pistas";
+  const valueLabel = group.type === "LOW_PHYSICAL_CONTINUITY" ? "continuidad " : "ROS ";
   const names = group.pistes.map(p => '<li>' + escapeHTML(p.piste) +
     (group.comparable ? ' <small>Comparativa interna · mismo valor modelado; sin ordenación secundaria validada</small>' : '') + '</li>').join("");
   return '<details class="alert-row ' + (longTerm ? "long-term" : "short-term") + '">' +
     '<summary><span><strong>' + escapeHTML(title) + '</strong><small>' +
     (longTerm ? 'Tendencia · previsión de largo plazo con poca fiabilidad' : 'Alerta · ' + escapeHTML(group.priority)) +
     '</small></span><span class="alert-tag ' + (group.highCount ? "high" : "") + '">' +
-    escapeHTML(group.priority) + ' · ' + formatProbability(group.displayValue) + '</span></summary>' +
+    escapeHTML(group.priority) + ' · ' + valueLabel + formatProbability(group.displayValue) + '</span></summary>' +
     '<div class="alert-detail"><p>' + escapeHTML(type) + ' · ' + escapeHTML(group.pisteCount) + ' pistas del sector.</p><ul>' + names + '</ul></div></details>';
 }
 function renderAlertRows() {

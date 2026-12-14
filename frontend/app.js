@@ -486,7 +486,7 @@ function renderGeographicLayer() {
       const id = props.catalog_piste_id;
       const prediction = id ? state.schematicPredictions[id] : null;
       const value = prediction?.horizons?.[state.selectedHorizon]?.physical_continuity_probability;
-      const probability = value == null || !Number.isFinite(Number(value)) ? "No disponible" : Math.round(Number(value) * 100) + "%";
+      const probability = value == null || !Number.isFinite(Number(value)) ? "No disponible" : formatProbability(Number(value));
       const title = escapeHTML(props.name || "Pista OSM");
       const match = id ? "Coincidencia exacta de nombre con catálogo: " + escapeHTML(id) : "Sin correspondencia inequívoca con pista del catálogo";
       layer.bindPopup('<div class="geo-popup"><strong>' + title + '</strong>' +

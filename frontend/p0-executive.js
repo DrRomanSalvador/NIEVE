@@ -11,6 +11,13 @@
     style:"currency", currency:"EUR", maximumFractionDigits:0
   }).format(Number(value) || 0);
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+  const stullWetBulb = (temperature, humidity) => {
+    const t = Number(temperature), rh = Number(humidity);
+    if (!Number.isFinite(t) || !Number.isFinite(rh) || t < -20 || t > 50 || rh < 5 || rh > 99 || (t < 10 && rh < 10)) return null;
+    return t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) +
+      Math.atan(t + rh) - Math.atan(rh - 1.676331) +
+      0.00391838 * Math.pow(rh,1.5) * Math.atan(0.023101 * rh) - 4.686035;
+  };
   const read = key => {
     try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; }
     catch { return []; }
@@ -71,7 +78,7 @@
         <div class="p0-grid">
           <label class="p0-field">Nombre del escenario<input name="name" maxlength="80" required value="Escenario base"></label>
           <label class="p0-field">Lluvia supuesta (mm)<input name="rain" type="number" min="0" max="1000" step="0.1" value="0"></label>
-          <label class="p0-field">Cambio de temperatura (°C)<input name="temperature" type="number" min="-40" max="40" step="0.1" value="0"></label>
+          <label class="p0-field">Cambio supuesto de temperatura (°C)<input name="temperature" type="number" min="-40" max="40" step="0.1" value="0"></label>\n          <label class="p0-field">Temperatura seca de escenario (°C)<input name="air_temp" type="number" min="-20" max="50" step="0.1" value="0"></label>\n          <label class="p0-field">Humedad relativa (%)<input name="humidity" type="number" min="5" max="99" step="1" value="80"></label>
           <label class="p0-field">Viento supuesto (km/h)<input name="wind" type="number" min="0" max="300" step="1" value="0"></label>
           <label class="p0-field">Coste introducido (€)<input name="cost" type="number" min="0" step="1" value="0"></label>
           <label class="p0-field">Ingresos expuestos introducidos (€)<input name="exposure" type="number" min="0" step="1" value="0"></label>
@@ -80,7 +87,7 @@
       </form>
       <div id="p0-scenario-status" class="p0-status" role="status" aria-live="polite">Sin escenarios guardados.</div>
       <div id="p0-scenarios"></div>
-      <p class="p0-muted">Exposición neta = ingresos expuestos introducidos − coste introducido. Es una resta aritmética de entradas del usuario, no una estimación de pérdidas ni un análisis financiero.</p>
+      <p class="p0-muted">Tw se calcula con la aproximación empírica de Stull (2011) a partir de temperatura seca y humedad relativa, dentro de su rango declarado. Supone presión estándar a nivel del mar: no corrige la altitud de Formigal y no determina una ventana de innivación. Exposición neta = ingresos expuestos introducidos − coste introducido; es una resta aritmética, no una estimación de pérdidas.</p>
     </div>
     <div class="p0-subpanel">
       <h3>Libro de decisiones</h3>
@@ -126,8 +133,8 @@
   const scenarios = read(SCENARIO_KEY);
   const decisions = read(KEY);
   const renderScenarios = () => {
-    $("#p0-scenarios",host).innerHTML = scenarios.length ? '<table class="p0-table"><thead><tr><th>Escenario</th><th>Entradas</th><th>Exposición neta aritmética</th></tr></thead><tbody>' +
-      scenarios.map(s => '<tr><td>'+esc(s.name)+'</td><td>lluvia '+esc(s.rain)+' mm · ΔT '+esc(s.temperature)+' °C · viento '+esc(s.wind)+' km/h · coste '+money(s.cost)+' · exposición '+money(s.exposure)+'</td><td>'+money(s.exposure-s.cost)+'</td></tr>').join("") +
+    $("#p0-scenarios",host).innerHTML = scenarios.length ? '<table class="p0-table"><thead><tr><th>Escenario</th><th>Entradas</th><th>Tw estimada (Stull)</th><th>Exposición neta aritmética</th></tr></thead><tbody>' +
+      scenarios.map(s => '<tr><td>'+esc(s.name)+'</td><td>lluvia '+esc(s.rain)+' mm · ΔT '+esc(s.temperature)+' °C · T seca '+esc(s.air_temp)+' °C · HR '+esc(s.humidity)+' % · viento '+esc(s.wind)+' km/h · coste '+money(s.cost)+' · exposición '+money(s.exposure)+'</td><td>'+esc(s.wet_bulb_c == null ? "NO CALCULABLE" : Number(s.wet_bulb_c).toFixed(1)+" °C · MODELADO")+'</td><td>'+money(s.exposure-s.cost)+'</td></tr>').join("") +
       '</tbody></table>' : '<p class="p0-muted">No hay escenarios guardados.</p>';
     const select = $('select[name="scenario"]',host);
     select.innerHTML = '<option value="">Sin escenario asociado</option>' + scenarios.map(s => '<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("");
@@ -151,7 +158,7 @@
     const form = new FormData(event.currentTarget);
     const item = { id: crypto?.randomUUID?.() || String(Date.now()), created_at:now(),
       name:String(form.get("name")).trim(), rain:number(form.get("rain")), temperature:number(form.get("temperature")),
-      wind:number(form.get("wind")), cost:number(form.get("cost")), exposure:number(form.get("exposure")),
+      wind:number(form.get("wind")), air_temp:number(form.get("air_temp")), humidity:number(form.get("humidity")),\n      wet_bulb_c:stullWetBulb(form.get("air_temp"),form.get("humidity")), cost:number(form.get("cost")), exposure:number(form.get("exposure")),
       provenance:"USER_INPUT_SCENARIO_NOT_OBSERVATION" };
     scenarios.push(item);
     if (!write(SCENARIO_KEY,scenarios)) { scenarios.pop(); $("#p0-scenario-status",host).textContent = "No se pudo guardar: almacenamiento local no disponible."; return; }

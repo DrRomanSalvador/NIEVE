@@ -50,3 +50,10 @@ Consultar [Registro P0 de fuentes](P0_SOURCE_REGISTER.md). La interfaz muestra e
 - La consulta de evidencia es determinista y acotada; no es un asistente directivo RAG.
 - No hay autenticación de usuarios, control de roles ni auditoría centralizada.
 - Ninguna salida autoriza apertura, cierre, operación de remontes, rescate o decisiones de seguridad.
+
+
+## Diccionario de KPI y vínculo de snapshot
+
+El panel define los KPI visibles y sus límites: filas de catálogo, alertas modeladas, horizonte seleccionado, readiness y exposición neta aritmética. Las métricas de negocio/operación (ventas, margen, coste de nieve, agua, energía, aforo y rendimiento) permanecen AUSENTE / NO VERIFICADO hasta recibir datos autorizados.
+
+El libro registra un campo «registrado por» escrito por el usuario, separado del responsable de la decisión. No es una identidad autenticada. Si el visor muestra un `snapshot_id` y un `snapshot_sha256` en los detalles técnicos, el registro copia esos valores. Si no existen, guarda `NOT_AVAILABLE` / null. El hash de la decisión se calcula sobre el contenido del registro antes de añadir el propio hash.

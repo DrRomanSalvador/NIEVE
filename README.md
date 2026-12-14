@@ -7,7 +7,7 @@ NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indi
 
 ## Estado del MVP de evaluación — 14 diciembre 2026
 
-El ámbito de esta entrega es **Formigal**. Panticosa, mapa geográfico/offline, geometría GPS, DEM, Sentinel-1/2 y carga de datos de estación no están incluidos. La interfaz presenta un esquema de sectores sin posiciones geográficas. El producto se ofrece únicamente para evaluación técnica en modo sombra.
+El ámbito de esta entrega es **Formigal**. Panticosa, GIS oficial, cartografía offline propia, geometría GPS validada, DEM, Sentinel-1/2 y carga de datos de estación no están incluidos. La interfaz incorpora OpenSnowMap como visor comunitario externo (OSM, ODbL / CC BY-SA), no oficial y no vinculado a las alertas o predicciones; el esquema interno por sectores no representa coordenadas. El producto se ofrece únicamente para evaluación técnica en modo sombra.
 
 El valor por defecto del código es modo de demostración sintética; el valor efectivo de `DATA_MODE` en Railway no está verificado. Open-Meteo solo se activa con una clave de plan comercial y el endpoint `customer-api.open-meteo.com`; el adaptador rechaza el endpoint gratuito. Los datos se atribuyen bajo CC BY 4.0. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. El valor efectivo de esas variables en Railway no se declara sin lectura de runtime.
 

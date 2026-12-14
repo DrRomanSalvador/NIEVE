@@ -108,7 +108,7 @@ test("MVP horizons, provenance, Formigal schematic and API error state", async (
   await expect(page.locator("#geo-map")).toContainText("Mapa geográfico no incluido");
   await expect(page.locator("#geo-map")).not.toHaveClass(/leaflet-container/);
   await expect(page.locator("#geo-source-status")).toContainText("Cartografía externa y descarga de geometrías desactivadas");
-  await expect(page.locator("#map-evidence")).toContainText("GPS no disponible");
+  await expect(page.locator("#map-evidence")).toContainText("GPS AUSENTE / NO VERIFICADO");
   await expect(page.locator(".schematic-notice")).toContainText("No representa trazados, distancias, pendientes ni posiciones reales");
 
   // The station pilot drawer validates a client fixture against the API schema only.

@@ -43,7 +43,7 @@ Consultar [Registro P0 de fuentes](P0_SOURCE_REGISTER.md). La interfaz muestra e
 
 ## Limitaciones no resueltas por esta sección
 
-- El mapa geográfico y las geometrías oficiales de pista no están incluidos en RC1. El esquema por sectores no representa coordenadas.
+- El visor incluye un mapa comunitario externo OpenSnowMap basado en OSM, centrado en Formigal y atribuido (ODbL / CC BY-SA). No es GIS oficial de Aramón, no acredita apertura y no está integrado con las alertas ni las predicciones. El esquema por sectores sigue sin representar coordenadas del catálogo NIEVE.
 - No hay GIS oficial de Aramón, mediciones de campo ni datos internos de producción, agua, energía, ventas o costes.
 - Los escenarios son un registro de entradas hipotéticas, no un simulador nivológico.
 - El libro de decisiones es local al navegador, no multiusuario ni persistente en servidor.

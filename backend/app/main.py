@@ -293,6 +293,7 @@ async def health():
         "model_version": MODEL_VERSION,
         "build_sha": BUILD_SHA,
         "forecast_mode": MODE,
+        "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on"),
         "commercial_forecast_configured": bool(os.getenv("OPEN_METEO_API_KEY", "").strip()) and os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip().startswith("https://customer-api.open-meteo.com/"),
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},

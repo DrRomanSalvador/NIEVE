@@ -41,6 +41,7 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 - Estado inicial sintético: no mostrar SWE, espesor ni agua absolutos; solo evolución relativa cuando exista.
 - P10–P90 se describe como dispersión, no como intervalo calibrado.
 - No convertir ausencia en cero ni confundir previsión con observación.
+- Open-Meteo solo se usa con plan comercial, clave y endpoint `customer-api.open-meteo.com`; el endpoint gratuito se rechaza. Sin credenciales comerciales, el modo por defecto es demo sintético y debe quedar etiquetado como tal.
 
 ## T6 — Cartografía offline y licencia
 

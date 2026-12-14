@@ -12,7 +12,7 @@ test("S9i declares Formigal and Panticosa catalogue coverage without claiming co
   }));
   await page.goto("/");
   await expect(page.locator("#coverage-status")).toContainText("Formigal: 2 sectores, 2 pistas registradas.");
-  await expect(page.locator("#coverage-status")).toContainText("Panticosa: incluida — 1 sector, 1 pistas registradas.");
+  await expect(page.locator("#coverage-status")).toContainText("Panticosa: incluida — 1 sector, 1 pista registradas.");
   await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: cotejo no verificado");
   await expect(page.locator("#coverage-gaps")).toContainText("Geometría GPS individual no verificada: 3 de 3");
   await expect(page.locator("#coverage-gaps")).toContainText("Cotas individuales no verificadas: 3 de 3");

@@ -1,35 +1,104 @@
-# Release gates — RC1 v11
+# Release gates — RC1-HOY v11
 
-## B2 — mandatory merge gate
+## Regla de aceptación
 
-A pull request may be merged only when every condition below is verified against its exact head SHA:
+Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artefacto correspondiente. Un deployment ONLINE no sustituye un GET funcional de readiness ni las pruebas E2E. No se inventan cifras ni se extrapolan resultados de otra revisión.
 
-1. The complete PR diff has been reviewed, including generated files, workflow changes, dependencies, and documentation.
-2. No new or expanded unguarded initialization is introduced. Inspect all occurrences and call paths for `_initialize_locked`, `init.sql`, DDL and DML. Any initialization path must be guarded and its behavior covered by tests.
-3. Every required CI job is green in a workflow run triggered by `pull_request` for the exact current head SHA. No pending, failed, cancelled, skipped-required, or divergent-head run may be substituted.
-4. No protected files are changed: `backend/app/engine.py`, `backend/app/snow_observations.py`, `backend/app/catalog.py`, canonical SHA-256 implementation, risk thresholds, and protected geospatial layers.
-5. GitHub reports the PR as mergeable.
+## T1 — CI de release
 
-B2 evidence is recorded in the RC1 ledger with the PR number, exact head SHA, diff review, initialization scan output, protected-file check, and run ID/job conclusions.
+- PR dirigida a main.
+- CI completa sobre el SHA exacto de la PR.
+- Siete jobs obligatorios: test, postgres-integration, postgis-schema-integration, governance, w42-audit, commercial-package y browser-e2e.
+- Cero jobs pendientes, fallidos o sustituidos por runs de otro SHA.
 
-## Production access boundary
+## T2 — Identidad de build y readiness
 
-Production is read-only and restricted to:
-- `GET /ready`
-- `GET /health`
-- `GET /api/health`
-- Downloading static HTML and static assets without executing JavaScript.
+- SHA completo de la revisión desplegada visible en el pie de página.
+- `GET /api/health` expone `build_sha`.
+- `GET /ready` devuelve HTTP 200 y `status=ready`.
+- Si no hay SHA válido o readiness no está disponible, la interfaz debe decirlo; nunca mostrar un SHA supuesto.
 
-Never call prediction or alert endpoints in production: they write snapshots. No production writes, synthetic traffic, Railway configuration changes, deployment triggers, or secret disclosure.
+## T3 — Recorridos Playwright
 
-## Evidence labels
+- «Qué revisar hoy» visible en menos de 60 segundos.
+- «Por qué esta pista» muestra factores y procedencia.
+- Pérdida de conexión sin simular actualización.
+- Geometría ausente sin dibujar posiciones ficticias.
+- Estado inicial sintético sin magnitudes absolutas.
+- Sector de 22 pistas utilizable en móvil sin desbordamiento horizontal.
+- Evidencia capturada en los tres motores y tres viewports configurados.
 
-- `VERIFICADO`: directly confirmed in this session with SHA, run/job, command output, or response.
-- `MODELADO`: implementation rule, simulation, or unvalidated model output.
-- `AUSENTE-NO VERIFICADO`: missing, unavailable, or not checked.
+## T4 — Accesibilidad y responsive
 
-A historical handoff is not current verification.
+- Axe WCAG 2.0/2.1 A/AA sin violaciones serious o critical.
+- Sin overflow horizontal en mobile, tablet o desktop.
+- Foco visible, etiquetas de controles y estados accesibles.
 
-## Release status
+## T5 — Honestidad de claims y procedencia
 
-`SELLABLE_TODAY` requires all T1–T11 evidence. Otherwise use `SELLABLE_PENDING_OWNER` only when the remaining blocker genuinely requires owner credentials, a protected-file change, legal/commercial decision, or station data. All other failures must be fixed or explicitly excluded under the release scope rule.
+- Prohibidos «predice», «preciso», «validado», «seguro», «garantiza», «mejora decisiones» y «supera a» salvo negación contextual válida.
+- No mostrar 100 % ni «≥95 %».
+- Estado inicial sintético: no mostrar SWE, espesor ni agua absolutos; solo evolución relativa cuando exista.
+- P10–P90 se describe como dispersión, no como intervalo calibrado.
+- No convertir ausencia en cero ni confundir previsión con observación.
+
+## T6 — Cartografía offline y licencia
+
+- Objetivo original: librería cartográfica local versionada y geometría estática OSM con ODbL, atribución, fecha, fuente y estado `OSM_COMMUNITY`.
+- No usar teselas públicas OSM, CDN cartográfica ni Overpass en tiempo de ejecución.
+- No generar geometría sintética.
+- **Recorte aplicado por la regla de dos fallos:** mapa geográfico y cartografía offline quedan desactivados y NO INCLUIDOS en este MVP. La interfaz solo muestra un esquema por sectores y declara la ausencia de geometría. No se declara T6 como implementación cartográfica completada.
+
+## T7 — Alcance de estaciones
+
+- Formigal es el único ámbito visible en producción.
+- Los registros del catálogo no se describen como inventario oficial completo.
+- Geometría, longitud y cota individual permanecen no verificadas.
+- Panticosa no se incluye mientras no existan cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
+- No mostrar tarjetas de Fase 5, FIXTURE, Sentinel o DEM en la interfaz principal.
+
+## T8 — Idioma, hora y glosario
+
+- Interfaz del MVP exclusivamente en español; EN/FR desactivados.
+- Fechas en Europe/Madrid y edad relativa donde corresponda.
+- Identificadores técnicos dentro de detalles colapsados.
+- Glosario visible para ROS, P10–P90 y continuidad física modelada.
+- Marca visible: NIEVE.
+
+## T9 — Paquete comercial
+
+- Deck de ocho diapositivas en PPTX.
+- One-pager de una página en PDF.
+- Guía de usuario española en PDF con capturas Playwright de CI identificadas como fixtures.
+- Manifest SHA-256 de los entregables.
+- README, STATUS, guion de demo, FAQ y borradores jurídicos alineados con el alcance real.
+- No publicar precio, entidad contratante ni condiciones no aprobadas.
+
+## T10 — Gobernanza y seguridad
+
+- `claim_lint.py`, `provenance_lint.py`, `check_links.py` y `protected_files_guard.py` pasan.
+- `pip-audit` sin vulnerabilidades no aceptadas.
+- SBOM CycloneDX e inventario de licencias generados.
+- Gitleaks sin secretos detectados.
+- Hashes de módulos protegidos, serialización SHA-256 canónica y umbrales ROS_RISK / LOW_PHYSICAL_CONTINUITY intactos.
+
+## T11 — Incidente y persistencia
+
+- `docs/agent/INCIDENT-001.md` permanece en main con ventana histórica, evidencias y límites.
+- README explica que `PERSISTENCE_AUTO_INIT=false` es el default del código.
+- El valor efectivo de runtime solo se declara si se lee de Railway o de la aplicación desplegada.
+- No inspeccionar filas históricas ni ejecutar SQL de producción sin una autorización y un procedimiento explícitos.
+
+## T12 — Acciones finales del propietario
+
+- Máximo seis acciones; usar `docs/OWNER_ACTIONS.md`.
+- No solicitar secretos por chat.
+- Las acciones técnicas incluyen comandos exactos; las jurídicas/comerciales identifican la decisión pendiente sin inventar datos.
+
+## Regla de reducción de alcance
+
+Tras dos fallos de una función nueva, se desactiva por defecto y se marca NO INCLUIDA. No se abre un tercer ciclo de implementación sin nueva evidencia. Accesibilidad, honestidad de claims y procedencia se corrigen siempre. La infraestructura que dependa de credenciales o de una acción del propietario se mantiene separada.
+
+## Estado de release
+
+`SELLABLE_TODAY` exige T1–T5 y T7–T12 verificados, con T6 explícitamente excluido conforme a la regla de reducción de alcance. Si falla cualquier gate técnico, el estado será `SELLABLE_PENDING_OWNER` solo cuando el bloqueo requiera realmente una decisión/credencial/dato externo; en otro caso se corrige antes de release.

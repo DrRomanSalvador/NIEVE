@@ -1,11 +1,11 @@
-"""Stateless, evidence-labelled weekly demand-to-workforce planning API.
+"""Evidence-labelled demand planning and temporal validation primitives for NieveOps.
 
-This is a transparent historical weekday baseline and scenario calculator, not a
-trained Aramon demand model. It abstains when the matching history is insufficient.
+The current estimator is a transparent historical weekday baseline. It is not a
+trained weather-sensitive demand model and must not be presented as one.
 """
 from collections import defaultdict
 from datetime import date
-from math import ceil, isfinite
+from math import ceil
 from typing import Literal
 
 from fastapi import APIRouter
@@ -53,6 +53,16 @@ class WorkforcePlanRequest(BaseModel):
         return self
 
 
+class WorkforceHistoryRequest(BaseModel):
+    history: list[DemandObservation] = Field(min_length=1, max_length=20000)
+
+
+def _is_censored(row: DemandObservation) -> bool:
+    return not row.open or (
+        row.capacity is not None and row.visitors >= row.capacity * 0.98
+    )
+
+
 def _quantile(values: list[float], q: float) -> float:
     ordered = sorted(values)
     position = (len(ordered) - 1) * q
@@ -66,22 +76,23 @@ def _staff_count(visitors: float, standard: StaffingStandard) -> int:
     return max(standard.minimum_workers, ceil(visitors / standard.visitors_per_worker_per_shift))
 
 
-def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
-    history = defaultdict(list)
-    for row in payload.history:
-        # Closed days and observations at/near capacity are censored demand.
-        if not row.open or (row.capacity is not None and row.visitors >= row.capacity * 0.98):
-            continue
-        history[(row.zone, row.activity, row.day.weekday())].append(float(row.visitors))
+def _history_index(rows: list[DemandObservation]):
+    index = defaultdict(list)
+    for row in rows:
+        if not _is_censored(row):
+            index[(row.zone, row.activity, row.day.weekday())].append(float(row.visitors))
+    return index
 
+
+def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
+    history = _history_index(payload.history)
     standards = {(x.zone, x.activity): x for x in payload.staffing_standards}
     results = []
     total_p50_cost = 0.0
     total_p90_cost = 0.0
 
     for period in payload.periods:
-        key = (period.zone, period.activity)
-        standard = standards.get(key)
+        standard = standards.get((period.zone, period.activity))
         if standard is None:
             results.append({
                 "day": period.day.isoformat(), "zone": period.zone, "activity": period.activity,
@@ -141,10 +152,7 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
         "total_periods": len(results),
         "periods_with_recommendations": len(valid),
         "periods": results,
-        "aggregate_cost_eur": {
-            "p50": round(total_p50_cost, 2),
-            "p90": round(total_p90_cost, 2),
-        },
+        "aggregate_cost_eur": {"p50": round(total_p50_cost, 2), "p90": round(total_p90_cost, 2)},
         "limitations": [
             "This endpoint does not ingest live weather or snow forecasts.",
             "Scenario multipliers are explicit client assumptions, not learned weather effects.",
@@ -155,6 +163,112 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
     }
 
 
+def build_workforce_data_quality(rows: list[DemandObservation]) -> dict:
+    keys = [(r.day, r.zone, r.activity) for r in rows]
+    duplicates = len(keys) - len(set(keys))
+    groups = defaultdict(list)
+    for row in rows:
+        groups[(row.zone, row.activity)].append(row)
+    return {
+        "status": "review_required" if duplicates else "ingestion_profiled",
+        "row_count": len(rows),
+        "duplicate_key_count": duplicates,
+        "closed_row_count": sum(not row.open for row in rows),
+        "capacity_censored_row_count": sum(
+            row.open and row.capacity is not None and row.visitors >= row.capacity * 0.98
+            for row in rows
+        ),
+        "usable_row_count": sum(not _is_censored(row) for row in rows),
+        "date_range": {
+            "from": min(row.day for row in rows).isoformat(),
+            "to": max(row.day for row in rows).isoformat(),
+        },
+        "groups": [
+            {
+                "zone": zone, "activity": activity, "rows": len(group),
+                "usable_rows": sum(not _is_censored(row) for row in group),
+                "weekdays_observed": sorted({row.day.weekday() for row in group}),
+            }
+            for (zone, activity), group in sorted(groups.items())
+        ],
+        "limitations": [
+            "This is structural profiling, not source authentication or proof of completeness.",
+            "Duplicate keys are reported, not silently deduplicated.",
+            "Capacity censoring uses the declared capacity field and 98% threshold; validate this rule with the data owner.",
+        ],
+    }
+
+
+def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
+    """Expanding-window, strictly chronological backtest of the weekday baseline."""
+    ordered = sorted(rows, key=lambda row: (row.day, row.zone, row.activity))
+    predictions = []
+    skipped_censored = 0
+    skipped_history = 0
+    for target in ordered:
+        if _is_censored(target):
+            skipped_censored += 1
+            continue
+        prior = [
+            row for row in ordered
+            if row.day < target.day
+            and row.zone == target.zone
+            and row.activity == target.activity
+            and row.day.weekday() == target.day.weekday()
+            and not _is_censored(row)
+        ]
+        if len(prior) < MIN_MATCHING_HISTORY:
+            skipped_history += 1
+            continue
+        samples = [float(row.visitors) for row in prior]
+        p10, p50, p90 = (_quantile(samples, q) for q in (0.10, 0.50, 0.90))
+        actual = float(target.visitors)
+        predictions.append({
+            "day": target.day.isoformat(), "zone": target.zone, "activity": target.activity,
+            "actual": actual, "p10": p10, "p50": p50, "p90": p90,
+            "absolute_error": abs(actual - p50),
+            "signed_error": p50 - actual,
+            "covered_by_p10_p90": p10 <= actual <= p90,
+            "training_rows": len(prior),
+        })
+
+    if not predictions:
+        return {
+            "status": "insufficient_backtest_samples",
+            "method": "expanding_window_same_weekday_baseline",
+            "prediction_count": 0,
+            "skipped_censored_targets": skipped_censored,
+            "skipped_insufficient_history": skipped_history,
+            "metrics": None,
+            "predictions": [],
+        }
+
+    actual_total = sum(p["actual"] for p in predictions)
+    metrics = {
+        "mae_visitors": round(sum(p["absolute_error"] for p in predictions) / len(predictions), 3),
+        "bias_visitors_forecast_minus_actual": round(sum(p["signed_error"] for p in predictions) / len(predictions), 3),
+        "wape": round(
+            sum(p["absolute_error"] for p in predictions) / actual_total, 4
+        ) if actual_total else None,
+        "p10_p90_empirical_coverage": round(
+            sum(p["covered_by_p10_p90"] for p in predictions) / len(predictions), 4
+        ),
+    }
+    return {
+        "status": "backtest_completed_descriptive_only",
+        "method": "expanding_window_same_weekday_baseline",
+        "prediction_count": len(predictions),
+        "skipped_censored_targets": skipped_censored,
+        "skipped_insufficient_history": skipped_history,
+        "metrics": metrics,
+        "interpretation": (
+            "Historical out-of-sample replay of this baseline only. Results are not evidence "
+            "of future performance, weather sensitivity, causal effects or calibrated intervals."
+        ),
+        "predictions": predictions,
+    }
+
+
 @router.get("/workforce/health")
 def workforce_planning_health():
     return {
@@ -162,9 +276,20 @@ def workforce_planning_health():
         "method": "historical_same_weekday_scenario_baseline",
         "validated_forecast": False,
         "automatic_assignment": False,
+        "capabilities": ["scenario_planning", "data_quality_profile", "rolling_origin_backtest"],
     }
 
 
 @router.post("/workforce/plan")
 def workforce_plan(payload: WorkforcePlanRequest):
     return build_workforce_plan(payload)
+
+
+@router.post("/workforce/data-quality")
+def workforce_data_quality(payload: WorkforceHistoryRequest):
+    return build_workforce_data_quality(payload.history)
+
+
+@router.post("/workforce/backtest")
+def workforce_backtest(payload: WorkforceHistoryRequest):
+    return build_rolling_backtest(payload.history)

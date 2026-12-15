@@ -40,7 +40,7 @@ from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
-from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive
+from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive, fetch_miteco_erhin_legacy_historicals
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
@@ -533,6 +533,15 @@ async def erhin_basin_historicals(max_reports: int = 50):
     """Read-only parsing of public ERHIN/ASTER basin-scale historical reports."""
     try:
         return await fetch_erhin_basin_historical_series(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/legacy-historicals")
+async def miteco_erhin_legacy_historicals(max_reports: int = 100):
+    """Fetch and parse public 2011–2014 ERHIN PDFs/ZIPs with robots.txt enforcement."""
+    try:
+        return await fetch_miteco_erhin_legacy_historicals(max_reports=max_reports)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

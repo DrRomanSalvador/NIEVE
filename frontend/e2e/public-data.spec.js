@@ -23,6 +23,14 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       {id:"MITECO_ERHIN_REPORT_2010_03_31",coverage:"31 March 2010; basin-scale ASTER report."}
     ]
   }));
+  await page.route("**/api/v1/observations/aemet/stations", fulfill({
+    status:"AVAILABLE",stations_returned:3,
+    stations:[
+      {station_id:"FORMIGAL_TEST",name:"Formigal Sarrios",province:"Huesca",elevation_m:1800},
+      {station_id:"PANTICOSA_TEST",name:"Panticosa Petrosos",province:"Huesca",elevation_m:1850},
+      {station_id:"UNRELATED",name:"Jaca",province:"Huesca",elevation_m:820}
+    ]
+  }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({
     status:"NO_USABLE_STATION_OBSERVATIONS",observations:[],
     source_url:"https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
@@ -148,6 +156,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
   await expect(bachimana).toContainText("Sin valor publicado");
   await expect(bachimana).not.toContainText("0 cm");
+  await page.locator("#aemet-open-data-discover").click();
+  await expect(page.locator("#aemet-open-data-results")).toContainText("FORMIGAL_TEST");
+  await expect(page.locator("#aemet-open-data-results")).toContainText("PANTICOSA_TEST");
+  await expect(page.locator("#aemet-open-data-results")).not.toContainText("UNRELATED");
   await page.locator("#mapa-archive-discover").click();
   await expect(page.locator("#mapa-archive-results")).toContainText("Hipsometría mediciones nivales Ebro");
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");

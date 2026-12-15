@@ -1,0 +1,165 @@
+{
+  "schema_version": "1.0",
+  "source_id": "SAIH_EBRO_TELENIVOMETER_HISTORICAL_SUMMARIES",
+  "source_owner": "Confederación Hidrográfica del Ebro",
+  "source_pages": {
+    "N003": "https://www.saihebro.com/tiempo-real/estacion-telenivometros-N003-canal-roya",
+    "N004": "https://www.saihebro.com/tiempo-real/estacion-telenivometros-N004-bachimana"
+  },
+  "source_capture": {
+    "method": "Official station pages returned by public web search index",
+    "index_age_label": "crawled approximately five months before 2026-12-15",
+    "live_access_verified_by_ci": false,
+    "note": "These are historical summary statistics, not a live feed. The SAIH host and service mirrors timed out from GitHub Actions on 2026-12-15."
+  },
+  "units": {
+    "snow_depth": "cm",
+    "swe": "mm water equivalent"
+  },
+  "stations": [
+    {
+      "station_id": "N004",
+      "station_name": "Bachimaña",
+      "station_type": "telenivometer",
+      "municipality": "Panticosa",
+      "province": "Huesca",
+      "river": "Gállego",
+      "coordinates_source": {
+        "utm_zone": 30,
+        "x_m": 727281.8,
+        "y_m": 4741345,
+        "elevation_m": 2220,
+        "datum_or_epsg": null
+      },
+      "periods": [
+        {
+          "period_label": "Año anterior (2025)",
+          "period_start": "2025-01-01",
+          "period_end": "2025-12-31",
+          "snow_depth_cm": {
+            "minimum": null,
+            "mean": 98,
+            "maximum": 187,
+            "maximum_at": "2025-03-25T05:00:00"
+          },
+          "swe_mm": {
+            "minimum": 0.4,
+            "minimum_at": "2025-05-29T18:00:00",
+            "mean": 173.56,
+            "maximum": 614.8,
+            "maximum_at": "2025-03-30T15:00:00"
+          },
+          "quality_flags": [
+            "SUMMARY_ONLY_NO_RAW_TIME_SERIES"
+          ]
+        },
+        {
+          "period_label": "Mes anterior (Mayo 2026)",
+          "period_start": "2026-05-01",
+          "period_end": "2026-05-31",
+          "snow_depth_cm": {
+            "minimum": null,
+            "mean": 54,
+            "maximum": 79,
+            "maximum_at": "2026-05-06T05:00:00"
+          },
+          "swe_mm": {
+            "minimum": 0.3,
+            "minimum_at": "2026-05-31T23:45:00",
+            "mean": 212.34,
+            "maximum": 357.7,
+            "maximum_at": "2026-05-01T03:00:00"
+          },
+          "quality_flags": [
+            "SUMMARY_ONLY_NO_RAW_TIME_SERIES",
+            "MINIMUM_SWE_NEAR_SENSOR_FLOOR_REVIEW"
+          ]
+        }
+      ],
+      "provenance": {
+        "data_class": "MEASURED_SENSOR_STATISTICAL_SUMMARY",
+        "direct_sensor_network": "SAIH_EBRO",
+        "independent_ground_observation": true,
+        "eligible_for_run_level_forecast_backtest": false,
+        "reason": "Monthly/annual aggregates are not timestamped hourly or daily paired observations."
+      }
+    },
+    {
+      "station_id": "N003",
+      "station_name": "Canal Roya",
+      "station_type": "telenivometer",
+      "municipality": "Canfranc",
+      "province": "Huesca",
+      "river": "Aragón",
+      "coordinates_source": {
+        "utm_zone": 30,
+        "x_m": 708659.6,
+        "y_m": 4740540.9,
+        "elevation_m": 1971,
+        "datum_or_epsg": null
+      },
+      "periods": [
+        {
+          "period_label": "Año anterior (2025)",
+          "period_start": "2025-01-01",
+          "period_end": "2025-12-31",
+          "snow_depth_cm": {
+            "minimum": null,
+            "mean": 55,
+            "maximum": 364,
+            "maximum_at": "2025-07-29T18:00:00"
+          },
+          "swe_mm": {
+            "minimum": 0.4,
+            "minimum_at": "2025-05-29T14:00:00",
+            "mean": 65.31,
+            "maximum": 279.1,
+            "maximum_at": "2025-03-09T01:00:00"
+          },
+          "quality_flags": [
+            "SUMMARY_ONLY_NO_RAW_TIME_SERIES",
+            "SNOW_DEPTH_MAXIMUM_OUTSIDE_EXPECTED_SNOW_SEASON_REVIEW_REQUIRED",
+            "EXCLUDE_SNOW_DEPTH_MAXIMUM_FROM_CALIBRATION_PENDING_QC"
+          ]
+        },
+        {
+          "period_label": "Mes anterior (Mayo 2026)",
+          "period_start": "2026-05-01",
+          "period_end": "2026-05-31",
+          "snow_depth_cm": {
+            "minimum": null,
+            "mean": null,
+            "maximum": null,
+            "maximum_at": null
+          },
+          "swe_mm": {
+            "minimum": 0.4,
+            "minimum_at": "2026-05-28T00:00:00",
+            "mean": 16.53,
+            "maximum": 33.2,
+            "maximum_at": "2026-05-02T18:00:00"
+          },
+          "quality_flags": [
+            "SUMMARY_ONLY_NO_RAW_TIME_SERIES",
+            "NO_SNOW_DEPTH_SUMMARY_REPORTED"
+          ]
+        }
+      ],
+      "provenance": {
+        "data_class": "MEASURED_SENSOR_STATISTICAL_SUMMARY",
+        "direct_sensor_network": "SAIH_EBRO",
+        "independent_ground_observation": true,
+        "eligible_for_run_level_forecast_backtest": false,
+        "reason": "Monthly/annual aggregates are not timestamped hourly or daily paired observations."
+      }
+    }
+  ],
+  "limitations": [
+    "These statistics are measured sensor summaries, but they are not raw time series.",
+    "Do not treat summary means/maxima as individual time-step observations.",
+    "The N003 2025 snow-depth maximum is dated 29 July 2025 and is flagged for QC; exclude it from calibration until source validation.",
+    "UTM coordinates are preserved exactly as reported; datum/EPSG is unspecified and no WGS84 conversion is performed.",
+    "No run-level forecast backtest can be scored from these summaries alone.",
+    "Commercial redistribution/reuse terms for SAIH data remain to be confirmed."
+  ]
+}

@@ -354,7 +354,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
             archives = await asyncio.gather(*(process(item) for item in archive_items))
         parsed_count = sum(item.get("status") == "PARSED" for item in archives)
         basin_summaries = [summary for item in archives for summary in item.get("basin_summaries", [])]
-        seasons = sorted({item["hydrological_year"] for item in archive_items}, reverse=True)
+        seasons = sorted({item["hydrological_year"] for item in season_pages}, reverse=True)
         reports = []
         for archive_item in archives:
             nested_reports = archive_item.get("reports") or []
@@ -368,12 +368,21 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 reports.append(archive_item)
         reports_parsed = sum(report.get("status") == "PARSED" for report in reports)
         result = {
-            "status": "AVAILABLE" if parsed_count == len(archives) else "PARTIAL" if parsed_count else "UNAVAILABLE",
+            "status": (
+                "AVAILABLE" if parsed_count == len(archives) and not robots_blocked_pages
+                and not robots_blocked_archives and not year_pages_unavailable
+                else "PARTIAL" if parsed_count
+                else "ROBOTS_DISALLOW" if robots_blocked_pages or robots_blocked_archives
+                else "UNAVAILABLE"
+            ),
             "source_id": "MITECO_ERHIN_EBRO_BHS",
             "source_owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
             "archive_index_url": ROOT_INDEX_URL,
             "seasons_discovered": seasons,
-            "archives_found": len(archive_items),
+            "archives_found": candidate_archive_count,
+            "robots_blocked_pages": robots_blocked_pages,
+            "robots_blocked_archives": robots_blocked_archives,
+            "year_pages_unavailable": year_pages_unavailable,
             "archives_processed": len(archives),
             "archives_parsed": parsed_count,
             "reports_processed": len(reports),
@@ -384,7 +393,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
             "basin_summaries": basin_summaries,
             "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
             "commercial_use_permitted": False,
-            "notice": "MITECO weekly ZIP/PDF archive across publicly listed hydrological seasons. VAFN, snow-covered area and equivalent water height are basin-scale ASTER model outputs, provisional and subject to review; not piste-level measurements. Unextractable PDFs remain unparsed; OCR is not attempted.",
+            "notice": "MITECO seasonal ZIP/PDF archive across publicly listed hydrological seasons 2018-19 onward. robots.txt is checked before each request. VAFN, snow-covered area and equivalent water height are basin-scale ASTER model outputs, provisional and subject to review; not piste-level measurements. Unextractable PDFs remain unparsed; OCR is not attempted.",
             "served_from_cache": False,
         }
         if parsed_count:

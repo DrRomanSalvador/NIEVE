@@ -384,6 +384,33 @@ async function loadIcearagonOfficialServices() {
       if (button) button.disabled = false;
     }
   }
+  async function loadMitecoNationalVafn() {
+    const button = $("#miteco-national-vafn");
+    const host = $("#miteco-national-vafn-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando la tabla histórica oficial ERHIN…";
+    try {
+      const data = await getJson("/api/v1/observations/erhin/national-vafn");
+      const rows = (data.snapshots || []).map(item =>
+        '<tr><td>' + esc(item.report_date) + '</td><td>' + fmt(item.modelled_surface_km2,1) +
+        ' km²</td><td>' + fmt(item.vafn_hm3,1) + ' hm³</td><td>' +
+        fmt(item.contributions_hm3,1) + ' hm³</td></tr>'
+      ).join("");
+      const sourceUrl = safeMitecoUrl(data.source_url);
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · ' +
+        esc(data.spatial_support) + '.</p>' +
+        '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Fecha</th><th>Superficie modelizada</th><th>VAFN</th><th>Aportaciones</th></tr></thead><tbody>' +
+        rows + '</tbody></table></div>' +
+        '<p class="public-data-note">' + esc(data.notice || "") +
+        (sourceUrl ? ' <a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fuente oficial, página 60</a>.' : "") +
+        '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar la serie VAFN nacional: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -404,6 +431,8 @@ async function loadIcearagonOfficialServices() {
     if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinHistoricalArchive);
     const clmsButton = $("#clms-catalogue-discover");
     if (clmsButton) clmsButton.addEventListener("click", loadClmsCatalogueFiles);
+    const nationalVafnButton = $("#miteco-national-vafn");
+    if (nationalVafnButton) nationalVafnButton.addEventListener("click", loadMitecoNationalVafn);
     const icearagonButton = $("#icearagon-services-discover");
     if (icearagonButton) icearagonButton.addEventListener("click", loadIcearagonOfficialServices);
     const button = $("#public-data-refresh");

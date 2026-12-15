@@ -15,7 +15,7 @@ Una plataforma predictiva en desarrollo para estimar la evolución del manto y p
 ## Evidencia pública localizada
 - ECMWF: 3 ciclos distintos y 9 GRIB2 descargados en el probe técnico.
 - Sentinel-2: 3 escenas reales L2A COG procesadas en un tile.
-- ERHIN: 44 registros de campo, 22 sitios, dos fechas; 38 MEASURED y 6 UNREAD.
+- ERHIN: 44 registros de campo, 22 sitios, dos fechas; 38 MEASURED y 6 UNREAD (periodo: campañas 2013/14; métrica: registros por estado; intervalo: dataset completo; fuente: data/erhin_field_campaign_2013_2014.json).
 - SAIH Ebro: N003 Canal Roya (1971 m) y N004 Bachimaña (2220 m), con altura de nieve y SWE.
 - CLMS: SWE diario 5 km, FSC 20 m y productos de estado de nieve 60 m.
 - CNIG MDT05: derivados de elevación, pendiente y orientación integrados.

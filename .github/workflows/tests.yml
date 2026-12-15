@@ -359,10 +359,10 @@ jobs:
       - name: Install pinned ECMWF and backend dependencies
         run: pip install -r backend/requirements.txt
       - name: Run one complete live ECMWF same-cycle bundle (read-only, no persistence)
-        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json
+        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json --raw-dir artifacts/raw-grib
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: nieve-ecmwf-live-probe
-          path: artifacts/ecmwf-live-probe.json
+          path: artifacts/
           if-no-files-found: warn

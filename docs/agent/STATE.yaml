@@ -1,155 +1,123 @@
-state_version: "5.0"
+state_version: "6.1"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
-updated_at_utc: "2026-12-15T14:54:00Z"
-
-authorization:
-  owner_authorized_mvp_release: true
-  source: "GitHub issue #25"
-  scope: "Complete and verify commercial technical pilot in shadow mode"
-  no_invented_credentials_or_evidence: true
-
+updated_at_utc: "2026-12-15"
 main:
   branch: "main"
-  current_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
+  current_sha: "dad9f3d2553083e56550948fe4fcb0a86343d7cf"
   latest_merge:
-    pr: 89
-    merge_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
-  pr_82:
-    url: "https://github.com/DrRomanSalvador/NIEVE/pull/82"
-    merged: true
-    exact_head_ci_run_id: 49566259564
-    exact_head_ci_conclusion: "SUCCESS"
-    exact_head_jobs: "7/7 SUCCESS"
+    pr: 108
+    merge_sha: "dad9f3d2553083e56550948fe4fcb0a86343d7cf"
+  merged_predictive_work:
+    pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
+    pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
+    pr_95: "probabilistic metrics, PAVA and stratified residual calibrators; fixtures only"
+    pr_106: "Lychee transient network status-0 classification fix"
+    pr_108: "ERHIN field-to-GIS exact matching route and tests; live GIS remains robots-blocked"
+  exact_head_ci:
+    pr_108_run: 49577291175
+    conclusion: "SUCCESS"
   main_push_ci:
-    run_id: 49568351357
-    run_number: 1562
-    status_at_checkpoint: "IN_PROGRESS"
+    run_id: 49578366602
+    status_at_checkpoint: "SUCCESS"
     jobs:
-      postgres_integration: "SUCCESS"
       w42_audit: "SUCCESS"
-      governance: "IN_PROGRESS; current main push workflow still running"
+      postgres_integration: "SUCCESS"
       test: "SUCCESS"
-      browser_e2e: "IN_PROGRESS"
       postgis_schema_integration: "SUCCESS"
+      governance: "SUCCESS"
+      browser_e2e: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
-    global_conclusion: "NOT_YET_AVAILABLE"
-
-documentation:
-  alignment_pr:
-    number: 86
-    url: "https://github.com/DrRomanSalvador/NIEVE/pull/86"
-    branch: "docs/release-alignment-20261215"
-    head_sha: "fc62088eb21d3de9ccc6a8280cf2d8a327a9370c"
-    state: "MERGED"
-    merged_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
-    purpose:
-      - "Replace stale README with current release scope and evidence."
-      - "Record current deployment and external dependencies."
-      - "Correct obsolete DEM-not-integrated claim; MDT05 terrain derivatives now exist."
-      - "Distinguish ECMWF adapter integration from source activation."
-      - "Remove historical runtime claims that conflict with current defaults/configuration."
-    ci: "No pull_request workflow run returned for docs-only head at checkpoint."
-    mergeability: "API returned mergeable=false; requires refresh/recheck before merge."
-  release_checkpoint: "docs/agent/RELEASE-CHECKPOINT-2026-12-15.md"
-  claim_lint_fix_pr:
-    number: 89
-    merged_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
-  issue_25_comment_id: 7738939205
-  issue_78_comment_id: 7738940057
-
+    global_conclusion: "SUCCESS"
 railway:
-  project: "tranquil-wholeness"
   project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
-  environment: "production"
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
-  postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
   latest_deployment:
-    id: "d3db6a71-d1ec-46c6-9d99-c83aaa59da37"
-    commit_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
+    id: "737aeb44-6593-4685-8dc8-ec06c0127f88"
+    commit_sha: "dad9f3d2553083e56550948fe4fcb0a86343d7cf"
     status: "SUCCESS"
-    region: "sfo"
-    url_observed_in_http_logs: "nieve-production.up.railway.app"
-  environment_status:
-    nieve: "ONLINE; 1/1 replica"
-    postgres: "ONLINE; 1/1 replica"
-    warnings: 0
-    criticals: 0
-    recent_failures: 0
-  smoke:
-    api_health: "HTTP 200"
-    ready: "HTTP 200"
-    api_metadata: "HTTP 200"
-    evidence: "Railway deployment runtime and HTTP logs"
-    response_body_build_sha: "VERIFIED_BY_CI_MAIN_1562_W42_AUDIT; exact build SHA 5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
-  variables:
-    values_readable: "NON_SECRET_RUNTIME_FLAGS_VERIFIED_BY_CI_MAIN_1562"
+    url: "https://nieve-production.up.railway.app"
+  runtime:
+    readiness: "READY; exact SHA verified by W42 audit"
     DATA_MODE: "demo"
+    PERSISTENCE_AUTO_INIT: false
     INGESTION_SCHEDULER_ENABLED: false
     ENABLE_GEOPROCESSING_API: false
-    PERSISTENCE_AUTO_INIT: false
     commercial_forecast_configured: false
-    OPEN_METEO_API_KEY: "SECRET_NOT_EXPOSED"
-  staged_patch:
-    id: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa"
-    status: "STAGED"
-    change_count: 2
-    observed_changes:
-      - "Postgres service resource update"
-      - "DATABASE_PUBLIC_URL variable set on Postgres"
-    applied: false
-    action: "Do not apply until exact diff and operational impact are inspected."
-
+    production_writes: false
+    production_migrations: false
 product:
-  release_classification: "COMMERCIAL_TECHNICAL_PILOT_SHADOW_MODE"
-  operational_predictive_release: false
+  release_classification: "PREDICTIVE_PLATFORM_MVP_PREOPERATIONAL"
+  commercial_positioning: "MVP predictive platform implementation and commissioning; not a shadow-only source evaluation"
+  live_operational_forecast: false
   validated_snowpack_predictor: false
-  current_pilot_scope:
-    resort: "Formigal"
-    panticosa: "P1_PUBLIC_SOURCES_ONLY; NOT_P0_MODEL_SCOPE"
-    anayet: "NOT_IN_CURRENT_RELEASE_SCOPE"
-    p1_source_coverage: "Formigal, Panticosa and Gállego only where each provider's coverage supports it"
-  capabilities:
-    executive_p0_tools: "INTEGRATED; browser-local scenarios/decision ledger and JSON/CSV export"
-    public_source_catalog: "INTEGRATED; product-specific activation remains gated"
-    ecmwf_open_data_adapter: "INTEGRATED; FEATURE_DISABLED"
-    ecmwf_distinct_successful_cycles: 1
-    ecmwf_activation_required_cycles: 3
-    ecmwf_remaining_cycles: 2
-    cnig_mdt05_terrain_derivatives: "INTEGRATED; slope/aspect/elevation bands with NoData masking"
-    official_piste_geometry_linkage: "ABSENT"
-    sentinel_operational_products: "NOT_VERIFIED_AS_OPERATIONAL"
-    multiuser_auth_and_server_decision_ledger: "ABSENT"
-    official_open_close_feed: "ABSENT"
-  scientific_evidence:
-    independent_field_dataset: "ABSENT"
-    temporal_spatial_oos_backtest: "ABSENT"
-    calibrated_snowpack_metrics: "ABSENT"
-    piste_level_snow_depth_validation: "ABSENT"
-    calibrated_ensemble_intervals: "ABSENT"
-
-layers:
-  observations:
-    status: "CONTRACTS_AND_SOURCE_INVENTORY; INDEPENDENT_FIELD_DATA_ABSENT"
-  multimodel_forecasts:
-    status: "ECMWF_ADAPTER_INTEGRATED_DISABLED; OPEN_METEO_COMMERCIAL_FORECAST_NOT_CONFIGURED_IN_RUNTIME"
-  satellite:
-    status: "SOURCE_INVENTORY; OPERATIONAL_VALIDATED_PIPELINE_NOT_ESTABLISHED"
-  official_topography:
-    status: "CNIG_MDT05_TERRAIN_DERIVATIVES_INTEGRATED; NOT_LINKED_TO_CERTIFIED_PISTE_GEOMETRY"
-  snowpack_model:
-    status: "MODELLED_BASELINE_ONLY; CALIBRATION_AND_OOS_VALIDATION_ABSENT"
-
-external_dependencies:
-  - "Open-Meteo commercial plan/key and runtime variable verification, if used."
-  - "Distinct ECMWF cycles, stable probe, and value assessment before activation."
-  - "Owner-authorized GIS, field observations, station histories and operational datasets."
-  - "Independent field reference and preregistered temporal/spatial validation."
-  - "Legal review and completed commercial pilot agreement, price, scope and responsibilities."
-  - "Authentication, roles and server-side multiuser persistence if required by pilot."
-  - "Fixed quote and signed pilot agreement are owner actions; no tariff or legal approval is asserted."
-
+  current_engine:
+    status: "EXPERIMENTAL_SINGLE_LAYER_UNCALIBRATED_BASELINE"
+    source: "backend/app/engine.py"
+    full_multilayer_energy_balance: false
+  target_model:
+    status: "DESIGNED_NOT_IMPLEMENTED"
+    specification: "docs/PREDICTIVE_MODEL_CALIBRATION.md"
+    implementation_issue: 109
+  statistical_calibrators:
+    status: "MERGED_FIXTURE_TESTED_NOT_EMPIRICALLY_FIT"
+    pr: 95
+  validation:
+    independent_oos_backtest: false
+    calibrated_intervals: false
+    per_piste_snow_depth_validation: false
+    open_close_prediction_validation: false
+public_data_evidence:
+  ERHIN_2013_2014:
+    records: 44
+    sites: 22
+    campaigns: 2
+    measured: 38
+    unread: 6
+    coordinates_in_table: false
+    GIS_join: "ROBOTS_UNVERIFIED; 0 GML; 0 matches"
+  SAIH_Ebro:
+    N003_Canal_Roya:
+      UTM30: [708659.6, 4740540.9, 1971.0]
+      variables: ["snow_depth_cm", "SWE_mm", "temperature", "pressure"]
+    N004_Bachimania:
+      UTM30: [727281.8, 4741345.0, 2220.0]
+      variables: ["snow_depth_cm", "SWE_mm", "temperature", "pressure"]
+    timeseries_ingested: false
+    realtime_quality: "PROVISIONAL_UNTIL_REVIEW"
+  ECMWF:
+    probe_status: "SUCCESS"
+    distinct_cycles: 3
+    raw_GRIB2_files: 9
+    cycle_spacing_hours: 6
+    production_activation: false
+  Sentinel2:
+    real_scenes_processed: 3
+    spatial_scope: "single tile"
+    cloudy_scenes: 2
+    license_review: "PENDING"
+  CLMS:
+    products_identified: ["SWE_V1_5km", "SWE_V2_5km", "FSC_20m", "GFSC_60m", "WDS_60m", "SWS_60m", "SAR_Wet_Snow_60m"]
+    raster_ingestion: false
+  MITECO:
+    ERHIN_stakes_Pyrenees: 113
+    ERHIN_telenivometers_Pyrenees: 11
+    ASTER_VAFN: "REGIONAL_MODEL_REFERENCE_NOT_GROUND_TRUTH"
+  Aramon:
+    piste_status: "INDIVIDUAL_OPERATIONAL_LABELS_IDENTIFIED"
+    snow_depth: "SECTOR_AGGREGATE_NOT_PER_PISTE"
+issues:
+  predictive_definition_of_done: 78
+  CLMS_ingestion: 98
+  ERHIN_ASTER: 99
+  Aramon_piste_status: 100
+  multilayer_model: 109
+  SAIH_series: 110
+commercial:
+  offer: "PREDICTIVE_PLATFORM_MVP_IMPLEMENTATION"
+  price: "INDIVIDUAL_QUOTE_NOT_APPROVED"
+  contract: "LEGAL_SCOPE_TAX_IP_SLA_RESPONSIBILITIES_PENDING"
 invariants:
   production_sql_writes: false
   production_fault_injection: false
@@ -157,12 +125,14 @@ invariants:
   canonical_snapshot_sha256_changed: false
   ROS_RISK_threshold_changed: false
   LOW_PHYSICAL_CONTINUITY_threshold_changed: false
-  protected_scientific_files_changed_in_pr_82: false
-
+  protected_engine_changed_in_current_release: false
 next_gates:
-  - "Finish main push CI run 49567357423 and record final conclusion."
-  - "Refresh PR #86 mergeability and merge only after base/head checks are understood."
-  - "Capture application response/build SHA and verify it equals deployed commit."
-  - "Inspect Railway staged patch without applying it."
-  - "Read runtime variable state through an authorized, non-secret-exposing route if available."
-  - "Keep issue #78 open until all five-layer Definition of Done and independent validation are met."
+  - "Finish main push CI run 49578366602 and record final conclusion."
+  - "Merge docs/commercial positioning only after exact-head CI success."
+  - "Implement CLMS SWE/FSC raster ingestion under issue #98."
+  - "Recover SAIH N003/N004 validated historical series under issue #110."
+  - "Resolve ERHIN GIS access through an authorized official channel; do not bypass robots."
+  - "Implement multilayer physical engine under issue #109."
+  - "Fit physical parameters and statistical calibrators only on training data."
+  - "Run frozen temporal and spatial OOS backtests against independent SAIH/ERHIN observations."
+  - "Only then consider operational forecast activation and customer deployment."

@@ -1,12 +1,15 @@
-# Acciones del propietario — contratación del piloto técnico
+# Acciones del propietario — implantación del MVP predictivo
 
-El piloto de evaluación de fuentes públicas puede contratarse sin activar previsión meteorológica comercial. Las siguientes decisiones se requieren antes de firmar o cobrar:
+El posicionamiento comercial es la implantación de una **plataforma predictiva de nieve preoperacional**, no un servicio de predicción ya activo en producción.
 
-1. **Previsión meteorológica opcional:** solo si el cliente contrata explícitamente ese módulo, contratar plan Open-Meteo comercial y configurar clave/endpoint autorizados. El runtime actual está en demo y commercial_forecast_configured=false. No utilizar el endpoint gratuito en un servicio de pago ni compartir secretos por chat.
-2. **Revisión jurídica:** revisar y aprobar docs/LEGAL_DISCLAIMER.md y docs/PILOT_AGREEMENT_DRAFT.md antes de firmar o cobrar.
-3. **Licencias de fuentes:** aprobar la matriz de fuentes del piloto. No reutilizar comercialmente el parte de Aramón hasta aclarar derechos. Revisar atribución, términos, cuotas y redistribución por producto.
-4. **Condiciones económicas:** fijar entidad contratante, precio, impuestos, calendario, hitos y forma de pago en una propuesta y acuerdo específicos. No hay tarifa publicada ni aprobada en el repositorio.
-5. **Datos del cliente:** designar responsable y documentar autorización, procedencia, unidades, fechas, método, ámbito y retención de los datos aportados. Excluir datos personales innecesarios.
-6. **Aceptación de alcance:** confirmar por escrito piloto de evaluación en modo sombra; el motor P0 se limita a Formigal, la cobertura P1 depende de cada fuente y no hay uso operativo, apertura/cierre ni promesa de precisión.
+1. **SAIH Ebro:** autorizar uso de series N003/N004 y, si procede, aportar exportación histórica validada; confirmar derechos, estado QC y condiciones de reutilización.
+2. **AEMET:** aportar/autorizar clave OpenData si se requiere histórico climatológico; nunca compartir secretos por chat.
+3. **CLMS/Copernicus:** aprobar mecanismo de acceso CDSE y licencia/atribución de cada producto SWE/FSC/WDS/SAR; acceso público no equivale a habilitación automática.
+4. **ERHIN/MITECO:** facilitar canal GIS autorizado o contacto institucional para recuperar geometrías; el sondeo actual devolvió ROBOTS_UNVERIFIED y no descargó GML.
+5. **Datos Aramón:** facilitar geometría oficial de pistas, estaciones propias, espesor/SWE/densidad, snowmaking, pisado y etiquetas históricas de apertura/cierre, con timestamps, unidades, procedencia y autorización.
+6. **Alcance científico:** aprobar variables, zonas, resoluciones, horizontes, benchmarks y criterios de aceptación antes de abrir el test final.
+7. **Previsión comercial opcional:** si se elige Open-Meteo comercial, contratar plan y configurar endpoint/clave autorizados. ECMWF Open Data ya tiene adaptador y probe de tres ciclos; requiere atribución CC BY 4.0 y evaluación de skill antes de activación operativa.
+8. **Contratación:** fijar entidad contratante, precio, impuestos, hitos, calendario, responsabilidades, SLA, soporte, propiedad intelectual y forma de pago.
+9. **Revisión jurídica:** revisar disclaimers, términos de fuentes, tratamiento de datos, licencias, redistribución y acuerdo antes de firma/cobro.
 
-No se necesita compartir claves, contraseñas ni URLs de bases de datos en esta conversación.
+No compartir contraseñas, claves ni URLs de bases de datos en esta conversación.

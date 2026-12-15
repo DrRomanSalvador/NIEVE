@@ -181,3 +181,12 @@ The compendium and 2010/VAFN PDFs are linked as source documents, not silently d
 - The table is a national aggregate across the Pyrenees, Cantabrian Mountains, Central System and Sierra Nevada. It is not a Pyrenees-only or Gállego series and is not spatially downscaled.
 - Values are transcribed from the published table; no graph digitization or interpolation is performed.
 - Exposed at `GET /api/v1/observations/erhin/national-vafn` and shown separately from Gállego field measurements and basin-scale ASTER reports.
+
+
+## Addendum — public snow observations discovered (15-12-2026)
+
+- SAIH Ebro N003 Canal Roya: UTM30 708659.6 / 4740540.9 / 1971 m; snow depth and SWE, plus temperature/pressure.
+- SAIH Ebro N004 Bachimaña: UTM30 727281.8 / 4741345.0 / 2220 m; snow depth and SWE, plus temperature/pressure.
+- SAIH provides daily/monthly/yearly historical statistics and 15-minute data for the last 365 days. Real-time observations are provisional until reviewed/approved.
+- ERHIN 2013/14 dataset in repository: 44 records, 22 sites, two dates; 38 MEASURED and 6 UNREAD; no coordinates in the tabular source.
+- Aramón public report has per-piste operational status labels but sector-aggregated snow depth; it is not per-piste snow depth ground truth.

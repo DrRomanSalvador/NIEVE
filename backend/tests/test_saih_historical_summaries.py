@@ -10,7 +10,8 @@ def test_saih_historical_summary_contains_panticosa_bachimana_sensor_statistics(
     assert annual["snow_depth_cm"]["mean"] == 98
     assert annual["snow_depth_cm"]["maximum"] == 187
     assert annual["swe_mm"]["mean"] == 173.56
-    assert annual["provenance"] if "provenance" in annual else True
+    assert bachimana["provenance"]["independent_ground_observation"] is True
+    assert bachimana["provenance"]["eligible_for_run_level_forecast_backtest"] is False
 
 
 def test_saih_historical_summary_preserves_unverified_and_qc_limits():

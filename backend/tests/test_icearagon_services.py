@@ -21,13 +21,13 @@ def test_icearagon_wcs_capabilities_exposes_official_mdt5_and_derived_terrain_la
 
 
 def test_icearagon_wms_capabilities_extracts_orthophoto_layers():
-    xml = b"""<?xml version="1.0"?>
+    xml = """<?xml version="1.0"?>
     <WMS_Capabilities xmlns="http://www.opengis.net/wms">
       <Capability><Layer><Title>Root</Title>
         <Layer><Name>ortofoto_2025</Name><Title>Ortofoto reciente</Title></Layer>
         <Layer><Name>ortofoto_2018</Name><Title>Ortofoto historica</Title></Layer>
       </Layer></Capability>
-    </WMS_Capabilities>"""
+    </WMS_Capabilities>""".encode("utf-8")
     result = parse_icearagon_wms_capabilities(xml)
     assert {item["name"] for item in result} == {"ortofoto_2025", "ortofoto_2018"}
 

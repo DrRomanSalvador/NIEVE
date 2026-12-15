@@ -1,7 +1,7 @@
 # NIEVE — MVP de plataforma predictiva de nieve
 
 **Producto:** plataforma predictiva de evolución del manto nivoso y apoyo a decisiones de explotación de montaña.  
-**Estado:** MVP preoperacional. Componentes de datos/modelado integrados; motor físico-estadístico completo pendiente de implementación y validación.  
+**Estado:** plataforma/prototipo preoperacional desplegado; predictor de nieve no validado. NieveOps está desplegado por separado. El motor físico-estadístico multicapa completo y su validación independiente siguen pendientes.  
 **Ámbito objetivo:** Formigal y Panticosa; granularidad por cota/sector y por tramo de pista solo con geometría oficial y validación espacial suficiente.
 
 ## Propuesta de valor
@@ -14,7 +14,7 @@ La oferta comercial es la **implantación y puesta en servicio de un MVP predict
 | Componente | Evidencia actual | Estado |
 |---|---|---|
 | Herramientas P0 | Escenarios editables, registro de decisión local y exportación JSON/CSV | Integrado; sin libro multiusuario servidor |
-| ECMWF IFS/AIFS/ENS | Probe CI descargó 9 GRIB2 de tres ciclos: 2026-12-14 18Z, 2026-12-15 00Z y 06Z, separados 6 h | Disponibilidad/ingesta técnica verificada; habilidad local no demostrada ni activación productiva autorizada |
+| ECMWF IFS/AIFS/ENS | Probe CI descargó 9 GRIB2 de tres ciclos: 2026-12-14 18Z, 2026-12-15 00Z y 06Z, separados 6 h | Los mismos tres ciclos ya estaban en PR #93; no son ciclos adicionales. Descarga técnica verificada, habilidad local no demostrada |
 | Sentinel-2 L2A COG | Tres escenas reales de un tile, dos con nubosidad alta | Cadena de adquisición/lectura probada; licencia/metadata y validación pendientes |
 | CNIG MDT05 | Consulta WCS y derivados de elevación, pendiente y orientación | Integrado; terreno desnudo, no geometría oficial de pistas |
 | ERHIN 2013/14 | 44 registros, 22 sitios, 2 fechas; 38 MEASURED y 6 UNREAD | Dataset histórico real; el join GIS oficial sigue `ROBOTS_UNVERIFIED`, 0 puntos elegibles |
@@ -36,11 +36,11 @@ La oferta comercial es la **implantación y puesta en servicio de un MVP predict
 5. **Backtest temporal y espacial:** temporadas y estaciones holdout, nested CV, benchmarks, ablaciones y métricas por variable, cota, orientación, horizonte y temporada.
 6. **Producto y despliegue:** panel/API con previsión, observación, estimación, incertidumbre, cobertura, procedencia, frescura, abstención, registro de decisiones y monitorización.
 
-## Validación y aceptación
+## Validación y aceptación\n\nLa matriz de gates vigente y el detalle de evidencia se mantienen en [docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md). A 15-12-2026: DATA_READY, PRECALIBRATION_BACKTESTED, CALIBRATED, SEALED_OOS_EVALUATED y VALIDATED_FOR_SCOPE = NO. Panticosa = NOT EVALUABLE como holdout predictivo. La mera existencia de sensores AEMET o de enlaces GIS MITECO no acredita series descargadas.
 No se declara predictor validado hasta disponer de observaciones independientes de espesor/SWE con coordenadas, fecha, unidad, instrumento y QC; split temporal por temporada y espacial por estación/sector congelados; comparación con persistencia, climatología, ERA5-Land, ASTER/VAFN y NWP sin calibrar; métricas MAE, RMSE, bias, CRPS, Brier/BSS, fiabilidad, cobertura de intervalos y skill; y artefactos reproducibles con hashes.
 
 ## Límites actuales
-- Railway está en DATA_MODE=demo; scheduler desactivado y previsión comercial no configurada. No hay forecast de nieve activo en producción.
+- Railway despliega NieveOps, pero el subsistema predictivo permanece en DATA_MODE=demo; scheduler de ingesta desactivado y previsión comercial no configurada. No hay forecast de nieve activo en producción.
 - El motor actual es experimental y no calibrado; la arquitectura multicapa está diseñada, no implementada.
 - No hay espesor medido en cada pista. Acceso público no implica derecho comercial; cada proveedor y producto requiere revisión de licencia y atribución antes de activación comercial. no se declara precisión científica sin backtest independiente; no se toman decisiones operativas de apertura ni seguridad. SAIH/ERHIN son puntos/campañas; Aramón publica estado por pista y espesor agregado por sector.
 - No hay backtest OOS ni calibración empírica independiente completados.
@@ -50,6 +50,6 @@ No se declara predictor validado hasta disponer de observaciones independientes 
 ## Condiciones comerciales
 Contrato de implantación del MVP predictivo, con alcance, hitos y aceptación definidos en propuesta específica. Precio, calendario, impuestos, responsabilidades, SLA, tratamiento de datos, propiedad intelectual y soporte requieren aprobación y revisión jurídica; no existe tarifa aprobada en el repositorio. Derechos revisados por producto/proveedor.
 
-## Línea de producto NieveOps
+## Línea de producto NieveOps\n\n**Release:** PR #114 fusionada en `aea74a44f9477cecf1332110381b774ca6f44d93`; Railway deployment `e5b27b73-9f66-4981-80d7-57e300b521f6` SUCCESS y servicio online según lectura del entorno 15-12-2026. Esto acredita despliegue técnico, no aceptación científica.
 
 Se añade una línea de planificación operativa de demanda y recursos, diferenciada del motor nivológico. La rama de desarrollo incorpora un baseline histórico de mismo día de semana, cálculo de dotación/coste con estándares aportados por el cliente, prevalidación CSV sin persistencia, perfil de calidad de históricos y backtest cronológico expanding-window sin fuga temporal. La planificación excluye registros de la misma fecha o posteriores; el backtest está limitado a 5.000 filas por ejecución. No existe todavía forecast entrenado de afluencia, integración de datos privados Aramón, optimizador matemático de turnos ni optimizador de producción de nieve. La oferta piloto debe condicionarse a datos autorizados, validación temporal fuera de muestra, revisión de restricciones laborales y aprobación humana. No se afirma ahorro ni rendimiento específico de Aramón sin evaluación con sus datos.

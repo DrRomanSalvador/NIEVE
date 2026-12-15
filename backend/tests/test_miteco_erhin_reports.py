@@ -47,3 +47,19 @@ def test_miteco_erhin_pdf_parser_rejects_non_pdf_bytes():
     import pytest
     with pytest.raises(ValueError, match="invalid_or_oversized"):
         parse_miteco_erhin_ebro_pdf(b"not a pdf")
+
+
+def test_miteco_erhin_weekly_api_returns_historical_basin_reports(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_reports(max_reports=21):
+        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_EBRO_BHS_2025_2026",
+                "reports_parsed":1,"reports":[{"basin_summaries":[
+                    {"basin":"Gallego En Embalse De Bubal","vafn_hm3":43.83}
+                ]}]}
+
+    monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
+    response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=21")
+    assert response.status_code==200
+    assert response.json()["source_id"]=="MITECO_ERHIN_EBRO_BHS_2025_2026"

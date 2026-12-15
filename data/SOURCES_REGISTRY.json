@@ -647,6 +647,62 @@
         "No observations from this archive are included in current parsed time series",
         "Do not infer missing values or claim archive completeness until individual files are inventoried"
       ]
+    },
+    {
+      "id": "MITECO_ERHIN_BOOK_1984_2008",
+      "name": "ERHIN historical snow and glacier programme report 1984-2008",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "HISTORICAL_FIELD_CAMPAIGN_REPORTS",
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "GLACIER_OBSERVATION_REPORTS"
+      ],
+      "url": "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/Libro%20ERHIN_tcm30-215000.pdf",
+      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/info-programa-erhin.html",
+      "access": "Public 237-page official PDF containing programme history, measurement campaigns, ASTER methodology, snow and glacier studies and historical tables/figures",
+      "protocol": [
+        "PDF"
+      ],
+      "coverage": "Spanish mountain ranges, 1984-2008; includes Pyrenees and Ebro basin studies",
+      "resolution": "Regional/sub-basin, field campaign and glacier report scales vary by chapter",
+      "cadence": "Historical compendium",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No commercial extraction or redistribution until document-specific reuse terms are reviewed",
+      "attribution": "MITECO / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "This is a technical compendium, not a normalized machine-readable time-series dataset",
+        "Tables and figures require structured extraction and source-page validation before numerical use",
+        "ASTER model outputs, direct field measurements and glacier observations must remain separate",
+        "No values may be assigned to ski pistes without independent spatial and scientific validation"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_REPORT_2010_03_31",
+      "name": "ERHIN ASTER total snow-resource report 31 March 2010",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "ASTER_MODEL_REPORT"
+      ],
+      "url": "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/Informe_de_recursos_nivales_totales_31-03-2010_tcm30-215194.pdf",
+      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
+      "access": "Public official PDF report generated from ASTER simulation for snow resources at 31/03/2010",
+      "protocol": [
+        "PDF"
+      ],
+      "coverage": "31 March 2010; Pyrenees, Central System, Sierra Nevada and other modelled basins",
+      "resolution": "Basin and mountain-system aggregates; time-series graphs",
+      "cadence": "Single historical report",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No commercial extraction or redistribution until document-specific reuse terms are reviewed",
+      "attribution": "MITECO / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "ASTER model outputs are not direct snow-depth measurements",
+        "Graphical time-series values are not digitized; no exact numeric series is asserted",
+        "Basin-scale outputs are not piste-level SWE or snow depth"
+      ]
     }
   ]
 }

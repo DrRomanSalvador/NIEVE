@@ -127,7 +127,7 @@ All URLs above were discoverable on 2026-12-15. The presence of a URL is not pro
 ## MITECO / ERHIN official GIS and 2025–2026 weekly archive
 
 - `GET /api/v1/geospatial/erhin/layers` reads the official MITECO WMS capabilities for ERHIN snow stakes, telenivometers and snow sub-basins. The map adds only layers actually advertised by the live WMS response. The published network inventory is dated 2022-03-02 and is not a live snow-depth feed.
-- `GET /api/v1/observations/erhin/ebro-weekly?max_reports=21` discovers and parses the public 2025–2026 Ebro ASTER weekly PDF archive. It preserves PDF URL, report date, basin, parsed values and per-report status; PDFs without extractable text remain unparsed (OCR is not attempted).
+- `GET /api/v1/observations/erhin/ebro-weekly?max_reports=21` discovers and parses the public 2025–2026 Ebro ASTER weekly ZIP archive containing PDFs. It preserves PDF URL, report date, basin, parsed values and per-report status; PDF members without extractable text remain unparsed (OCR is not attempted).
 - The report parser extracts snowline elevation, snow-covered area, mean water equivalent and VAFN only when present in the PDF text. Missing values remain null; numeric zero remains zero.
 - VAFN, snow-covered area and equivalent water height are basin-scale ASTER hydrological model outputs, not direct measurements and not piste-level snow depth or SWE.
 - MITECO ERHIN cartography is recorded as reusable with attribution under the official statement. Report-specific reuse rights remain unverified; no commercial redistribution or extraction is activated until the applicable terms are checked.

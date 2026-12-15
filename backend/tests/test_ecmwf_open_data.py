@@ -132,6 +132,15 @@ def test_grib_nearest_decodes_ec_codes_five_array_return(tmp_path, monkeypatch):
     assert rows[0]["grid_distance_km"] == 4.0
     assert rows[0]["member_id"] == "control"
 
+
+def test_ecmwf_open_data_licence_and_service_attribution_are_complete():
+    assert "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED" == ecmwf.LICENCE_STATUS
+    assert "This service is based on data and products of the European Centre" in ecmwf.ATTRIBUTION
+    assert "https://creativecommons.org/licenses/by/4.0/" in ecmwf.ATTRIBUTION
+    assert "ECMWF does not accept any liability whatsoever" in ecmwf.ATTRIBUTION
+    assert "Modified by NivoFusion-Pyrenees" in ecmwf.ATTRIBUTION
+
+
 def test_naive_cycle_is_explicitly_interpreted_as_utc():
     result = ecmwf._utc_datetime(datetime(2026, 12, 15, 6), "cycle")
     assert result == datetime(2026, 12, 15, 6, tzinfo=timezone.utc)

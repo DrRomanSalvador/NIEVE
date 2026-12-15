@@ -31,7 +31,9 @@
     const clms = sources.find(item => item.id === "COPERNICUS_CLMS_HR_WSI");
     const cnig = sources.find(item => item.id === "CNIG_MDT05");
     const mitecoErhin = sources.find(item => item.id === "MITECO_ERHIN_GIS");
-    const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS_2025_2026");
+    const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS");
+    const mitecoVafn = sources.find(item => item.id === "MITECO_ERHIN_VAFN_PYRENEES_1987_2021");
+    const mitecoOldArchive = sources.find(item => item.id === "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014");
     const products = Array.isArray(clms?.products) ? clms.products : [];
     const productRows = products.map(item =>
       '<tr><td>' + esc(item.id) + '</td><td>' + fmt(item.resolution_m,0) +
@@ -44,8 +46,11 @@
       ', 5 m, EPSG:25830. WCS bajo demanda; no se ha descargado ningún ráster en esta carga.</p>' +
       '<p>MITECO ERHIN: ' + esc(mitecoErhin?.coverage || "cartografía oficial de pértigas, telenivómetros y subcuencas") +
       '. Actualización cartográfica: 02/03/2022; WMS consultable desde el mapa. No es una medición en tiempo real.</p>' +
-      '<p>Archivo semanal MITECO / ERHIN 2025–26: ' + esc(mitecoReports?.coverage || "resúmenes ASTER de cuenca del Ebro") +
+      '<p>Archivo semanal MITECO / ERHIN: ' + esc(mitecoReports?.coverage || "resúmenes ASTER de varias temporadas") +
       '. Datos históricos modelados, no espesores por pista.</p>' +
+      '<p>Serie histórica VAFN Pirineos 1987–2021: ' + esc(mitecoVafn?.coverage || "gráfico oficial agregado de campañas ERHIN") +
+      '. Solo gráfico PDF; no se han inventado ni digitalizado valores numéricos.</p>' +
+      '<p>Archivo semanal ERHIN 2011–2014: ' + esc(mitecoOldArchive?.access || "portal de publicaciones oficial; ficheros pendientes de resolución") + '.</p>' +
       '<p>' + esc(data.notice || "") + '</p>';
     return card("Fuentes públicas registradas", "AVAILABLE", body,
       "El acceso público no acredita por sí solo licencia comercial, cobertura completa ni idoneidad científica.");
@@ -233,7 +238,7 @@
     if (button) button.disabled = true;
     host.textContent = "Consultando archivos ZIP/PDF oficiales MITECO de varias temporadas…";
     try {
-      const data = await getJson("/api/v1/observations/erhin/ebro-weekly?max_reports=21");
+      const data = await getJson("/api/v1/observations/erhin/ebro-weekly?max_reports=300");
       const reports = Array.isArray(data.reports) ? data.reports : [];
       const rows = reports.flatMap(report => (report.basin_summaries || []).map(item =>
         '<li><strong>' + esc(item.report_date || report.report_date || "Fecha no extraída") +
@@ -241,8 +246,10 @@
         ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,2) +
         ' km² · Cota inicio: ' + fmt(item.snowline_elevation_m,0) + ' m</li>'
       )).join("");
-      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Archivos procesados: ' +
-        fmt(data.archives_processed,0) + ' · Con resumen Ebro: ' + fmt(data.archives_parsed,0) + '.</p>' +
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Temporadas: ' +
+        esc((data.seasons_discovered || []).join(", ") || "no identificadas") +
+        ' · Archivos procesados: ' + fmt(data.archives_processed,0) +
+        ' · Con resumen Ebro: ' + fmt(data.archives_parsed,0) + '.</p>' +
         (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron resúmenes de cuenca.</p>') +
         '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
     } catch (error) {

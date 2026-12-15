@@ -6,7 +6,7 @@ The adapter retrieves three distinct ECMWF products for the Formigal reference c
 
 1. IFS deterministic control: `model=ifs`, `stream=oper`, `type=fc`.
 2. AIFS Single deterministic: `model=aifs-single`, `stream=oper`, `type=fc`.
-3. IFS perturbed ensemble: `model=ifs`, `stream=enfo`, `type=ef`, members 1–50.
+3. IFS perturbed ensemble: `model=ifs`, `stream=enfo`, `type=pf`, members 1–50.
 
 The two deterministic products request 2 m temperature, total precipitation, snowfall water equivalent, downward short-wave radiation and 10 m wind components at 6, 12, 24, 48, 72, 96 and 120 hours. The ensemble requests 2 m temperature, total precipitation and snowfall water equivalent at 24 hours for all 50 perturbed members.
 

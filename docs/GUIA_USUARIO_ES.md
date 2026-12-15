@@ -36,5 +36,10 @@ El catálogo WCS/WMS/ATOM descubre MDT, ortofotos y referencias LiDAR. `CATALOGU
 ## 9. Cómo interpretar mapas y escalas
 No mezcles observaciones de estación, medidas de campo, modelos de cuenca, clasificación satelital y elevación del terreno. No asignes un valor de cuenca o píxel a una pista concreta. El GIS público no acredita por sí mismo el trazado oficial de Aramón ni el estado de apertura.
 
-## 10. Estado de evidencia y límites de uso\nLa disponibilidad de un sensor, un catálogo o un enlace oficial no demuestra que sus datos se hayan descargado. Consulte [la matriz de gates científicos](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md) para el estado actualizado de ECMWF, SAIH, ERHIN, CLMS, topografía, Formigal y Panticosa. La release NieveOps desplegada no convierte el predictor de nieve en un servicio validado.\n\n
+## 10. Estado de evidencia y límites de uso
+La disponibilidad de un sensor, un catálogo o un enlace oficial no demuestra que sus datos se hayan descargado. Consulte [la matriz de gates científicos](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md) para el estado actualizado de ECMWF, SAIH, ERHIN, CLMS, topografía, Formigal y Panticosa. La release NieveOps desplegada no convierte el predictor de nieve en un servicio validado.
+
+La identificación de las pértigas y telenivómetros en el inventario oficial acredita la existencia de la infraestructura y de sus recursos cartográficos, no que la serie histórica esté abierta, descargada o validada.
+
+
 P1 no mide espesor en cada pista, no calibra un modelo nivológico por pista, no predice apertura, no evalúa seguridad ni peligro de aludes y no sustituye al personal de la estación. Las integraciones privadas (SCADA, pisanieves, producción de nieve, agua, energía, ventas y finanzas) no están incluidas. La plataforma es una herramienta de consulta y evaluación en modo sombra.

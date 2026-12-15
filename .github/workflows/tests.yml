@@ -48,6 +48,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
+      - name: Apply standalone NWP migration to isolated PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
       - name: Run real PostgreSQL integration tests
         run: cd backend && pytest -q -m integration
 
@@ -113,6 +115,25 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Apply standalone NWP migration twice (isolated CI only)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF to_regclass('public.nwp_forecast_run') IS NULL OR to_regclass('public.nwp_forecast_value') IS NULL THEN
+              RAISE EXCEPTION 'NWP tables missing after standalone migration';
+            END IF;
+            IF to_regclass('public.nwp_forecast_run_cycle_idx') IS NULL
+               OR to_regclass('public.nwp_forecast_value_valid_idx') IS NULL
+               OR to_regclass('public.nwp_forecast_value_run_idx') IS NULL THEN
+              RAISE EXCEPTION 'NWP indexes missing after standalone migration';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_fkey')
+               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_run_source_id_model_id_stream_product_type_run_key')
+               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_member_id_parameter_step_start_ho_key') THEN
+              RAISE EXCEPTION 'NWP constraints missing after standalone migration';
+            END IF;
+          END \$\$;"
       - name: Verify auto-init disabled persists against an existing schema
         env:
           PERSISTENCE_AUTO_INIT: "false"
@@ -135,27 +156,6 @@ jobs:
         run: python scripts/validate_postgis_schema.py
       - name: Run P4 PostgreSQL integration and PostGIS readiness tests
         run: cd backend && pytest -q -m integration
-      - name: Rebuild NWP schema from standalone migration and verify idempotency
-        run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP TABLE IF EXISTS nwp_forecast_value; DROP TABLE IF EXISTS nwp_forecast_run;"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
-            IF to_regclass('public.nwp_forecast_run') IS NULL OR to_regclass('public.nwp_forecast_value') IS NULL THEN
-              RAISE EXCEPTION 'NWP tables missing after standalone migration';
-            END IF;
-            IF to_regclass('public.nwp_forecast_run_cycle_idx') IS NULL
-               OR to_regclass('public.nwp_forecast_value_valid_idx') IS NULL
-               OR to_regclass('public.nwp_forecast_value_run_idx') IS NULL THEN
-              RAISE EXCEPTION 'NWP indexes missing after standalone migration';
-            END IF;
-            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_fkey')
-               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_run_source_id_model_id_stream_product_type_run_key')
-               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_member_id_parameter_step_start_ho_key') THEN
-              RAISE EXCEPTION 'NWP constraints missing after standalone migration';
-            END IF;
-          END \$\$;"
-          cd backend && pytest -q -m integration -k ecmwf_forecast_persistence
       - name: Simulate production migration against six pre-existing tables
         run: cd backend && pytest -q -m integration -k production_simulation_adds_weather_tables_without_changing_legacy_schema
       - name: Verify connection_error while the PostGIS database is stopped

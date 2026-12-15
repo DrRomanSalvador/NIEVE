@@ -14,7 +14,7 @@ All products must resolve to the exact same forecast cycle. A mismatch, stale ru
 
 ## Provenance and semantics
 
-Each model product retains provider, model family, model id, stream, product type, cycle, retrieval time, lead time, member, parameter, native units, step range, grid point, distance, source-file SHA-256, byte count, licence status and attribution.
+Each model product retains provider, model family, model id, stream, product type, cycle, retrieval time, transport mirror, lead time, member, parameter, native units, step range, grid point, distance, source-file SHA-256, byte count, licence status and attribution.
 
 IFS and AIFS share the ECMWF provider and are assigned the same dependence group. They are not assumed independent. IFS control and IFS ensemble are one model family.
 
@@ -31,7 +31,7 @@ The adapter writes to dedicated append-only tables:
 
 The unique keys make repeated captures idempotent. The schema is included in `database/init.sql` and in `database/migrations/20261215_001_nwp_forecasts.sql`.
 
-The migration is not automatically applied to production. Production has `PERSISTENCE_AUTO_INIT=false`; the NWP feature remains disabled until the schema is applied and verified in a non-production environment.
+The selected transport mirror (Google Cloud by default) is persisted per model run; AWS, Azure and the ECMWF portal remain configurable alternatives. The migration is not automatically applied to production. Production has `PERSISTENCE_AUTO_INIT=false`; the NWP feature remains disabled until the schema is applied and verified in a non-production environment.
 
 ## Activation controls
 

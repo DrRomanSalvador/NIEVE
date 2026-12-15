@@ -14,26 +14,26 @@ authorization:
 main:
   branch: "main"
   sha_at_pr57_base: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-  current_main_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
+  current_main_sha: "b5393e045d04d5d6d3b79437fa36fc49b0f18e9f"
   current_main_verified: true
   latest_merge:
-    pr: 80
-    merge_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
-  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56, 57, 79, 80]
-  open_prs_at_checkpoint: [59]
-  open_pr_inventory_verified_at: "2026-12-15T00:22Z"
-  open_pr_inventory_note: "PR #57 merged; PR #59 is the documentation-only final release checkpoint."
+    pr: 81
+    merge_sha: "b5393e045d04d5d6d3b79437fa36fc49b0f18e9f"
+  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56, 57, 79, 80, 81]
+  open_prs_at_checkpoint: [82, 83, 85]
+  open_pr_inventory_verified_at: "2026-12-15T15:00Z"
+  open_pr_inventory_note: "PR #81 merged; PR #82/#83 are technical P1 candidates; PR #85 is the current commercial release documentation PR."
   closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52, 58]
 
 ci:
   base_main:
-    run_id: 49301267638
-    run_number: 1088
-    sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-    workflow_status: "completed"
-    workflow_conclusion: "success"
-    job_conclusions: "7/7 success"
-    note: "commercial-package reported status=in_progress while conclusion=success; other six jobs completed/success"
+    run_id: 49566570362
+    run_number: 1543
+    sha: "b5393e045d04d5d6d3b79437fa36fc49b0f18e9f"
+    workflow_status: "in_progress"
+    workflow_conclusion: "PENDING"
+    jobs_at_checkpoint: "w42-audit SUCCESS; test SUCCESS; postgres-integration SUCCESS; postgis-schema-integration SUCCESS; browser-e2e IN_PROGRESS; governance IN_PROGRESS; ecmwf-live-probe SKIPPED"
+    note: "w42-audit verified exact deployed SHA and read-only production readiness; full workflow still running at checkpoint"
   rc1_pr:
     pr: 57
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/57"
@@ -72,25 +72,26 @@ railway:
   nieve_service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
   latest_deployment:
-    id: "51bf1b55-7a2c-44e7-bf4d-8d398137fa0f"
-    sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+    id: "ccce1e16-d551-46c5-9f94-b4c7f1b1ae69"
+    sha: "b5393e045d04d5d6d3b79437fa36fc49b0f18e9f"
     status: "SUCCESS"
     region: "sfo"
-    created_at: "2026-12-14T13:48:57.650Z"
-    updated_at: "2026-12-14T13:49:12.064Z"
-    trigger: "automatic_after_pr56_merge"
+    created_at: "2026-12-15T14:44:01.494Z"
+    updated_at: "2026-12-15T14:44:48.141Z"
+    trigger: "automatic_after_pr81_merge"
   environment_status_at_checkpoint:
     nieve: "ONLINE; 1/1 replica; zero warnings/criticals/recent failures"
     postgres: "ONLINE; 1/1 replica; zero warnings/criticals/recent failures"
   variables:
     PERSISTENCE_AUTO_INIT:
       repository_default: false
-      effective_runtime_value: "NOT_VERIFIED"
-    OPEN_METEO_API_KEY: "NOT_VERIFIED"
-    OPEN_METEO_BASE_URL: "NOT_VERIFIED"
+      effective_runtime_value: false
+    DATA_MODE: "demo"
+    INGESTION_SCHEDULER_ENABLED: false
+    ENABLE_GEOPROCESSING_API: false
+    commercial_forecast_configured: false
   production_readiness_probe:
-    latest_get_after_deployment: "NOT_YET_VERIFIED"
-    planned_ci_gate: "w42-audit on push main; GET /api/health and /ready; require deployed build SHA == GITHUB_SHA"
+    latest_get_after_deployment: "SUCCESS; CI main #1543 w42-audit; /api/health, /ready and /api/metadata; exact build SHA; ready=true"
   staged_patch:
     id: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa"
     status: "staged_not_applied"
@@ -107,7 +108,7 @@ product_scope:
     requires_api_key: true
     free_endpoint_allowed: false
     attribution: "CC BY 4.0"
-    runtime_configuration: "NOT_VERIFIED"
+    runtime_configuration: "VERIFIED; DATA_MODE=demo; commercial_forecast_configured=false"
   excluded:
     - "Panticosa"
     - "geographic/offline map and OSM geometries"
@@ -128,18 +129,18 @@ product_scope:
 
 rc1_gates:
   T1_ci_exact_head: "PASS; exact-head run 49416358744 / #1149; 7/7 jobs SUCCESS"
-  T2_build_sha_and_production_ready: "PENDING_POST_MERGE"
+  T2_build_sha_and_production_ready: "PASS; CI main #1543 w42-audit confirmed deployed SHA b5393e0 and /ready=ready"
   T3_playwright_flows: "PASS; 104 passed, 22 skipped, 0 failed on exact-head run #1149"
   T4_accessibility_and_responsive: "PASS per exact-head browser-e2e job #1149"
   T5_claims_provenance_and_commercial_license_guard: "PASS_ON_EXACT_HEAD_CI"
   T6_offline_map: "EXCLUDED_BY_TWO_FAILURE_SCOPE_RULE; NOT_INCLUDED; GEOSPATIAL_ROUTER_DISABLED_BY_DEFAULT"
   T7_formigal_only_panticosa_excluded: "PASS_ON_EXACT_HEAD_CI; THIS IS CURRENT RC1 SCOPE, NOT THE LONG-TERM PRODUCT TARGET"
   T8_spanish_europe_madrid_glossary: "PASS_ON_EXACT_HEAD_CI"
-  T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "COMMERCIAL_PACKAGE_JOB_SUCCESS_ON_EXACT_HEAD_CI"
-  T10_governance_security_sbom_pip_audit: "PASS_ON_EXACT_HEAD; governance job success; release CI still fails overall"
-  T11_incident_and_persistence_documentation: "UPDATED; RUNTIME_VALUE_NOT_VERIFIED"
+  T9_deck_onepager_user_guide_pdf_with_playwright_screenshots: "PENDING_PR85_EXACT_HEAD_CI"
+  T10_governance_security_sbom_pip_audit: "PENDING_PR85_EXACT_HEAD_CI"
+  T11_incident_and_persistence_documentation: "UPDATED; RUNTIME_VALUES_VERIFIED_BY_CI_MAIN_1543"
   T12_owner_actions_max_six: "DOCUMENTED"
-  sellable_today_gate: "CI_PASS; STILL_BLOCKED_ON_DEPLOYED_SHA_READINESS_AND_END_TO_END_RUNTIME_VERIFICATION"
+  sellable_today_gate: "PAID_SHADOW_DATA_EVALUATION_OFFERABLE_ON_QUOTE; SCIENTIFIC_PREDICTIVE_PRODUCT_NOT_SELLABLE; PRICE_AND_LEGAL_SIGNOFF_PENDING"
 
 commercial_package:
   outputs:
@@ -301,17 +302,17 @@ p1_predictive_architecture:
       merge_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
     ecmwf_ingestion:
       pr: 81
-      state: "OPEN"
-      head_sha_at_ci_1534: "ff630329e9c87708a6979f3ee439926d5b56e893"
+      state: "MERGED"
+      head_sha: "b28ea440c6350f4c9c7bbab70953906fd248873e"
+      merge_sha: "b5393e045d04d5d6d3b79437fa36fc49b0f18e9f"
       url: "https://github.com/DrRomanSalvador/NIEVE/pull/81"
   ci:
-    latest_run_id: 49563475112
-    latest_run_number: 1534
+    latest_run_id: 49565534299
+    latest_run_number: 1539
     conclusion: "SUCCESS"
     jobs_success: "8/8"
-    pytest: "358 passed; 12 skipped"
-    postgis_standalone_migration: "SUCCESS; migration applied twice; NWP schema objects and persistence/idempotency test passed"
-    live_probe: "SUCCESS"
+    ecmwf_live_probe: "SUCCESS; one complete read-only same-cycle IFS/AIFS/50-member IFS ensemble; 3 GRIB2 files; no production writes"
+    postgis_standalone_migration: "SUCCESS in isolated CI only; production migration not applied"
   ecmwf:
     source_id: "ECMWF_OPEN_DATA"
     status: "DISCOVERED"
@@ -319,12 +320,8 @@ p1_predictive_architecture:
     production_migration_applied: false
     production_writes: false
     successful_probe_artifacts:
-      - id: 16888892673
-        run_id: 49561688568
-        cycle_utc: "2026-12-15T06:00:00Z"
-        raw_grib_files_verified: 3
-      - id: 16890943107
-        run_id: 49563475112
+      - id: 16891174281
+        run_id: 49565534299
         cycle_utc: "2026-12-15T06:00:00Z"
         raw_grib_files_verified: 3
     distinct_successful_cycles: 1
@@ -336,7 +333,7 @@ p1_predictive_architecture:
     independent_oos_backtest: "NOT_AVAILABLE"
     calibrated_skill_metrics: "NOT_AVAILABLE"
     integrated_into_snow_engine: false
-  release_status: "P1_INCOMPLETE; NOT_YET_SELLABLE_AS_A_VALIDATED_PREDICTIVE_SYSTEM"
+  release_status: "P1_INCOMPLETE; NOT_SELLABLE_AS_VALIDATED_PREDICTIVE_SYSTEM; SHADOW_DATA_AUDIT_OFFERABLE_ON_QUOTE"
   next_gates:
     - "Two further complete probes on distinct ECMWF cycles"
     - "Non-production deployment/staging migration and runtime verification"

@@ -36,6 +36,8 @@ from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
+from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
+from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -493,6 +495,21 @@ async def erhin_basin_historicals(max_reports: int = 50):
         return await fetch_erhin_basin_historical_series(max_reports=max_reports)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/ebro-weekly")
+async def miteco_erhin_ebro_weekly(max_reports: int = 21):
+    """Read-only MITECO/ERHIN 2025-2026 weekly Ebro basin reports."""
+    try:
+        return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/geospatial/erhin/layers")
+async def miteco_erhin_layers():
+    """Read-only official MITECO ERHIN WMS layer catalogue."""
+    return await fetch_miteco_erhin_wms_layers()
 
 
 @app.get("/api/stations")

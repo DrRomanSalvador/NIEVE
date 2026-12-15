@@ -1,0 +1,29 @@
+name: ERHIN field measurements georeferencing probe
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  erhin-georeferenced-field-probe:
+    if: github.head_ref == 'p1/erhin-georeferenced-field-2014-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Verify robots and download official ERHIN GML inventories
+        run: python scripts/probe_erhin_georeferenced_field.py --output artifacts/erhin-georeferenced-field-probe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nieve-erhin-georeferenced-field-probe
+          path: artifacts/erhin-georeferenced-field-probe.json
+          if-no-files-found: warn

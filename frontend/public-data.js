@@ -182,6 +182,33 @@
       if (button) button.disabled = false;
     }
   }
+  async function loadErhinBasinHistoricals() {
+    const button = $("#erhin-basin-historicals");
+    const host = $("#erhin-basin-historical-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando informes públicos ERHIN y extrayendo resúmenes de cuenca…";
+    try {
+      const data = await getJson("/api/v1/observations/erhin/basin-historicals?max_reports=50");
+      const reports = Array.isArray(data.reports) ? data.reports : [];
+      const rows = reports.flatMap(report => (report.basin_summaries || []).map(item => {
+        const pdfUrl = safeMapaUrl(report.pdf_url);
+        const link = pdfUrl ? ' · <a href="' + esc(pdfUrl) + '" target="_blank" rel="noopener noreferrer">Informe PDF</a>' : "";
+        return '<li><strong>' + esc(item.report_date || report.report_date_index || "Fecha no extraída") +
+          '</strong> · ' + esc(item.basin) + ' · VAFN modelado: ' + fmt(item.vafn_hm3,1) +
+          ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,1) + ' km² (' +
+          fmt(item.snow_covered_percent,1) + '%)' + link + '</li>';
+      })).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Informes procesados: ' +
+        fmt(data.reports_processed,0) + ' · Informes parseados: ' + fmt(data.reports_parsed,0) + '.</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>No hay resúmenes de cuenca extraídos en esta consulta.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo procesar el archivo histórico ERHIN: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -196,6 +223,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     const archiveButton = $("#mapa-archive-discover");
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
+    const erhinButton = $("#erhin-basin-historicals");
+    if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

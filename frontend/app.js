@@ -568,7 +568,8 @@ async function loadMitecoErhinWmsLayers() {
     const labels = {
       snow_stakes: "MITECO ERHIN · pértigas",
       telenivometers: "MITECO ERHIN · telenivómetros",
-      snow_subbasins: "MITECO ERHIN · subcuencas nivales"
+      snow_subbasins: "MITECO ERHIN · subcuencas nivales",
+      glaciers: "MITECO ERHIN · glaciares del Pirineo"
     };
     const discovered = [];
     for (const service of payload.services || []) {

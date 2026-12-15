@@ -67,7 +67,12 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
     }
 
     first = asyncio.run(persist_nwp_forecast_bundle(bundle))
-    second = asyncio.run(persist_nwp_forecast_bundle(bundle))
+    replay = copy.deepcopy(bundle)
+    replay["transport_mirror"] = "aws"
+    for run in replay["runs"]:
+        run["transport_mirror"] = "aws"
+        run["retrieved_at_utc"] = (cycle + timedelta(hours=2)).isoformat()
+    second = asyncio.run(persist_nwp_forecast_bundle(replay))
     assert first["persisted"] is True
     assert second["persisted"] is True
     assert first["runs"] == second["runs"] == 3

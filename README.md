@@ -5,13 +5,13 @@ Plataforma de evaluación y apoyo a decisiones de montaña en **modo sombra**. L
 ## Estado de release — 15 diciembre 2026
 
 - Rama: `main`
-- Commit desplegado: `2484f1b4b5e7d8defc414631e15e54979c30a608` (merge de PR #82).
-- Railway deployment: `32bbf507-f2fd-4bb4-abcb-1147ad1350fd`, estado `SUCCESS`, región `sfo`.
-- Smoke de Railway: `GET /api/health`, `GET /ready` y `GET /api/metadata` respondieron HTTP 200 en el deployment indicado.
-- CI de PR #82: 7/7 jobs SUCCESS. CI de push a main para el commit desplegado: en ejecución en el último chequeo; no se declara verde hasta su conclusión.
+- Commit desplegado: `adb0d6bc1fb819ac6a91fb22822eadcdcad2220e` (merge de PR #86).
+- Railway deployment: `32c5c8b9-c47a-485a-b780-e3b16b206c15`, estado `SUCCESS`, región `sfo`.
+- CI main #1559, job `w42-audit`, verificó en solo lectura `GET /api/health`, `/ready` y `/api/metadata`; build SHA exacto `adb0d6bc1fb819ac6a91fb22822eadcdcad2220e`, readiness `ready`.
+- CI exact-head de PR #82: 7/7 SUCCESS. CI push main #1559 seguía en ejecución en el último chequeo; `w42-audit` ya había pasado, pero `governance` había fallado por una frase del README que está en corrección.
 - Railway: NIEVE y Postgres online, 1/1 réplica cada uno, sin avisos, críticos ni fallos recientes en el último estado consultado.
 - URL pública observada en el tráfico HTTP de Railway: https://nieve-production.up.railway.app
-- El SHA de metadatos del deployment coincide con el commit de merge. La coincidencia del SHA devuelto por el HTML/API de la aplicación aún no se ha capturado.
+- El job `w42-audit` confirmó que el SHA servido por `/api/health` coincide con `GITHUB_SHA`.
 
 El detalle auditable y las dependencias externas están en [el checkpoint de release](docs/agent/RELEASE-CHECKPOINT-2026-12-15.md), [issue #25](https://github.com/DrRomanSalvador/NIEVE/issues/25) y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78).
 
@@ -27,12 +27,12 @@ El detalle auditable y las dependencias externas están en [el checkpoint de rel
 
 ## Alcance actual y límites
 
-- Alcance funcional comercial actual: piloto de evaluación en sombra para Formigal. Panticosa/Anayet y el gemelo GIS oficial no están acreditados como integrados.
+- Alcance P0 del motor/modelado: Formigal. El panel P1 consulta fuentes cuya cobertura puede incluir Formigal, Panticosa y la cuenca del Gállego; esto no crea predicción por pista en esos ámbitos. Anayet y el gemelo GIS oficial de pistas no están acreditados como integrados.
 - El mapa comunitario OpenSnowMap no es cartografía oficial de Aramón ni está conectado a las alertas o al modelo.
 - Las derivadas MDT05 no certifican cotas de pista, geometría, longitud, estado del manto ni espesor.
 - ECMWF está integrado como adaptador, pero permanece inactivo hasta completar sus puertas técnicas y de valor; los sondeos repetidos del mismo ciclo no cuentan como ciclos independientes.
-- Open-Meteo comercial requiere plan/clave comercial y endpoint `customer-api.open-meteo.com`. El valor efectivo de `DATA_MODE`, `OPEN_METEO_API_KEY` y `OPEN_METEO_BASE_URL` en Railway no está verificado en esta revisión; por tanto, no se afirma que la previsión meteorológica comercial esté activa.
-- El modo demo del código utiliza datos sintéticos. Los valores efectivos de configuración del proceso Railway no se deducen de los defaults del repositorio.
+- Open-Meteo comercial requiere plan/clave comercial y endpoint `customer-api.open-meteo.com`. En el runtime verificado por CI main #1559, `commercial_forecast_configured=false`; no hay previsión comercial activa.
+- Runtime verificado por CI main #1559: `DATA_MODE=demo`, `PERSISTENCE_AUTO_INIT=false`, `INGESTION_SCHEDULER_ENABLED=false`, `ENABLE_GEOPROCESSING_API=false` y `commercial_forecast_configured=false`. El modo demo utiliza datos sintéticos.
 - El libro de decisiones y escenarios P0 reside en el navegador; no hay sincronización multiusuario, identidad autenticada ni auditoría inmutable del servidor.
 - No hay backtest científico independiente, calibración por pista, observaciones de campo suficientes ni métricas OOS que acrediten rendimiento predictivo del manto.
 - No existe feed oficial conectado de apertura/cierre ni autorización para decisiones operativas automáticas.
@@ -96,4 +96,4 @@ CI cubre pruebas Python, PostgreSQL/PostGIS, Playwright, auditoría de gobernanz
 
 ## Uso previsto
 
-Evaluación técnica y apoyo a decisiones en modo sombra. Todas las decisiones operativas siguen bajo responsabilidad humana y fuera del alcance validado de esta release.
+Evaluación técnica y apoyo a decisiones en modo sombra. Todas las decisiones operativas siguen bajo responsabilidad humana y no están soportadas por esta release.

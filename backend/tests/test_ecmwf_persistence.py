@@ -6,7 +6,7 @@ import pytest
 
 from app.db import persist_nwp_forecast_bundle
 from app.ecmwf_open_data import (
-    ATTRIBUTION, LICENCE_STATUS, SOURCE_ID, SOURCE_URL,
+    ATTRIBUTION, LICENCE_STATUS, MIRROR_SOURCE, SOURCE_ID, SOURCE_URL,
     DETERMINISTIC_PARAMETERS, DETERMINISTIC_STEPS_HOURS,
     ENSEMBLE_PARAMETERS, ENSEMBLE_MEMBERS, ENSEMBLE_STEP_HOURS,
 )
@@ -51,7 +51,7 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
         runs.append({
             "source_id": SOURCE_ID, "model_id": model, "model_family": family,
             "stream": stream, "product_type": product_type,
-            "dependence_group": "ECMWF",
+            "dependence_group": "ECMWF", "transport_mirror": MIRROR_SOURCE,
             "run_issued_at_utc": cycle.isoformat(),
             "retrieved_at_utc": (cycle + timedelta(hours=1)).isoformat(),
             "grid_resolution_degrees": 0.25, "source_url": SOURCE_URL,
@@ -61,7 +61,7 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
         })
     bundle = {
         "status": "AVAILABLE", "persistable": True, "source_id": SOURCE_ID,
-        "coordinates": {"latitude": 42.77, "longitude": -0.36},
+        "coordinates": {"latitude": 42.77, "longitude": -0.36}, "transport_mirror": MIRROR_SOURCE,
         "run_issued_at_utc": cycle.isoformat(), "runs": runs,
     }
 

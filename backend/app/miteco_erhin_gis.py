@@ -51,6 +51,9 @@ _lock = asyncio.Lock()
 
 import io
 import hashlib
+import math
+import re
+import unicodedata
 import zipfile
 from urllib.robotparser import RobotFileParser
 
@@ -336,3 +339,175 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
         if available:
             _cache = (time.monotonic() + CACHE_TTL, copy.deepcopy(payload))
         return payload
+
+
+def _normalise_erhin_label(value: str) -> str:
+    text = unicodedata.normalize("NFKD", str(value)).casefold()
+    return "".join(char for char in text if char.isalnum())
+
+
+def _erhin_code_candidates(properties: dict) -> set[str]:
+    codes = set()
+    for key, value in properties.items():
+        normal_key = _normalise_erhin_label(key)
+        if not any(token in normal_key for token in (
+            "codigo", "codigopertiga", "codigopunto", "codestacion", "stationcode",
+        )):
+            continue
+        text = str(value).strip()
+        if re.fullmatch(r"\d{4}", text):
+            codes.add(text)
+    return codes
+
+
+def _erhin_name_candidates(properties: dict) -> set[str]:
+    names = set()
+    for key, value in properties.items():
+        normal_key = _normalise_erhin_label(key)
+        if not any(token in normal_key for token in (
+            "nombre", "name", "toponimo", "denominacion",
+        )):
+            continue
+        normal_value = _normalise_erhin_label(value)
+        if normal_value:
+            names.add(normal_value)
+    return names
+
+
+def join_erhin_field_campaigns_to_gis(
+    field_campaign: dict, gis_inventory: dict,
+) -> dict:
+    """Join 2013/14 measured snow-stake rows to official ERHIN point inventory.
+
+    Only exact station-code matches are authoritative. Exact normalized name
+    matches are a fallback only where the source row has no name-conflict flag
+    and the match is unique. No nearest-neighbour or fuzzy spatial matching.
+    """
+    if not isinstance(field_campaign, dict) or not isinstance(gis_inventory, dict):
+        raise ValueError("erhin_field_and_gis_payloads_must_be_objects")
+    campaigns = field_campaign.get("campaigns")
+    datasets = gis_inventory.get("datasets")
+    if not isinstance(campaigns, list) or not isinstance(datasets, list):
+        raise ValueError("erhin_field_or_gis_dataset_schema_invalid")
+
+    def expected_dataset(observation):
+        instrument = _normalise_erhin_label(observation.get("instrument", ""))
+        return "ERHIN telenivometers" if "telenivometro" in instrument else "ERHIN snow stakes"
+
+    joined = []
+    for campaign in campaigns:
+        for observation in campaign.get("observations", []):
+            if not isinstance(observation, dict):
+                continue
+            station_code = str(observation.get("station_code") or "").strip()
+            dataset_name = expected_dataset(observation)
+            features = []
+            for dataset in datasets:
+                if not isinstance(dataset, dict) or dataset.get("dataset") != dataset_name:
+                    continue
+                features.extend(dataset.get("features") or [])
+            code_matches = [
+                feature for feature in features
+                if station_code and station_code in _erhin_code_candidates(feature.get("properties") or {})
+            ]
+            match_method = "EXACT_STATION_CODE"
+            matches = code_matches
+            if not matches and not observation.get("name_conflict"):
+                station_name = _normalise_erhin_label(observation.get("station_name", ""))
+                if station_name:
+                    matches = [
+                        feature for feature in features
+                        if station_name in _erhin_name_candidates(feature.get("properties") or {})
+                    ]
+                    match_method = "EXACT_NORMALISED_NAME"
+            if len(matches) == 1:
+                selected = matches[0]
+                geometry = selected.get("geometry") or {}
+                coordinates = geometry.get("coordinates_native") or []
+                crs = geometry.get("crs")
+                if geometry.get("type") != "Point" or len(coordinates) != 1 or len(coordinates[0]) < 2 or not crs:
+                    match_status = "MATCHED_FEATURE_GEOMETRY_NOT_SINGLE_POINT"
+                    coordinates_wgs84 = None
+                else:
+                    try:
+                        from pyproj import CRS, Transformer
+                        from pyproj.exceptions import ProjError
+                    except ImportError as exc:
+                        raise RuntimeError("pyproj_required_for_erhin_georeferencing") from exc
+                    try:
+                        source_crs = CRS.from_user_input(crs)
+                        x, y = float(coordinates[0][0]), float(coordinates[0][1])
+                        if not math.isfinite(x) or not math.isfinite(y):
+                            raise ValueError("erhin_gis_coordinate_non_finite")
+                        transformer = Transformer.from_crs(source_crs, "EPSG:4326", always_xy=True)
+                        longitude, latitude = transformer.transform(x, y)
+                        if not math.isfinite(longitude) or not math.isfinite(latitude):
+                            raise ValueError("erhin_gis_coordinate_non_finite")
+                        if not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
+                            raise ValueError("erhin_gis_coordinate_out_of_range")
+                        coordinates_wgs84 = {"longitude": float(longitude), "latitude": float(latitude)}
+                        match_status = "MATCHED"
+                    except (ProjError, ValueError, TypeError, OverflowError):
+                        coordinates_wgs84 = None
+                        match_status = "MATCHED_CRS_OR_COORDINATE_UNRESOLVED"
+                feature_id = selected.get("feature_id")
+            elif len(matches) > 1:
+                match_status = "AMBIGUOUS_MATCH"
+                coordinates_wgs84 = None
+                feature_id = None
+            else:
+                match_status = "NO_EXACT_MATCH"
+                coordinates_wgs84 = None
+                feature_id = None
+
+            measured = observation.get("observation_status") == "MEASURED"
+            has_quality_flag = bool(observation.get("quality_flag") or observation.get("name_conflict"))
+            depth = observation.get("snow_depth_cm")
+            depth_valid = isinstance(depth, (int, float)) and not isinstance(depth, bool) and math.isfinite(float(depth)) and depth >= 0
+            eligible = (
+                match_status == "MATCHED" and measured and depth_valid and not has_quality_flag
+            )
+            joined.append({
+                **observation,
+                "campaign_id": campaign.get("campaign_id"),
+                "measured_at": campaign.get("measured_at"),
+                "gis_dataset": dataset_name,
+                "gis_feature_id": feature_id,
+                "spatial_match_method": match_method if match_status.startswith("MATCHED") else None,
+                "spatial_match_status": match_status,
+                "coordinates_wgs84": coordinates_wgs84,
+                "eligible_for_independent_point_validation": eligible,
+                "validation_exclusion_reason": (
+                    None if eligible else
+                    "GIS_POINT_NOT_MATCHED" if match_status != "MATCHED" else
+                    "FIELD_ROW_NOT_MEASURED" if not measured else
+                    "SNOW_DEPTH_MISSING_OR_INVALID" if not depth_valid else
+                    "SOURCE_QUALITY_FLAG_REQUIRES_REVIEW"
+                ),
+            })
+
+    matched = sum(item["spatial_match_status"] == "MATCHED" for item in joined)
+    eligible = sum(item["eligible_for_independent_point_validation"] for item in joined)
+    return {
+        "status": "AVAILABLE" if matched else "NO_EXACT_SPATIAL_MATCHES",
+        "source_id": "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014_GEOREFERENCED",
+        "field_source_id": field_campaign.get("source_id"),
+        "field_source_status": field_campaign.get("source_status"),
+        "field_source_urls": field_campaign.get("source_urls", []),
+        "gis_source_id": gis_inventory.get("source_id"),
+        "gis_inventory_status": gis_inventory.get("status"),
+        "gis_retrieved_at_utc": gis_inventory.get("retrieved_at_utc"),
+        "observations_count": len(joined),
+        "matched_point_count": matched,
+        "eligible_independent_point_validation_count": eligible,
+        "unmatched_or_excluded_count": len(joined)-eligible,
+        "spatial_support": "Exact station-code match; unique exact normalized station-name fallback only when no name-conflict flag. No nearest or fuzzy join.",
+        "license_status": "FIELD_REPORT_AND_GIS_COMMERCIAL_REUSE_REVIEW_REQUIRED",
+        "observations": joined,
+        "notice": (
+            "Historical field snow-depth measurements are not resort-wide or piste-level data. "
+            "Only exact georeferenced point matches without source quality flags are marked as "
+            "independent point-validation candidates. This does not constitute a calibrated "
+            "time-series dataset or authorize commercial redistribution."
+        ),
+    }

@@ -27,7 +27,7 @@ El motor/modelado P0 está limitado a Formigal. El panel P1 consulta fuentes cuy
 Cada proveedor conserva su estado: disponible, descubierto, pendiente de clave, revisión de términos, prueba técnica o rechazado. Acceso público no significa uso comercial autorizado. Open-Meteo requiere plan comercial y endpoint/clave comerciales; el parte de Aramón requiere revisión de derechos. No se redistribuyen datos sin autorización.
 
 ## 7. Lo que no promete
-No ofrece apertura/cierre, seguridad, peligro de aludes, transitabilidad ni estado del manto. No hay backtest externo ni calibración independiente por pista. No se garantiza precisión, disponibilidad, ahorro o mejora operativa. El modo sintético no representa observaciones reales.
+No ofrece apertura/cierre, seguridad, peligro de aludes, transitabilidad ni estado del manto. No hay espesor medido en cada pista ni backtest externo o calibración independiente por pista. No se garantiza precisión, disponibilidad, ahorro o mejora operativa. El modo sintético no representa observaciones reales.
 
 ## 8. Piloto y contratación
 Evaluación de 4–8 semanas, en modo sombra, con alcance, fuentes y criterios acordados antes del inicio. Precio por presupuesto individual; no existe tarifa aprobada en el repositorio. El acuerdo requiere completar las partes, precio, impuestos, datos, responsabilidades y propiedad intelectual, además de revisión jurídica previa a firma o cobro.

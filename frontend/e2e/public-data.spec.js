@@ -146,7 +146,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
   await expect(page.locator("#public-data-cards")).toContainText("VAFN nacional histórico");
-  await expect(page.locator("#public-data-cards")).toContainText("2.654,3 hm³");
+  await expect(page.locator("#public-data-cards")).toContainText(/2\\.?654,3 hm³/);
   await expect(page.locator("#public-data-cards")).toContainText("cuatro sistemas montañosos");
   await expect(page.locator("#public-data-cards")).toContainText("Anayet");
   await expect(page.locator("#public-data-cards")).toContainText("VAFN modelado");

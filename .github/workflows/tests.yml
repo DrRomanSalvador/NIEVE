@@ -176,6 +176,13 @@ jobs:
           npx playwright install --with-deps chromium firefox webkit
       - name: Run browser E2E tests across three engines and three viewports
         run: npx playwright test
+      - name: Stage P1 public-data screenshot for commercial package
+        run: |
+          mkdir -p artifacts/p1
+          screenshot="$(find test-results -type f -name "public-data-panel.png" -print -quit)"
+          test -n "$screenshot"
+          cp "$screenshot" artifacts/p1/public-data-panel.png
+          test -s artifacts/p1/public-data-panel.png
       - name: Generate Lighthouse report (local CI demo only)
         run: |
           mkdir -p artifacts
@@ -212,7 +219,7 @@ jobs:
       - name: Install document-generation dependencies
         run: pip install -r requirements-docs.txt
       - name: Generate deck, one-pager and Spanish guide with Playwright evidence
-        run: python scripts/build_sales_package.py --output-dir release --screenshots-dir release/screenshots/artifacts/s9j/chromium-mobile --require-screenshots
+        run: python scripts/build_sales_package.py --output-dir release --screenshots-dir release/screenshots/artifacts/p1 --require-screenshots
       - name: Verify generated deliverables
         run: |
           test -s release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx

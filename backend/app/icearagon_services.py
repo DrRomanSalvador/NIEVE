@@ -71,7 +71,7 @@ def parse_icearagon_wms_capabilities(payload: bytes) -> list[dict[str, str | Non
             continue
         name = _text(element, "Name")
         title = _text(element, "Title")
-        if name or title:
+        if name:
             layers.append({"name": name, "title": title})
     unique = {(item["name"], item["title"]): item for item in layers}
     return list(unique.values())[:MAX_ITEMS]

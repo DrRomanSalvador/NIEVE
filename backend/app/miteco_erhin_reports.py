@@ -20,7 +20,7 @@ ROOT_INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recu
 INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
 ARCHIVE_PATH_PREFIX = "/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/"
 ARCHIVE_PAGE_PATH_PREFIX = "/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/"
-ARCHIVE_PAGE_PATTERN = re.compile(r"erhin-informes-evolucion-recursos-nivales-(\\d{4}-\\d{4})\\.html$", re.I)
+ARCHIVE_PAGE_PATTERN = re.compile(r"erhin-informes-evolucion-recursos-nivales-(\d{4}-\d{4})\.html$", re.I)
 TIMEOUT = httpx.Timeout(18.0, connect=6.0)
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 MAX_PDF_BYTES = 18 * 1024 * 1024

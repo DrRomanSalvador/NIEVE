@@ -140,12 +140,24 @@
     const tableRows = rows.map(item =>
       '<tr><td>' + esc(item.sector) + '</td><td>' + fmt(item.snow_depth_min_cm,0) +
       '–' + fmt(item.snow_depth_max_cm,0) + ' cm</td><td>' + esc(item.snow_quality) + '</td></tr>').join("");
+    const weatherRows = (data.weather_by_elevation || []).map(item =>
+      '<tr><td>' + fmt(item.elevation_m,0) + ' m</td><td>' +
+      (item.temperature_c == null ? '—' : fmt(item.temperature_c,1) + ' °C') + '</td><td>' +
+      (item.wind_speed_kmh == null ? '—' : fmt(item.wind_speed_kmh,1) + ' km/h') + '</td></tr>').join("");
+    const statusRows = items => (items || []).map(item =>
+      '<tr><td>' + esc(item.name) + '</td><td>' + esc(item.status_code) + '</td></tr>').join("");
+    const liftRows = statusRows(data.lifts);
+    const pisteRows = statusRows(data.pistes);
     const body = data.status === "PARSED"
-      ? '<p>Parte del ' + esc(data.report_at_local || "fecha no indicada") + '.</p>' +
+      ? '<p>Parte del ' + esc(data.report_at_local || "fecha no indicada") + ' · visibilidad: ' +
+        esc(data.visibility_reported || "no indicada") + '.</p>' +
         '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Sector</th><th>Espesor</th><th>Calidad</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
+        (weatherRows ? '<p>Meteorología reportada por cota</p><div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Cota</th><th>Temperatura</th><th>Viento</th></tr></thead><tbody>' + weatherRows + '</tbody></table></div>' : '') +
         '<p>Remontes abiertos: ' + fmt(data.operational_summary?.open_lifts,0) +
         ' · Pistas principales: ' + fmt(data.operational_summary?.open_main_pistes,0) +
-        ' · Riesgo de aludes reportado: ' + fmt(data.operational_summary?.avalanche_risk_level,0) + '.</p>'
+        ' · Riesgo de aludes reportado: ' + fmt(data.operational_summary?.avalanche_risk_level,0) + '.</p>' +
+        (liftRows ? '<p>Estado histórico de remontes</p><div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Remonte</th><th>Estado</th></tr></thead><tbody>' + liftRows + '</tbody></table></div>' : '') +
+        (pisteRows ? '<p>Estado histórico de pistas</p><div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Pista</th><th>Estado</th></tr></thead><tbody>' + pisteRows + '</tbody></table></div>' : '')
       : "<p>El PDF no pudo descargarse o la extracción no superó los controles. No se muestran valores inferidos.</p>";
     return card("Aramón · parte histórico Formigal-Panticosa", data.status, body,
       "Un único parte histórico fechado 26-12-2015; el propio PDF se identifica como interno. Derechos de reutilización comercial no establecidos. No representa estado actual.");

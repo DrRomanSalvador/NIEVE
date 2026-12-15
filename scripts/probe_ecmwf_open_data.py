@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def summarize(bundle: dict) -> dict:
             "all_values_finite": all(
                 isinstance(row["value"], (int, float))
                 and not isinstance(row["value"], bool)
-                and __import__("math").isfinite(float(row["value"]))
+                and math.isfinite(float(row["value"]))
                 for row in values
             ),
             "raw_bytes": run["raw_bytes"],

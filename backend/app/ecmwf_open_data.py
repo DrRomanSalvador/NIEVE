@@ -309,6 +309,7 @@ def _retrieve_product(
         "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION,
         "dependence_group": "ECMWF",
+        "transport_mirror": MIRROR_SOURCE,
         "values": values,
     }
 
@@ -426,7 +427,7 @@ async def fetch_ecmwf_open_data(
     bundle = {
         "status": "AVAILABLE", "source_id": SOURCE_ID,
         "provider": "European Centre for Medium-Range Weather Forecasts",
-        "source_url": SOURCE_URL, "license_status": LICENCE_STATUS,
+        "source_url": SOURCE_URL, "transport_mirror": MIRROR_SOURCE, "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION, "dependence_group": "ECMWF",
         "coordinates": {"latitude": latitude, "longitude": longitude},
         "run_issued_at_utc": cycle.isoformat(),

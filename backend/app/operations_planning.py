@@ -9,7 +9,6 @@ import io
 from collections import defaultdict
 from datetime import date
 from math import ceil
-from typing import Literal
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field, model_validator

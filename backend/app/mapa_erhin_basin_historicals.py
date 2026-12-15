@@ -188,7 +188,7 @@ async def fetch_erhin_basin_historical_series(*, max_reports: int = 50, force_re
             "archive_pages_scanned": archive.get("pages_scanned"),
             "archive_page_errors": archive.get("page_errors", []),
             "archive_articles_found": archive.get("articles_found"),
-            "remote_sensing_reports_found": len(remote_articles),
+            "historical_reports_found": len(historical_articles),
             "reports_processed": len(reports),
             "reports_parsed": parsed_count,
             "reports": reports,

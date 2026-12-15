@@ -3,12 +3,14 @@
 The current estimator is a transparent historical weekday baseline. It is not a
 trained weather-sensitive demand model and must not be presented as one.
 """
+import csv
+import io
 from collections import defaultdict
 from datetime import date
 from math import ceil
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field, model_validator
 
 router = APIRouter(prefix="/api/v1/operations", tags=["operations-planning"])
@@ -163,6 +165,79 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
     }
 
 
+def parse_demand_csv(raw: bytes) -> dict:
+    """Strict, non-persistent CSV intake for aggregated daily demand observations."""
+    try:
+        decoded = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return {"status": "rejected", "errors": [{"row": 0, "code": "invalid_utf8"}], "observations": []}
+
+    reader = csv.DictReader(io.StringIO(decoded))
+    if not reader.fieldnames:
+        return {"status": "rejected", "errors": [{"row": 1, "code": "missing_header"}], "observations": []}
+    headers = [header.strip() if header else "" for header in reader.fieldnames]
+    required = {"day", "zone", "activity", "visitors", "open"}
+    allowed = required | {"capacity"}
+    missing = sorted(required - set(headers))
+    unknown = sorted(set(headers) - allowed)
+    if len(headers) != len(set(headers)):
+        return {"status": "rejected", "errors": [{"row": 1, "code": "duplicate_headers"}], "observations": []}
+    if missing or unknown:
+        return {
+            "status": "rejected",
+            "errors": [{"row": 1, "code": "invalid_headers", "missing": missing, "unknown": unknown}],
+            "observations": [],
+        }
+
+    observations = []
+    errors = []
+    for row_number, raw_row in enumerate(reader, start=2):
+        if row_number > 20001:
+            errors.append({"row": row_number, "code": "row_limit_exceeded", "maximum": 20000})
+            break
+        if None in raw_row:
+            errors.append({"row": row_number, "code": "extra_columns"})
+            continue
+        try:
+            values = {key.strip(): value for key, value in raw_row.items()}
+            open_value = (values.get("open") or "").strip().lower()
+            if open_value not in {"true", "false", "1", "0", "yes", "no"}:
+                raise ValueError("open_must_be_explicit_boolean")
+            capacity_value = (values.get("capacity") or "").strip()
+            observation = DemandObservation.model_validate({
+                "day": (values.get("day") or "").strip(),
+                "zone": (values.get("zone") or "").strip(),
+                "activity": (values.get("activity") or "").strip(),
+                "visitors": int((values.get("visitors") or "").strip()),
+                "open": open_value in {"true", "1", "yes"},
+                "capacity": int(capacity_value) if capacity_value else None,
+            })
+            observations.append(observation)
+        except (ValueError, TypeError, KeyError):
+            errors.append({"row": row_number, "code": "invalid_observation"})
+        except Exception:
+            errors.append({"row": row_number, "code": "schema_validation_failed"})
+        if len(errors) >= 100:
+            errors.append({"row": row_number, "code": "error_limit_reached"})
+            break
+
+    if errors:
+        return {
+            "status": "rejected", "valid_rows_before_rejection": len(observations),
+            "error_count": len(errors), "errors": errors[:100], "observations": [],
+        }
+    if not observations:
+        return {"status": "rejected", "errors": [{"row": 0, "code": "no_data_rows"}], "observations": []}
+    quality = build_workforce_data_quality(observations)
+    return {
+        "status": "review_required" if quality["duplicate_key_count"] else "ready_for_review",
+        "row_count": len(observations),
+        "data_quality": quality,
+        "observations": [row.model_dump(mode="json") for row in observations],
+        "persistence": "none",
+    }
+
+
 def build_workforce_data_quality(rows: list[DemandObservation]) -> dict:
     keys = [(r.day, r.zone, r.activity) for r in rows]
     duplicates = len(keys) - len(set(keys))
@@ -267,6 +342,17 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
         ),
         "predictions": predictions,
     }
+
+
+@router.post("/workforce/import/csv/preview")
+async def workforce_csv_preview(file: UploadFile = File(...)):
+    raw = await file.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="CSV exceeds the 5 MiB limit")
+    result = parse_demand_csv(raw)
+    if result["status"] == "rejected":
+        raise HTTPException(status_code=422, detail=result)
+    return result
 
 
 @router.get("/workforce/health")

@@ -21,6 +21,7 @@ def summarize(bundle: dict) -> dict:
         values = run["values"]
         runs.append({
             "model_id": run["model_id"],
+            "transport_mirror": run["transport_mirror"],
             "model_family": run["model_family"],
             "stream": run["stream"],
             "product_type": run["product_type"],
@@ -55,6 +56,7 @@ def summarize(bundle: dict) -> dict:
         "status": "SINGLE_CYCLE_FULL_BUNDLE_PASS",
         "source_id": SOURCE_ID,
         "source_url": SOURCE_URL,
+        "transport_mirror": bundle["transport_mirror"],
         "run_issued_at_utc": bundle["run_issued_at_utc"],
         "latest_cycles_utc": bundle["latest_cycles_utc"],
         "run_age_hours": bundle["run_age_hours"],

@@ -1,0 +1,42 @@
+from datetime import datetime, timezone
+
+from app.aramon_public_history import parse_aramon_report_text
+
+
+REPORT = """
+PARTE DE NIEVE DIARIO - FORMIGAL - PANTICOSA
+Sábado, 26 de Diciembre de 2015
+DATOS INFORMATIVOS a las 07:13 horas
+RIESGO DE ALUDES: 1 Débil
+PRECIPITACIONES: No
+ESPESOR Y CALIDAD DE NIEVE
+SABOCOS PETROSOS SEXTAS-TRES HOMBRES IZAS-SARRIOS ANAYET PORTALET
+ESPESOR EN CM: 0-0 0-0 20-40 20-40 20-40 20-40
+CALIDAD DE NIEVE - - Polvo-Dura Polvo-Dura Polvo-Dura Polvo-Dura
+NÚMERO DE REMONTES ABIERTOS: 20 - CAPACIDAD DE REMONTES ACTUAL: 32545
+NÚMERO DE PISTAS PRINCIPALES ABIERTAS: 37 - KM ESQUIABLES TOTALES: 40 - KM ESQUIABLES FORMIGAL: 37 - KM ESQUIABLES PANTICOSA: 2
+"""
+
+
+def test_aramon_historical_report_parses_six_sector_ranges_and_operational_snapshot():
+    result = parse_aramon_report_text(REPORT, retrieved_at=datetime(2026, 12, 15, tzinfo=timezone.utc))
+    assert result["status"] == "PARSED"
+    assert result["report_at_local"].startswith("2015-12-26T07:13:00")
+    sectors = {item["sector"]: item for item in result["sectors"]}
+    assert sectors["Sabocos"]["snow_depth_min_cm"] == 0
+    assert sectors["Sabocos"]["snow_depth_max_cm"] == 0
+    assert sectors["Anayet"]["snow_depth_min_cm"] == 20
+    assert sectors["Anayet"]["snow_depth_max_cm"] == 40
+    assert sectors["Anayet"]["snow_quality"] == "polvo-dura"
+    assert result["operational_summary"]["open_lifts"] == 20
+    assert result["operational_summary"]["open_main_pistes"] == 37
+    assert result["operational_summary"]["skiable_km_panticosa"] == 2.0
+    assert result["operational_summary"]["avalanche_risk_level"] == 1
+    assert result["commercial_use_permitted"] is False
+
+
+def test_aramon_historical_report_refuses_partial_sector_table():
+    text = REPORT.replace("20-40 20-40 20-40 20-40", "20-40 20-40")
+    result = parse_aramon_report_text(text)
+    assert result["status"] == "REVIEW_REQUIRED"
+    assert result["sectors"] == []

@@ -100,3 +100,69 @@ def test_clms_api_endpoint_validates_bbox_and_exposes_metadata_only(monkeypatch)
         params={"west": 1, "south": 43, "east": -1, "north": 42},
     )
     assert invalid.status_code == 422
+
+
+def test_clms_search_follows_only_catalogue_pagination_and_reports_completeness(monkeypatch):
+    import asyncio
+    import httpx
+    import app.clms_hr_wsi as module
+
+    pages = [
+        {
+            "value": [{
+                "Id": "id-1",
+                "Name": "CLMS_WSI_FSC_020m_T32TLS_20260425T103811_S2A_V200",
+                "ContentDate": {"Start": "2026-04-25T10:38:11Z", "End": "2026-04-25T10:38:11Z"},
+            }],
+            "@odata.nextLink": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products?$skip=100",
+            "@odata.count": 2,
+        },
+        {
+            "value": [{
+                "Id": "id-2",
+                "Name": "CLMS_WSI_GFSC_060m_T32TMS_20260423P7D_COMB_V102",
+                "ContentDate": {"Start": "2026-04-23T00:00:00Z", "End": "2026-04-23T23:59:59Z"},
+            }],
+            "@odata.count": 2,
+        },
+    ]
+    requested = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.index = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, params=None):
+            requested.append((url, params))
+            payload = pages[self.index]
+            self.index += 1
+            return FakeResponse(payload)
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", FakeClient)
+    result = asyncio.run(module.search_clms_hr_wsi_catalogue(
+        west=-0.8, south=42.5, east=0.1, north=43.2,
+        start_date="2016-09-01", end_date="2026-12-15",
+        product_types="FSC,GFSC", max_results=10, force_refresh=True,
+    ))
+    assert len(requested) == 2
+    assert result["pages_read"] == 2
+    assert result["products_returned"] == 2
+    assert result["coverage_complete_for_query"] is True
+    assert {item["product_type"] for item in result["products"]} == {"FSC", "GFSC"}
+    assert result["download_status"] == "LISTA_SIN_CLAVE"

@@ -202,6 +202,8 @@ def test_legacy_2011_2014_archive_discovery_is_robots_aware_and_host_restricted(
     result = asyncio.run(module.discover_miteco_erhin_legacy_archive(force_refresh=True))
     assert result["status"] == "AVAILABLE"
     assert result["links_found"] == 2
+    assert result["links_returned"] == 2
+    assert result["links_truncated"] is False
     assert result["direct_report_files_found"] == 1
     assert all("example.com" not in item["url"] for item in result["links"])
 
@@ -256,3 +258,52 @@ def test_historical_archive_api_rejects_more_than_three_hundred_reports():
 
     response = TestClient(app).get("/api/v1/observations/erhin/historical-archive?max_reports=301")
     assert response.status_code == 422
+
+
+def test_miteco_archive_cap_is_reported_and_never_claimed_complete(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_reports as module
+
+    season_url = module.ROOT_INDEX_URL.rsplit("/", 1)[0] + "/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
+    archive_base = "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/"
+    archive_urls = [archive_base + "report-1.zip", archive_base + "report-2.zip"]
+
+    class FakeResponse:
+        def __init__(self, url, text="", content=b""):
+            self.url = url
+            self.text = text
+            self.content = content
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return None
+        async def get(self, url):
+            if url == module.ROBOTS_URL:
+                return FakeResponse(url, text="User-agent: *\nAllow: /\n")
+            if url == module.ROOT_INDEX_URL:
+                return FakeResponse(url, text=f'<a href="{season_url}">2025-2026</a>')
+            if url == season_url:
+                links = "".join(f'<a href="{item}">report</a>' for item in archive_urls)
+                return FakeResponse(url, text=links)
+            if url in archive_urls:
+                return FakeResponse(url, content=b"PK-fixture")
+            raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(module, "parse_miteco_erhin_ebro_zip", lambda payload: {
+        "status": "PARSED",
+        "reports": [{"status": "PARSED", "basin_summaries": [{"basin": "Gallego", "vafn_hm3": 1.0}]}],
+        "basin_summaries": [{"basin": "Gallego", "vafn_hm3": 1.0}],
+    })
+    result = asyncio.run(module.fetch_miteco_erhin_ebro_weekly_reports(max_reports=1, force_refresh=True))
+    assert result["archives_found"] == 2
+    assert result["archives_selected"] == 1
+    assert result["archives_not_selected_due_to_limit"] == 1
+    assert result["archives_processed"] == 1
+    assert result["status"] == "PARTIAL"

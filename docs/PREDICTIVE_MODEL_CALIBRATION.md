@@ -130,3 +130,19 @@ La asimilación de SWE CLMS y ASTER debe declarar dependencia de fuentes. Si se 
 - El portal SAIH ofrece estadísticas diarias/mensuales/anuales y datos quinceminutales de los últimos 365 días. El tiempo real es provisional hasta revisión; conservar el estado de validación y no mezclar con históricos aprobados sin QC.
 - ERHIN 2013/14 aporta 44 registros en 22 sitios y dos fechas; 38 MEASURED y 6 UNREAD. La tabla no contiene coordenadas. No se debe fabricar una georreferenciación a partir del topónimo.
 - El estado de apertura/cierre publicado por Aramón es un resultado operativo separado. No se asimila como espesor, SWE, estabilidad o seguridad. El espesor publicado es sectorial/agregado.
+
+
+## 9. P1 evidence gate — estado observado a 15-12-2026
+
+Este estado impide activar calibración o integración del modelo en producción:
+
+- **ERHIN campo 2013/14:** 44 registros de campaña, 22 emplazamientos y dos fechas. La campaña incluye el telenivómetro Bachimaña (código 6011; 2.220 m): 300 cm el 22-02-2014 y 330 cm el 14-03-2014. La descarga del inventario GIS oficial quedó `ROBOTS_UNVERIFIED`; no hay coordenadas GIS recuperadas ni unión espacial exacta verificada. Resultado: 0 puntos elegibles para validación espacial.
+- **SAIH Bachimaña N004 (Panticosa):** la ficha pública indexada presenta estadísticas agregadas de 2025 (media de espesor 98 cm, máximo 187 cm; SWE medio 173,56 mm, máximo 614,80 mm) y mayo de 2026 (media 54 cm, máximo 79 cm). No se recuperó la serie temporal bruta. El acceso anónimo a la ficha y a los mirrors oficiales agotó timeout en CI el 15-12-2026. El cruce ERHIN 6011 ↔ SAIH N004 se conserva como candidato por nombre y cota coincidentes, pero su identidad instrumental no está acreditada; no se usa como pareja de backtest.
+- **SAIH Canal Roya N003:** el resumen anual 2025 muestra un máximo de 364 cm fechado el 29-07-2025. Se conserva como dato fuente con bandera de anomalía estacional; se excluye de calibración hasta QC de origen. La cota de ficha (1.971 m) difiere 111 m de la cota del punto ERHIN 5003 (1.860 m), por lo que no se unen.
+- **CHE/ERHIN 14-12-2026:** Gállego-Búbal 22,5 hm³ y Gállego-Sabiñánigo 5,1 hm³ son salidas de modelo hidrológico ASTER; la variación a siete días procede de HIRES.IFS. No son mediciones de campo ni truth de nieve en pista.
+- **ECMWF:** los tres ciclos actuales (00/06/12 h separados seis horas) están sujetos al resultado del probe CI; aun con descarga correcta solo demuestran disponibilidad y consistencia de ingestión, no habilidad predictiva local.
+- **Backtest temporal OOS:** BLOCKED. No hay serie observacional diaria/subdiaria independiente, con timestamp y QC, emparejada con archivos de previsión ECMWF archivados para los mismos periodos.
+- **Backtest espacial OOS:** BLOCKED. No hay puntos de campo ERHIN georreferenciados verificados ni una red de observaciones independiente con cobertura suficiente en Panticosa.
+- **Calibración:** NOT AUTHORIZED BY EVIDENCE. No ajustar parámetros físicos ni corrección residual hasta disponer de parejas train/test temporal y espacial independientes, métricas de referencia y umbrales de suficiencia predefinidos.
+
+Los resúmenes SAIH se mantienen separados de series brutas. El parte CHE se mantiene separado de mediciones. Ninguno se transforma en profundidad por pista.

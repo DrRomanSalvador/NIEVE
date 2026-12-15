@@ -23,6 +23,12 @@
     if (!response.ok) throw new Error("HTTP " + response.status);
     return response.json();
   }
+  function safeIcearagonUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.hostname === "icearagon.aragon.es" ? url.href : null;
+    } catch (_) { return null; }
+  }
   function renderCatalog(data) {
     if (!data) return card("Fuentes públicas registradas", "UNAVAILABLE", "<p>El registro de fuentes no está disponible.</p>");
     const sources = Array.isArray(data.sources) ? data.sources : [];
@@ -30,6 +36,7 @@
       '<span>' + esc(key) + ': <strong>' + fmt(value,0) + '</strong></span>').join(" · ");
     const clms = sources.find(item => item.id === "COPERNICUS_CLMS_HR_WSI");
     const cnig = sources.find(item => item.id === "CNIG_MDT05");
+    const icearagonRaster = sources.find(item => item.id === "ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES");
     const mitecoErhin = sources.find(item => item.id === "MITECO_ERHIN_GIS");
     const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS");
     const mitecoVafn = sources.find(item => item.id === "MITECO_ERHIN_VAFN_PYRENEES_1987_2021");
@@ -46,6 +53,8 @@
       '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Producto CLMS</th><th>Resolución</th><th>Periodo</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
       '<p>CNIG MDT05: cobertura ' + esc(cnig?.wcs?.coverage_id || "no verificada") +
       ', 5 m, EPSG:25830. WCS bajo demanda; no se ha descargado ningún ráster en esta carga.</p>' +
+      '<p>ICEARAGON / IGEAR: ' + esc(icearagonRaster?.access || "WCS MDT 5/20 m, pendientes/orientación, WMS ortofoto y ATOM") +
+      '. Catálogo oficial consultable bajo demanda; no se descargan rásteres, ortofotos ni ficheros LiDAR.</p>' +
       '<p>MITECO ERHIN: ' + esc(mitecoErhin?.coverage || "cartografía oficial de pértigas, telenivómetros y subcuencas") +
       '. Actualización cartográfica: 02/03/2022; WMS consultable desde el mapa. No es una medición en tiempo real.</p>' +
       '<p>Descargas oficiales MITECO (SHP/GML, ETRS89, escala 1:25.000): ' +
@@ -315,6 +324,46 @@ async function loadMitecoErhinBookHistoricals() {
       if (button) button.disabled = false;
     }
   }
+async function loadIcearagonOfficialServices() {
+    const button = $("#icearagon-services-discover");
+    const host = $("#icearagon-services-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando capacidades WCS/WMS y catálogo ATOM de ICEARAGON…";
+    try {
+      const data = await getJson("/api/v1/geospatial/icearagon/services");
+      const services = data.services || {};
+      const wcs = services.wcs_terrain || {};
+      const wms = [services.wms_orthophoto_current, services.wms_orthophoto_historical].filter(Boolean);
+      const atom = services.atom_download_catalogue || {};
+      const coverageRows = (wcs.coverages || []).map(item =>
+        '<li><strong>' + esc(item.label || item.name) + '</strong> · ' + esc(item.name || "ID no publicado") + '</li>'
+      ).join("");
+      const wmsRows = wms.flatMap(service => (service.layers || []).map(layer =>
+        '<li>' + esc(layer.title || layer.name) + ' · ' + esc(layer.name || "capa sin nombre") + '</li>'
+      )).join("");
+      const atomRows = (atom.entries || []).slice(0,20).map(item => {
+        const url = safeIcearagonUrl(item.link);
+        const link = url ? ' · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Abrir ficha/descarga</a>' : "";
+        return '<li>' + esc(item.title || item.id || "Dataset sin título") + ' · ' + esc(item.updated || "Fecha no publicada") + link + '</li>';
+      }).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · WCS: ' +
+        fmt(wcs.count,0) + ' coberturas · WMS: ' +
+        fmt(wms.reduce((sum,item) => sum + (item.count || 0),0),0) + ' capas · ATOM: ' +
+        fmt(atom.count,0) + ' entradas.</p>' +
+        '<p><strong>WCS MDT / pendiente / orientación</strong></p>' +
+        (coverageRows ? '<ul>' + coverageRows + '</ul>' : '<p>Sin coberturas WCS enumeradas.</p>') +
+        '<p><strong>WMS ortofoto</strong></p>' +
+        (wmsRows ? '<ul>' + wmsRows + '</ul>' : '<p>Sin capas WMS enumeradas.</p>') +
+        '<p><strong>ATOM · catálogo de descargas</strong></p>' +
+        (atomRows ? '<ul>' + atomRows + '</ul>' : '<p>Sin entradas ATOM enumeradas.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el catálogo oficial ICEARAGON: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -335,6 +384,8 @@ async function loadMitecoErhinBookHistoricals() {
     if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
     const mitecoBookButton = $("#miteco-erhin-book-parse");
     if (mitecoBookButton) mitecoBookButton.addEventListener("click", loadMitecoErhinBookHistoricals);
+    const icearagonButton = $("#icearagon-services-discover");
+    if (icearagonButton) icearagonButton.addEventListener("click", loadIcearagonOfficialServices);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

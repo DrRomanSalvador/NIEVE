@@ -1,7 +1,7 @@
 state_version: "5.0"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
-updated_at_utc: "2026-12-15T14:50:00Z"
+updated_at_utc: "2026-12-15T14:52:00Z"
 
 authorization:
   owner_authorized_mvp_release: true
@@ -11,10 +11,10 @@ authorization:
 
 main:
   branch: "main"
-  current_sha: "2484f1b4b5e7d8defc414631e15e54979c30a608"
+  current_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
   latest_merge:
-    pr: 82
-    merge_sha: "2484f1b4b5e7d8defc414631e15e54979c30a608"
+    pr: 86
+    merge_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
   pr_82:
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/82"
     merged: true
@@ -22,16 +22,16 @@ main:
     exact_head_ci_conclusion: "SUCCESS"
     exact_head_jobs: "7/7 SUCCESS"
   main_push_ci:
-    run_id: 49567357423
-    run_number: 1550
+    run_id: 49568028760
+    run_number: 1559
     status_at_checkpoint: "IN_PROGRESS"
     jobs:
-      test: "SUCCESS"
       postgres_integration: "SUCCESS"
-      postgis_schema_integration: "SUCCESS"
       w42_audit: "SUCCESS"
+      governance: "FAILURE; README claim-lint wording corrected in PR #88"
+      test: "IN_PROGRESS"
       browser_e2e: "IN_PROGRESS"
-      governance: "IN_PROGRESS"
+      postgis_schema_integration: "IN_PROGRESS"
       ecmwf_live_probe: "SKIPPED"
     global_conclusion: "NOT_YET_AVAILABLE"
 
@@ -41,7 +41,8 @@ documentation:
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/86"
     branch: "docs/release-alignment-20261215"
     head_sha: "fc62088eb21d3de9ccc6a8280cf2d8a327a9370c"
-    state: "OPEN"
+    state: "MERGED"
+    merged_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
     purpose:
       - "Replace stale README with current release scope and evidence."
       - "Record current deployment and external dependencies."
@@ -62,8 +63,8 @@ railway:
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
   latest_deployment:
-    id: "32bbf507-f2fd-4bb4-abcb-1147ad1350fd"
-    commit_sha: "2484f1b4b5e7d8defc414631e15e54979c30a608"
+    id: "32c5c8b9-c47a-485a-b780-e3b16b206c15"
+    commit_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
     status: "SUCCESS"
     region: "sfo"
     url_observed_in_http_logs: "nieve-production.up.railway.app"
@@ -78,13 +79,15 @@ railway:
     ready: "HTTP 200"
     api_metadata: "HTTP 200"
     evidence: "Railway deployment runtime and HTTP logs"
-    response_body_build_sha: "NOT_CAPTURED"
+    response_body_build_sha: "VERIFIED_BY_CI_MAIN_1559_W42_AUDIT; exact build SHA adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
   variables:
-    values_readable: false
-    DATA_MODE: "NOT_VERIFIED"
-    OPEN_METEO_API_KEY: "NOT_VERIFIED"
-    OPEN_METEO_BASE_URL: "NOT_VERIFIED"
-    PERSISTENCE_AUTO_INIT: "NOT_VERIFIED"
+    values_readable: "NON_SECRET_RUNTIME_FLAGS_VERIFIED_BY_CI_MAIN_1559"
+    DATA_MODE: "demo"
+    INGESTION_SCHEDULER_ENABLED: false
+    ENABLE_GEOPROCESSING_API: false
+    PERSISTENCE_AUTO_INIT: false
+    commercial_forecast_configured: false
+    OPEN_METEO_API_KEY: "SECRET_NOT_EXPOSED"
   staged_patch:
     id: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa"
     status: "STAGED"
@@ -101,14 +104,16 @@ product:
   validated_snowpack_predictor: false
   current_pilot_scope:
     resort: "Formigal"
-    panticosa: "NOT_IN_CURRENT_RELEASE_SCOPE"
+    panticosa: "P1_PUBLIC_SOURCES_ONLY; NOT_P0_MODEL_SCOPE"
     anayet: "NOT_IN_CURRENT_RELEASE_SCOPE"
+    p1_source_coverage: "Formigal, Panticosa and Gállego only where each provider's coverage supports it"
   capabilities:
     executive_p0_tools: "INTEGRATED; browser-local scenarios/decision ledger and JSON/CSV export"
     public_source_catalog: "INTEGRATED; product-specific activation remains gated"
     ecmwf_open_data_adapter: "INTEGRATED; FEATURE_DISABLED"
     ecmwf_distinct_successful_cycles: 1
     ecmwf_activation_required_cycles: 3
+    ecmwf_remaining_cycles: 2
     cnig_mdt05_terrain_derivatives: "INTEGRATED; slope/aspect/elevation bands with NoData masking"
     official_piste_geometry_linkage: "ABSENT"
     sentinel_operational_products: "NOT_VERIFIED_AS_OPERATIONAL"

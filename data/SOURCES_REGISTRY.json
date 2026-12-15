@@ -381,6 +381,33 @@
         "WFS feature type and exact geometry have not yet been probed",
         "public access does not prove commercial reuse rights"
       ]
+    },
+    {
+      "id": "MAPA_NIEVE_ARCHIVE",
+      "name": "MAPA — bibliografía pública de nieve y Programa ERHIN",
+      "owner": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "class": [
+        "PUBLIC_HISTORICAL_FIELD_MEASUREMENTS",
+        "PUBLIC_REMOTE_SENSING_REPORTS"
+      ],
+      "url": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=1&tipo=materia",
+      "access": "Public bibliography; crawler checks robots.txt before indexing and resolves article PDF links without downloading PDFs",
+      "protocol": [
+        "HTML",
+        "PDF"
+      ],
+      "coverage": "Public search index reports 594 snow-related articles across 60 pages; filtered to Ebro basin field-measurement and remote-sensing reports",
+      "cadence": "Historical archive; no publication cadence guaranteed",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE_PER_DOCUMENT",
+      "commercial_use": "Do not redistribute full reports or activate extracted datasets commercially until document-level reuse terms are checked",
+      "attribution": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "the 594 entries include multiple basins and report types; only Ebro reports are selected",
+        "bibliography discovery does not mean every PDF has been downloaded, parsed or validated",
+        "robots.txt is checked and crawling stops if the path is disallowed or robots cannot be verified",
+        "document-level rights and scientific status must be retained for every report"
+      ]
     }
   ]
 }

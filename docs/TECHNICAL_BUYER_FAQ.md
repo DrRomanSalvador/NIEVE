@@ -1,13 +1,13 @@
 # FAQ técnico para comprador — NIEVE
 
 ## 1. ¿Qué es NIEVE?
-Un MVP de plataforma predictiva de evolución del manto nivoso. Integra observaciones, previsión multimodelo, satélite, topografía y un modelo físico-estadístico objetivo; conserva procedencia, incertidumbre y límites por variable y escala.
+Una plataforma/prototipo preoperacional para integrar y auditar fuentes meteorológicas y nivológicas y desarrollar un predictor de evolución del manto. No hay un predictor multicapa calibrado ni validado disponible.
 
 ## 2. ¿Está ofreciendo ya una previsión operativa en producción?
 No. La release actual de Railway está en DATA_MODE=demo, con scheduler desactivado y previsión comercial no configurada. El producto está preparado para demostración y para una implantación por hitos; no hay forecast de nieve activo en producción.
 
 ## 3. ¿Qué fuentes reales se han verificado?
-ECMWF: tres ciclos distintos descargados en el probe (nueve GRIB2; periodo: ejecución documentada 15-12-2026; métrica: ciclos/archivos GRIB2; intervalo: tres ciclos separados 6 h; fuente: artefacto probe ECMWF del repositorio). Sentinel-2: tres escenas L2A COG reales procesadas en un tile. CNIG MDT05: derivados topográficos integrados. ERHIN: 44 registros de campo en el repositorio (periodo: campañas 2013/14; métrica: observaciones; intervalo: dataset completo; fuente: data/erhin_field_campaign_2013_2014.json). SAIH Ebro: fichas N003 Canal Roya y N004 Bachimaña con altura de nieve y SWE. CLMS SWE/FSC y MITECO ASTER/VAFN están identificados para ingesta.
+ECMWF: tres ciclos distintos descargados (nueve GRIB2; periodo: 14–15/12/2026; métrica: inicializaciones/archivos; intervalo: 18Z, 00Z, 06Z; fuente: probes PR #93/#114). PR #114 repitió los mismos ciclos de PR #93: no satisface el requisito de dos ciclos adicionales. Sentinel-2: tres escenas L2A COG reales procesadas en un tile. CNIG MDT05: derivados topográficos integrados. ERHIN: 44 registros de campo en el repositorio (periodo: campañas 2013/14; métrica: observaciones; intervalo: dataset completo; fuente: data/erhin_field_campaign_2013_2014.json). SAIH Ebro: fichas/resúmenes de N003 Canal Roya y N004 Bachimaña con altura de nieve y SWE; no se ha ingerido aquí una serie temporal bruta histórica. CLMS SWE/FSC y MITECO ASTER/VAFN están identificados para ingesta.
 
 ## 4. ¿Hay mediciones de nieve por pista?
 No hay profundidad/SWE medida individualmente en cada pista. SAIH y ERHIN aportan puntos/campañas de campo; Aramón publica estados operativos individuales y espesores agregados por sector. No se confunden estas variables.

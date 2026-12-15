@@ -1,4 +1,4 @@
-# NivoFusion-Pyrenees 0.6.1 — ficha de producto y estado de validación
+# NivoFusion-Pyrenees 0.6.1 — ficha de producto y estado de validación\n\n> **Actualización de release 15-12-2026:** main `aea74a44f9477cecf1332110381b774ca6f44d93`; PR #114 fusionada; Railway deployment `e5b27b73-9f66-4981-80d7-57e300b521f6` SUCCESS y servicio NIEVE online. PR #114 incorpora NieveOps de planificación semanal basada en histórico/escenarios, validación CSV, perfil de calidad y backtest baseline. Esto no modifica el estado del predictor nivológico: sigue experimental, de una capa, sin calibración empírica ni validación OOS. Los gates científicos vigentes se detallan en [SCIENTIFIC_GATE_STATUS](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md).
 
 ## Descripción
 

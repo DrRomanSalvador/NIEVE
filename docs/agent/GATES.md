@@ -102,6 +102,23 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 
 Tras dos fallos de una función nueva, se desactiva por defecto y se marca NO INCLUIDA. No se abre un tercer ciclo de implementación sin nueva evidencia. Accesibilidad, honestidad de claims y procedencia se corrigen siempre. La infraestructura que dependa de credenciales o de una acción del propietario se mantiene separada.
 
+## T13 — Validación científica del predictor de nieve
+
+T13 es independiente de los gates de despliegue y de NieveOps. Su PASS es obligatorio antes de afirmar que NIEVE ofrece un predictor de nieve validado o activar un forecast operativo.
+
+- **DESIGNED:** contrato de variables, escalas, fuentes, QC, baselines y splits versionado.
+- **IMPLEMENTED:** conectores/procesadores con pruebas unitarias e integración; fixtures identificados como sintéticos.
+- **DATA_READY:** manifiestos de datos reales con checksum, licencia, UTC, unidades, CRS/datum, QC, soporte espacial y cobertura; forecasts y observaciones compatibles por variable/tiempo/lugar.
+- **PRECALIBRATION_BACKTESTED:** comparación idéntica en muestras contra persistencia, climatología, NWP sin calibrar y baseline NIEVE; temporal y espacial bloqueados; sin leakage; N, missingness, cobertura e intervalos de confianza por bloques.
+- **CALIBRATED:** parámetros físicos y corrección residual ajustados solo en train/validation; balance conservativo de masa/energía y trazabilidad de parámetros.
+- **SEALED_OOS_EVALUATED:** test externo congelado antes del ajuste, ejecutado una vez; resultados separados por resort, estación, variable, horizonte y soporte.
+- **VALIDATED_FOR_SCOPE:** mejora demostrada frente a referencias en el alcance que cubren los datos; Panticosa requiere evaluación propia. Si no hay observaciones suficientes, el resultado es NOT EVALUABLE, no PASS.
+
+No contar GRIB2, miembros ENS, parámetros ni lead times como ciclos ECMWF independientes: independencia de ciclo = inicialización (fecha + hora UTC). El archivo Open Data es rodante; hindcast histórico requiere forecasts archivados autorizados. No usar análisis/reanálisis como sustituto de forecasts emitidos.
+
+No intercambiar espesor, SWE y FSC. No convertir inventarios GIS en observaciones; no convertir satélite de cobertura en espesor; no convertir estaciones cercanas en observaciones por pista. Ningún dato sintético participa en gates científicos.
+
+**Estado al 15-12-2026:** IMPLEMENTED=PARTIAL; DATA_READY=NO; PRECALIBRATION_BACKTESTED=NO; CALIBRATED=NO; SEALED_OOS_EVALUATED=NO; VALIDATED_FOR_SCOPE=NO. Evidencia completa: [SCIENTIFIC_GATE_STATUS_2026-12-15.md](SCIENTIFIC_GATE_STATUS_2026-12-15.md) e issue #115.
 ## Estado de release
 
-`SELLABLE_TODAY` exige T1–T5 y T7–T12 verificados, con T6 explícitamente excluido conforme a la regla de reducción de alcance. Si falla cualquier gate técnico, el estado será `SELLABLE_PENDING_OWNER` solo cuando el bloqueo requiera realmente una decisión/credencial/dato externo; en otro caso se corrige antes de release.
+`SELLABLE_TODAY` para el alcance de demostración/implantación NieveOps exige T1–T5 y T7–T12 verificados, con T6 explícitamente excluido. Esta etiqueta no autoriza afirmar que el predictor de nieve está validado. Para comercializar un forecast de nieve como producto validado o activarlo en operación, T13 debe alcanzar `VALIDATED_FOR_SCOPE` para cada variable, horizonte y resort ofertados. Si falla cualquier gate técnico, el estado será `SELLABLE_PENDING_OWNER` solo cuando el bloqueo requiera realmente una decisión/credencial/dato externo; en otro caso se corrige antes de release.

@@ -112,7 +112,7 @@ def test_sentinel2_ndsi_does_not_claim_snow_depth_or_swe():
     assert rasterio is not None
     from app.public_sentinel2 import SOURCE_ID, LICENSE_STATUS
     assert SOURCE_ID == "EARTH_SEARCH_SENTINEL2_C1_L2A"
-    assert LICENSE_STATUS == "COPERNICUS_SENTINEL_DATA_FREE_FULL_OPEN_WITH_ATTRIBUTION"
+    assert LICENSE_STATUS == "OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED"
 
 def test_sentinel2_public_endpoint_exposes_read_only_screening(monkeypatch):
     from fastapi.testclient import TestClient

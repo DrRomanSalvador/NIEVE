@@ -516,8 +516,8 @@
       ]
     },
     {
-      "id": "MITECO_ERHIN_EBRO_BHS_2025_2026",
-      "name": "MITECO ERHIN weekly Ebro snow-resource archives",
+      "id": "MITECO_ERHIN_EBRO_BHS",
+      "name": "MITECO ERHIN weekly Ebro snow-resource archives (multi-season)",
       "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
       "class": [
         "BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL",
@@ -534,7 +534,7 @@
         "pypdf",
         "zipfile"
       ],
-      "coverage": "Publicly listed hydrological seasons 2018-2019 through 2025-2026; each weekly archive may contain basin-specific PDFs including the Ebro",
+      "coverage": "Publicly listed hydrological seasons 2018-2019 through 2025-2026; older 2011-2014 weekly publication archive is separately discovered but its files are not yet machine-resolved",
       "resolution": "Basin summaries and elevation-band aggregates; not individual pistes",
       "cadence": "Weekly during snow season; report availability varies by hydrological year",
       "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
@@ -548,6 +548,61 @@
         "The archive index lists hydrological seasons 2018-2019 through 2025-2026; only archives successfully downloaded and parsed are counted in a given response",
         "Weekly ZIPs may contain PDFs for multiple confederations; only PDFs with validated Ebro sub-basin sections are retained",
         "No OCR is attempted for scanned or image-only PDFs; such members remain unparsed"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_VAFN_PYRENEES_1987_2021",
+      "name": "ERHIN historical VAFN campaign series for the Pyrenees",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "FIELD_MEASUREMENT_DERIVED_SERIES"
+      ],
+      "url": "https://www.miteco.gob.es/content/dam/miteco/es/agua/publicaciones/vafn-pirineos-serie-1987-2021_tcm30-540622.pdf",
+      "public_reference": "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html",
+      "access": "Public one-page PDF chart of ERHIN historical VAFN campaigns",
+      "protocol": [
+        "PDF"
+      ],
+      "coverage": "Pyrenees, 1987-2021; annual campaign stages where available",
+      "resolution": "Regional mountain-system aggregate, hm3; not station or piste scale",
+      "cadence": "Annual campaign summary; some years have multiple campaign stages",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No commercial reuse until document-specific terms are reviewed",
+      "attribution": "MITECO / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "The public document is a chart, not a machine-readable numeric table",
+        "VAFN is basin/mountain-system water volume in snow, not snow depth or piste-level SWE",
+        "No exact annual values are digitized from the chart; visual estimates must not be presented as measurements",
+        "Underlying values are derived from ERHIN field campaigns and methodology; retain model/aggregation provenance"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+      "name": "ERHIN historical weekly snow-resource reports 2011-2014",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "HISTORICAL_HYDROLOGICAL_REPORT_ARCHIVE"
+      ],
+      "url": "https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE",
+      "public_reference": "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html",
+      "access": "Public MITECO publications portal linked as the 2011-2014 weekly ERHIN report archive; direct report files are not yet resolved by the current parser",
+      "protocol": [
+        "HTML",
+        "PUBLICATION_PORTAL"
+      ],
+      "coverage": "Hydrological weekly reports 2011-2014",
+      "resolution": "Historical basin reports; report-specific scale to be established from each file",
+      "cadence": "Weekly archive; direct report URLs unresolved",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No commercial reuse until individual publication terms are reviewed",
+      "attribution": "MITECO / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "The official publication portal link is public but the direct report files have not been resolved",
+        "No observations from this archive are included in current parsed time series",
+        "Do not infer missing values or claim archive completeness until individual files are inventoried"
       ]
     }
   ]

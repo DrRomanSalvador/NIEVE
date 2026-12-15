@@ -794,14 +794,14 @@
         "DETERMINISTIC_FORECAST",
         "ENSEMBLE_FORECAST"
       ],
-      "url": "https://data.ecmwf.int/forecasts/",
+      "url": "https://registry.opendata.aws/ecmwf-forecasts/",
       "public_reference": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
       "coverage": "Global 0.25 degree GRIB2 grid; Formigal coordinate sampled only at the nearest grid node; no piste-scale claim",
       "access": "Anonymous public access through the ECMWF Open Data AWS mirror; ecmwf-opendata client; no API key",
       "resolution": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
       "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
-      "commercial_use": "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with the required ECMWF attribution and terms-of-use disclaimer. Preserve product/cycle and source-file checksum. Archive the exact terms snapshot before activation.",
+      "commercial_use": "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with the required ECMWF attribution and terms-of-use disclaimer. Preserve product/cycle and source-file checksum. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. Source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review.",
       "status": "DISCOVERED",
       "limits": [
         "IFS and AIFS are from the same provider; statistical independence must not be assumed.",

@@ -266,8 +266,8 @@ jobs:
           git ls-files -z -- '*.md' '*.markdown' '*.mdx' | tr '\0' '\n' | sort > release/lychee-inputs.txt
           test -s release/lychee-inputs.txt
       # POST-only Overpass API is exercised by Phase 5 via POST; exclude it from GET-based link checking.
-      # HTTP 503 is never accepted as valid. Lychee performs one initial request;
-      # the classifier records 503 and rechecks with exponential backoff.
+      # HTTP 5xx and network timeouts are never accepted as valid. Lychee performs one initial request;
+      # the classifier records transient failures and rechecks with exponential backoff.
       - name: Check external links and preserve JSON report
         id: lychee
         uses: lycheeverse/lychee-action@v2
@@ -276,7 +276,7 @@ jobs:
           format: json
           output: release/lychee-results.json
           fail: false
-      - name: Classify external 503 as NO_VERIFICADO; fail broken links
+      - name: Classify external transient failures as NO_VERIFICADO; fail confirmed broken links
         run: python scripts/classify_lychee_report.py release/lychee-results.json release/LYCHEE_NO_VERIFICADO.md
       - uses: actions/upload-artifact@v4
         with:

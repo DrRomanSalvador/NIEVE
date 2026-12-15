@@ -18,6 +18,9 @@ def test_aemet_bulletin_extracts_only_explicit_named_station_snow_depths():
     assert result["status"] == "AVAILABLE"
     assert len(result["observations"]) == 2
     assert result["observations"][0]["value_cm"] == 14.0
+    assert result["observations"][0]["variable"] == "snowfall"
+    assert result["observations"][0]["accumulation_period_hours"] == 24
+    assert result["observations"][0]["value_semantics"] == "SNOWFALL_ACCUMULATED_OVER_PREVIOUS_24_HOURS"
     assert result["observations"][0]["resort"] == "formigal"
     assert result["observations"][1]["value_cm"] == 1.0
     assert result["observations"][1]["resort"] == "panticosa"

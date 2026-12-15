@@ -15,6 +15,7 @@ from collections import OrderedDict
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
+from datetime import date
 
 from .catalog import PISTES
 from .weather import forecast_bundle
@@ -28,8 +29,21 @@ from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
+from .aemet_open_data import fetch_aemet_station_inventory, fetch_aemet_daily_climatology, validate_daily_query
 from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
+from .saih_telenivometers import fetch_saih_telenivometers
+from .public_dem import fetch_cnig_mdt05
+from .aramon_public_history import fetch_aramon_public_historical_report
+from .icearagon_wfs import fetch_icearagon_ski_stations, discover_icearagon_wfs_feature_types
+from .icearagon_services import fetch_icearagon_official_services
+from .mapa_nieve_archive import discover_mapa_nieve_archive
+from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
+from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers, fetch_miteco_erhin_gis_inventory
+from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive, fetch_miteco_erhin_legacy_historicals
+from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
+from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -432,6 +446,28 @@ async def aemet_mountain_observations():
     return await fetch_aemet_mountain_bulletin()
 
 
+@app.get("/api/v1/observations/aemet/stations")
+async def aemet_open_data_stations():
+    """Read-only official AEMET station inventory; requires the owner API key."""
+    return await fetch_aemet_station_inventory()
+
+
+@app.get("/api/v1/observations/aemet/climatology/daily")
+async def aemet_daily_climatology(station_id: str, start_date: str, end_date: str):
+    """Read-only historical daily climatology; not a snow-depth series."""
+    try:
+        validate_daily_query(station_id, start_date, end_date)
+        return await fetch_aemet_daily_climatology(station_id, start_date, end_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/national-vafn")
+def miteco_erhin_national_vafn():
+    """Read-only national ERHIN VAFN snapshots; not Pyrenees-only or piste-level."""
+    return get_miteco_erhin_national_vafn_snapshots()
+
+
 @app.get("/api/v1/observations/erhin/field-campaigns")
 def erhin_field_campaigns(basin: str | None = None):
     """Read-only historical ERHIN field measurements with original provenance."""
@@ -442,6 +478,149 @@ def erhin_field_campaigns(basin: str | None = None):
 def public_snow_stations():
     """Read-only SAIH snow-station inventory; coordinates retain source CRS ambiguity."""
     return saih_snow_station_summary(load_saih_snow_stations())
+
+
+@app.get("/api/v1/observations/saih/telenivometers")
+async def saih_telenivometer_observations():
+    """Read-only current SAIH snow depth/SWE station observations."""
+    return await fetch_saih_telenivometers()
+
+
+@app.get("/api/v1/geospatial/cnig-mdt05")
+async def cnig_mdt05_public_dem(xmin: float, ymin: float, xmax: float, ymax: float):
+    """Read-only official CNIG MDT05 terrain window in EPSG:25830."""
+    try:
+        return await fetch_cnig_mdt05(xmin, ymin, xmax, ymax)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/aramon/public-history/2015-12-26")
+async def aramon_public_historical_report_20151226():
+    """Read-only parse of a dated public Aramón report; reuse rights remain unverified."""
+    return await fetch_aramon_public_historical_report()
+
+
+@app.get("/api/v1/geospatial/icearagon/wfs/catalogue")
+async def icearagon_wfs_feature_catalogue():
+    """Discover official ICEARAGON WFS feature types without asserting their contents."""
+    return await discover_icearagon_wfs_feature_types()
+
+
+@app.get("/api/v1/geospatial/icearagon/ski-stations")
+async def icearagon_official_ski_stations():
+    """Read-only official Aragón ski-resort inventory WFS feed."""
+    return await fetch_icearagon_ski_stations()
+
+
+@app.get("/api/v1/geospatial/icearagon/services")
+async def icearagon_official_raster_services():
+    """Read-only official ICEARAGON WCS terrain, WMS orthophoto and ATOM catalogue discovery."""
+    return await fetch_icearagon_official_services()
+
+
+@app.get("/api/v1/sources/mapa/nieve-archive")
+async def mapa_nieve_public_archive(max_pages: int = 60, resolve_pdf: bool = True):
+    """Discover public MAPA/ERHIN Ebro snow reports, respecting robots.txt."""
+    try:
+        return await discover_mapa_nieve_archive(max_pages=max_pages, resolve_pdf=resolve_pdf)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/basin-historicals")
+async def erhin_basin_historicals(max_reports: int = 50):
+    """Read-only parsing of public ERHIN/ASTER basin-scale historical reports."""
+    try:
+        return await fetch_erhin_basin_historical_series(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/legacy-historicals")
+async def miteco_erhin_legacy_historicals(max_reports: int = 100):
+    """Fetch and parse public 2011–2014 ERHIN PDFs/ZIPs with robots.txt enforcement."""
+    try:
+        return await fetch_miteco_erhin_legacy_historicals(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/legacy-archive")
+async def miteco_erhin_legacy_archive():
+    """Discover official 2011–2014 ERHIN archive links under robots.txt policy."""
+    return await discover_miteco_erhin_legacy_archive()
+
+
+@app.get("/api/v1/observations/erhin/historical-archive")
+async def miteco_erhin_historical_archive(max_reports: int = 300):
+    """Discover and parse all public MITECO/ERHIN seasonal Ebro archives."""
+    try:
+        return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/ebro-weekly")
+async def miteco_erhin_ebro_weekly(max_reports: int = 300):
+    """Read-only MITECO/ERHIN weekly Ebro basin reports across public seasons."""
+    try:
+        return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/book-1984-2008")
+async def miteco_erhin_book_historicals():
+    """Read-only extraction of the 2007 Ebro ASTER table in the public ERHIN 1984-2008 book."""
+    return await fetch_miteco_erhin_book_historicals()
+
+
+@app.get("/api/v1/geospatial/erhin/inventory")
+async def miteco_erhin_gis_inventory():
+    """Fetch official ERHIN GML inventories after robots.txt verification."""
+    return await fetch_miteco_erhin_gis_inventory()
+
+
+@app.get("/api/v1/geospatial/erhin/layers")
+async def miteco_erhin_layers():
+    """Read-only official MITECO ERHIN WMS layer catalogue."""
+    return await fetch_miteco_erhin_wms_layers()
+
+
+@app.get("/api/v1/satellite/clms/hr-wsi/catalogue")
+async def clms_hr_wsi_catalogue(
+    west: float, south: float, east: float, north: float,
+    start_date: str = "2016-09-01",
+    end_date: str | None = None,
+    product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC",
+    max_results: int = 500,
+):
+    """Discover public CLMS HR-WSI product metadata; raster download needs CDSE auth."""
+    try:
+        # Validate before dispatch so route-level validation remains effective even
+        # when the provider adapter is replaced by a test double or future connector.
+        validate_clms_query(
+            west, south, east, north, start_date,
+            end_date or date.today().isoformat(), product_types,
+        )
+        return await search_clms_hr_wsi_catalogue(
+            west=west, south=south, east=east, north=north,
+            start_date=start_date, end_date=end_date,
+            product_types=product_types, max_results=max_results,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/satellite/clms/hr-wsi/catalogue-files")
+async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC"):
+    """Discover public CLMS HR-WSI CSV catalogue files without downloading raster payloads."""
+    try:
+        validate_clms_product_types(product_types)
+        return await discover_clms_csv_catalogue_files(product_types=product_types)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/stations")

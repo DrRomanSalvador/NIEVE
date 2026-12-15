@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
+const state = { rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -532,6 +532,8 @@ function initGeographicMap() {
   renderGeographicLayer();
   syncGeoLayerControl();
   if (state.satelliteCataloguePayload) renderSatelliteCatalogueFootprints(state.satelliteCataloguePayload);
+  loadMitecoErhinWmsLayers();
+  loadIcearagonWmsLayers();
 }
 function geoFeatureStyle(feature) {
   const id = feature?.properties?.catalog_piste_id;
@@ -546,6 +548,7 @@ function syncGeoLayerControl() {
   if (!state.geoMap || !window.L) return;
   if (state.geoLayerControl) state.geoMap.removeControl(state.geoLayerControl);
   const baseLayers = state.baseMapLayer ? { "IGN PNOA": state.baseMapLayer } : {};
+  if (state.icearagonCurrentWmsLayer) baseLayers["ICEARAGON · ortofoto actual"] = state.icearagonCurrentWmsLayer;
   const overlays = {};
   if (state.geoLayer) overlays["OSM comunitario · no certificado"] = state.geoLayer;
   if (state.trackLayer) overlays["Track GNSS · cliente"] = state.trackLayer;
@@ -553,8 +556,95 @@ function syncGeoLayerControl() {
   if (state.demoFixtureTrackLayer) overlays["Track GNSS · FIXTURE"] = state.demoFixtureTrackLayer;
   if (state.demoFixtureSentinelLayer) overlays["Huella Sentinel-2 · FIXTURE"] = state.demoFixtureSentinelLayer;
   if (state.satelliteCatalogueLayer) overlays["Huella catálogo Sentinel · metadatos"] = state.satelliteCatalogueLayer;
+  for (const item of state.erhinWmsLayers || []) overlays[item.label] = item.layer;
+  for (const item of state.icearagonHistoricalWmsLayers || []) overlays[item.label] = item.layer;
   state.geoLayerControl = L.control.layers(baseLayers, overlays, { collapsed: false, position: "topright" }).addTo(state.geoMap);
 }
+
+async function loadIcearagonWmsLayers() {
+  if (!state.geoMap || !window.L || state.icearagonWmsStatus === "LOADING" || state.icearagonWmsStatus === "AVAILABLE") return;
+  state.icearagonWmsStatus = "LOADING";
+  try {
+    const response = await fetch("/api/v1/geospatial/icearagon/services", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    const services = payload.services || {};
+    const current = services.wms_orthophoto_current || {};
+    const historical = services.wms_orthophoto_historical || {};
+    const attribution = '© <a href="https://icearagon.aragon.es/">Gobierno de Aragón / IGEAR</a>';
+    if (current.status === "AVAILABLE" && current.layers?.length) {
+      const preferred = current.layers.find(item => item.name && /ortofoto|foto|imagen/i.test(item.name + " " + item.title)) || current.layers.find(item => item.name);
+      if (preferred) {
+        state.icearagonCurrentWmsLayer = L.tileLayer.wms(current.url, {
+          layers: preferred.name, version: "1.3.0", format: "image/jpeg",
+          transparent: false, attribution
+        });
+      }
+    }
+    state.icearagonHistoricalWmsLayers = [];
+    if (historical.status === "AVAILABLE" && historical.layers?.length) {
+      for (const item of historical.layers.filter(layer => layer.name).slice(0, 20)) {
+        const label = "ICEARAGON · histórico · " + (item.title || item.name);
+        state.icearagonHistoricalWmsLayers.push({
+          label,
+          layer: L.tileLayer.wms(historical.url, {
+            layers: item.name, version: "1.3.0", format: "image/jpeg",
+            transparent: false, attribution
+          })
+        });
+      }
+    }
+    state.icearagonWmsStatus = state.icearagonCurrentWmsLayer || state.icearagonHistoricalWmsLayers.length
+      ? "AVAILABLE" : "UNAVAILABLE";
+    syncGeoLayerControl();
+    const status = $("#geo-source-status");
+    if (status) status.textContent += " · ICEARAGON WMS: " +
+      (state.icearagonCurrentWmsLayer ? "ortofoto actual" : "sin capa actual") +
+      " · series históricas disponibles: " + state.icearagonHistoricalWmsLayers.length + ".";
+  } catch (error) {
+    state.icearagonWmsStatus = "UNAVAILABLE";
+    const status = $("#geo-source-status");
+    if (status) status.textContent += " · ICEARAGON WMS no disponible (" + error.message + ").";
+  }
+}
+
+async function loadMitecoErhinWmsLayers() {
+  if (!state.geoMap || !window.L || state.erhinWmsStatus === "LOADING" || state.erhinWmsStatus === "AVAILABLE") return;
+  state.erhinWmsStatus = "LOADING";
+  try {
+    const response = await fetch("/api/v1/geospatial/erhin/layers", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    const labels = {
+      snow_stakes: "MITECO ERHIN · pértigas",
+      telenivometers: "MITECO ERHIN · telenivómetros",
+      snow_subbasins: "MITECO ERHIN · subcuencas nivales"
+    };
+    const discovered = [];
+    for (const service of payload.services || []) {
+      if (service.status !== "AVAILABLE" || !service.layers?.length) continue;
+      const preferred = service.layers.find(layer => /pertiga|telenivomet|subcuenca/i.test(layer.name + " " + layer.title)) || service.layers[0];
+      const layer = L.tileLayer.wms(service.url, {
+        layers: preferred.name,
+        version: "1.3.0",
+        format: "image/png",
+        transparent: true,
+        attribution: '© <a href="https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html">MITECO / ERHIN</a>'
+      });
+      discovered.push({ label: labels[service.service_id] || service.title, layer, sourceLayer: preferred.name });
+    }
+    state.erhinWmsLayers = discovered;
+    state.erhinWmsStatus = discovered.length ? "AVAILABLE" : "UNAVAILABLE";
+    syncGeoLayerControl();
+    const status = $("#geo-source-status");
+    if (status) status.textContent += " · MITECO ERHIN WMS: " + discovered.length + " capas disponibles en el control de capas; inventario cartográfico 2022, no medición en tiempo real.";
+  } catch (error) {
+    state.erhinWmsStatus = "UNAVAILABLE";
+    const status = $("#geo-source-status");
+    if (status) status.textContent += " · MITECO ERHIN WMS no disponible (" + error.message + ").";
+  }
+}
+
 
 function renderGeographicLayer() {
   const evidence = $("#map-evidence");

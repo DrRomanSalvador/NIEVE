@@ -9,7 +9,7 @@ def test_miteco_erhin_wms_capabilities_extracts_named_layers_and_crs():
       </Layer></Capability>
     </WMS_Capabilities>"""
     result = parse_wms_capabilities(xml, service_id="snow_stakes",
-                                    service_url="https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms")
+                                    service_url="https://wms.mapama.gob.es/sig/Agua/ERHIN/Pertigas/wms.aspx")
     assert result["status"] == "AVAILABLE"
     assert result["layers"][0]["name"] == "agua:Pertigas_Erhin"
     assert "EPSG:25830" in result["layers"][0]["crs"]
@@ -42,3 +42,18 @@ def test_miteco_erhin_layers_api_exposes_official_wms_services(monkeypatch):
     response=TestClient(main.app).get("/api/v1/geospatial/erhin/layers")
     assert response.status_code==200
     assert response.json()["source_id"]=="MITECO_ERHIN_GIS"
+
+
+def test_miteco_erhin_official_download_catalogue_exposes_shp_and_gml_with_attribution():
+    from app.miteco_erhin_gis import OFFICIAL_DOWNLOADS
+
+    assert len(OFFICIAL_DOWNLOADS) == 8
+    assert {item["dataset"] for item in OFFICIAL_DOWNLOADS} == {
+        "ERHIN snow stakes",
+        "ERHIN telenivometers",
+        "ERHIN snow sub-basins",
+        "ERHIN Spanish Pyrenees glaciers",
+    }
+    assert {item["format"] for item in OFFICIAL_DOWNLOADS} == {"SHP", "GML INSPIRE"}
+    assert all(item["url"].startswith("https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=")
+               for item in OFFICIAL_DOWNLOADS)

@@ -211,3 +211,11 @@ def test_rolling_backtest_enforces_input_limit():
     result = build_rolling_backtest(rows)
     assert result["status"] == "input_limit_exceeded"
     assert result["maximum_rows"] == 5000
+
+
+
+def test_planning_rejects_duplicate_observation_keys():
+    payload = _payload()
+    payload.history.append(payload.history[0].model_copy())
+    with pytest.raises(ValidationError, match="history must be unique"):
+        WorkforcePlanRequest.model_validate(payload.model_dump())

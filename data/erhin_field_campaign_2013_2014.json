@@ -12,7 +12,7 @@
   "units": {
     "snow_depth": "cm",
     "elevation": "m",
-    "relative_density": "dimensionless_fraction"
+    "relative_density": "g/cm3"
   },
   "spatial_support": "Named field sites in the Gállego and Aragón sub-basins; original report does not provide point coordinates in this table.",
   "campaigns": [

@@ -21,6 +21,8 @@ ROOT_INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recu
 INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
 ARCHIVE_PATH_PREFIX = "/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/"
 LEGACY_ARCHIVE_PATH_PREFIX = "/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales"
+LEGACY_PORTAL_URL = "https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE"
+LEGACY_ROBOTS_URL = "https://origin.miteco.gob.es/robots.txt"
 ROBOTS_URL = "https://www.miteco.gob.es/robots.txt"
 USER_AGENT = "NivoFusion-Pyrenees/0.6.1 (public MITECO ERHIN reports)"
 ARCHIVE_PAGE_PATH_PREFIX = "/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/"
@@ -55,6 +57,29 @@ class _PdfLinks(HTMLParser):
         href = dict(attrs).get("href")
         if href:
             self.hrefs.append(href)
+
+
+class _LegacyAnchorLinks(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links: list[dict] = []
+        self._current: dict | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self._current = {"href": href, "text": ""}
+
+    def handle_data(self, data):
+        if self._current is not None:
+            self._current["text"] += data
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self._current is not None:
+            self._current["text"] = re.sub(r"\\s+", " ", self._current["text"]).strip()
+            self.links.append(self._current)
+            self._current = None
 
 
 def _normalise(value: str) -> str:
@@ -227,6 +252,77 @@ def parse_miteco_erhin_ebro_zip(zip_bytes: bytes) -> dict:
         "measurement_scale": "BASIN",
         "notice": "Only extractable Ebro basin summaries are returned. ZIP member PDFs for other basins are not treated as Ebro observations; OCR is not attempted.",
     }
+
+
+async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -> dict:
+    """Discover the official 2011–2014 ERHIN portal without bypassing robots or access controls."""
+    cache_key = "legacy_2011_2014"
+    now = time.monotonic()
+    cached = _cache.get(cache_key)
+    if not force_refresh and cached and now < cached[0]:
+        result = copy.deepcopy(cached[1])
+        result["served_from_cache"] = True
+        return result
+    async with _lock:
+        now = time.monotonic()
+        cached = _cache.get(cache_key)
+        if not force_refresh and cached and now < cached[0]:
+            result = copy.deepcopy(cached[1])
+            result["served_from_cache"] = True
+            return result
+        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
+                                     headers={"User-Agent": USER_AGENT}) as client:
+            try:
+                robots_response = await client.get(LEGACY_ROBOTS_URL)
+                robots_response.raise_for_status()
+                robots = RobotFileParser()
+                robots.set_url(LEGACY_ROBOTS_URL)
+                robots.parse(robots_response.text.splitlines())
+            except httpx.HTTPError:
+                return {"status":"ROBOTS_UNVERIFIED","source_id":"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+                        "portal_url":LEGACY_PORTAL_URL,"links":[],"direct_report_files":[]}
+            if not _robots_allowed(robots, LEGACY_PORTAL_URL):
+                return {"status":"ROBOTS_DISALLOW","source_id":"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+                        "portal_url":LEGACY_PORTAL_URL,"links":[],"direct_report_files":[]}
+            try:
+                response = await client.get(LEGACY_PORTAL_URL)
+                response.raise_for_status()
+                if len(response.content) > MAX_INDEX_BYTES:
+                    raise ValueError("miteco_legacy_archive_page_oversized")
+                final_host = urlparse(str(response.url)).hostname
+                if final_host not in {"origin.miteco.gob.es", "www.miteco.gob.es"}:
+                    raise ValueError("miteco_legacy_archive_redirected_outside_official_host")
+                parser = _LegacyAnchorLinks()
+                parser.feed(response.text)
+            except (httpx.HTTPError, ValueError):
+                return {"status":"UNAVAILABLE","source_id":"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+                        "portal_url":LEGACY_PORTAL_URL,"links":[],"direct_report_files":[]}
+        links = []
+        for item in parser.links:
+            url = urljoin(str(response.url), item["href"])
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or parsed.hostname not in {"origin.miteco.gob.es", "www.miteco.gob.es"}:
+                continue
+            if not (parsed.path.startswith("/app/publicaciones/") or
+                    parsed.path.startswith(LEGACY_ARCHIVE_PATH_PREFIX)):
+                continue
+            links.append({"title":item["text"],"url":url,"kind":"DIRECT_REPORT" if parsed.path.casefold().endswith((".pdf",".zip")) else "PORTAL_PAGE"})
+        links = links[:100]
+        direct = [item for item in links if item["kind"] == "DIRECT_REPORT"]
+        result = {
+            "status":"AVAILABLE" if direct else ("PORTAL_ONLY" if links else "NO_LINKS"),
+            "source_id":"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+            "portal_url":LEGACY_PORTAL_URL,
+            "links":links,
+            "direct_report_files":direct,
+            "links_found":len(links),
+            "direct_report_files_found":len(direct),
+            "notice":"Only links advertised by the official portal are returned. No login, cookie challenge, captcha or access restriction is bypassed; direct files are not treated as parsed observations.",
+            "retrieved_at_utc":datetime.now(timezone.utc).isoformat(),
+            "served_from_cache":False,
+        }
+        _cache[cache_key] = (time.monotonic() + CACHE_TTL, copy.deepcopy(result))
+        return result
 
 
 async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, force_refresh: bool = False) -> dict:

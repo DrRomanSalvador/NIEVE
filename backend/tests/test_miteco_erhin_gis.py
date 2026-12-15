@@ -33,15 +33,18 @@ def test_miteco_erhin_layers_api_exposes_official_wms_services(monkeypatch):
     from app import main
 
     async def fake_layers():
+        from app.miteco_erhin_gis import OFFICIAL_DOWNLOADS
         return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_GIS",
+                "official_downloads":OFFICIAL_DOWNLOADS,
                 "services":[{"service_id":"snow_stakes","status":"AVAILABLE",
-                             "url":"https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms",
+                             "url":"https://wms.mapama.gob.es/sig/Agua/ERHIN/Pertigas/wms.aspx",
                              "layers":[{"name":"agua:Pertigas_Erhin","title":"Red de pértigas","crs":["EPSG:25830"]}]}]}
 
     monkeypatch.setattr(main,"fetch_miteco_erhin_wms_layers",fake_layers)
     response=TestClient(main.app).get("/api/v1/geospatial/erhin/layers")
     assert response.status_code==200
     assert response.json()["source_id"]=="MITECO_ERHIN_GIS"
+    assert len(response.json()["official_downloads"]) == 8
 
 
 def test_miteco_erhin_official_download_catalogue_exposes_shp_and_gml_with_attribution():

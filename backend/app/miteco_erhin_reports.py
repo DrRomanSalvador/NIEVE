@@ -304,7 +304,7 @@ async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -
             if parsed.scheme != "https" or parsed.hostname not in {"origin.miteco.gob.es", "www.miteco.gob.es"}:
                 continue
             if not (parsed.path.startswith("/app/publicaciones/") or
-                    parsed.path.startswith(LEGACY_ARCHIVE_PATH_PREFIX)):
+                    parsed.path.startswith("/content/dam/miteco/")):
                 continue
             links.append({"title":item["text"],"url":url,"kind":"DIRECT_REPORT" if parsed.path.casefold().endswith((".pdf",".zip")) else "PORTAL_PAGE"})
         links = links[:100]

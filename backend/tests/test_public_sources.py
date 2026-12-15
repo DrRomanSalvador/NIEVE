@@ -185,7 +185,7 @@ def test_miteco_legacy_compendium_and_2010_aster_report_are_registered_as_refere
     assert "31 March 2010" in sources["MITECO_ERHIN_REPORT_2010_03_31"]["coverage"]
     legacy = sources["MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014"]
     assert legacy["status"] == "DISCOVERED"
-    assert "not yet resolved" in " ".join(legacy["limits"]) or "not been resolved" in " ".join(legacy["limits"])
+    assert "successful live scan has not yet verified" in " ".join(legacy["limits"])
 
 
 def test_miteco_official_gis_registry_includes_glaciers_and_eight_download_links():

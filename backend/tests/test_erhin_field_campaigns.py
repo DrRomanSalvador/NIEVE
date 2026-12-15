@@ -40,6 +40,8 @@ def test_erhin_campaign_filter_preserves_source_provenance():
     summary = erhin_field_campaign_summary(payload, basin="Gállego")
     assert "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014" == summary["source_id"]
     assert summary["source_status"] == "PROVISIONAL_SUBJECT_TO_REVIEW"
+    assert summary["units"]["snow_depth"] == "cm"
+    assert summary["units"]["relative_density"] == "g/cm3"
     assert "individual ski pistes" in summary["notice"]
 
 

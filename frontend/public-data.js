@@ -451,6 +451,32 @@
       if (button) button.disabled = false;
     }
   }
+  async function loadMitecoErhinGisInventory() {
+    const button = $("#miteco-erhin-gis-inventory");
+    const host = $("#miteco-erhin-gis-inventory-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Verificando robots.txt y descargando inventarios GML oficiales ERHIN…";
+    try {
+      const data = await getJson("/api/v1/geospatial/erhin/inventory");
+      const datasets = Array.isArray(data.datasets) ? data.datasets : [];
+      const rows = datasets.map(item =>
+        '<tr><td>' + esc(item.dataset || "—") + '</td><td>' +
+        fmt(item.feature_count,0) + '</td><td>' + esc(item.status || "PARSED") + '</td><td>' +
+        esc((item.crs || []).join(", ") || "—") + '</td></tr>').join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Inventarios descubiertos: ' +
+        fmt(data.datasets_discovered,0) + ' · GML extraídos: ' + fmt(data.datasets_parsed,0) +
+        ' · Bloqueados por robots: ' + fmt(data.datasets_blocked_by_robots,0) + '.</p>' +
+        (rows ? '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Dataset</th><th>Features</th><th>Estado</th><th>CRS</th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+          '<p>No se han extraído features GML. Se conserva el estado de error/robots; no se inventan geometrías.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "Inventario geográfico oficial; no equivale a mediciones de nieve.") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo descargar el inventario GML ERHIN: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadMitecoErhinWeeklyReports() {
     const button = $("#miteco-erhin-weekly");
     const host = $("#miteco-erhin-weekly-results");
@@ -499,6 +525,8 @@
     if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
     const mitecoButton = $("#miteco-erhin-weekly");
     if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
+    const mitecoGisButton = $("#miteco-erhin-gis-inventory");
+    if (mitecoGisButton) mitecoGisButton.addEventListener("click", loadMitecoErhinGisInventory);
     const legacyArchiveButton = $("#miteco-legacy-archive");
     if (legacyArchiveButton) legacyArchiveButton.addEventListener("click", loadMitecoLegacyArchive);
     const clmsButton = $("#clms-catalogue-discover");

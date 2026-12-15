@@ -11,3 +11,14 @@ def test_saih_snow_station_inventory_has_formigal_and_panticosa_region_sites():
     assert stations["N004"]["z_m"] == 2220.0
     assert "datum and EPSG code not specified" in summary["coordinate_reference"]
     assert "No WGS84 conversion" in summary["notice"]
+
+
+def test_saih_snow_station_api_returns_raw_coordinate_reference():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get("/api/v1/geospatial/snow-stations")
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["stations"]) == 2
+    assert "datum and EPSG code not specified" in payload["coordinate_reference"]

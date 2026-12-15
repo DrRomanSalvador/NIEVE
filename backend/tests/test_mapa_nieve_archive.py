@@ -33,3 +33,20 @@ def test_mapa_archive_parser_resolves_relative_article_links_to_library_path():
     html = '<a href="art_datos.asp?articuloid=7&amp;codrevista=IMC">Hipsometría mediciones nivales Ebro : 12/03/2012</a>'
     result = parse_mapa_archive_page(html, 56)
     assert result[0]["article_url"].startswith("https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp")
+
+
+def test_mapa_archive_api_exposes_discovered_ebro_reports(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_archive(max_pages=60, resolve_pdf=True):
+        return {"status": "COMPLETE_CATALOG_SCAN", "source_id": "MAPA_NIEVE_ARCHIVE",
+                "pages_scanned": max_pages, "articles_found": 2,
+                "articles": [{"report_type": "FIELD_MEASUREMENTS", "report_date": "2012-03-12"}],
+                "pdfs_downloaded": 0}
+
+    monkeypatch.setattr(main, "discover_mapa_nieve_archive", fake_archive)
+    response = TestClient(main.app).get("/api/v1/sources/mapa/nieve-archive?max_pages=60")
+    assert response.status_code == 200
+    assert response.json()["source_id"] == "MAPA_NIEVE_ARCHIVE"
+    assert response.json()["pdfs_downloaded"] == 0

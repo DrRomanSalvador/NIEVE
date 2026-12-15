@@ -800,7 +800,7 @@
       "access": "Anonymous public access through the ECMWF Open Data AWS mirror; ecmwf-opendata client; no API key",
       "resolution": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
-      "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_SNAPSHOT_PENDING",
+      "license_status": "CC_BY_4_0_TERMS_SNAPSHOT_PENDING_NOT_ACTIVATED",
       "commercial_use": "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with the required ECMWF attribution and terms-of-use disclaimer. Preserve product/cycle and source-file checksum. Archive the exact terms snapshot before activation.",
       "status": "DISCOVERED",
       "limits": [
@@ -865,7 +865,7 @@
       ],
       "gates": [
         "TERMS_SNAPSHOT",
-        "THREE_STABLE_PROBES",
+        "THREE_DISTINCT_CYCLE_FULL_BUNDLE_PROBES",
         "GRIB_SCHEMA_VALIDATION",
         "CYCLE_ALIGNMENT",
         "MEMBER_COMPLETENESS",

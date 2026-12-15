@@ -11,6 +11,7 @@ import hashlib
 import math
 import os
 import tempfile
+import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
@@ -284,6 +285,7 @@ def _default_client_factory(model_id: str):
 def _retrieve_product(
     client, *, request: dict, model: dict, cycle: datetime,
     latitude: float, longitude: float, decoder: Callable = decode_grib_nearest,
+    raw_archive_dir: Path | None = None,
 ) -> dict:
     with tempfile.TemporaryDirectory(prefix="nivo-ecmwf-") as directory:
         target = Path(directory) / "forecast.grib2"
@@ -294,6 +296,17 @@ def _retrieve_product(
         if size <= 0 or size > MAX_GRIB_FILE_BYTES:
             raise ValueError("ecmwf_grib_download_size_out_of_bounds")
         digest = _sha256_file(target)
+        archive_name = None
+        if raw_archive_dir is not None:
+            raw_archive_dir.mkdir(parents=True, exist_ok=True)
+            archive_name = (
+                f"{model['model_id']}-{model['stream']}-{model['product_type']}-"
+                f"{cycle.strftime('%Y%m%d%H')}.grib2"
+            )
+            archive_target = raw_archive_dir / archive_name
+            shutil.copyfile(target, archive_target)
+            if archive_target.stat().st_size != size or _sha256_file(archive_target) != digest:
+                raise ValueError("ecmwf_raw_archive_integrity_mismatch")
         values = decoder(
             target, latitude=latitude, longitude=longitude,
             run_issued_at=cycle, model_id=model["model_id"],
@@ -309,6 +322,7 @@ def _retrieve_product(
         "grid_resolution_degrees": GRID_RESOLUTION_DEGREES,
         "raw_sha256": digest,
         "raw_bytes": size,
+        "raw_archive_file": archive_name,
         "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION,
         "dependence_group": "ECMWF",
@@ -322,6 +336,7 @@ async def fetch_ecmwf_open_data(
     client_factory: Callable | None = None,
     decoder: Callable = decode_grib_nearest,
     now: datetime | None = None,
+    raw_archive_dir: Path | None = None,
 ) -> dict:
     """Fetch same-cycle IFS control, AIFS Single and IFS 50-member ensemble.
 
@@ -391,6 +406,7 @@ async def fetch_ecmwf_open_data(
             run = await asyncio.to_thread(
                 _retrieve_product, client, request=request, model=model, cycle=cycle,
                 latitude=latitude, longitude=longitude, decoder=decoder,
+                raw_archive_dir=raw_archive_dir,
             )
         except Exception as exc:
             return {

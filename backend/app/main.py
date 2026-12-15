@@ -36,7 +36,7 @@ from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
-from .clms_hr_wsi import search_clms_hr_wsi_catalogue
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -476,6 +476,17 @@ async def aramon_public_historical_report_20151226():
 async def icearagon_official_ski_stations():
     """Read-only official Aragón ski-resort inventory WFS feed."""
     return await fetch_icearagon_ski_stations()
+
+
+@app.get("/api/v1/satellite/clms/hr-wsi/catalogue-files")
+async def clms_hr_wsi_catalogue_files(
+    product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC",
+):
+    """Discover public CLMS CSV catalogue indexes; raster payloads remain credential-gated."""
+    try:
+        return await discover_clms_csv_catalogue_files(product_types=product_types)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/satellite/clms/hr-wsi/catalogue")

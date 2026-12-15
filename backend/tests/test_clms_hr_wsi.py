@@ -189,3 +189,8 @@ def test_clms_csv_catalogue_endpoint_is_read_only_and_returns_catalogue_provenan
     assert response.status_code == 200
     assert response.json()["source_id"] == "COPERNICUS_CLMS_HR_WSI"
     assert response.json()["download_status"] == "CATALOGUE_ONLY"
+    invalid = TestClient(main.app).get(
+        "/api/v1/satellite/clms/hr-wsi/catalogue-files",
+        params={"product_types": "UNKNOWN"},
+    )
+    assert invalid.status_code == 422

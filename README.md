@@ -5,6 +5,20 @@
 
 NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indicadores físicos modelados y persistencia PostgreSQL/PostGIS. No es un sistema operativo de estación ni un predictor validado de apertura, tránsito, seguridad o peligro de aludes.
 
+## Estado del MVP de evaluación — 14 diciembre 2026
+
+El ámbito de esta entrega es **Formigal**. Panticosa, GIS oficial, cartografía offline propia, geometría GPS oficial no disponible, DEM, Sentinel-1/2 y carga de datos de estación no están incluidos. La interfaz incorpora OpenSnowMap como visor comunitario externo (OSM, ODbL / CC BY-SA), no oficial y no vinculado a las alertas o predicciones; el esquema interno por sectores no representa coordenadas. El producto se ofrece únicamente para evaluación técnica en modo sombra.
+
+El valor por defecto del código es modo de demostración sintética; el valor efectivo de `DATA_MODE` en Railway no está verificado. Open-Meteo solo se activa con una clave de plan comercial y el endpoint `customer-api.open-meteo.com`; el adaptador rechaza el endpoint gratuito. Los datos se atribuyen bajo CC BY 4.0. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. El valor efectivo de esas variables en Railway no se declara sin lectura de runtime.
+
+Cuando se activa Open-Meteo comercial, su salida es una previsión y no una observación de estación. El parte público de Aramón tiene alcance sectorial. Los nombres y la dificultad del catálogo no certifican inventario completo; las cotas heredadas son proxies internos no verificados. Los indicadores de continuidad y cribado ROS son modelados, no validados para decisiones operativas.
+
+La guía española, el deck y la ficha de piloto se generan en CI. Las capturas Playwright de la guía son fixtures de interfaz y no datos reales de estación. Los borradores legales y comerciales requieren revisión y cumplimentación antes de aceptar un contrato o cobrar un piloto.
+
+**Readiness de código:** `PERSISTENCE_AUTO_INIT=false` es el valor por defecto de `backend/app/db.py`. El valor efectivo en el proceso Railway no se declara sin lectura de runtime. El último inventario de Railway observado el 14-12-2026 mostró NIEVE y Postgres ONLINE; no sustituye un GET posterior de `/ready`.
+
+El scheduler de ingesta queda desactivado por defecto y el router geoespacial no se monta salvo activación explícita; así, el MVP no inicia consultas Overpass/DEM/Sentinel ni escrituras automáticas de Fase 5. El pie de página muestra el SHA de build si Railway proporciona `RAILWAY_GIT_COMMIT_SHA`; si no, indica que el SHA no está verificado.
+
 ## Registro histórico de producción — 13 diciembre 2026 (no representa el estado actual), 19:42 UTC
 
 - Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas. [Repositorio](https://github.com/DrRomanSalvador/NIEVE) · [Readiness GET /ready](https://nieve-production.up.railway.app/ready) · [Health GET /api/health](https://nieve-production.up.railway.app/api/health).
@@ -83,3 +97,8 @@ For an existing database, run from the repository root with `PYTHONPATH=backend`
 - Apply: set `MIGRATE_CONFIRM=I_HAVE_A_BACKUP` and run `PYTHONPATH=backend python -m app.migrate apply`.
 
 Do not use the development Compose initialization flow against production. Production adoption follows the separately approved backup, isolated-restore, read-only verification and migration workflow.
+
+
+## Herramientas ejecutivas P0 — 15 diciembre 2026
+
+La sección P0 añade registro de escenarios hipotéticos, libro de decisiones local, exportación JSON/CSV y consulta acotada de evidencia con abstención. No es un motor de simulación nivológica ni un ledger multiusuario: los registros permanecen en el navegador y no se sincronizan con el servidor. Consulta [la guía P0](docs/P0_EXECUTIVE_TOOLS.md) y el [registro de fuentes/licencias](docs/P0_SOURCE_REGISTER.md). El mapa geográfico y las geometrías oficiales siguen fuera de RC1.

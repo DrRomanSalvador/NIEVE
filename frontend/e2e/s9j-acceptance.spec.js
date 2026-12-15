@@ -73,6 +73,12 @@ async function setupApp(page, count = 1) {
   await page.route("**/ready**", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ status: "ready" })
   }));
+  await page.route("**/api/health", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ build_sha: "0123456789abcdef0123456789abcdef01234567" })
+  }));
+  await page.route("**/api/metadata", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ commercial_forecast_configured: false, forecast_mode: "demo" })
+  }));
   await page.route("**/api/brand", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ name: "NIEVE", status: "working_name" })
   }));
@@ -205,7 +211,7 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
   await capture(page, testInfo, "axe-audit", "after");
 });
 
-test("S9j D5: before/after evidence for the two-resort coverage disclosure", async ({ page }, testInfo) => {
+test("S9j D5: Formigal-only coverage disclosure and Panticosa exclusion", async ({ page }, testInfo) => {
   await setupApp(page, 1);
   await page.route("**/api/pistes*", route => route.fulfill({
     status: 200, contentType: "application/json",
@@ -216,8 +222,38 @@ test("S9j D5: before/after evidence for the two-resort coverage disclosure", asy
   }));
   await page.goto("/?mode=demo");
   await capture(page, testInfo, "coverage-panel", "before");
-  await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector, 1 pista registrada.");
-  await expect(page.locator("#coverage-status")).toContainText("Panticosa: incluida — 1 sector, 1 pista registrada.");
-  await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente");
+  await expect(page.locator("#resort option")).toHaveCount(1);
+  await expect(page.locator("#resort")).toHaveValue("formigal");
+  await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector y 1 registro del catálogo.");
+  await expect(page.locator("#coverage-status")).not.toContainText("Panticosa");
+  await expect(page.locator("#coverage-gaps")).toContainText("Panticosa: no incluida en esta versión");
+  await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: no cotejado");
   await capture(page, testInfo, "coverage-panel", "after");
+});
+
+test("T2: muestra el SHA real de build cuando health lo proporciona", async ({ page }) => {
+  await setupApp(page, 1);
+  await page.goto("/?mode=demo");
+  await expect(page.locator("#build-sha")).toHaveText("Build SHA: 0123456789ab");
+});
+
+test("T5: la fuente comercial permanece bloqueada sin plan y clave", async ({ page }) => {
+  await setupApp(page, 1);
+  await page.goto("/");
+  await expect(page.locator("#source")).toHaveValue("demo");
+  await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("requiere plan y clave");
+});
+
+test("T5: una clave comercial habilita Open-Meteo sin cambiar el modo por defecto", async ({ page }) => {
+  await setupApp(page, 1);
+  await page.unroute("**/api/metadata");
+  await page.route("**/api/metadata", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ commercial_forecast_configured: true, forecast_mode: "demo" })
+  }));
+  await page.goto("/");
+  await expect(page.locator("#source")).toHaveValue("demo");
+  await expect(page.locator('#source option[value="open_meteo"]')).toBeEnabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("plan configurado");
 });

@@ -25,13 +25,29 @@ def test_catalog_api_exposes_provenance_without_claiming_verified_elevations():
     assert all(row["geometry_geojson"] is None for row in rows)
 
 
+def test_geospatial_api_is_not_mounted_in_shadow_mvp():
+    response = client.get("/api/geospatial/pistes")
+    assert response.status_code == 404
+
+
+def test_phase5_ingestion_scheduler_is_disabled_by_default():
+    response = client.get("/api/ingestion/status")
+    assert response.status_code == 200
+    assert response.json()["scheduler_enabled"] is False
+
+
 def test_metadata_endpoint_states_current_integration_boundaries():
     response = client.get("/api/metadata")
     assert response.status_code == 200
     metadata = response.json()
-    assert metadata["catalog_count"] == 147
+    assert metadata["catalog_count"] == 101
+    assert metadata["scope"] == ["formigal"]
+    assert metadata["forecast_mode"] == "demo"
+    assert metadata["ingestion_scheduler_enabled"] is False
+    assert metadata["geoprocessing_api_enabled"] is False
+    assert metadata["persistence_auto_init_enabled"] is False
     assert metadata["operational_status"] == "unknown_no_official_feed"
-    assert metadata["ingestion"] == "open_meteo_forecasts_and_fresh_aramon_sector_depths_persisted_idempotently"
+    assert metadata["ingestion"] == "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
 
 
 from types import SimpleNamespace

@@ -38,3 +38,13 @@ Mantener el incidente abierto hasta completar la reconciliación de esquema, la 
 - [VERIFICADO] Los cuatro eventos lazy-init y las respuestas HTTP de la ventana auditada pertenecen al 13 de diciembre. Se conservan como evidencia histórica, no como prueba de que el runtime actual siga usando `true`.
 - [AUSENTE / NO VERIFICADO] El contenido e integridad de las filas históricas de producción siguen sin inspeccionarse. No se ha ejecutado SQL contra la base de producción ni se han realizado escrituras.
 - Tratamiento: mantener el incidente abierto hasta que una revisión de solo lectura autorizada pueda confirmar el estado actual y un proceso de reconciliación de datos autorizado determine el contenido histórico. Esta documentación no autoriza cambios de Railway ni migraciones.
+
+## Estado de plataforma — 14 diciembre 2026
+
+- [VERIFICADO] Railway reportó el deployment `51bf1b55-7a2c-44e7-bf4d-8d398137fa0f` como SUCCESS para el commit `ec1071f5f60f813cca462bff706ba688295ae0c3`.
+- [VERIFICADO] El inventario de entorno reportó NIEVE y Postgres ONLINE, 1/1 réplica cada uno, sin warnings, críticos ni fallos recientes.
+- [AUSENTE / NO VERIFICADO] No se obtuvo una respuesta HTTP posterior al deployment de `GET /ready` ni de `GET /api/health`; estado ONLINE de Railway no sustituye esas sondas.
+- [AUSENTE / NO VERIFICADO] El valor efectivo de `PERSISTENCE_AUTO_INIT` en el proceso desplegado no se ha leído. El código mantiene `false` como valor por defecto.
+- [AUSENTE / NO VERIFICADO] El contenido e integridad de las filas históricas no se han inspeccionado en esta actualización.
+
+El incidente permanece documentado como histórico y abierto para reconciliación de contenido. Esta actualización no afirma que exista un fallo activo en el servicio ni que las filas históricas sean incorrectas.

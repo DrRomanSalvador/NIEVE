@@ -115,7 +115,14 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
     if mode == "demo":
         return _synthetic(lat, lon, reason="demo_mode_requested")
 
-    key = (round(float(lat), 4), round(float(lon), 4), "open_meteo")
+    api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
+    if not api_key:
+        return _synthetic(lat, lon, reason="commercial_api_key_not_configured")
+    url = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
+    if not url.startswith("https://customer-api.open-meteo.com/"):
+        return _synthetic(lat, lon, reason="commercial_endpoint_required")
+
+    key = (round(float(lat), 4), round(float(lon), 4), "open_meteo", hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:12])
     cached = _cache.get(key)
     now_mono = time.monotonic()
     if cached and now_mono < cached["expires"]:
@@ -153,11 +160,10 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                 },
             }
         try:
-            url = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
             params = {
                 "latitude": lat, "longitude": lon,
                 "hourly": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,shortwave_radiation,freezing_level_height",
-                "forecast_days": 14, "timezone": "UTC",
+                "forecast_days": 14, "timezone": "UTC", "apikey": api_key,
             }
             async with asyncio.timeout(_REQUEST_TIMEOUT_SECONDS):
                 async with httpx.AsyncClient(timeout=7.0) as client:

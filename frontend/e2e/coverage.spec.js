@@ -1,10 +1,10 @@
 const { test, expect } = require("@playwright/test");
 
-test("S9i declares Formigal and Panticosa catalogue coverage without claiming completeness", async ({ page }) => {
-  await page.route("**/api/**", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "CI fixture: endpoint not mocked" }) }));
-  await page.route("**/ready**", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "CI fixture" }) }));
+test("RC1 Formigal-only scope excludes Panticosa without verified per-piste elevations", async ({ page }) => {
   await page.route("https://**/*", route => route.abort());
-  await page.route("**/api/pistes", route => route.fulfill({
+  await page.route("**/api/**", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "CI fixture" }) }));
+  await page.route("**/ready**", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "CI fixture" }) }));
+  await page.route("**/api/pistes*", route => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify([
@@ -14,20 +14,18 @@ test("S9i declares Formigal and Panticosa catalogue coverage without claiming co
     ])
   }));
   await page.goto("/");
-  await expect(page.locator("#coverage-status")).toContainText("Formigal: 2 sectores, 2 pistas registradas.");
-  await expect(page.locator("#coverage-status")).toContainText("Panticosa: incluida — 1 sector, 1 pista registrada.");
-  await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: cotejo no verificado");
-  await expect(page.locator("#coverage-gaps")).toContainText("Geometría GPS individual no verificada: 3 de 3");
-  await expect(page.locator("#coverage-gaps")).toContainText("Cotas individuales no verificadas: 3 de 3");
-  await expect(page.locator("#coverage-gaps")).toContainText("Longitudes de pista no verificadas: 3 de 3");
-  await expect(page.locator("#coverage-gaps")).toContainText("Estado oficial de apertura/cierre: fuente operativa no conectada");
-  await expect(page.locator("#coverage-provenance")).toContainText("no certifica que el inventario esté completo");
-  await expect(page.locator("#coverage-status")).not.toContainText("cobertura completa");
+  await expect(page.locator("#coverage-status")).toContainText("Formigal: 2 sectores y 2 registros del catálogo.");
+  await expect(page.locator("#coverage-status")).not.toContainText("Panticosa");
+  await expect(page.locator("#coverage-gaps")).toContainText("Panticosa: no incluida en esta versión");
+  await expect(page.locator("#coverage-gaps")).toContainText("Geometría GPS individual no verificada: 2 de 2");
+  await expect(page.locator("#coverage-gaps")).toContainText("Cotas individuales no verificadas: 2 de 2");
+  await expect(page.locator("#coverage-gaps")).toContainText("Longitudes de pista no verificadas: 2 de 2");
+  await expect(page.locator("#coverage-provenance")).toContainText("no verificados");
 });
 
-test("S9i fails closed when catalogue endpoint is unavailable", async ({ page }) => {
-  await page.route("**/api/pistes", route => route.abort());
+test("RC1 fails closed when the Formigal catalogue is unavailable", async ({ page }) => {
+  await page.route("**/api/pistes*", route => route.abort());
   await page.goto("/");
   await expect(page.locator("#coverage-status")).toContainText("Cobertura no verificable");
-  await expect(page.locator("#coverage-status")).toContainText("No se declara cobertura completa");
+  await expect(page.locator("#coverage-status")).not.toContainText("inventario completo");
 });

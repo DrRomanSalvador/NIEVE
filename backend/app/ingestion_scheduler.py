@@ -26,7 +26,7 @@ logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
 
 LAT, LON = 42.77, -0.36
-RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
+RESORTS = {"formigal": (42.77, -0.36)}
 STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search"
 AEMET_BASE = "https://opendata.aemet.es/opendata/api"
 SAIH_URL = os.getenv("SAIH_EBRO_FEED_URL")
@@ -93,7 +93,7 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
             raise ValueError("expected_exactly_336_hourly_rows")
         if meta.get("stale") is True:
             _set_status(f"open_meteo_{resort}", status="DEGRADED",
-                        source_url="https://api.open-meteo.com/v1/forecast",
+                        source_url="https://customer-api.open-meteo.com/v1/forecast",
                         observed_at=meta.get("fetched_at"), fetched_at=meta.get("fetched_at"),
                         digest=meta.get("snapshot_sha256"),
                         detail=f"stale cached snapshot retained; snapshot_id={meta.get('snapshot_id')}; no new capture persisted")
@@ -228,8 +228,7 @@ async def discover_copernicus(collection: str, resort: str = "formigal") -> dict
 async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
     async with _cycle_lock:
         tasks = [
-            ingest_open_meteo("formigal"), ingest_open_meteo("panticosa"),
-            ingest_aemet(), ingest_saih(),
+            ingest_open_meteo("formigal"), ingest_aemet(), ingest_saih(),
         ]
         if include_satellite:
             tasks.extend([discover_copernicus("sentinel-2-l2a"), discover_copernicus("sentinel-1-grd")])
@@ -269,7 +268,7 @@ async def _worker_loop() -> None:
 
 async def start_scheduler() -> None:
     global _worker_task, _stop_event
-    if os.getenv("INGESTION_SCHEDULER_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
+    if os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() not in {"1", "true", "yes", "on"}:
         logger.info("ingestion_scheduler_disabled")
         return
     if _worker_task is not None and not _worker_task.done():
@@ -298,7 +297,7 @@ def _authorized(authorization: str | None) -> bool:
 
 @router.get("/status")
 async def ingestion_status():
-    return {"scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
+    return {"scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
             "interval_seconds": {"weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
             "sources": _snapshot_status(),
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),

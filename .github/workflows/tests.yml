@@ -199,20 +199,27 @@ jobs:
           rm -f .env
 
   commercial-package:
+    needs: browser-e2e
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nieve-browser-e2e
+          path: release/screenshots
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: Install document-generation dependencies
         run: pip install -r requirements-docs.txt
-      - name: Generate the eight-slide deck and one-page PDF
-        run: python scripts/build_sales_package.py --output-dir release
+      - name: Generate deck, one-pager and Spanish guide with Playwright evidence
+        run: python scripts/build_sales_package.py --output-dir release --screenshots-dir release/screenshots/artifacts/s9j/chromium-mobile --require-screenshots
       - name: Verify generated deliverables
         run: |
           test -s release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx
           test -s release/NivoFusion-Pyrenees_One_Pager.pdf
+          test -s release/NivoFusion-Pyrenees_Guia_Usuario_ES.pdf
           test -s release/BUILD_MANIFEST.txt
+          rm -rf release/screenshots
       - uses: actions/upload-artifact@v4
         with:
           name: nieve-commercial-package
@@ -289,3 +296,42 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Enforce guarded persistence initialization with AST
         run: cd backend && pytest -q tests/test_no_unguarded_init.py
+      - name: Production read-only readiness and build SHA (main push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="https://nieve-production.up.railway.app"
+          expected_sha="${GITHUB_SHA}"
+          for attempt in $(seq 1 60); do
+            health="$(curl --silent --show-error --fail --max-time 10 "${base_url}/api/health" 2>/dev/null || true)"
+            ready="$(curl --silent --show-error --fail --max-time 10 "${base_url}/ready" 2>/dev/null || true)"
+            metadata="$(curl --silent --show-error --fail --max-time 10 "${base_url}/api/metadata" 2>/dev/null || true)"
+            actual_sha="$(printf '%s' "${health}" | jq -r '.build_sha // empty' 2>/dev/null || true)"
+            ready_status="$(printf '%s' "${ready}" | jq -r '.status // empty' 2>/dev/null || true)"
+            auto_init="$(printf '%s' "${health}" | jq -r 'if .persistence.auto_init == null then "missing" else (.persistence.auto_init | tostring) end' 2>/dev/null || true)"
+            forecast_mode="$(printf '%s' "${metadata}" | jq -r '.forecast_mode // empty' 2>/dev/null || true)"
+            scheduler_enabled="$(printf '%s' "${metadata}" | jq -r 'if .ingestion_scheduler_enabled == null then "missing" else (.ingestion_scheduler_enabled | tostring) end' 2>/dev/null || true)"
+            geospatial_enabled="$(printf '%s' "${metadata}" | jq -r 'if .geoprocessing_api_enabled == null then "missing" else (.geoprocessing_api_enabled | tostring) end' 2>/dev/null || true)"
+            commercial_configured="$(printf '%s' "${metadata}" | jq -r 'if .commercial_forecast_configured == null then "false" else (.commercial_forecast_configured | tostring) end' 2>/dev/null || true)"
+            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ] && [ "${auto_init}" = "false" ] && [ "${forecast_mode}" = "demo" ] && [ "${scheduler_enabled}" = "false" ] && [ "${geospatial_enabled}" = "false" ]; then
+              echo "production_readiness=ready"
+              echo "production_build_sha=${actual_sha}"
+              echo "persistence_auto_init=${auto_init}"
+              echo "forecast_mode=${forecast_mode}"
+              echo "ingestion_scheduler_enabled=${scheduler_enabled}"
+              echo "geoprocessing_api_enabled=${geospatial_enabled}"
+              echo "commercial_forecast_configured=${commercial_configured}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "production_readiness_or_release_scope_not_verified" >&2
+          echo "expected_sha=${expected_sha}" >&2
+          echo "actual_sha=${actual_sha:-missing}" >&2
+          echo "ready_status=${ready_status:-missing}" >&2
+          echo "persistence_auto_init=${auto_init:-missing}" >&2
+          echo "forecast_mode=${forecast_mode:-missing}" >&2
+          echo "ingestion_scheduler_enabled=${scheduler_enabled:-missing}" >&2
+          echo "geoprocessing_api_enabled=${geospatial_enabled:-missing}" >&2
+          exit 1

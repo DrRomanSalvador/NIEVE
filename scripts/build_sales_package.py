@@ -16,12 +16,15 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph
+from reportlab.lib.utils import ImageReader
+from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate, Paragraph,
+                                Image as ReportLabImage, PageBreak, SimpleDocTemplate)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DECK_MD = ROOT / "docs" / "SALES_DECK_8_SLIDES.md"
 ONE_PAGER_MD = ROOT / "docs" / "ONE_PAGER_STATION_PILOT.md"
+GUIDE_MD = ROOT / "docs" / "GUIA_USUARIO_ES.md"
 
 
 def plain(text: str) -> str:
@@ -138,25 +141,88 @@ def build_one_pager(output: Path) -> None:
         raise ValueError(f"One-pager must fit on one page; generated {doc.page_count} pages")
 
 
+
+def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: bool) -> None:
+    styles = getSampleStyleSheet()
+    title = ParagraphStyle("GuideTitle", parent=styles["Title"], fontName="Helvetica-Bold",
+                           fontSize=20, leading=24, textColor=colors.HexColor("#153449"),
+                           spaceAfter=8)
+    heading = ParagraphStyle("GuideHeading", parent=styles["Heading2"], fontName="Helvetica-Bold",
+                             fontSize=12, leading=15, textColor=colors.HexColor("#24536A"),
+                             spaceBefore=8, spaceAfter=4)
+    body = ParagraphStyle("GuideBody", parent=styles["BodyText"], fontName="Helvetica",
+                          fontSize=9, leading=13, textColor=colors.HexColor("#202B33"),
+                          spaceAfter=5)
+    bullet = ParagraphStyle("GuideBullet", parent=body, leftIndent=12, firstLineIndent=-7,
+                            spaceAfter=3)
+    caption = ParagraphStyle("GuideCaption", parent=body, fontSize=8, leading=10,
+                             textColor=colors.HexColor("#53636D"), spaceAfter=7)
+    screenshots = [
+        ("Vista principal — revisión de hoy", "what-to-review-today-after.png",
+         "Captura Playwright de CI; fixture sintético para comprobar la interfaz, no datos reales de estación."),
+        ("Detalle de pista — factores y procedencia", "why-this-piste-after.png",
+         "Captura Playwright de CI; las cifras pertenecen al fixture de prueba."),
+        ("Sector en móvil", "sector-22-mobile-after.png",
+         "Captura Playwright de CI para comprobar el ajuste del catálogo en un viewport móvil.")
+    ]
+    available = [(label, screenshots_dir / filename, note)
+                 for label, filename, note in screenshots
+                 if (screenshots_dir / filename).is_file()]
+    if require_screenshots and len(available) != len(screenshots):
+        missing = [filename for _, filename, _ in screenshots
+                   if not (screenshots_dir / filename).is_file()]
+        raise FileNotFoundError("Required Playwright screenshots missing: " + ", ".join(missing))
+
+    story = [Paragraph("NIEVE — Guía de usuario", title),
+             Paragraph("MVP de evaluación en modo sombra · Ámbito Formigal", body)]
+    for section_title, lines in parse_sections(GUIDE_MD):
+        story.append(Paragraph(plain(section_title), heading))
+        for line in lines:
+            if line.startswith("- "):
+                story.append(Paragraph("• " + plain(line[2:]), bullet))
+            else:
+                story.append(Paragraph(plain(line), body))
+    if available:
+        story.append(PageBreak())
+        story.append(Paragraph("Pantallas de referencia", heading))
+        story.append(Paragraph(
+            "Capturas generadas en CI con Playwright. Son fixtures deterministas, no evidencia meteorológica ni nivológica real.",
+            body
+        ))
+        for label, path, note in available:
+            width, height = ImageReader(str(path)).getSize()
+            scale = min((170 * mm) / width, (112 * mm) / height)
+            story.append(Paragraph(plain(label), heading))
+            story.append(ReportLabImage(str(path), width=width * scale, height=height * scale))
+            story.append(Paragraph(plain(note), caption))
+    doc = SimpleDocTemplate(str(output), pagesize=A4, leftMargin=18*mm, rightMargin=18*mm,
+                            topMargin=16*mm, bottomMargin=16*mm, title="NIEVE — Guía de usuario")
+    doc.build(story)
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=ROOT / "release")
+    parser.add_argument("--screenshots-dir", type=Path, default=ROOT / "artifacts" / "s9j" / "chromium-mobile")
+    parser.add_argument("--require-screenshots", action="store_true")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     deck = args.output_dir / "NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx"
     pdf = args.output_dir / "NivoFusion-Pyrenees_One_Pager.pdf"
+    guide = args.output_dir / "NivoFusion-Pyrenees_Guia_Usuario_ES.pdf"
     build_deck(deck)
     build_one_pager(pdf)
+    build_user_guide(guide, args.screenshots_dir, args.require_screenshots)
     manifest = args.output_dir / "BUILD_MANIFEST.txt"
     manifest.write_text(
         "\n".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}"
-                  for path in (deck, pdf)) + "\n",
+                  for path in (deck, pdf, guide)) + "\n",
         encoding="utf-8",
     )
     print("slides=8")
     print("one_pager_pages=1")
     print(f"deck={deck}")
     print(f"pdf={pdf}")
+    print(f"guide={guide}")
     print(f"manifest={manifest}")
 
 

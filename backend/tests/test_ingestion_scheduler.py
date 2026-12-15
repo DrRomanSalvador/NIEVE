@@ -6,6 +6,15 @@ import pytest
 from app import ingestion_scheduler as scheduler
 
 
+def test_scheduler_is_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("INGESTION_SCHEDULER_ENABLED", raising=False)
+    scheduler._worker_task = None
+    scheduler._stop_event = None
+    asyncio.run(scheduler.start_scheduler())
+    assert scheduler._worker_task is None
+    assert scheduler._stop_event is None
+
+
 def test_fingerprint_is_canonical_and_stable():
     assert scheduler._fingerprint({"b": 2, "a": 1}) == scheduler._fingerprint({"a": 1, "b": 2})
 
@@ -154,3 +163,19 @@ def test_copernicus_unchanged_latest_item_reports_no_new_scene(monkeypatch):
     asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
     second = asyncio.run(scheduler.discover_copernicus("sentinel-2-l2a"))
     assert second["status"] == "NO_NEW_SCENE"
+
+
+def test_ingestion_scope_is_formigal_only():
+    assert set(scheduler.RESORTS) == {"formigal"}
+
+
+def test_status_endpoint_reports_scheduler_disabled_by_default(monkeypatch):
+    from fastapi.testclient import TestClient
+    from fastapi import FastAPI
+
+    monkeypatch.delenv("INGESTION_SCHEDULER_ENABLED", raising=False)
+    app = FastAPI()
+    app.include_router(scheduler.router)
+    response = TestClient(app).get("/api/ingestion/status")
+    assert response.status_code == 200
+    assert response.json()["scheduler_enabled"] is False

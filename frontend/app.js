@@ -3,17 +3,30 @@ const state = { rows: [], filteredRows: [], savedSector: null, selected: null, a
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
-  const language = (navigator.language || "es").slice(0,2).toLowerCase();
   const labels = {
-    green: { es:"Verde", en:"Green", fr:"Verte", symbol:"●", shape:{es:"círculo",en:"circle",fr:"cercle"} },
-    blue: { es:"Azul", en:"Blue", fr:"Bleue", symbol:"◆", shape:{es:"rombo",en:"diamond",fr:"losange"} },
-    red: { es:"Roja", en:"Red", fr:"Rouge", symbol:"▲", shape:{es:"triángulo",en:"triangle",fr:"triangle"} },
-    black: { es:"Negra", en:"Black", fr:"Noire", symbol:"■", shape:{es:"cuadrado",en:"square",fr:"carré"} },
-    itinerary: { es:"Itinerario", en:"Itinerary", fr:"Itinéraire", symbol:"➝", shape:{es:"línea",en:"line",fr:"ligne"} }
+    green: ["Verde", "círculo"], blue: ["Azul", "rombo"],
+    red: ["Roja", "triángulo"], black: ["Negra", "cuadrado"],
+    itinerary: ["Itinerario", "línea"]
   };
+  const symbols = { green: "●", blue: "◆", red: "▲", black: "■", itinerary: "➝" };
   const item = labels[value];
   if (!item) return "Dificultad no indicada";
-  return item.symbol + " " + (item[language] || item.es) + " · " + (item.shape[language] || item.shape.es);
+  return symbols[value] + " " + item[0] + " · " + item[1];
+}
+async function loadBuildInfo() {
+  const node = document.querySelector("#build-sha");
+  if (!node) return;
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    if (!response.ok) throw new Error("health unavailable");
+    const payload = await response.json();
+    const sha = String(payload.build_sha || "");
+    node.textContent = /^[0-9a-f]{40}$/i.test(sha)
+      ? "Build SHA: " + sha.slice(0, 12)
+      : "Build SHA: no verificado";
+  } catch {
+    node.textContent = "Build SHA: no verificado";
+  }
 }
 async function loadBrand() {
   try {
@@ -33,22 +46,45 @@ async function loadBrand() {
   }
 }
 function configureRuntimeMode() {
-  const mode = new URLSearchParams(window.location.search).get("mode");
-  const demo = mode === "demo";
-  const pilot = mode === "pilot" || mode === "demo";
+  const requestedMode = new URLSearchParams(window.location.search).get("mode");
+  const demo = requestedMode !== "open_meteo";
+  const pilot = requestedMode === "pilot" || requestedMode === "demo";
   const demoControls = document.querySelector("#geo-demo-controls");
-  if (demoControls) demoControls.hidden = !demo;
+  if (demoControls) demoControls.hidden = true;
   const demoStatus = document.querySelector("#geospatial-demo-status");
-  if (demoStatus) demoStatus.hidden = !demo;
+  if (demoStatus) demoStatus.hidden = true;
   for (const id of ["pilot-drawer","geospatial-processing","sentinel2-processing","sentinel1-processing"]) {
     const element = document.getElementById(id);
-    if (element) element.hidden = !pilot;
+    if (element) element.hidden = true;
   }
   const demoOption = document.querySelector('#source option[value="demo"]');
-  if (demoOption) demoOption.hidden = !demo;
-  if (!demo && $("#source").value === "demo") $("#source").value = "open_meteo";
+  if (demoOption) {
+    demoOption.hidden = false;
+    demoOption.disabled = false;
+  }
+  const commercialOption = document.querySelector('#source option[value="open_meteo"]');
+  if (commercialOption) commercialOption.disabled = true;
+  $("#source").value = requestedMode === "open_meteo" ? "open_meteo" : "demo";
 }
-
+async function loadCommercialSourceStatus() {
+  const option = document.querySelector('#source option[value="open_meteo"]');
+  if (!option) return;
+  try {
+    const response = await fetch("/api/metadata", { cache: "no-store" });
+    if (!response.ok) throw new Error("metadata unavailable");
+    const payload = await response.json();
+    const enabled = payload.commercial_forecast_configured === true;
+    option.disabled = !enabled;
+    option.textContent = enabled
+      ? "Open-Meteo comercial · plan configurado"
+      : "Open-Meteo comercial · requiere plan y clave";
+    if (!enabled && $("#source").value === "open_meteo") $("#source").value = "demo";
+  } catch {
+    option.disabled = true;
+    option.textContent = "Open-Meteo comercial · estado no verificado";
+    if ($("#source").value === "open_meteo") $("#source").value = "demo";
+  }
+}
 function newCycleId() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
@@ -167,7 +203,7 @@ function restorePreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem("nieve-ui-preferences") || "null");
     if (!saved) return;
-    if (["formigal","panticosa"].includes(saved.resort)) $("#resort").value = saved.resort;
+    $("#resort").value = "formigal";
     if (typeof saved.query === "string") $("#filter").value = saved.query;
     if (typeof saved.sector === "string") state.savedSector = saved.sector;
     if (["","green","blue","red","black","itinerary"].includes(saved.difficulty)) $("#catalog-difficulty").value = saved.difficulty;
@@ -202,8 +238,7 @@ function renderList() {
 function formatProbability(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number < 0 || number > 1) return "No disponible";
-  if (number >= 0.95) return "≥95 %";
-  return Math.min(94, Math.round(number * 100)) + " %";
+  return presentationBand(number);
 }
 function presentationBand(value) {
   const number = Number(value);
@@ -961,7 +996,6 @@ async function refreshCurrent() {
     const alertsUpdated = await loadAlerts(resort, mode, cycleId);
     await loadCaptureComparison();
     if (!alertsUpdated) throw new Error(state.alertError || "HTTP 503");
-    loadGeographicSources(resort);
     setConnection(true, "Actualizado", $("#source-label").textContent);
   } catch (error) {
     if (error.message === "HTTP 503") $("#prediction").textContent = persistenceFailureText();
@@ -1004,12 +1038,6 @@ async function validatePilotFile() {
     button.disabled = false;
   }
 }
-$("#pilot-validate").addEventListener("click", validatePilotFile);
-$("#load-geospatial-demo").addEventListener("click", loadGeospatialDemoFixture);
-$("#clear-geospatial-demo").addEventListener("click", clearGeospatialDemoFixture);
-$("#track-analyse").addEventListener("click", analyseTrackDem);
-$("#s2-process").addEventListener("click", processSentinel2);
-$("#s1-process").addEventListener("click", processSentinel1);
 function configurePolling() {
   if (state.pollTimer) window.clearInterval(state.pollTimer);
   state.pollTimer = null;
@@ -1071,6 +1099,7 @@ async function load() {
       if (!response.ok) throw new Error("HTTP " + response.status);
       catalog = await response.json();
       if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
+      catalog = catalog.filter(piste => piste.resort === "formigal");
     } catch (error) {
       state.rows = [];
       state.selected = null;
@@ -1115,9 +1144,6 @@ async function load() {
         ? "Persistencia no disponible (503)"
         : "Alertas no disponibles");
     }
-    // Load real external geospatial layers on the initial page load and resort changes,
-    // not only after the first timed refresh.
-    loadGeographicSources(resort);
   } finally {
     state.busy = false;
     $("#refresh").disabled = false;
@@ -1135,11 +1161,10 @@ $("#poll-interval").addEventListener("change", configurePolling);
 $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
-initGeographicMap();
 configureRuntimeMode();
 loadBrand();
-setInterval(loadIngestionHealth, 60000);
-loadIngestionHealth();
+loadBuildInfo();
+loadCommercialSourceStatus();
 restorePreferences();
 $("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
 ["#resort","#sector","#filter","#catalog-difficulty","#catalog-alert-state","#horizon"].forEach(selector => {

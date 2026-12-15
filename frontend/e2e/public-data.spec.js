@@ -1,0 +1,96 @@
+const { test, expect } = require("@playwright/test");
+
+test("P1 public data panel separates live stations, ERHIN history and official GIS", async ({ page }) => {
+  await page.route("https://**/*", route => route.abort());
+  await page.route("**/api/**", route => route.fulfill({
+    status: 503, contentType: "application/json", body: JSON.stringify({detail:"CI fixture"})
+  }));
+  const fulfill = body => route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(body)
+  });
+  await page.route("**/api/v1/sources/public", fulfill({
+    total_sources: 14, status_counts: {DISCOVERED:14},
+    notice: "Public availability does not itself establish commercial reuse rights.",
+    sources: [
+      {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
+      {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
+      {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
+      {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Resúmenes ASTER de cuenca del Ebro."}
+    ]
+  }));
+  await page.route("**/api/v1/observations/aemet/mountain", fulfill({
+    status:"NO_USABLE_STATION_OBSERVATIONS",observations:[],
+    source_url:"https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
+  }));
+  await page.route("**/api/v1/observations/saih/telenivometers", fulfill({
+    status:"AVAILABLE",stations:[{
+      station_id:"N004",station_name:"Bachimaña",status:"NO_VALUES_REPORTED",
+      observations:[{variable:"snow_depth",value:null,unit:"cm",status:"UNAVAILABLE"}]
+    }]
+  }));
+  await page.route("**/api/v1/observations/erhin/field-campaigns", fulfill({
+    campaigns:[{measured_at:"2014-03-14",observations:[{
+      station_name:"Anayet",elevation_m:2250,snow_depth_cm:405,observation_status:"MEASURED",basin:"Gállego"
+    }]}],
+    basin_summaries:[{measured_at:"2014-03-14",basin:"Gállego",vafn_hm3:264.6,snow_covered_area_km2:229.2,snow_covered_percent:77.3}]
+  }));
+  await page.route("**/api/v1/observations/aramon/public-history/2015-12-26", fulfill({
+    status:"PARSED",report_at_local:"2015-12-26T07:13:00+01:00",
+    sectors:[{sector:"Anayet",snow_depth_min_cm:20,snow_depth_max_cm:40,snow_quality:"polvo-dura"}],
+    operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
+    commercial_use_permitted:false
+  }));
+  await page.route("**/api/v1/observations/erhin/basin-historicals*", fulfill({
+    status:"AVAILABLE",reports_processed:1,reports_parsed:1,
+    notice:"Basin-scale ASTER outputs only.",
+    reports:[{pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_HTE/HTE_2012_1Enero.pdf",
+      basin_summaries:[{report_date:"2012-01-03",basin:"Gállego en embalse de Búbal",vafn_hm3:264.6,snow_covered_area_km2:229.2,snow_covered_percent:77.3}]}]
+  }));
+  await page.route("**/api/v1/sources/mapa/nieve-archive*", fulfill({
+    status:"COMPLETE_CATALOG_SCAN",pages_scanned:60,articles_found:1,pdfs_downloaded:0,
+    notice:"Bibliography discovery only; PDFs not downloaded.",
+    articles:[{report_date:"2012-03-12",report_type:"FIELD_MEASUREMENTS",
+      title:"Hipsometría mediciones nivales Ebro : 12/03/2012",
+      article_url:"https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp?articuloid=7&codrevista=IMC",
+      pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2012_1Ebro.pdf"}]
+  }));
+  await page.route("**/api/v1/observations/erhin/ebro-weekly*", fulfill({
+    status:"AVAILABLE",source_id:"MITECO_ERHIN_EBRO_BHS_2025_2026",
+    reports_found:1,reports_processed:1,reports_parsed:1,
+    notice:"Historical basin-scale ASTER model outputs only.",
+    reports:[{report_date:"2026-05-25",status:"PARSED",basin_summaries:[{
+      basin:"Gallego En Embalse De Bubal",report_date:"2026-05-25",vafn_hm3:43.83,
+      snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01
+    }]}]
+  }));
+  await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
+    status:"AVAILABLE",features_count:1,features:[],
+    feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
+    notice:"Official ski-resort inventory only. It is not an individual piste/lift GIS."
+  }));
+
+  await page.goto("/");
+  await page.locator('a[href="#data-tab"]').click();
+  await expect(page.locator("#public-data-refresh")).toBeVisible();
+  await expect(page.locator("#public-source-summary")).toContainText("14 fuentes en catálogo");
+  await expect(page.locator("#public-data-cards")).toContainText("AEMET");
+  await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
+  await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
+  await expect(page.locator("#public-data-cards")).toContainText("Anayet");
+  await expect(page.locator("#public-data-cards")).toContainText("VAFN modelado");
+  await expect(page.locator("#public-data-cards")).toContainText("Aramón");
+  await expect(page.locator("#public-data-cards")).toContainText("ICEARAGON");
+  await expect(page.locator("#public-data-cards")).toContainText("MITECO ERHIN");
+  await expect(page.locator("#public-data-cards")).toContainText("20–40 cm");
+  await expect(page.locator("#public-data-cards")).toContainText("Sin valor publicado");
+  const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
+  await expect(bachimana).toContainText("Sin valor publicado");
+  await expect(bachimana).not.toContainText("0 cm");
+  await page.locator("#mapa-archive-discover").click();
+  await expect(page.locator("#mapa-archive-results")).toContainText("Hipsometría mediciones nivales Ebro");
+  await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
+  await page.locator("#erhin-basin-historicals").click();
+  await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
+  await page.locator("#miteco-erhin-weekly").click();
+  await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
+});

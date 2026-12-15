@@ -30,7 +30,7 @@ def load_public_source_catalog() -> dict[str, Any]:
         if not isinstance(source_id, str) or not source_id or source_id in seen:
             raise RuntimeError("public_source_registry_duplicate_or_invalid_id")
         seen.add(source_id)
-        if source["status"] not in {"DISCOVERED", "TERMS_REVIEW", "TECHNICAL_PROBE", "SCHEMA_VALIDATED", "VALUE_REVIEW", "ACTIVE", "REJECTED"}:
+        if source["status"] not in {"DISCOVERED", "LISTA_SIN_CLAVE", "TERMS_REVIEW", "TECHNICAL_PROBE", "SCHEMA_VALIDATED", "VALUE_REVIEW", "ACTIVE", "REJECTED"}:
             raise RuntimeError("public_source_registry_invalid_status")
         if not isinstance(source["limits"], list) or not source["limits"]:
             raise RuntimeError("public_source_registry_limits_required")

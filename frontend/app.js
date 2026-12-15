@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, leafletLoading: false };
+const state = { rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -532,6 +532,7 @@ function initGeographicMap() {
   renderGeographicLayer();
   syncGeoLayerControl();
   if (state.satelliteCataloguePayload) renderSatelliteCatalogueFootprints(state.satelliteCataloguePayload);
+  loadMitecoErhinWmsLayers();
 }
 function geoFeatureStyle(feature) {
   const id = feature?.properties?.catalog_piste_id;
@@ -553,8 +554,47 @@ function syncGeoLayerControl() {
   if (state.demoFixtureTrackLayer) overlays["Track GNSS · FIXTURE"] = state.demoFixtureTrackLayer;
   if (state.demoFixtureSentinelLayer) overlays["Huella Sentinel-2 · FIXTURE"] = state.demoFixtureSentinelLayer;
   if (state.satelliteCatalogueLayer) overlays["Huella catálogo Sentinel · metadatos"] = state.satelliteCatalogueLayer;
+  for (const item of state.erhinWmsLayers || []) overlays[item.label] = item.layer;
   state.geoLayerControl = L.control.layers(baseLayers, overlays, { collapsed: false, position: "topright" }).addTo(state.geoMap);
 }
+
+async function loadMitecoErhinWmsLayers() {
+  if (!state.geoMap || !window.L || state.erhinWmsStatus === "LOADING" || state.erhinWmsStatus === "AVAILABLE") return;
+  state.erhinWmsStatus = "LOADING";
+  try {
+    const response = await fetch("/api/v1/geospatial/erhin/layers", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    const labels = {
+      snow_stakes: "MITECO ERHIN · pértigas",
+      telenivometers: "MITECO ERHIN · telenivómetros",
+      snow_subbasins: "MITECO ERHIN · subcuencas nivales"
+    };
+    const discovered = [];
+    for (const service of payload.services || []) {
+      if (service.status !== "AVAILABLE" || !service.layers?.length) continue;
+      const preferred = service.layers.find(layer => /pertiga|telenivomet|subcuenca/i.test(layer.name + " " + layer.title)) || service.layers[0];
+      const layer = L.tileLayer.wms(service.url, {
+        layers: preferred.name,
+        version: "1.3.0",
+        format: "image/png",
+        transparent: true,
+        attribution: '© <a href="https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html">MITECO / ERHIN</a>'
+      });
+      discovered.push({ label: labels[service.service_id] || service.title, layer, sourceLayer: preferred.name });
+    }
+    state.erhinWmsLayers = discovered;
+    state.erhinWmsStatus = discovered.length ? "AVAILABLE" : "UNAVAILABLE";
+    syncGeoLayerControl();
+    const status = $("#geo-source-status");
+    if (status) status.textContent += " · MITECO ERHIN WMS: " + discovered.length + " capas disponibles en el control de capas; inventario cartográfico 2022, no medición en tiempo real.";
+  } catch (error) {
+    state.erhinWmsStatus = "UNAVAILABLE";
+    const status = $("#geo-source-status");
+    if (status) status.textContent += " · MITECO ERHIN WMS no disponible (" + error.message + ").";
+  }
+}
+
 
 function renderGeographicLayer() {
   const evidence = $("#map-evidence");

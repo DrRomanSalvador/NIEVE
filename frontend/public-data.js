@@ -150,13 +150,28 @@
     ].join("");
     if (button) button.disabled = false;
   }
-  document.addEventListener("DOMContentLoaded", () => {
-    const button = $("#public-data-refresh");
-    if (button) button.addEventListener("click", load);
+  let requested = false;
+  function startOnce() {
+    if (requested) return;
+    requested = true;
     load().catch(() => {
       const summary = $("#public-source-summary");
       if (summary) summary.textContent = "No se pudo completar la consulta de fuentes públicas.";
+      const button = $("#public-data-refresh");
       if (button) button.disabled = false;
     });
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    const button = $("#public-data-refresh");
+    if (button) button.addEventListener("click", () => {
+      requested = true;
+      load().catch(() => {
+        const summary = $("#public-source-summary");
+        if (summary) summary.textContent = "No se pudo completar la consulta de fuentes públicas.";
+        button.disabled = false;
+      });
+    });
+    document.querySelectorAll('a[href="#data-tab"]').forEach(link => link.addEventListener("click", startOnce));
+    if (window.location.hash === "#data-tab") startOnce();
   });
 })();

@@ -191,12 +191,11 @@
       "/api/v1/observations/saih/telenivometers",
       "/api/v1/observations/erhin/field-campaigns",
       "/api/v1/observations/aramon/public-history/2015-12-26",
-      "/api/v1/geospatial/icearagon/ski-stations",
-      "/api/v1/geospatial/icearagon/services"
+      "/api/v1/geospatial/icearagon/ski-stations"
     ];
     const results = await Promise.allSettled(urls.map(getJson));
     const values = results.map(item => item.status === "fulfilled" ? item.value : null);
-    const [catalog,aemet,saih,erhin,aramon,ice,iceServices] = values;
+    const [catalog,aemet,saih,erhin,aramon,ice] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
       summary.textContent = "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
@@ -204,7 +203,7 @@
     }
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
-      renderErhin(erhin), renderAramon(aramon), renderIcearagon(ice), renderIcearagonServices(iceServices)
+      renderErhin(erhin), renderAramon(aramon), renderIcearagon(ice)
     ].join("");
     if (button) button.disabled = false;
   }
@@ -236,6 +235,23 @@
         '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
     } catch (error) {
       host.textContent = "No se pudo consultar el archivo MAPA: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+
+  async function discoverIcearagonServices() {
+    const button = $("#icearagon-services-discover");
+    const host = $("#icearagon-services-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando WCS, WMS y catálogo ATOM oficial ICEARAGON…";
+    try {
+      const data = await getJson("/api/v1/geospatial/icearagon/services");
+      host.innerHTML = renderIcearagonServices(data);
+    } catch (error) {
+      host.textContent = "No se pudo consultar ICEARAGON: " + String(error.message || error);
     } finally {
       if (button) button.disabled = false;
     }
@@ -349,6 +365,8 @@
     if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
     const clmsButton = $("#clms-catalogue-discover");
     if (clmsButton) clmsButton.addEventListener("click", discoverClmsCsvCatalogue);
+    const iceServicesButton = $("#icearagon-services-discover");
+    if (iceServicesButton) iceServicesButton.addEventListener("click", discoverIcearagonServices);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

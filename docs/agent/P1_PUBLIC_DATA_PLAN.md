@@ -9,7 +9,7 @@ P1 will replace unavailable Aramón-private inputs with the strongest publicly a
 The initial public-source set is:
 - AEMET: weather observations, mountain past products, nivological bulletins and historical climatology. Its public mountain products explicitly report snow observations at Formigal Sarrios (1800 m) and Panticosa Petrosos (1850 m), among other Nivomet and automatic stations.
 - Aramón public historical snow-report PDFs: dated sector-level snow-depth ranges, snow quality, weather by elevation, piste/lift states and access status. A report dated 26-12-2015 is publicly indexed and demonstrates the archive's useful structure; archive completeness and reuse rights remain to be audited.
-- CHE/MITECO ERHIN: snow-course field campaigns, basin/sub-basin snow-water-equivalent context, remote sensing reports and ASTER model products. ASTER is modelled SWE, not direct piste snow depth.
+- CHE/MITECO ERHIN: 113 snow stakes and 11 snow gauges in the Pyrenees, field measurements since the late 1980s, campaign measurements of snow depth and density, telenivometer observations, and historical VAFN/SWE context. The official ERHIN material specifically references the Izas experimental catchment and Canal Roya measurement campaigns. The Gállego sub-basin (Búbal/Sabiñánigo) is also covered by weekly basin reports. ASTER/VAFN outputs remain modelled SWE, not direct piste snow depth.
 - Copernicus CLMS HR-WSI: fractional snow cover, wet/dry snow and SAR wet snow products; historical coverage from 2016. These are satellite classifications/cover fractions, not depth or SWE.
 - ICEARAGON/IGEAR: official regional terrain DEM, LiDAR, orthophoto and cartography, with public ATOM/WFS/WCS discovery/download. The published plan identifies 5 m MDT epochs and LiDAR collections. Dataset-specific commercial reuse terms, CRS and vertical datum must be checked.
 - SAIH Ebro: hydrometeorological observations at catchment stations and historical data-on-request; useful for precipitation/temperature/hydrology, not piste snow depth.
@@ -54,7 +54,7 @@ Rules:
 - Enumerate the public Aramón PDF archive and record actual date coverage before declaring historical completeness.
 - Extract dated sector snow-depth min/max, snow quality, elevation weather, piste/lift state and access status.
 - Extract AEMET Formigal Sarrios and Panticosa Petrosos observations and mountain bulletins.
-- Extract ERHIN field campaigns and keep campaign measurements separate from ASTER SWE estimates.
+- Obtain the ERHIN stake/telenivometer inventory and historical field campaign data (late 1980s onward); spatially identify Izas and Canal Roya records before linking them to resort geography. Keep campaign depth/density measurements separate from ASTER/VAFN SWE estimates.
 - Add source-level deduplication, units, temporal normalization and human-review queue for low-confidence PDF OCR.
 
 ### P1-C — Official terrain and map
@@ -107,7 +107,7 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - AEMET OpenData and its reuse framework: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData and https://www.aemet.es/es/datos_abiertos/
 - AEMET mountain past bulletin and observed snow depths at Formigal Sarrios / Panticosa Petrosos: https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2
 - Public Aramón historic report PDF, dated 26-12-2015, with sector thickness ranges and piste/lift states: https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/23108/20151226071450527.pdf
-- CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
+- CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
 - Copernicus CLMS snow products and archive: https://land.copernicus.eu/en/products/snow
 - ICEARAGON download portal (ATOM/WFS/WCS): https://icearagon.aragon.es/portal/descargas.jsp
 - IGEAR terrain product inventory (5 m MDT and LiDAR epochs): https://www.aragon.es/documents/d/guest/pigar_2025_2028

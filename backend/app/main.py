@@ -28,6 +28,7 @@ from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
+from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -428,6 +429,12 @@ def public_sources():
 async def aemet_mountain_observations():
     """Read-only AEMET mountain bulletin station observations; never interpolated to pistes."""
     return await fetch_aemet_mountain_bulletin()
+
+
+@app.get("/api/v1/observations/erhin/field-campaigns")
+def erhin_field_campaigns(basin: str | None = None):
+    """Read-only historical ERHIN field measurements with original provenance."""
+    return erhin_field_campaign_summary(load_erhin_field_campaigns(), basin=basin)
 
 
 @app.get("/api/stations")

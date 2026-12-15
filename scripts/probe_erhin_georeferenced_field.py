@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 import httpx
-import certifi
+import ssl
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -28,7 +28,7 @@ async def discover_catalog_resources():
     async with httpx.AsyncClient(
         timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=True,
         headers={"User-Agent": "NivoFusion-Pyrenees-public-source-audit/1.0", "Accept": "application/json"},
-        verify=certifi.where(),
+        verify=ssl.create_default_context(),
     ) as client:
         for name, dataset_id in datasets.items():
             url = f"{base}/api/3/action/package_show"

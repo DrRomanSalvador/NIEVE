@@ -62,6 +62,7 @@ Rules:
 - Validate horizontal CRS, vertical datum, NoData, acquisition epoch, resolution and checksums.
 - Capture the Aramón official piste map version and inspect whether it is georeferenced.
 - Keep OSM as community geometry; do not silently substitute it for official piste lines.
+- ICEARAGON WFS GetCapabilities discovery is exposed at `GET /api/v1/geospatial/icearagon/wfs/catalogue`. It lists public feature types and flags ski-related names only as candidates; no layer is called official piste GIS until its schema, geometries, CRS and licence are verified.
 - No individual piste geometry is labelled official until source identity and georeferencing are independently checked.
 
 ### P1-D — Satellite snow state

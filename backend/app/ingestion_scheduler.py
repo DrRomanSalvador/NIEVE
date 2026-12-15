@@ -129,7 +129,7 @@ async def ingest_ecmwf() -> dict:
     """Fetch same-cycle IFS/AIFS and persist the separate 50-member IFS ensemble."""
     if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status("ecmwf_open_data", status="DISABLED",
-                    source_url="https://data.ecmwf.int/forecasts/",
+                    source_url="https://registry.opendata.aws/ecmwf-forecasts/",
                     detail="Explicit feature flag is false; no external request or persistence attempted.")
         return {"status": "DISABLED", "persisted": False}
     try:
@@ -137,7 +137,7 @@ async def ingest_ecmwf() -> dict:
         if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
             status = bundle.get("status", "UNAVAILABLE")
             _set_status("ecmwf_open_data", status="DEGRADED" if status in {"STALE", "CYCLE_MISMATCH"} else "UNAVAILABLE",
-                        source_url="https://data.ecmwf.int/forecasts/",
+                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
                         observed_at=bundle.get("run_issued_at_utc"),
                         fetched_at=_now().isoformat(),
                         detail=f"no persistence; provider_status={status}")
@@ -147,14 +147,14 @@ async def ingest_ecmwf() -> dict:
         if not persistence.get("persisted"):
             status = persistence.get("status", "PERSISTENCE_FAILED")
             _set_status("ecmwf_open_data", status="DEGRADED",
-                        source_url="https://data.ecmwf.int/forecasts/",
+                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
                         observed_at=bundle.get("run_issued_at_utc"),
                         fetched_at=_now().isoformat(), digest=digest,
                         detail=f"provider_downloaded=true; persistence={status}")
             return {"status": "DEGRADED", "persisted": False,
                     "provider_status": "AVAILABLE", "persistence": persistence}
         _set_status("ecmwf_open_data", status="ONLINE",
-                    source_url="https://data.ecmwf.int/forecasts/",
+                    source_url="https://registry.opendata.aws/ecmwf-forecasts/",
                     observed_at=bundle["run_issued_at_utc"],
                     fetched_at=bundle["retrieved_at_utc"], digest=digest,
                     detail=f"models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50")
@@ -164,7 +164,7 @@ async def ingest_ecmwf() -> dict:
     except Exception as exc:
         previous = _state.get("ecmwf_open_data", {})
         _set_status("ecmwf_open_data", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
-                    source_url="https://data.ecmwf.int/forecasts/", error=type(exc).__name__)
+                    source_url="https://registry.opendata.aws/ecmwf-forecasts/", error=type(exc).__name__)
         logger.warning("ingestion_ecmwf_failed error=%s", type(exc).__name__)
         return {"status": _state["ecmwf_open_data"]["status"],
                 "persisted": False, "error_type": type(exc).__name__}

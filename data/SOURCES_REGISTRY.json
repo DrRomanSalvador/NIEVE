@@ -65,23 +65,34 @@
       ],
       "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
       "coverage": "Pyrenees: 113 snow stakes and 11 snow gauges in ERHIN network; field measurements since late 1980s; experimental Izas catchment and Canal Roya measurement references; basin/sub-basin reports include Gállego at Búbal and Sabiñánigo",
-      "access": "Public reports, campaign documents and GIS catalogue",
+      "access": "Public Shapefile and GML downloads for snow stakes, telenivometers and snow sub-basins; public WMS services; reports and campaign documentation",
       "resolution": "Field campaign snow depth and density at stake locations; telenivometer temperature/precipitation/snow-density data; sub-basin modeled SWE",
       "cadence": "Campaign and seasonal reports",
-      "license_status": "PUBLIC_ACCESS_CONFIRMED_PRODUCT_TERMS_REVIEW_REQUIRED",
-      "commercial_use": "Product-specific terms and attribution must be verified",
+      "license_status": "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS",
+      "commercial_use": "ERHIN GIS datasets may be used freely and at no cost with attribution: © Ministerio para la Transición Ecológica y el Reto Demográfico. Field campaign data products still require product-level access and terms review.",
       "status": "DISCOVERED",
       "limits": [
         "ASTER SWE is modelled, not direct piste depth",
         "basin values cannot be assigned to piste locations",
         "field measurements retain campaign sampling support",
-        "ERHIN network has broad Pyrenean coverage; exact station coordinates and series for Izas/Canal Roya must be extracted from official viewer/catalogue before spatial matching"
+        "ERHIN network has broad Pyrenean coverage; exact station coordinates and series for Izas/Canal Roya must be extracted from official viewer/catalogue before spatial matching",
+        "ERHIN GIS network inventory was updated 02/03/2022; current operational status and actual time-series availability must be checked separately"
       ],
-      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
+      "public_reference": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
       "use": [
         "historical field measurements since late 1980s where station-level records are openly downloadable",
         "regional SWE context",
         "methodological reference"
+      ],
+      "downloads": [
+        "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=pertigas_peninsula_etrs89.zip",
+        "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-pertigas_erhin.zip",
+        "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=telenivometros_etrs89.zip",
+        "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-telenivometros_erhin.zip"
+      ],
+      "wms_services": [
+        "https://wms.mapama.gob.es/sig/Agua/ERHIN/Pertigas/wms.aspx?",
+        "https://wms.mapama.gob.es/sig/Agua/Telenivometros/wms.aspx?"
       ]
     },
     {
@@ -189,6 +200,32 @@
         "some snowfall statistics are forecast/model-derived, not measured precipitation",
         "secondary transcription can omit or misstate source data",
         "not an official operator feed"
+      ]
+    },
+    {
+      "id": "CNIG_MDT05",
+      "name": "Modelo Digital del Terreno MDT05 de España",
+      "owner": "Centro Nacional de Información Geográfica / IGN",
+      "class": [
+        "OFFICIAL_TERRAIN"
+      ],
+      "url": "https://datos.gob.es/es/catalogo/e00125901-spaignmdt05",
+      "public_reference": "https://servicios.idee.es/wcs-inspire/mdt?request=GetCapabilities&SERVICE=WCS&VERSION=2.0.1",
+      "downloads": [
+        "https://centrodedescargas.cnig.es/CentroDescargas/busquedaSerie.do?codSerie=MDT05"
+      ],
+      "coverage": "Spain; includes Formigal and Panticosa coverage by national 5 m grid sheets",
+      "access": "Public ASCII downloads and WCS",
+      "resolution": "5 m grid; derived from PNOA LiDAR terrain class, except documented exceptions",
+      "cadence": "Dataset acquisition/edition-specific; catalogue metadata last updated 2017-09-01",
+      "license_status": "CC_BY_4_0_CONFIRMED",
+      "commercial_use": "Reusable under CC BY 4.0 with attribution",
+      "attribution": "© Instituto Geográfico Nacional / Centro Nacional de Información Geográfica",
+      "status": "DISCOVERED",
+      "limits": [
+        "terrain elevation is not snow surface elevation",
+        "acquisition epoch and sheet metadata must be preserved",
+        "vertical datum and NoData must be validated for each downloaded tile"
       ]
     }
   ]

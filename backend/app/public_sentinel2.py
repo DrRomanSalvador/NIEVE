@@ -285,7 +285,11 @@ async def fetch_public_sentinel2_snow_cover(
             if not (bbox[0] <= west and bbox[1] <= south and bbox[2] >= east and bbox[3] >= north):
                 continue
             cloud = props.get("eo:cloud_cover")
-            if cloud is None or not math.isfinite(float(cloud)) or float(cloud) > cloud_cover_max:
+            try:
+                cloud = float(cloud)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(cloud) or cloud > cloud_cover_max:
                 continue
             if not all(key in item.get("assets", {}) for key in ("green", "swir16", "scl")):
                 continue
@@ -301,6 +305,15 @@ async def fetch_public_sentinel2_snow_cover(
             }
         candidates.sort(key=lambda item: str((item.get("properties") or {}).get("datetime") or ""), reverse=True)
         selected = candidates[0]
+    except httpx.HTTPError as exc:
+        return {
+            "status": "UNAVAILABLE",
+            "source_id": SOURCE_ID,
+            "collection_id": COLLECTION_ID,
+            "query": query,
+            "error_type": type(exc).__name__,
+            "notice": "Earth Search STAC request failed; no satellite values were synthesized.",
+        }
     finally:
         if owns_client:
             await client.aclose()

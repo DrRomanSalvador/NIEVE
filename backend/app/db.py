@@ -838,13 +838,24 @@ async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
                         row = await cursor.fetchone()
                         if row is None:
                             cursor = await _CONNECTION.execute(
-                                """SELECT id FROM nwp_forecast_run
+                                """SELECT id, model_family, dependence_group, transport_mirror,
+                                          retrieved_at, grid_resolution_degrees, source_url,
+                                          raw_bytes, license_status, attribution
+                                   FROM nwp_forecast_run
                                    WHERE source_id=%s AND model_id=%s AND stream=%s
                                      AND product_type=%s AND run_issued_at=%s AND raw_sha256=%s""",
                                 (run["source_id"], run["model_id"], run["stream"],
                                  run["product_type"], issued, run["raw_sha256"]),
                             )
                             row = await cursor.fetchone()
+                            expected_run_metadata = (
+                                run["model_family"], run.get("dependence_group"),
+                                run["transport_mirror"], retrieved,
+                                float(run["grid_resolution_degrees"]), run["source_url"],
+                                int(run["raw_bytes"]), run["license_status"], run["attribution"],
+                            )
+                            if row is not None and tuple(row[1:]) != expected_run_metadata:
+                                raise RuntimeError("nwp_forecast_run_immutable_metadata_mismatch")
                         if row is None:
                             raise RuntimeError("nwp_forecast_run_idempotency_lookup_failed")
                         run_id = int(row[0])
@@ -869,12 +880,34 @@ async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
                                   item.get("level_type", "unknown")) for item in values],
                             )
                         cursor = await _CONNECTION.execute(
-                            "SELECT COUNT(*) FROM nwp_forecast_value WHERE run_id=%s",
+                            """SELECT member_id, parameter, step_start_hours, step_end_hours,
+                                      step_range, valid_at, value, units, grid_latitude,
+                                      grid_longitude, grid_distance_km, spatial_support, level_type
+                               FROM nwp_forecast_value
+                               WHERE run_id=%s
+                               ORDER BY member_id, parameter, step_start_hours, step_end_hours""",
                             (run_id,),
                         )
-                        stored_count = int((await cursor.fetchone())[0])
-                        if stored_count != len(values):
-                            raise RuntimeError("nwp_forecast_value_integrity_mismatch")
+                        stored_rows = await cursor.fetchall()
+                        expected_rows = sorted(
+                            [(
+                                str(item["member_id"]), str(item["parameter"]),
+                                int(item["step_start_hours"]), int(item["step_end_hours"]),
+                                item.get("step_range"),
+                                _parse_snapshot_timestamp(item["valid_at_utc"], "valid_at_utc"),
+                                float(item["value"]), str(item["units"]),
+                                float(item["grid_latitude"]), float(item["grid_longitude"]),
+                                float(item["grid_distance_km"]), str(item["spatial_support"]),
+                                item.get("level_type", "unknown"),
+                            ) for item in values],
+                            key=lambda item: (item[0], item[1], item[2], item[3]),
+                        )
+                        if len(stored_rows) != len(expected_rows) or any(
+                            tuple(stored) != expected
+                            for stored, expected in zip(stored_rows, expected_rows)
+                        ):
+                            raise RuntimeError("nwp_forecast_value_immutable_content_mismatch")
+                        stored_count = len(stored_rows)
                         persisted_runs.append({"run_id": run_id, "model_id": run["model_id"],
                                                "stream": run["stream"], "values": stored_count})
                         total_values += stored_count

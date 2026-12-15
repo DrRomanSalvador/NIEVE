@@ -34,6 +34,8 @@
     const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS");
     const mitecoVafn = sources.find(item => item.id === "MITECO_ERHIN_VAFN_PYRENEES_1987_2021");
     const mitecoOldArchive = sources.find(item => item.id === "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014");
+    const mitecoBook = sources.find(item => item.id === "MITECO_ERHIN_BOOK_1984_2008");
+    const mitecoReport2010 = sources.find(item => item.id === "MITECO_ERHIN_REPORT_2010_03_31");
     const products = Array.isArray(clms?.products) ? clms.products : [];
     const productRows = products.map(item =>
       '<tr><td>' + esc(item.id) + '</td><td>' + fmt(item.resolution_m,0) +
@@ -61,6 +63,10 @@
       '. Solo gráfico PDF; no se han inventado ni digitalizado valores numéricos. <a href="https://www.miteco.gob.es/content/dam/miteco/es/agua/publicaciones/vafn-pirineos-serie-1987-2021_tcm30-540622.pdf" target="_blank" rel="noopener noreferrer">Abrir serie oficial</a>.</p>' +
       '<p>Archivo semanal ERHIN 2011–2014: ' + esc(mitecoOldArchive?.access || "portal de publicaciones oficial; ficheros pendientes de resolución") +
       '. <a href="https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html" target="_blank" rel="noopener noreferrer">Catálogo oficial de publicaciones</a>.</p>' +
+      '<p>Compendio técnico ERHIN 1984–2008: ' + esc(mitecoBook?.coverage || "campañas de campo, metodología ASTER y estudios nivales/glaciares") +
+      '. <a href="https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/Libro%20ERHIN_tcm30-215000.pdf" target="_blank" rel="noopener noreferrer">Abrir libro histórico</a>.</p>' +
+      '<p>Informe ASTER 31/03/2010: ' + esc(mitecoReport2010?.coverage || "estimación de recursos nivales por cuenca") +
+      '. <a href="https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/Informe_de_recursos_nivales_totales_31-03-2010_tcm30-215194.pdf" target="_blank" rel="noopener noreferrer">Abrir informe</a>. Los valores gráficos no están digitalizados.</p>' +
       '<p>' + esc(data.notice || "") + '</p>';
     return card("Fuentes públicas registradas", "AVAILABLE", body,
       "El acceso público no acredita por sí solo licencia comercial, cobertura completa ni idoneidad científica.");

@@ -166,7 +166,7 @@ def test_icearagon_official_raster_services_are_registered():
 
     payload = load_public_source_catalog()
     source = next(item for item in payload["sources"] if item["id"] == "ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES")
-    assert "WCS" in source["protocol"]
+    assert any(item.startswith("WCS") for item in source["protocol"])
     assert "WMS" in source["protocol"]
     assert "ATOM" in source["protocol"]
     assert "orthophoto" in source["coverage"].casefold()

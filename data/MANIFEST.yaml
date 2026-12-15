@@ -164,6 +164,19 @@ datasets:
     sha256: null
     downloaded_at: null
     valid_at: null
+  - dataset_id: saih_ebro_telenivometer_historical_daily_statistics
+    source: "SAIH Ebro / CHE historical graph UI; N004 Bachimaña and other station variables where available"
+    url: https://www.saihebro.com/datos/graficas
+    license: "CHE data reuse terms; verify current product-specific terms and attribution"
+    data_type: observed_station_snow_depth_and_swe_daily_statistics
+    status: DISCOVERED_NOT_INGESTED
+    crs: "Station-specific; N004 published coordinates in UTM zone 30, datum/EPSG must be verified before conversion"
+    resolution: "Daily/monthly/annual statistics for historical telenivometer variables; raw 15-minute series only latest 365 days in public UI"
+    coverage: "Public graph UI documents all historical daily/monthly/annual statistics; older high-frequency raw data require formal data-on-request"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Do not treat summary statistics as full raw observations. Retrieve daily min/mean/max and QC/coverage metadata before forecast matching; historical 15-minute data need formal request."
   - dataset_id: meteo_france_s2m
     source: Météo-France / SAFRAN-S2M
     url: https://meteo.data.gouv.fr/

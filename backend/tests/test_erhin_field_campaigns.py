@@ -18,7 +18,10 @@ def test_erhin_2014_field_campaigns_include_formigal_panticosa_region_measured_s
     assert feb["Sabocos"]["snow_depth_cm"] == 190
     assert mar["Sabocos"]["snow_depth_cm"] == 200
     assert feb["Espelunciecha"]["snow_depth_cm"] is None
-    assert feb["Espelunciecha"]["observation_status"] == "DISAPPEARED"
+    assert feb["Espelunciecha"]["observation_status"] == "UNREAD"
+    assert feb["Espelunciecha"]["source_value_cm"] == -10
+    assert len(summary["campaigns"][0]["observations"]) == 18
+    assert feb["Quimboa"]["relative_density"] == 0.43
 
 
 def test_erhin_disappeared_stake_is_not_coerced_to_zero(monkeypatch, tmp_path):
@@ -27,11 +30,11 @@ def test_erhin_disappeared_stake_is_not_coerced_to_zero(monkeypatch, tmp_path):
     payload = load_erhin_field_campaigns()
     payload["campaigns"][0]["observations"][0]["snow_depth_cm"] = 0
     payload["campaigns"][0]["observations"][0]["source_value_cm"] = -10
-    payload["campaigns"][0]["observations"][0]["observation_status"] = "DISAPPEARED"
+    payload["campaigns"][0]["observations"][0]["observation_status"] = "UNREAD"
     path = tmp_path / "erhin.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setattr(module, "DATASET_PATH", path)
-    with pytest.raises(RuntimeError, match="disappeared_marker_invalid"):
+    with pytest.raises(RuntimeError, match="unread_marker_invalid"):
         module.load_erhin_field_campaigns()
 
 
@@ -40,6 +43,8 @@ def test_erhin_campaign_filter_preserves_source_provenance():
     summary = erhin_field_campaign_summary(payload, basin="Gállego")
     assert "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014" == summary["source_id"]
     assert summary["source_status"] == "PROVISIONAL_SUBJECT_TO_REVIEW"
+    assert len(summary["campaigns"][0]["observations"]) == 22
+    assert len(summary["basin_summaries"]) == 4
     assert summary["units"]["snow_depth"] == "cm"
     assert summary["units"]["relative_density"] == "g/cm3"
     assert "individual ski pistes" in summary["notice"]

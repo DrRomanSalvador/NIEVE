@@ -42,7 +42,7 @@ def test_official_inventory_and_sensor_existence_are_not_claimed_as_ingested_ser
     status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
     guide = read("docs/GUIA_USUARIO_ES.md")
     assert "no descargó los GML" in status
-    assert "no se ha ingerido en la aplicación" in guide
+    assert "no está ingerido en la aplicación" in guide
     assert "no que la serie histórica esté abierta, descargada o validada" in guide
 
 

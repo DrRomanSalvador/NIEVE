@@ -83,6 +83,13 @@ def test_validate_bundle_rejects_nearest_node_outside_support():
         ecmwf.validate_ecmwf_bundle(bundle)
 
 
+def test_validate_bundle_rejects_mixed_transport_mirrors():
+    bundle = _bundle()
+    bundle["runs"][1]["transport_mirror"] = "aws"
+    with pytest.raises(ValueError, match="source_or_dependence_group_invalid"):
+        ecmwf.validate_ecmwf_bundle(bundle)
+
+
 def test_validate_bundle_rejects_mixed_forecast_cycles():
     bundle = _bundle()
     bundle["runs"][1]["run_issued_at_utc"] = "2026-12-15T06:00:00+00:00"

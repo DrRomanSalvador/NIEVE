@@ -35,7 +35,7 @@ DETERMINISTIC_MODELS = (
     {"model_id": "aifs-single", "model_family": "AIFS", "stream": "oper", "product_type": "fc"},
 )
 ENSEMBLE_MODEL = {
-    "model_id": "ifs", "model_family": "IFS", "stream": "enfo", "product_type": "ef",
+    "model_id": "ifs", "model_family": "IFS", "stream": "enfo", "product_type": "pf",
 }
 DETERMINISTIC_PARAMETERS = ("2t", "tp", "sf", "ssrd", "10u", "10v")
 DETERMINISTIC_STEPS_HOURS = (6, 12, 24, 48, 72, 96, 120)
@@ -179,7 +179,7 @@ def validate_ecmwf_bundle(bundle: dict) -> dict:
     expected_products = {
         ("ifs", "oper", "fc"),
         ("aifs-single", "oper", "fc"),
-        ("ifs", "enfo", "ef"),
+        ("ifs", "enfo", "pf"),
     }
     for run in runs:
         if not isinstance(run, dict):
@@ -252,7 +252,7 @@ def validate_ecmwf_bundle(bundle: dict) -> dict:
                      for row in values}
             if not expected.issubset(found):
                 raise ValueError("ecmwf_deterministic_product_incomplete")
-        if run_key == ("ifs", "enfo", "ef"):
+        if run_key == ("ifs", "enfo", "pf"):
             expected = {(parameter, ENSEMBLE_STEP_HOURS, str(member))
                         for parameter in ENSEMBLE_PARAMETERS for member in ENSEMBLE_MEMBERS}
             found = {(row["parameter"], int(row["step_end_hours"]), str(row["member_id"]))
@@ -331,7 +331,7 @@ async def fetch_ecmwf_open_data(
     latest_requests = (
         {"stream": "oper", "type": "fc", "param": "2t", "step": 24},
         {"stream": "oper", "type": "fc", "param": "2t", "step": 24},
-        {"stream": "enfo", "type": "ef", "param": "2t", "step": 24},
+        {"stream": "enfo", "type": "pf", "param": "2t", "step": 24},
     )
     cycles = []
     for client, request in zip(clients, latest_requests):
@@ -369,7 +369,7 @@ async def fetch_ecmwf_open_data(
             "param": list(DETERMINISTIC_PARAMETERS), "step": list(DETERMINISTIC_STEPS_HOURS),
         },
         {
-            "date": date_arg, "time": time_arg, "stream": "enfo", "type": "ef",
+            "date": date_arg, "time": time_arg, "stream": "enfo", "type": "pf",
             "param": list(ENSEMBLE_PARAMETERS), "step": [ENSEMBLE_STEP_HOURS],
             "number": list(ENSEMBLE_MEMBERS),
         },

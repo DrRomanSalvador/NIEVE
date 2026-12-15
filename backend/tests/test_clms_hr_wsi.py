@@ -83,6 +83,7 @@ def test_clms_api_endpoint_validates_bbox_and_exposes_metadata_only(monkeypatch)
             "products": [{"product_type": "FSC", "support": "SATELLITE_PRODUCT_TILE"}],
         }
 
+    search_clms_hr_wsi_catalogue_original = main.search_clms_hr_wsi_catalogue
     monkeypatch.setattr(main, "search_clms_hr_wsi_catalogue", fake_search)
     client = TestClient(main.app)
     response = client.get(
@@ -95,6 +96,7 @@ def test_clms_api_endpoint_validates_bbox_and_exposes_metadata_only(monkeypatch)
     assert response.status_code == 200
     assert response.json()["source_id"] == "COPERNICUS_CLMS_HR_WSI"
     assert response.json()["download_status"] == "LISTA_SIN_CLAVE"
+    monkeypatch.setattr(main, "search_clms_hr_wsi_catalogue", search_clms_hr_wsi_catalogue_original)
     invalid = client.get(
         "/api/v1/satellite/clms/hr-wsi/catalogue",
         params={"west": 1, "south": 43, "east": -1, "north": 42},

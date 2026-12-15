@@ -26,3 +26,12 @@ El workflow read-only ejecuta lags 0, 6 y 12 horas, exige tres `run_issued_at_ut
 ## Interpretación
 
 Tres ciclos completos prueban estabilidad técnica de adquisición y decodificación durante tres ciclos consecutivos. No demuestran independencia estadística entre IFS/AIFS, habilidad predictiva, calibración, calidad del manto ni mejora frente a un benchmark. La fuente sigue DISCOVERED hasta revisión de valores y gates científicos/comerciales.
+
+## Aislamiento de probes históricos
+
+Los ciclos anteriores se descargan únicamente con `probe_only=True`. En ese modo:
+- El límite de antigüedad de probe es 48 h; el límite operativo normal sigue en 15 h.
+- El bundle se marca `persistable=false` y `probe_only=true`.
+- `cycle_lag_hours>0` sin `probe_only=True` se rechaza antes de contactar al proveedor.
+- El validador permite el bundle de prueba solo cuando se invoca explícitamente en modo probe.
+- Ningún ciclo histórico puede entrar al canal de persistencia operativa mediante esta ruta.

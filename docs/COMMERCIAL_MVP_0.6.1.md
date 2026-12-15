@@ -60,6 +60,10 @@ No hay backtest científico externo con observaciones independientes, partición
 
 No hay tarifa publicada ni precio aprobado en el repositorio. La propuesta económica se emite tras delimitar estación, fuentes, entregables, duración y datos del cliente. El acuerdo de piloto contiene campos pendientes de partes, precio, impuestos, responsabilidades, tratamiento de datos, propiedad intelectual y terminación; requiere cumplimentación y revisión jurídica antes de firma o cobro.
 
+
+
+Acceso público no implica derecho comercial. No hay espesor medido en cada pista ni calibración independiente por pista. Sin observaciones independientes, no se declara precisión científica; no se toman decisiones operativas con las salidas del sistema.
+
 ## Criterios de aceptación propuestos
 
 1. Entrega del inventario de fuentes y matriz de licencia/acceso con estados explícitos.

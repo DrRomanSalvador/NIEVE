@@ -10,7 +10,7 @@ import copy
 import re
 import time
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 from io import BytesIO
 from zoneinfo import ZoneInfo
 
@@ -89,12 +89,12 @@ def parse_aramon_report_text(text: str, *, retrieved_at: datetime | None = None)
 
     parsed = bool(report_at and len(sectors) == 6)
     return {
-        "source_id": "ARAMON_PUBLIC_HISTORICAL_SNOW_REPORT",
+        "source_id": "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE",
         "source_owner": "Aramón",
         "source_url": PUBLIC_REPORT_URL,
         "report_id": "ARAMON_FORMIGAL_20151226_0713",
         "report_at_local": report_at,
-        "retrieved_at": retrieved_at.astimezone().isoformat(),
+        "retrieved_at": retrieved_at.astimezone(timezone.utc).isoformat(),
         "status": "PARSED" if parsed else "REVIEW_REQUIRED",
         "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
         "commercial_use_permitted": False,
@@ -158,7 +158,7 @@ async def fetch_aramon_public_historical_report(*, force_refresh: bool = False) 
             if result["status"] == "PARSED":
                 _cache[PUBLIC_REPORT_URL] = (time.monotonic() + CACHE_TTL_SECONDS, copy.deepcopy(result))
             return result
-        except (httpx.HTTPError, ValueError, Exception) as exc:
+        except Exception as exc:
             return {
                 "source_id": "ARAMON_PUBLIC_HISTORICAL_SNOW_REPORT",
                 "source_owner": "Aramón",

@@ -639,10 +639,13 @@
       ],
       "url": "https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE",
       "public_reference": "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html",
-      "access": "Public MITECO publications portal linked as the 2011-2014 weekly ERHIN report archive; direct report files are not yet resolved by the current parser",
+      "access": "Public MITECO publication portal; the adapter checks robots.txt and discovers official direct PDF/ZIP links on demand. Discovery does not imply that the files have been parsed.",
       "protocol": [
         "HTML",
-        "PUBLICATION_PORTAL"
+        "PUBLICATION_PORTAL",
+        "ROBOTS_TXT",
+        "PDF",
+        "ZIP"
       ],
       "coverage": "Hydrological weekly reports 2011-2014",
       "resolution": "Historical basin reports; report-specific scale to be established from each file",
@@ -652,9 +655,10 @@
       "attribution": "MITECO / Programa ERHIN",
       "status": "DISCOVERED",
       "limits": [
-        "The official publication portal link is public but the direct report files have not been resolved",
-        "No observations from this archive are included in current parsed time series",
-        "Do not infer missing values or claim archive completeness until individual files are inventoried"
+        "The portal adapter returns official links only; archive completeness is not guaranteed until all links are inventoried",
+        "Direct PDF/ZIP files are not automatically parsed by the legacy discovery endpoint",
+        "No observations from this archive are included in time series until each file is retrieved, parsed and validated",
+        "Public access does not establish commercial reuse rights for each publication"
       ]
     },
     {

@@ -812,7 +812,7 @@
         "A successful metadata request does not establish a successful GRIB download or schema validation.",
         "No model output is assimilated into the production snow engine until independent verification and calibration gates pass."
       ],
-      "attribution": "ECMWF; include CC BY 4.0 attribution and ECMWF disclaimer. Indicate modifications.",
+      "attribution": "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data.",
       "protocol": [
         "GRIB2",
         "HTTPS",
@@ -854,7 +854,7 @@
         {
           "model": "ifs",
           "stream": "enfo",
-          "type": "ef",
+          "type": "pf",
           "role": "50-member perturbed ensemble",
           "parameters": [
             "2t",

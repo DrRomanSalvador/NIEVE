@@ -55,7 +55,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("6/6");
+  await expect(page.locator("#public-source-summary")).toContainText("10 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");

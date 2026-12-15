@@ -1,42 +1,53 @@
 # Release checkpoint — 15 diciembre 2026
 
-## Estado verificado
+## Estado de release
 
-- PR #82 (`feat(p1): derive slope aspect and elevation bands from official MDT05`) está fusionada. Merge/deployment commit: `2484f1b4b5e7d8defc414631e15e54979c30a608`.
-- PR #82 CI run `49566259564`: 7/7 jobs SUCCESS (test, browser-e2e, PostGIS schema integration, governance, W42 audit, PostgreSQL integration, commercial package).
-- Push CI a main para ese SHA: run `49567357423`, #1550. En el último chequeo: w42-audit SUCCESS; PostgreSQL, tests, PostGIS, browser-e2e y governance IN_PROGRESS; ECMWF live probe SKIPPED. No atribuir éxito global hasta que finalice.
-- Railway deployment `32bbf507-f2fd-4bb4-abcb-1147ad1350fd`: SUCCESS, SFO, commit metadata `2484f1b4b5e7d8defc414631e15e54979c30a608`.
-- Logs del deployment confirman arranque y HTTP 200 en `/api/health`, `/ready` y `/api/metadata`; el host observado en los registros HTTP es `nieve-production.up.railway.app`.
-- Railway environment status: NIEVE y Postgres online, 1/1 réplicas, 0 warnings, 0 criticals, 0 fallos recientes.
-- El valor de `DATA_MODE`, `OPEN_METEO_API_KEY`, `OPEN_METEO_BASE_URL` y `PERSISTENCE_AUTO_INIT` no ha sido leído en esta revisión. La API conectada expone nombres de variables compartidas, no valores.
+- Main: 5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad (PR #89).
+- Railway deployment: d3db6a71-d1ec-46c6-9d99-c83aaa59da37, SUCCESS, región SFO, commit 5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad.
+- Railway: NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin warnings, críticos ni fallos recientes en el último estado consultado.
+- CI main push #1562, run 49568351357: w42-audit SUCCESS; test SUCCESS; PostGIS schema integration SUCCESS; PostgreSQL integration SUCCESS; browser-e2e IN_PROGRESS; governance IN_PROGRESS; ECMWF live probe SKIPPED. No declarar verde global hasta completar todos los jobs.
+- CI exact-head PR #82: 7/7 SUCCESS. PR #82 integró derivados de pendiente, orientación y bandas de elevación desde CNIG MDT05, con NoData y procedencia.
+- PR #86 alineó README/STATE/checkpoint; PR #89 corrigió claim-lint y retiró metadatos volátiles del README.
 
-## Correcciones de documentación realizadas en esta rama
+## Runtime de producción verificado
 
-- El README anterior mantenía un estado del 14 de diciembre, un historial del 13 de diciembre y una sección de capacidades que ya no correspondían a la cabeza actual.
-- También decía que no había DEM integrado, aunque PR #82 ya añade derivados de terreno desde CNIG MDT05. La nueva redacción distingue el adaptador de terreno de cualquier observación de nieve o GIS oficial de pistas.
-- El nuevo README identifica ECMWF como adaptador integrado pero desactivado; no confunde integración de código con activación comercial.
-- Se separa la evidencia de CI de PR de la CI de push a main, que seguía ejecutándose al registrar este checkpoint.
-- Se documentan el smoke HTTP de Railway y la diferencia entre SHA del deployment y SHA servido en el cuerpo de la aplicación.
+[VERIFICADO] El job w42-audit de CI main #1562 hizo consultas HTTP de solo lectura y confirmó:
+- build SHA servido: 5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad (coincide con GITHUB_SHA).
+- /ready: ready.
+- PERSISTENCE_AUTO_INIT=false.
+- DATA_MODE=demo.
+- INGESTION_SCHEDULER_ENABLED=false.
+- ENABLE_GEOPROCESSING_API=false.
+- commercial_forecast_configured=false.
 
-## Restricciones externas que no se pueden resolver editando README o issues
+La aplicación está disponible técnicamente, pero el motor meteorológico/nivológico está en modo demo sintético y no existe previsión comercial activa. No se hicieron escrituras de prueba ni migraciones en PostgreSQL de producción.
 
-1. Clave/plan comercial de Open-Meteo y verificación de sus variables efectivas, si se quiere usar ese proveedor comercial.
-2. Revisión jurídica y cumplimentación del acuerdo, precio, impuestos, alcance, soporte y responsabilidades del piloto.
-3. Datos de campo/GIS del propietario con autorización y derechos documentados.
-4. Observaciones independientes y protocolo preregistrado para calibración y backtest OOS.
-5. Activación ECMWF: tres ciclos de ejecución distintos, prueba técnica estable y evaluación de valor; un ciclo repetido no satisface la puerta.
-6. Autenticación, roles, sincronización multiusuario y persistencia de decisiones del lado servidor si el piloto requiere colaboración multiusuario.
+## Producto realmente ofertable
 
-Estas dependencias no se deben eliminar de la documentación ni marcar como completadas sin evidencia.
+**Oferta comercializable:** piloto técnico de evaluación de datos públicos y procedencia en modo sombra, con duración orientativa de 4–8 semanas y presupuesto individual tras delimitar alcance.
 
-## Pendiente operativo
+Entregables: inventario de fuentes, matriz de cobertura/frescura/licencia, consultas reproducibles, registro de ausencias y discrepancias, y un informe final con requisitos para integración posterior.
 
-- CI de push a main run `49567357423` debe finalizar y revisarse.
-- Capturar respuesta que identifique el SHA de build servido, no solo el SHA metadata del deployment.
-- Confirmar configuración efectiva de variables mediante una vía autorizada que permita leerla; no exponer secretos.
-- Revisar el patch Railway staged `a7d5d092-cf0f-4fcc-80a8-898f4bc18daa` (dos cambios en Postgres, incluyendo `DATABASE_PUBLIC_URL`) antes de aplicarlo. No aplicarlo sin conocer su diff e impacto.
-- Mantener issue #78 abierto hasta cerrar capas, contratos y validación según su Definition of Done. Issue #25 es el mandato global y debe reflejar el checkpoint más reciente.
+- P0: herramientas ejecutivas y motor experimental limitado a Formigal; modo demo sintético en producción.
+- P1: panel de consulta de fuentes públicas. La cobertura puede incluir Formigal, Panticosa y cuenca del Gállego, según proveedor y producto. No implica predicción por pista en esos ámbitos.
+- CNIG MDT05: consulta WCS y derivados de terreno; no mide nieve ni certifica geometrías de pista.
+- ECMWF: adaptador IFS/AIFS integrado y desactivado. CI exact-head #1539 descargó tres productos GRIB2 del mismo ciclo 2026-12-15 06:00 UTC. Solo hay un ciclo distinto; la activación requiere tres ciclos distintos, quedan dos. No hay migración NWP ni escrituras ECMWF en producción.
+- Open-Meteo: previsión comercial no configurada; el endpoint gratuito no se utiliza en un servicio de pago.
+- Aramón: el parte histórico público requiere revisión de derechos antes de su reutilización comercial.
+- No hay espesor medido en cada pista, backtest externo independiente, calibración por pista ni validación de precisión científica. No se ofrecen apertura/cierre, seguridad, aludes ni decisiones operativas.
 
-## Clasificación del producto
+## Condiciones contractuales pendientes
 
-**MVP comercializable como piloto técnico en modo sombra**, sujeto a completar condiciones contractuales y dependencias de datos/licencia. **No es un predictor nivológico validado ni un sistema de decisión operativa.**
+No hay tarifa aprobada ni precio publicado. Antes de firmar o cobrar deben completarse proveedor/cliente, precio, impuestos, alcance, responsabilidades, tratamiento de datos, propiedad intelectual y forma de pago, además de revisión jurídica del disclaimer y acuerdo de piloto. Las licencias de cada fuente se aprueban por producto concreto; acceso público no implica derecho comercial.
+
+## PRs abiertas en el checkpoint
+
+- PR #83: métricas de precipitación/cobertura y calibración leakage-safe; no fusionada.
+- PR #85: Sentinel-2 COG; no fusionada.
+- PR #91: paquete comercial; pendiente de CI/revisión.
+
+## Límites operativos
+
+- No aplicar el patch Railway staged a7d5d092-cf0f-4fcc-80a8-898f4bc18daa: añade proxy TCP público al puerto 5432 y DATABASE_PUBLIC_URL; no es necesario para el piloto.
+- No abrir credenciales ni aceptar términos de proveedores en nombre del titular.
+- Mantener issue #78 abierto para arquitectura predictiva, ciclos, integración y validación. Issue #25 debe reflejar el checkpoint de release.

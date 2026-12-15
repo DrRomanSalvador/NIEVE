@@ -411,6 +411,30 @@ async function loadIcearagonOfficialServices() {
       if (button) button.disabled = false;
     }
   }
+  async function loadMitecoLegacyArchive() {
+    const button = $("#miteco-legacy-archive");
+    const host = $("#miteco-legacy-archive-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando el portal oficial ERHIN 2011–2014 y verificando robots.txt…";
+    try {
+      const data = await getJson("/api/v1/observations/erhin/legacy-archive");
+      const links = Array.isArray(data.links) ? data.links : [];
+      const rows = links.map(item => {
+        const url = safeMitecoUrl(item.url);
+        return url ? '<li>' + esc(item.title || "Informe ERHIN") + ' · ' + esc(item.kind) +
+          ' · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Abrir enlace oficial</a></li>' : "";
+      }).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Enlaces: ' +
+        fmt(data.links_found,0) + ' · Archivos PDF/ZIP directos: ' + fmt(data.direct_report_files_found,0) + '.</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>El portal no ha devuelto enlaces accesibles en esta consulta.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el archivo ERHIN 2011–2014: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -433,6 +457,8 @@ async function loadIcearagonOfficialServices() {
     if (clmsButton) clmsButton.addEventListener("click", loadClmsCatalogueFiles);
     const nationalVafnButton = $("#miteco-national-vafn");
     if (nationalVafnButton) nationalVafnButton.addEventListener("click", loadMitecoNationalVafn);
+    const legacyArchiveButton = $("#miteco-legacy-archive");
+    if (legacyArchiveButton) legacyArchiveButton.addEventListener("click", loadMitecoLegacyArchive);
     const icearagonButton = $("#icearagon-services-discover");
     if (icearagonButton) icearagonButton.addEventListener("click", loadIcearagonOfficialServices);
     const button = $("#public-data-refresh");

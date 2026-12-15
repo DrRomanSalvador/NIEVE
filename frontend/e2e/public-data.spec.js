@@ -87,6 +87,19 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
     notice:"Official ski-resort inventory only. It is not an individual piste/lift GIS."
   }));
+  await page.route("**/api/v1/observations/erhin/legacy-archive", fulfill({
+    status:"AVAILABLE",source_id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+    links_found:1,direct_report_files_found:1,
+    links:[{title:"Informe ERHIN 2013",url:"https://origin.miteco.gob.es/app/publicaciones/erhin-2013.pdf",kind:"DIRECT_REPORT"}],
+    notice:"Only official portal links; robots.txt checked."
+  }));
+  await page.route("**/api/v1/geospatial/icearagon/wfs/catalogue", fulfill({
+    status:"AVAILABLE",source_id:"ICEARAGON_WFS_CATALOGUE",
+    feature_types_count:2,ski_related_candidates_count:1,
+    feature_types:[{name:"oma:OMA_Estaciones_esqui",title:"Estaciones de esquí",default_crs:"EPSG:25830"}],
+    ski_related_candidates:[{name:"ski:Pistas_esqui",classification:"CANDIDATE_REQUIRES_SCHEMA_AND_GEOMETRY_REVIEW"}],
+    notice:"A candidate name is not certified piste geometry."
+  }));
   await page.route("**/api/v1/geospatial/icearagon/services", fulfill({
     status:"AVAILABLE",source_id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",
     download_status:"CATALOGUE_ONLY",
@@ -142,9 +155,14 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
   await page.locator("#miteco-erhin-weekly").click();
   await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
+  await page.locator("#miteco-legacy-archive").click();
+  await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Informe ERHIN 2013");
   await page.locator("#icearagon-services-discover").click();
   await expect(page.locator("#icearagon-services-results")).toContainText("MDT 5 m");
   await expect(page.locator("#icearagon-services-results")).toContainText("CATALOGUE_ONLY");
+  await page.locator("#icearagon-wfs-catalogue").click();
+  await expect(page.locator("#icearagon-wfs-catalogue-results")).toContainText("ski:Pistas_esqui");
+  await expect(page.locator("#icearagon-wfs-catalogue-results")).toContainText("CANDIDATE_REQUIRES_SCHEMA_AND_GEOMETRY_REVIEW");
   await page.locator("#clms-catalogue-discover").click();
   await expect(page.locator("#clms-catalogue-results")).toContainText("FSC 20 m CSV catalogue");
   await expect(page.locator("#clms-catalogue-results")).toContainText("LISTA_SIN_CLAVE");

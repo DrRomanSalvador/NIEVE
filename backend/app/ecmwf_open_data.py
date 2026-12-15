@@ -139,22 +139,49 @@ def decode_grib_nearest(
 def validate_ecmwf_bundle(bundle: dict) -> dict:
     if not isinstance(bundle, dict) or bundle.get("source_id") != SOURCE_ID:
         raise ValueError("ecmwf_bundle_source_id_invalid")
-    if bundle.get("status") != "AVAILABLE":
-        raise ValueError("ecmwf_bundle_is_not_available")
+    if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
+        raise ValueError("ecmwf_bundle_is_not_persistable")
+    coordinates = bundle.get("coordinates")
+    if not isinstance(coordinates, dict) or set(coordinates) != {"latitude", "longitude"}:
+        raise ValueError("ecmwf_bundle_coordinates_invalid")
+    latitude, longitude = coordinates["latitude"], coordinates["longitude"]
+    if (isinstance(latitude, bool) or isinstance(longitude, bool)
+            or not math.isfinite(float(latitude)) or not -90 <= float(latitude) <= 90
+            or not math.isfinite(float(longitude)) or not -180 <= float(longitude) <= 180):
+        raise ValueError("ecmwf_bundle_coordinates_out_of_range")
+    bundle_cycle = _utc_datetime(bundle.get("run_issued_at_utc"), "run_issued_at_utc")
     runs = bundle.get("runs")
     if not isinstance(runs, list) or len(runs) != 3:
         raise ValueError("ecmwf_bundle_must_contain_three_model_products")
     seen_runs = set()
+    expected_products = {
+        ("ifs", "oper", "fc"),
+        ("aifs-single", "oper", "fc"),
+        ("ifs", "enfo", "ef"),
+    }
     for run in runs:
         if not isinstance(run, dict):
             raise ValueError("ecmwf_run_invalid")
-        required = ("model_id", "model_family", "stream", "product_type",
-                    "run_issued_at_utc", "retrieved_at_utc", "raw_sha256", "values")
-        if any(not run.get(field) for field in required):
+        required = ("source_id", "model_id", "model_family", "stream", "product_type",
+                    "dependence_group", "run_issued_at_utc", "retrieved_at_utc",
+                    "grid_resolution_degrees", "source_url", "raw_sha256", "raw_bytes",
+                    "license_status", "attribution", "values")
+        if any(run.get(field) is None for field in required):
             raise ValueError("ecmwf_run_provenance_incomplete")
+        if run["source_id"] != SOURCE_ID or run["dependence_group"] != "ECMWF":
+            raise ValueError("ecmwf_run_source_or_dependence_group_invalid")
+        if run["license_status"] != LICENCE_STATUS or not run["attribution"]:
+            raise ValueError("ecmwf_run_license_or_attribution_invalid")
         if len(str(run["raw_sha256"])) != 64 or any(c not in "0123456789abcdef" for c in str(run["raw_sha256"])):
             raise ValueError("ecmwf_run_sha256_invalid")
-        _utc_datetime(run["run_issued_at_utc"], "run_issued_at_utc")
+        if isinstance(run["raw_bytes"], bool) or int(run["raw_bytes"]) <= 0:
+            raise ValueError("ecmwf_run_raw_bytes_invalid")
+        resolution = float(run["grid_resolution_degrees"])
+        if not math.isfinite(resolution) or resolution != GRID_RESOLUTION_DEGREES:
+            raise ValueError("ecmwf_run_grid_resolution_invalid")
+        run_cycle = _utc_datetime(run["run_issued_at_utc"], "run_issued_at_utc")
+        if run_cycle != bundle_cycle:
+            raise ValueError("ecmwf_forecast_cycles_mixed")
         _utc_datetime(run["retrieved_at_utc"], "retrieved_at_utc")
         run_key = (run["model_id"], run["stream"], run["product_type"])
         if run_key in seen_runs:
@@ -172,21 +199,47 @@ def validate_ecmwf_bundle(bundle: dict) -> dict:
                               "grid_longitude", "grid_distance_km", "spatial_support")
             if any(row.get(field) is None for field in required_value):
                 raise ValueError("ecmwf_value_provenance_incomplete")
+            if not str(row["member_id"]) or not str(row["parameter"]) or not str(row["units"]) or not str(row["spatial_support"]):
+                raise ValueError("ecmwf_value_labels_empty")
             number = row["value"]
             if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(float(number)):
                 raise ValueError("ecmwf_value_non_finite")
-            if int(row["step_end_hours"]) < int(row["step_start_hours"]):
+            start_step, end_step = row["step_start_hours"], row["step_end_hours"]
+            if (isinstance(start_step, bool) or isinstance(end_step, bool)
+                    or int(start_step) < 0 or int(end_step) < int(start_step)):
                 raise ValueError("ecmwf_step_range_invalid")
-            if float(row["grid_distance_km"]) > MAX_NEAREST_GRID_DISTANCE_KM:
+            grid_lat, grid_lon, distance = (
+                float(row["grid_latitude"]), float(row["grid_longitude"]),
+                float(row["grid_distance_km"]),
+            )
+            if (not all(math.isfinite(x) for x in (grid_lat, grid_lon, distance))
+                    or not -90 <= grid_lat <= 90 or not -180 <= grid_lon <= 180
+                    or not 0 <= distance <= MAX_NEAREST_GRID_DISTANCE_KM):
                 raise ValueError("ecmwf_value_outside_spatial_support")
             _utc_datetime(row["valid_at_utc"], "valid_at_utc")
-            value_key = (row["member_id"], row["parameter"],
-                         int(row["step_start_hours"]), int(row["step_end_hours"]))
+            value_key = (str(row["member_id"]), str(row["parameter"]),
+                         int(start_step), int(end_step))
             if value_key in seen_values:
                 raise ValueError("ecmwf_duplicate_forecast_value")
             seen_values.add(value_key)
+        if run_key in {("ifs", "oper", "fc"), ("aifs-single", "oper", "fc")}:
+            expected = {(parameter, step, "control")
+                        for parameter in DETERMINISTIC_PARAMETERS
+                        for step in DETERMINISTIC_STEPS_HOURS}
+            found = {(row["parameter"], int(row["step_end_hours"]), str(row["member_id"]))
+                     for row in values}
+            if not expected.issubset(found):
+                raise ValueError("ecmwf_deterministic_product_incomplete")
+        if run_key == ("ifs", "enfo", "ef"):
+            expected = {(parameter, ENSEMBLE_STEP_HOURS, str(member))
+                        for parameter in ENSEMBLE_PARAMETERS for member in ENSEMBLE_MEMBERS}
+            found = {(row["parameter"], int(row["step_end_hours"]), str(row["member_id"]))
+                     for row in values}
+            if found != expected:
+                raise ValueError("ecmwf_ensemble_member_or_parameter_incomplete")
+    if seen_runs != expected_products:
+        raise ValueError("ecmwf_expected_products_missing")
     return bundle
-
 
 def _default_client_factory(model_id: str):
     try:

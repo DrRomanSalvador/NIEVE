@@ -61,10 +61,81 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert response.status_code == 200
     payload = response.json()
     assert payload["total_sources"] >= 8
-    assert payload["status_counts"] == {"DISCOVERED": payload["total_sources"]}
+    assert payload["status_counts"]["LISTA_SIN_CLAVE"] == 1
+    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 1
     assert payload["notice"].startswith("Public availability")
     assert any(item["id"] == "CHE_ERHIN" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_IGEAR" for item in payload["sources"])
     assert any(item["id"] == "CNIG_MDT05" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_OMA_SKISTATIONS" for item in payload["sources"])
     assert any(item["id"] == "CHE_ERHIN" and "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS" == item["license_status"] for item in payload["sources"])
+
+
+def test_copernicus_snow_products_have_verified_collection_ids_and_resolution_limits():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "COPERNICUS_CLMS_HR_WSI")
+    products = {item["id"]: item for item in source["products"]}
+    assert products["FSC_EUROPE_20M_DAILY_V2"]["collection_id"] == "2bb9974a-0eb8-484d-adf1-20cc307021b6"
+    assert products["SWS_EUROPE_HIGH_MOUNTAINS_60M_DAILY_V2"]["resolution_m"] == 60
+    assert products["SWE_NORTHERN_HEMISPHERE_5KM_V2"]["resolution_m"] == 5000
+    assert "must not be used for individual piste depth" in " ".join(source["limits"])
+
+
+def test_mapa_nieve_archive_is_registered_as_public_but_rights_gated():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "MAPA_NIEVE_ARCHIVE")
+    assert source["status"] == "DISCOVERED"
+    assert "REUSE_RIGHTS_TO_VALIDATE" in source["license_status"]
+
+
+def test_mapa_erhin_basin_historicals_are_separately_classified_as_model_outputs():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "MAPA_ERHIN_BASIN_HISTORICALS")
+    assert source["class"] == ["BASIN_SCALE_MODEL_OUTPUT", "HISTORICAL_SNOW_COVER", "FIELD_MEASUREMENT_REPORTS"]
+    assert source["status"] == "DISCOVERED"
+    assert "REUSE_RIGHTS_TO_VALIDATE" in source["license_status"]
+
+
+def test_clms_hr_wsi_odata_catalogue_and_download_gate_are_registered():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "COPERNICUS_CLMS_HR_WSI")
+    assert source["status"] == "LISTA_SIN_CLAVE"
+    assert source["catalogue_endpoint"] == "https://catalogue.dataspace.copernicus.eu/odata/v1/Products"
+    assert source["catalogue_api_status"] == "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED"
+    dataset_ids = {item.get("odata_dataset_id") for item in source["products"]}
+    assert "clms_wsi_fractional-snow-cover_europe_utm_20m_daily_v2" in dataset_ids
+    assert "clms_wsi_snow-phenology-s1-s2_europe_utm_60m_yearly_v1" in dataset_ids
+    assert source["download_status"] == "LISTA_SIN_CLAVE"
+
+
+def test_clms_source_registry_distinguishes_public_csv_index_from_authenticated_rasters():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "COPERNICUS_CLMS_HR_WSI")
+    assert source["csv_catalogue_endpoint"] == "https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs"
+    assert source["csv_catalogue_status"] == "PUBLIC_METADATA_INDEX_NO_AUTHENTICATION_REQUIRED"
+    assert source["raster_download_requires_auth"] is True
+    assert source["raster_download_status"] == "LISTA_SIN_CLAVE"
+
+
+def test_official_miteco_erhin_sources_are_registered_with_distinct_support():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    gis = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_GIS")
+    weekly = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_EBRO_BHS_2025_2026")
+    assert gis["license_status"] == "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED"
+    assert "2022-03-02" in gis["cadence"]
+    assert "WMS" in gis["protocol"]
+    assert weekly["class"] == ["HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "WEEKLY_HYDROLOGICAL_REPORT"]
+    assert weekly["commercial_use"].startswith("No bulk redistribution")
+    assert "Gállego en embalse de Búbal" in weekly["coverage"]

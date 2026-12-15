@@ -48,10 +48,13 @@ class WorkforcePlanRequest(BaseModel):
     staffing_standards: list[StaffingStandard] = Field(min_length=1, max_length=500)
 
     @model_validator(mode="after")
-    def unique_standards(self):
-        keys = [(x.zone, x.activity) for x in self.staffing_standards]
-        if len(keys) != len(set(keys)):
+    def validate_unique_inputs(self):
+        standard_keys = [(x.zone, x.activity) for x in self.staffing_standards]
+        if len(standard_keys) != len(set(standard_keys)):
             raise ValueError("staffing_standards must be unique by zone and activity")
+        history_keys = [(x.day, x.zone, x.activity) for x in self.history]
+        if len(history_keys) != len(set(history_keys)):
+            raise ValueError("history must be unique by day, zone and activity; profile duplicates separately")
         return self
 
 

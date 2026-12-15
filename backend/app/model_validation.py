@@ -3,6 +3,7 @@ Evaluates paired forecasts and independent observations; never trains or calibra
 the production model. Missing values are counted, never imputed as zero.
 """
 from __future__ import annotations
+import json
 import math
 from collections.abc import Iterable, Mapping
 from datetime import datetime

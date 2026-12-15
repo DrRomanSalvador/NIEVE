@@ -32,6 +32,7 @@ from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campa
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
 from .saih_telenivometers import fetch_saih_telenivometers
 from .public_dem import fetch_cnig_mdt05
+from .aramon_public_history import fetch_aramon_public_historical_report
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -459,6 +460,12 @@ async def cnig_mdt05_public_dem(xmin: float, ymin: float, xmax: float, ymax: flo
         return await fetch_cnig_mdt05(xmin, ymin, xmax, ymax)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/aramon/public-history/2015-12-26")
+async def aramon_public_historical_report_20151226():
+    """Read-only parse of a dated public Aramón report; reuse rights remain unverified."""
+    return await fetch_aramon_public_historical_report()
 
 
 @app.get("/api/stations")

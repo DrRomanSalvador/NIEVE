@@ -64,7 +64,7 @@
         "SATELLITE_CLASSIFICATION"
       ],
       "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
-      "coverage": "Pyrenees: 113 snow stakes and 11 snow gauges in ERHIN network; field measurements since late 1980s; experimental Izas catchment and Canal Roya measurement references; basin/sub-basin reports include Gállego at Búbal and Sabiñánigo",
+      "coverage": "Pyrenees: 113 snow stakes and 11 telenivometers in ERHIN network; field measurements since late 1980s; experimental Izas catchment and Canal Roya measurement references; basin/sub-basin reports include Gállego at Búbal and Sabiñánigo",
       "access": "Public Shapefile and GML downloads for snow stakes, telenivometers and snow sub-basins; public WMS services; reports and campaign documentation",
       "resolution": "Field campaign snow depth and density at stake locations; telenivometer temperature/precipitation/snow-density data; sub-basin modeled SWE",
       "cadence": "Campaign and seasonal reports",
@@ -77,7 +77,8 @@
         "field measurements retain campaign sampling support",
         "ERHIN network has broad Pyrenean coverage; exact station coordinates and series for Izas/Canal Roya must be extracted from official viewer/catalogue before spatial matching",
         "ERHIN GIS network inventory was updated 02/03/2022; current operational status and actual time-series availability must be checked separately",
-        "The digitized 2013-2014 Ebro field campaigns are explicitly marked provisional subject to review in the original PDFs"
+        "The digitized 2013-2014 Ebro field campaigns are explicitly marked provisional subject to review in the original PDFs",
+        "ERHIN field report E1 is snow depth in cm and D1 is density in g/cm3, as defined in the ASTER model user manual"
       ],
       "public_reference": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
       "use": [

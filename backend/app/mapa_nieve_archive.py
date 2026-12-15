@@ -180,12 +180,15 @@ async def discover_mapa_nieve_archive(*, max_pages: int = MAX_PAGES, resolve_pdf
             articles = list(articles_by_url.values())
 
             if resolve_pdf and articles:
+                article_semaphore = asyncio.Semaphore(2)
                 async def resolve(article: dict):
                     if not _robots_allowed(robots_text, article["article_url"]):
                         article["pdf_resolution_status"] = "ROBOTS_DISALLOW"
                         return
                     try:
-                        response = await client.get(article["article_url"])
+                        async with article_semaphore:
+                            await asyncio.sleep(0.15)
+                            response = await client.get(article["article_url"])
                         response.raise_for_status()
                         article["pdf_url"] = parse_mapa_article_pdf_url(response.text, article["article_url"])
                         article["pdf_resolution_status"] = "RESOLVED" if article["pdf_url"] else "PDF_LINK_NOT_FOUND"

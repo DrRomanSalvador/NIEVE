@@ -309,6 +309,7 @@ async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -
                 continue
             links.append({"title":item["text"],"url":url,"kind":"DIRECT_REPORT" if parsed.path.casefold().endswith((".pdf",".zip")) else "PORTAL_PAGE"})
         links_discovered_total = len(links)
+        direct_files_discovered_total = sum(item["kind"] == "DIRECT_REPORT" for item in links)
         links = links[:100]
         direct = [item for item in links if item["kind"] == "DIRECT_REPORT"]
         result = {
@@ -320,7 +321,9 @@ async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -
             "links_found":links_discovered_total,
             "links_returned":len(links),
             "links_truncated":links_discovered_total > len(links),
-            "direct_report_files_found":len(direct),
+            "direct_report_files_found":direct_files_discovered_total,
+            "direct_report_files_returned":len(direct),
+            "direct_report_files_truncated":direct_files_discovered_total > len(direct),
             "notice":"Only links advertised by the official portal are returned. No login, cookie challenge, captcha or access restriction is bypassed; direct files are not treated as parsed observations.",
             "retrieved_at_utc":datetime.now(timezone.utc).isoformat(),
             "served_from_cache":False,

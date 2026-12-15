@@ -14,17 +14,19 @@
 
 Representar el manto como capas k=1..K con estado x(k,t) = [SWE_ice, SWE_liquid, rho_bulk, temperatura, tamaño/estado de grano, albedo]. SWE_total de cada capa es SWE_ice + SWE_liquid; la fusión y recongelación solo transfieren masa entre ambas fases.
 
-Balance de masa:
-SWE(t+1) = SWE(t) + precipitación sólida + refreezing - fusión - sublimación - drenaje.
+Balance de masa (SWE total = hielo + agua líquida):
+SWE_total(t+dt) = SWE_total(t) + P_sólida + P_líquida - runoff - sublimación - evaporación + convergencia_neta_de_transporte_eólico_de_nieve.
 
-Balance energético:
-Qnet = SWnet + LWnet + sensible + latente + conducción + energía advectada por lluvia.
+La fusión (hielo→líquido) y la recongelación (líquido→hielo) son transferencias internas de fase y no crean ni destruyen SWE total. La precipitación líquida solo se retiene mientras la capacidad de almacenamiento/percolación lo permita; el drenaje/escorrentía sale del balance. La sublimación retira masa de hielo; la evaporación retira masa líquida. La redistribución eólica se representa como divergencia/convergencia de transporte de nieve sólida entre celdas, conservando masa a escala de dominio.
 
-La fusión se limita por energía disponible y SWE existente; no se permite SWE negativo. La lluvia es forzante líquido y energético, no precipitación sólida.
+Balance energético, con signo positivo hacia el manto:
+Qnet = (SW↓-SW↑) + (LW↓-LW↑) + Q_sensible + Q_latente + Q_conducción + Q_lluvia.
+
+La energía positiva primero compensa el contenido frío del manto hasta 0 °C y después puede producir fusión: M = max(0, E_disponible - E_frío)/L_f, limitada por el hielo disponible. El enfriamiento puede recongelar agua líquida y libera calor latente; debe resolverse junto con el estado térmico y la retención de agua. La lluvia es forzante líquida y energética, no precipitación sólida. No se permite masa negativa.
 
 Espesor:
-H = SWE * densidad_agua / densidad_bulk
-solo cuando SWE y densidad bulk tengan soporte/modelo coherente. No estimar espesor a partir de NDSI/SCL/SAR.
+H = SWE_total * densidad_agua / densidad_bulk
+solo cuando SWE total y densidad bulk tengan soporte/modelo coherente y la definición de densidad incluya la fase líquida retenida. No estimar espesor a partir de NDSI/SCL/SAR.
 
 Parametrizar y versionar: partición lluvia/nieve, densidad de nieve nueva, compactación, metamorfismo/albedo, fusión energética, retención/percolación, sublimación y redistribución eólica solo si hay observaciones que la identifiquen. Cada parámetro debe tener unidades, rango físico, prior y procedencia.
 

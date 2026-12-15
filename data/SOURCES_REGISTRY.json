@@ -407,7 +407,8 @@
         "bibliography discovery does not mean every PDF has been downloaded, parsed or validated",
         "robots.txt is checked and crawling stops if the path is disallowed or robots cannot be verified",
         "document-level rights and scientific status must be retained for every report"
-      ]
+      ],
+      "resolution": "Bibliographic metadata and report PDF links; no spatial resolution"
     }
   ]
 }

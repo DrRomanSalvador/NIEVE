@@ -67,6 +67,15 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01
     }]}]
   }));
+  await page.route("**/api/v1/observations/erhin/book-1984-2008", fulfill({
+    status:"PARSED",source_id:"MITECO_ERHIN_BOOK_1984_2008",report_date:"2007-04-23",
+    pdf_page_count:237,pdf_sha256:"fixture-sha256",
+    basin_catalogue:[{river_or_basin:"Gállego",closure_station:"E. de Búbal",basin_area_km2:295.1,mean_elevation_m:1940}],
+    historical_campaigns:[{basin:"Gállego en E. de Búbal",report_date:"2007-04-23",
+      snow_covered_area_km2:129.8,snow_covered_percent:44.0,relative_density_mean_reported:0.4,vafn_hm3:79.3}],
+    historical_graph_references:[{printed_page:59,period:"1950/51-2005/06",metric:"Precipitación anual",numeric_values_digitized:false}],
+    notice:"ASTER model output with field and satellite support; basin scale."
+  }));
   await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
     status:"AVAILABLE",features_count:1,features:[],
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
@@ -99,6 +108,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
   await page.locator("#erhin-basin-historicals").click();
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
+  await page.locator("#miteco-erhin-book-parse").click();
+  await expect(page.locator("#miteco-erhin-book-results")).toContainText("VAFN ASTER: 79,3 hm³");
+  await expect(page.locator("#miteco-erhin-book-results")).toContainText("cota media 1.940 m");
+  await expect(page.locator("#miteco-erhin-book-results")).toContainText("valores no digitalizados");
   await page.locator("#miteco-erhin-weekly").click();
   await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
 });

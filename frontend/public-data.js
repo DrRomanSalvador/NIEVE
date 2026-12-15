@@ -220,6 +220,38 @@
       if (button) button.disabled = false;
     }
   }
+  function safeClmsUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.hostname === "api.csv.dataspace.copernicus.eu" ? url.href : null;
+    } catch (_) { return null; }
+  }
+  async function loadClmsCatalogueFiles() {
+    const button = $("#clms-catalogue-discover");
+    const host = $("#clms-catalogue-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando el índice público de productos CLMS HR-WSI…";
+    try {
+      const data = await getJson("/api/v1/satellite/clms/hr-wsi/catalogue-files");
+      const files = Array.isArray(data.catalogue_files) ? data.catalogue_files : [];
+      const rows = files.map(item => {
+        const url = safeClmsUrl(item.catalogue_file_url);
+        const link = url ? ' · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Descargar índice CSV público</a>' : "";
+        return '<li><strong>' + esc(item.product_type) + '</strong> · ' + esc(item.display_name) +
+          ' · ' + fmt(item.file_size_bytes / 1048576, 2) + ' MB · SHA-256: <code>' +
+          esc(item.sha256_file_digest) + '</code>' + link + '</li>';
+      }).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Índices de catálogo: ' +
+        fmt(data.catalogue_files_found, 0) + '.</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>No se han encontrado índices para los productos seleccionados.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el índice público CLMS: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -236,6 +268,8 @@
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const erhinButton = $("#erhin-basin-historicals");
     if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
+    const clmsButton = $("#clms-catalogue-discover");
+    if (clmsButton) clmsButton.addEventListener("click", loadClmsCatalogueFiles);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

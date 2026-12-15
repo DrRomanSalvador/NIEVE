@@ -42,6 +42,7 @@ from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
+from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 
 BRAND_CONFIG_CANDIDATES = (

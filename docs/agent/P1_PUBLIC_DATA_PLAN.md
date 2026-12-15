@@ -153,3 +153,15 @@ All URLs above were discoverable on 2026-12-15. The presence of a URL is not pro
 ### Official MITECO ERHIN GIS downloads
 
 The MITECO cartography catalogue exposes eight public ZIP downloads: SHP and GML INSPIRE for snow stakes, telenivometers, snow sub-basins and Spanish Pyrenees glaciers. The WMS service catalogue now includes all four corresponding layers. MITECO states the cartography is free to use with attribution; the inventory scale is 1:25,000 and its last published update is 02/03/2022. These are static network geometries, not live snow measurements.
+
+
+## ERHIN long historical record and programme compendium
+
+The official ERHIN programme page describes a four-decade snow and glacier monitoring programme and points to its Geoportal, reports and historical results. The P1 registry now includes:
+- The 1984–2008 ERHIN technical compendium, with field campaigns, methodology and historical snow/glacier studies.
+- The 31/03/2010 ASTER total snow-resource report.
+- The 1987–2021 Pyrenees VAFN historical chart.
+- Weekly report archives from 2018–2019 through 2025–2026.
+- The 2011–2014 weekly archive portal, whose direct report files remain unresolved.
+
+The compendium and 2010/VAFN PDFs are linked as source documents, not silently digitized. Any table extraction requires page-level validation; graph values are not transcribed as exact measurements. ASTER model output, field observations, glacier records and GIS geometry remain separate provenance classes.

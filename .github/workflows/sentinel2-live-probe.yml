@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   sentinel2-live-probe:
-    if: github.head_ref == 'p1/sentinel2-public-cog-v2-20261215'
+    if: github.head_ref == 'p1/sentinel2-public-cog-v3-20261215'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

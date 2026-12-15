@@ -274,6 +274,47 @@
       if (button) button.disabled = false;
     }
   }
+async function loadMitecoErhinBookHistoricals() {
+    const button = $("#miteco-erhin-book-parse");
+    const host = $("#miteco-erhin-book-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Descargando en memoria y extrayendo las tablas históricas del libro ERHIN…";
+    try {
+      const data = await getJson("/api/v1/observations/erhin/book-1984-2008");
+      const campaigns = Array.isArray(data.historical_campaigns) ? data.historical_campaigns : [];
+      const basins = Array.isArray(data.basin_catalogue) ? data.basin_catalogue : [];
+      const rows = campaigns.map(item =>
+        '<li><strong>' + esc(item.basin) + '</strong> · VAFN ASTER: ' + fmt(item.vafn_hm3,1) +
+        ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,1) +
+        ' km² (' + fmt(item.snow_covered_percent,1) + '%) · Densidad relativa publicada: ' +
+        fmt(item.relative_density_mean_reported,1) + '</li>'
+      ).join("");
+      const basinRows = basins.map(item =>
+        '<li>' + esc(item.river_or_basin) + ' · ' + esc(item.closure_station) +
+        ' · ' + fmt(item.basin_area_km2,1) + ' km² · cota media ' +
+        fmt(item.mean_elevation_m,0) + ' m</li>'
+      ).join("");
+      const graphRows = (data.historical_graph_references || []).map(item =>
+        '<li>p. ' + fmt(item.printed_page,0) + ' · ' + esc(item.period) + ' · ' +
+        esc(item.metric) + ' · valores no digitalizados</li>'
+      ).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Campaña: ' +
+        esc(data.report_date || "23/04/2007") + ' · páginas PDF: ' + fmt(data.pdf_page_count,0) +
+        ' · SHA-256: ' + esc((data.pdf_sha256 || "").slice(0,16)) + '…</p>' +
+        '<p><strong>Tabla ASTER histórica de cuenca (23/04/2007)</strong></p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron filas numéricas; revisión manual necesaria.</p>') +
+        '<p><strong>Catálogo de subcuencas modelizadas</strong></p>' +
+        (basinRows ? '<ul>' + basinRows + '</ul>' : '<p>Sin filas de catálogo extraídas.</p>') +
+        '<p><strong>Referencias de gráficos históricos</strong></p>' +
+        (graphRows ? '<ul>' + graphRows + '</ul>' : '<p>Sin referencias de gráficos.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo procesar el libro ERHIN: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -292,6 +333,8 @@
     if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
     const mitecoButton = $("#miteco-erhin-weekly");
     if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
+    const mitecoBookButton = $("#miteco-erhin-book-parse");
+    if (mitecoBookButton) mitecoBookButton.addEventListener("click", loadMitecoErhinBookHistoricals);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

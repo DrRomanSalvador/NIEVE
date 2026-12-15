@@ -55,3 +55,13 @@ def test_erhin_api_endpoint_exposes_gallego_historical_campaigns():
     assert payload["source_id"] == "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014"
     assert len(payload["campaigns"]) == 2
     assert any(row["station_name"] == "Anayet" for row in payload["campaigns"][0]["observations"])
+
+
+def test_erhin_source_conflicts_and_name_variants_remain_explicit():
+    payload = load_erhin_field_campaigns()
+    summary = erhin_field_campaign_summary(payload)
+    feb = {row["station_code"]: row for row in summary["campaigns"][0]["observations"]}
+    assert feb["2002"]["source_conflict"]["other_report_value_cm"] == -40
+    assert feb["3001"]["source_conflict"]["other_report_value_cm"] == 125
+    assert feb["5004"]["name_conflict"] is True
+    assert feb["6004"]["name_conflict"] is True

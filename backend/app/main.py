@@ -39,6 +39,7 @@ from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
+from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, validate_clms_query
 
 BRAND_CONFIG_CANDIDATES = (
@@ -506,6 +507,12 @@ async def miteco_erhin_ebro_weekly(max_reports: int = 300):
         return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/book-1984-2008")
+async def miteco_erhin_book_historicals():
+    """Read-only extraction of the 2007 Ebro ASTER table in the public ERHIN 1984-2008 book."""
+    return await fetch_miteco_erhin_book_historicals()
 
 
 @app.get("/api/v1/geospatial/erhin/layers")

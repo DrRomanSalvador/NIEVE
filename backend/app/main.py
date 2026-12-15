@@ -27,6 +27,7 @@ from .phase5_validation import router as phase5_validation_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
+from .aemet_mountain import fetch_aemet_mountain_bulletin
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -421,6 +422,12 @@ def sources():
 def public_sources():
     """Read-only catalogue of publicly discoverable substitute data sources."""
     return public_source_summary(load_public_source_catalog())
+
+
+@app.get("/api/v1/observations/aemet/mountain")
+async def aemet_mountain_observations():
+    """Read-only AEMET mountain bulletin station observations; never interpolated to pistes."""
+    return await fetch_aemet_mountain_bulletin()
 
 
 @app.get("/api/stations")

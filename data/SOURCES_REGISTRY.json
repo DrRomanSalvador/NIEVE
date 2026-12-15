@@ -497,6 +497,66 @@
         "only reports with extractable text are parsed; scanned PDFs require separate OCR validation",
         "field-measurement PDFs may contain station tables requiring a separate parser"
       ]
+    },
+    {
+      "id": "MITECO_ERHIN_GIS",
+      "name": "MITECO ERHIN official snow network and sub-basin cartography",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "OFFICIAL_SNOW_STAKE_GIS",
+        "OFFICIAL_TELENIVOMETER_GIS",
+        "SNOW_SUBBASIN_GIS"
+      ],
+      "url": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
+      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
+      "access": "Public WMS services and downloadable SHP/GML datasets; live WMS capabilities are queried on demand",
+      "protocol": [
+        "WMS",
+        "SHP",
+        "GML"
+      ],
+      "coverage": "National network including Pyrenees; 113 snow stakes and 11 telenivometers reported in the Pyrenees; snow sub-basins include the Gállego",
+      "resolution": "Vector point networks and snow sub-basin polygons; published scale 1:25,000",
+      "cadence": "Cartographic inventory updated 2022-03-02; not a live observation feed",
+      "license_status": "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED",
+      "commercial_use": "MITECO states the cartography may be used freely and free of charge with attribution: © Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "attribution": "© Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "status": "DISCOVERED",
+      "limits": [
+        "network inventory locations are not current snow-depth measurements",
+        "the telenivometer network has live measurements only where a separate operational feed is available",
+        "national cartography includes multiple mountain ranges; resort proximity must be spatially checked",
+        "no network station is assigned to an individual piste without spatial and scientific validation"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_EBRO_BHS_2025_2026",
+      "name": "MITECO ERHIN Ebro weekly snow-resource reports 2025-2026",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
+      "class": [
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "WEEKLY_HYDROLOGICAL_REPORT"
+      ],
+      "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html",
+      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
+      "access": "Public weekly PDF reports linked from the official MITECO archive",
+      "protocol": [
+        "HTML",
+        "PDF"
+      ],
+      "coverage": "Ebro basin control sub-basins including Aragón en embalse de Yesa, Gállego en embalse de Búbal and Gállego en Sabiñánigo",
+      "resolution": "Basin summaries and elevation-band aggregates; not individual pistes",
+      "cadence": "Weekly reports during the 2025-2026 hydrological year; archive page lists 21 reports",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No bulk redistribution or commercial extraction until report-specific reuse terms are reviewed",
+      "attribution": "MITECO / Confederación Hidrográfica del Ebro",
+      "status": "DISCOVERED",
+      "limits": [
+        "VAFN and snow-covered area are ASTER hydrological model outputs, not direct measurements",
+        "report values are historical for 2025-2026 and are not current-season observations",
+        "basin aggregates and elevation bands must not be presented as piste-level snow depth or SWE",
+        "reports state provisional data subject to review"
+      ]
     }
   ]
 }

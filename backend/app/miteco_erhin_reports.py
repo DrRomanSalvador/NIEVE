@@ -247,7 +247,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
             urls = list(dict.fromkeys(urls))[:max_reports]
             if not urls:
                 return {"status":"UNAVAILABLE","source_id":"MITECO_ERHIN_EBRO_BHS_2025_2026",
-                        "reports":[],"notice":"No official Ebro ASTER PDF links were found in the index."}
+                        "reports":[],"notice":"No official MITECO weekly ZIP archives were found in the index."}
             semaphore = asyncio.Semaphore(2)
             async def process(url: str) -> dict:
                 async with semaphore:
@@ -263,8 +263,9 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
             archives = await asyncio.gather(*(process(url) for url in urls))
         reports = [item for archive in archives for item in archive.get("reports", [])]
         parsed_count = sum(report.get("status") == "PARSED" for report in reports)
+        all_archives_parsed = len(archives) == len(urls) and all(item.get("status") == "PARSED" for item in archives)
         result = {
-            "status":"AVAILABLE" if parsed_count and parsed_count == len(reports) and len(archives) == len(urls) else "PARTIAL" if parsed_count else "UNAVAILABLE",
+            "status":"AVAILABLE" if parsed_count and parsed_count == len(reports) and all_archives_parsed else "PARTIAL" if parsed_count else "UNAVAILABLE",
             "source_id":"MITECO_ERHIN_EBRO_BHS_2025_2026",
             "source_owner":"Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
             "archive_url":INDEX_URL,

@@ -1,4 +1,4 @@
-from app.miteco_erhin_reports import parse_miteco_erhin_ebro_text, parse_miteco_erhin_ebro_pdf
+from app.miteco_erhin_reports import parse_miteco_erhin_ebro_text, parse_miteco_erhin_ebro_pdf, parse_miteco_erhin_ebro_zip
 
 
 REPORT = """
@@ -63,3 +63,42 @@ def test_miteco_erhin_weekly_api_returns_historical_basin_reports(monkeypatch):
     response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=21")
     assert response.status_code==200
     assert response.json()["source_id"]=="MITECO_ERHIN_EBRO_BHS_2025_2026"
+
+
+def test_miteco_weekly_zip_parser_extracts_pdf_members_in_memory(monkeypatch):
+    from io import BytesIO
+    from zipfile import ZipFile
+    import app.miteco_erhin_reports as module
+
+    monkeypatch.setattr(module, "parse_miteco_erhin_ebro_pdf", lambda payload: {
+        "status": "PARSED",
+        "report_date": "2026-05-25",
+        "basin_summaries": [{"basin": "Gallego En Embalse De Bubal", "vafn_hm3": 43.83}],
+        "pdf_sha256": "fixture-sha256",
+    })
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("Informes nivales 20260527/Informe Ebro.pdf", b"%PDF-1.4 fixture")
+        archive.writestr("LEEME.txt", "Informe oficial MITECO")
+    result = parse_miteco_erhin_ebro_zip(
+        buffer.getvalue(),
+        archive_url="https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/Informes%20nivales%2020260527.zip",
+    )
+    assert result["status"] == "PARSED"
+    assert result["pdf_members_found"] == 1
+    assert result["reports_parsed"] == 1
+    assert result["reports"][0]["archive_member"].endswith("Informe Ebro.pdf")
+    assert result["reports"][0]["basin_summaries"][0]["vafn_hm3"] == 43.83
+
+
+def test_miteco_weekly_zip_parser_rejects_invalid_and_oversized_archives():
+    import pytest
+    from app.miteco_erhin_reports import MAX_ARCHIVE_BYTES
+
+    with pytest.raises(ValueError, match="invalid_or_oversized"):
+        parse_miteco_erhin_ebro_zip(b"not a zip", archive_url="https://example.test/a.zip")
+    with pytest.raises(ValueError, match="invalid_or_oversized"):
+        parse_miteco_erhin_ebro_zip(
+            b"PK" + b"x" * MAX_ARCHIVE_BYTES,
+            archive_url="https://example.test/a.zip",
+        )

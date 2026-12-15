@@ -64,7 +64,8 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert payload["total_sources"] >= 8
     assert sum(payload["status_counts"].values()) == payload["total_sources"]
     assert payload["status_counts"]["LISTA_SIN_CLAVE"] == 1
-    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 1
+    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 2
+    assert payload["status_counts"]["SCHEMA_VALIDATED"] == 1
     assert payload["notice"].startswith("Public availability")
     assert any(item["id"] == "CHE_ERHIN" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_IGEAR" for item in payload["sources"])

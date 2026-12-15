@@ -15,11 +15,13 @@ main:
     pr_106: "Lychee transient network status-0 classification fix"
     pr_108: "ERHIN field-to-GIS exact matching route and tests; live GIS remains robots-blocked"
   exact_head_ci:
-    pr_108_run: 49577291175
-    conclusion: "SUCCESS"
+    pr_114_head_sha: "dd8af405e68e61a7851534c65523ced5cb0ce93c"
+    pr_114_run: 49598899797
+    conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
   main_push_ci:
-    run_id: 49578366602
-    status_at_checkpoint: "SUCCESS"
+    run_id: 49600895787
+    sha: "aea74a44f9477cecf1332110381b774ca6f44d93"
+    status: "SUCCESS"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
@@ -27,8 +29,8 @@ main:
       postgis_schema_integration: "SUCCESS"
       governance: "SUCCESS"
       browser_e2e: "SUCCESS"
+      commercial_package: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
-    global_conclusion: "SUCCESS"
 railway:
   project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"

@@ -109,7 +109,7 @@ def test_miteco_sources_keep_distinct_cartography_and_modelled_report_semantics(
     gis = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_GIS")
     reports = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_EBRO_BHS_2025_2026")
     assert gis["status"] == "DISCOVERED"
-    assert "not a live snow-depth feed" in " ".join(gis["limits"])
+    assert "not current snow-depth measurements" in " ".join(gis["limits"])
     assert reports["status"] == "DISCOVERED"
     assert reports["commercial_use"].startswith("No bulk redistribution")
     assert "BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL" in reports["class"]

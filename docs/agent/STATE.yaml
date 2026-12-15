@@ -1,7 +1,7 @@
 state_version: "5.0"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
-updated_at_utc: "2026-12-15T14:52:00Z"
+updated_at_utc: "2026-12-15T14:54:00Z"
 
 authorization:
   owner_authorized_mvp_release: true
@@ -52,6 +52,9 @@ documentation:
     ci: "No pull_request workflow run returned for docs-only head at checkpoint."
     mergeability: "API returned mergeable=false; requires refresh/recheck before merge."
   release_checkpoint: "docs/agent/RELEASE-CHECKPOINT-2026-12-15.md"
+  claim_lint_fix_pr:
+    number: 89
+    merged_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
   issue_25_comment_id: 7738939205
   issue_78_comment_id: 7738940057
 
@@ -145,6 +148,7 @@ external_dependencies:
   - "Independent field reference and preregistered temporal/spatial validation."
   - "Legal review and completed commercial pilot agreement, price, scope and responsibilities."
   - "Authentication, roles and server-side multiuser persistence if required by pilot."
+  - "Fixed quote and signed pilot agreement are owner actions; no tariff or legal approval is asserted."
 
 invariants:
   production_sql_writes: false

@@ -40,3 +40,18 @@ def test_aramon_historical_report_refuses_partial_sector_table():
     result = parse_aramon_report_text(text)
     assert result["status"] == "REVIEW_REQUIRED"
     assert result["sectors"] == []
+
+
+def test_aramon_historical_report_endpoint_exposes_rights_and_provenance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_report():
+        return {"source_id": "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE", "status": "PARSED",
+                "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
+                "commercial_use_permitted": False, "sectors": []}
+
+    monkeypatch.setattr(main, "fetch_aramon_public_historical_report", fake_report)
+    response = TestClient(main.app).get("/api/v1/observations/aramon/public-history/2015-12-26")
+    assert response.status_code == 200
+    assert response.json()["commercial_use_permitted"] is False

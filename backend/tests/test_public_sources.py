@@ -51,3 +51,17 @@ def test_public_source_catalog_rejects_missing_limitations(monkeypatch, tmp_path
     monkeypatch.setattr(module, "REGISTRY_PATH", registry)
     with pytest.raises(RuntimeError, match="limits_required"):
         module.load_public_source_catalog()
+
+
+def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get("/api/v1/sources/public")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total_sources"] >= 8
+    assert payload["status_counts"] == {"DISCOVERED": payload["total_sources"]}
+    assert payload["notice"].startswith("Public availability")
+    assert any(item["id"] == "CHE_ERHIN" for item in payload["sources"])
+    assert any(item["id"] == "ICEARAGON_IGEAR" for item in payload["sources"])

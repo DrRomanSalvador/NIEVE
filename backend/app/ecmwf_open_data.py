@@ -96,11 +96,27 @@ def decode_grib_nearest(
                 )
                 if not nearest:
                     raise ValueError("ecmwf_grib_nearest_gridpoint_unavailable")
-                point = nearest[0]
-                value = float(point["value"])
-                grid_lat = float(point["lat"])
-                grid_lon = float(point["lon"])
-                distance_km = float(point["distance"])
+                if isinstance(nearest, dict):
+                    point = nearest
+                    grid_lat = float(point["lat"])
+                    grid_lon = float(point["lon"])
+                    value = float(point["value"])
+                    distance_km = float(point["distance"])
+                elif isinstance(nearest, (tuple, list)) and len(nearest) == 5 and not isinstance(nearest[0], dict):
+                    # ecCodes Python API returns [outlat, outlon, value, distance, index].
+                    def _first(item):
+                        return item[0] if hasattr(item, "__len__") and not isinstance(item, (str, bytes)) else item
+                    grid_lat, grid_lon, value, distance_km, _ = (
+                        float(_first(item)) for item in nearest
+                    )
+                elif isinstance(nearest, (tuple, list)) and nearest and isinstance(nearest[0], dict):
+                    point = nearest[0]
+                    grid_lat = float(point["lat"])
+                    grid_lon = float(point["lon"])
+                    value = float(point["value"])
+                    distance_km = float(point["distance"])
+                else:
+                    raise ValueError("ecmwf_grib_nearest_gridpoint_schema_invalid")
                 if not all(math.isfinite(x) for x in (value, grid_lat, grid_lon, distance_km)):
                     raise ValueError("ecmwf_grib_nearest_gridpoint_non_finite")
                 if distance_km > max_distance_km:

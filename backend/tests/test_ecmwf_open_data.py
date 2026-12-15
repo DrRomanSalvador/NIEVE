@@ -95,7 +95,7 @@ def test_naive_cycle_is_explicitly_interpreted_as_utc():
     assert result == datetime(2026, 12, 15, 6, tzinfo=timezone.utc)
 
 
-def test_cycle_mismatch_prevents_any_download():
+def test_latest_cycles_select_common_older_cycle_without_mixing():
     cycle = datetime(2026, 12, 15, 0, tzinfo=timezone.utc)
 
     class Client:
@@ -103,18 +103,34 @@ def test_cycle_mismatch_prevents_any_download():
             self.model = model
 
         def latest(self, **request):
-            if request["stream"] == "enfo":
-                return cycle.replace(hour=6)
-            return cycle
+            return cycle.replace(hour=6) if self.model == "aifs-single" else cycle
 
         def retrieve(self, **request):
-            raise AssertionError("download must not run when cycles differ")
+            with open(request["target"], "wb") as stream:
+                stream.write(b"fixture-grib")
+
+    def decoder(path, *, latitude, longitude, run_issued_at, model_id,
+                model_family, stream, product_type):
+        if stream == "enfo":
+            return [
+                _value(member, parameter, ecmwf.ENSEMBLE_STEP_HOURS)
+                for parameter in ecmwf.ENSEMBLE_PARAMETERS
+                for member in ecmwf.ENSEMBLE_MEMBERS
+            ]
+        return [
+            _value("control", parameter, step)
+            for parameter in ecmwf.DETERMINISTIC_PARAMETERS
+            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+        ]
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
-        42.77, -0.36, client_factory=Client, now=cycle.replace(hour=7),
+        42.77, -0.36, client_factory=Client, decoder=decoder,
+        now=cycle.replace(hour=7),
     ))
-    assert result["status"] == "CYCLE_MISMATCH"
-    assert result["persistable"] is False
+    assert result["status"] == "AVAILABLE"
+    assert result["run_issued_at_utc"] == cycle.isoformat()
+    assert len(set(run["run_issued_at_utc"] for run in result["runs"])) == 1
+    assert "2026-12-15T06:00:00+00:00" in result["latest_cycles_utc"]
 
 
 def test_same_cycle_fetches_ifs_aifs_and_full_50_member_ensemble():

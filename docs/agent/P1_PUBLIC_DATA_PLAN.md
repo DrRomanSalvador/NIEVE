@@ -67,6 +67,7 @@ Rules:
 ### P1-D — Satellite snow state
 - Integrate CLMS HR-WSI products (FSC, GFSC, SWS/WDS as available) through supported catalogue/download mechanisms.
 - Implemented read-only CDSE OData metadata discovery at `GET /api/v1/satellite/clms/hr-wsi/catalogue` for FSC, GFSC, SWS, WDS, SPS2, SPS1S2 and cloud classification (2016 onward), filtered by WGS84 bounding box and date range. It reports pagination completeness and product-tile provenance; it does not download rasters. Raster download requires an owner-provided CDSE account/token and remains `LISTA_SIN_CLAVE`.
+- Implemented unauthenticated CLMS CSV catalogue index discovery at `GET /api/v1/satellite/clms/hr-wsi/catalogue-files`. The official index files expose product UUID/name, dates, size, checksums, S3 paths and footprint WKT; the adapter only lists index metadata. Raster download still requires an owner-provided CDSE account/token or S3 keys.
 - Store product version, acquisition time, processing time, cloud/terrain masks, pixel size and product class.
 - Display snow-cover fraction/state separately from snow depth, SWE and piste condition.
 - Pin processing versions and mark the 2024–2025 methodology change and 2016–2025 archive reprocessing.

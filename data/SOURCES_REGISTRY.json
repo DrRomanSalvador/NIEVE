@@ -775,6 +775,33 @@
         "Graphical time-series values are not digitized; no exact numeric series is asserted",
         "Basin-scale outputs are not piste-level SWE or snow depth"
       ]
+    },
+    {
+      "id": "MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013",
+      "name": "ERHIN national VAFN snapshots from Perfil Ambiental de España 2012",
+      "owner": "MAGRAMA / Programa ERHIN",
+      "class": [
+        "NATIONAL_SCALE_HYDROLOGICAL_MODEL_OUTPUT"
+      ],
+      "url": "https://www.miteco.gob.es/content/dam/miteco/es/calidad-y-evaluacion-ambiental/publicaciones/PAE_2012_completo_baja_tcm30-185199.pdf",
+      "public_reference": "https://www.miteco.gob.es/content/dam/miteco/es/calidad-y-evaluacion-ambiental/publicaciones/PAE_2012_completo_baja_tcm30-185199.pdf#page=60",
+      "access": "Public official PDF; exact values transcribed from the table on page 60",
+      "protocol": [
+        "PDF_TEXT_TABLE"
+      ],
+      "coverage": "National total across the Pyrenees, Cantabrian Mountains, Central System and Sierra Nevada; snapshots dated 2011-06-30, 2012-06-02 and 2013-04-07",
+      "resolution": "National aggregate; 48,386.9–48,664.5 km2 modelled area",
+      "cadence": "Three dated snapshots in the cited report; not a continuous series",
+      "license_status": "PUBLIC_REUSE_WITH_SOURCE_AND_UPDATE_DATE_ATTRIBUTION",
+      "commercial_use": "Reuse subject to citing the source and date of last update as stated in the report's legal notice",
+      "attribution": "MAGRAMA / Programa ERHIN, Perfil Ambiental de España 2012, p. 60",
+      "status": "DISCOVERED",
+      "limits": [
+        "VAFN is a national-scale hydrological model output, not a direct snow-depth measurement",
+        "The values are not Pyrenees-only, not Ebro-only and not piste-level",
+        "No spatial disaggregation has been performed",
+        "The source table contains three dated snapshots, not a continuous time series"
+      ]
     }
   ]
 }

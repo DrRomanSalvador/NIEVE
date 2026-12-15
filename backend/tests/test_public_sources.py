@@ -148,3 +148,14 @@ def test_miteco_historical_vafn_chart_and_2011_2014_archive_are_registered_witho
     assert "No exact annual values are digitized" in " ".join(vafn["limits"])
     assert archive["status"] == "DISCOVERED"
     assert "not yet resolved" in archive["access"]
+
+
+def test_miteco_four_decade_erhin_historical_documents_are_registered_as_unparsed_sources():
+    payload = load_public_source_catalog()
+    book = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_BOOK_1984_2008")
+    report = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_REPORT_2010_03_31")
+    assert book["status"] == "DISCOVERED"
+    assert "1984-2008" in book["coverage"]
+    assert "not a normalized machine-readable time-series dataset" in " ".join(book["limits"])
+    assert report["status"] == "DISCOVERED"
+    assert "ASTER model outputs are not direct snow-depth measurements" in " ".join(report["limits"])

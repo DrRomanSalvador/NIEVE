@@ -166,3 +166,11 @@ The official ERHIN programme page describes a four-decade snow and glacier monit
 - The 2011–2014 weekly archive portal, whose direct report files remain unresolved.
 
 The compendium and 2010/VAFN PDFs are linked as source documents, not silently digitized. Any table extraction requires page-level validation; graph values are not transcribed as exact measurements. ASTER model output, field observations, glacier records and GIS geometry remain separate provenance classes.
+
+
+## AEMET historical climatology (key-gated)
+- Public mountain bulletin remains available without an API key and reports fresh-snow accumulation over the previous 24 hours at explicitly named stations.
+- The AEMET OpenData API exposes an official station inventory and daily climatological history. The integration is implemented at `GET /api/v1/observations/aemet/stations` and `GET /api/v1/observations/aemet/climatology/daily`.
+- Activation requires the owner-provided `AEMET_OPEN_DATA_API_KEY`; no key is created or assumed by the agent. Until configured, endpoints return `LISTA_SIN_CLAVE`.
+- Station IDs must first be resolved from the official AEMET inventory. No assumption is made that Formigal-Sarrios or Panticosa-Petrosos has a climatological EMA identifier.
+- Daily climatology is meteorological context only. It is not snow depth, snow-water equivalent, or piste condition.

@@ -9,11 +9,13 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 12, status_counts: {DISCOVERED:12},
+    total_sources: 14, status_counts: {DISCOVERED:14},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
-      {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}}
+      {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
+      {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
+      {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Resúmenes ASTER de cuenca del Ebro."}
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({
@@ -52,6 +54,15 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       article_url:"https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp?articuloid=7&codrevista=IMC",
       pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2012_1Ebro.pdf"}]
   }));
+  await page.route("**/api/v1/observations/erhin/ebro-weekly*", fulfill({
+    status:"AVAILABLE",source_id:"MITECO_ERHIN_EBRO_BHS_2025_2026",
+    reports_found:1,reports_processed:1,reports_parsed:1,
+    notice:"Historical basin-scale ASTER model outputs only.",
+    reports:[{report_date:"2026-05-25",status:"PARSED",basin_summaries:[{
+      basin:"Gallego En Embalse De Bubal",report_date:"2026-05-25",vafn_hm3:43.83,
+      snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01
+    }]}]
+  }));
   await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
     status:"AVAILABLE",features_count:1,features:[],
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
@@ -61,7 +72,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("6/6");
+  await expect(page.locator("#public-source-summary")).toContainText("14 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
@@ -69,6 +80,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-cards")).toContainText("VAFN modelado");
   await expect(page.locator("#public-data-cards")).toContainText("Aramón");
   await expect(page.locator("#public-data-cards")).toContainText("ICEARAGON");
+  await expect(page.locator("#public-data-cards")).toContainText("MITECO ERHIN");
   await expect(page.locator("#public-data-cards")).toContainText("20–40 cm");
   await expect(page.locator("#public-data-cards")).toContainText("Sin valor publicado");
   const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
@@ -79,4 +91,6 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
   await page.locator("#erhin-basin-historicals").click();
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
+  await page.locator("#miteco-erhin-weekly").click();
+  await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
 });

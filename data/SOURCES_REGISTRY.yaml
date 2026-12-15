@@ -221,7 +221,7 @@ sources:
     cadence: "Four cycles daily at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days"
     license_status: "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
     commercial_use: "The public IFS/AIFS Open Data subset is licensed CC BY 4.0 and permits commercial reuse with required ECMWF attribution and disclaimer. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. The source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review."
-    attribution: "ECMWF; include CC BY 4.0 attribution and ECMWF disclaimer; indicate modifications"
+    attribution: "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data."
     limits:
       - "IFS and AIFS share the ECMWF provider; statistical independence must not be assumed"
       - "IFS deterministic and IFS ensemble are one model family"

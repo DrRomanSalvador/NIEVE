@@ -36,12 +36,17 @@ def test_era5land_hindcast_splits_exclude_target_year_and_station():
     assert sum(fold["test_cases"] for fold in spatial) == 60
     assert sum(fold["test_cases"] for fold in combined) == 20
     for fold in temporal:
-        assert all(case["year"] < int(fold["split"].split("_")[-1]) for case in fold["raw_era5_land"]["cases"])
+        target_year = int(fold["split"].split("_")[-1])
+        assert max(fold["training_scope"]["years"]) < target_year
+        assert {case["year"] for case in fold["raw_era5_land"]["cases"]} == {target_year}
     for fold in spatial:
         heldout = fold["split"].rsplit("_", 1)[-1]
-        assert all(case["station_id"] == heldout for case in fold["raw_era5_land"]["cases"])
+        assert heldout not in fold["training_scope"]["station_ids"]
+        assert {case["station_id"] for case in fold["raw_era5_land"]["cases"]} == {heldout}
     for fold in combined:
         year, station = fold["split"].removeprefix("combined_").split("_", 1)
+        assert max(fold["training_scope"]["years"]) < int(year)
+        assert station not in fold["training_scope"]["station_ids"]
         assert all(case["year"] == int(year) and case["station_id"] == station
                    for case in fold["raw_era5_land"]["cases"])
 

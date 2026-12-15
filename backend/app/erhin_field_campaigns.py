@@ -42,9 +42,15 @@ def load_erhin_field_campaigns() -> dict[str, Any]:
                 value = row.get("snow_depth_cm")
                 if not isinstance(value, (int, float)) or value < 0:
                     raise RuntimeError("erhin_measured_depth_invalid")
-            elif status == "DISAPPEARED":
+            elif status == "UNREAD":
                 if row.get("snow_depth_cm") is not None or row.get("source_value_cm") != -10:
-                    raise RuntimeError("erhin_disappeared_marker_invalid")
+                    raise RuntimeError("erhin_unread_marker_invalid")
+            elif status == "NO_SNOW_WITH_SNOW_ABOVE":
+                if row.get("snow_depth_cm") is not None or row.get("source_value_cm") != -1:
+                    raise RuntimeError("erhin_no_snow_above_marker_invalid")
+            elif status == "NO_SNOW_AT_STAKE":
+                if row.get("snow_depth_cm") != 0 or row.get("source_value_cm") != 0:
+                    raise RuntimeError("erhin_zero_snow_marker_invalid")
             else:
                 raise RuntimeError("erhin_observation_status_invalid")
     return payload

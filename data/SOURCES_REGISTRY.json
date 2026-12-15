@@ -236,18 +236,21 @@
       "class": [
         "WEATHER_OBSERVATION"
       ],
-      "url": "https://saihebro.es/datos/",
+      "url": "https://www.saihebro.com/datos/graficas",
       "coverage": "Ebro basin stations; relevant station inventory to be selected by catchment",
-      "access": "Public near-real-time portal and historical data-on-request",
-      "resolution": "Station-specific; portal reports approximately 15-minute publication",
-      "cadence": "Near-real-time provisional; historical data request",
+      "access": "Public telenivometer station pages expose current readings and summary statistics for current month, previous month and prior year. Historical charts provide 15-minute data for the latest 365 days and daily/monthly/annual statistics; free user registration is required for custom graphs/data downloads. Older raw data can be requested from CHE.",
+      "resolution": "Point station; 15-minute current data where published; station-level monthly/annual summary statistics; 15-minute archive window up to 365 days",
+      "cadence": "Current values published every 15 minutes; public station-page summary statistics; historical data access is account-gated",
       "license_status": "REUSE_WITH_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED",
       "commercial_use": "Confirm current CHE conditions and station-level access",
       "status": "DISCOVERED",
       "limits": [
         "provisional values may be revised",
         "station variables differ",
-        "not a direct snow-depth network"
+        "not a direct piste-wide observation network",
+        "the current integration parses live station rows and summary statistics exposed on the public station pages; it does not download the full 365-day 15-minute archive",
+        "historical chart exports require a free SAIH account; no account or credentials are created or assumed",
+        "raw historical data older than the 365-day public chart window may require a separate request to CHE"
       ]
     },
     {

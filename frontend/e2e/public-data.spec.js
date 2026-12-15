@@ -9,7 +9,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 21, status_counts: {DISCOVERED:20, LISTA_SIN_CLAVE:1},
+    total_sources: 22, status_counts: {DISCOVERED:21, LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",status:"LISTA_SIN_CLAVE",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
@@ -21,7 +21,8 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       {id:"MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH",coverage:"Gráfico VAFN histórico 1987-2021"},
       {id:"MITECO_ERHIN_BOOK_1984_2008",coverage:"Compendio técnico 1984-2008",url:"https://www.miteco.gob.es/content/dam/miteco/es/agua/Libro_ERHIN.pdf"},
       {id:"MITECO_ERHIN_REPORT_2010_03_31",coverage:"Informe ASTER 31 March 2010",url:"https://www.miteco.gob.es/content/dam/miteco/es/agua/Informe_2010.pdf"},
-      {id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",coverage:"Portal de informes 2011-2014",url:"https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE"}
+      {id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",coverage:"Portal de informes 2011-2014",url:"https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE"},
+      {id:"MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013",coverage:"National ERHIN VAFN snapshots 2011-2013",url:"https://www.miteco.gob.es/content/dam/miteco/es/calidad-y-evaluacion-ambiental/publicaciones/PAE_2012_completo_baja_tcm30-185199.pdf"}
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({

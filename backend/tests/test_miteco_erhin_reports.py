@@ -57,16 +57,16 @@ def test_miteco_erhin_weekly_api_returns_historical_basin_reports(monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
 
-    async def fake_reports(max_reports=21):
-        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_EBRO_BHS_2025_2026",
+    async def fake_reports(max_reports=300):
+        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
                 "reports_parsed":1,"reports":[{"basin_summaries":[
                     {"basin":"Gallego En Embalse De Bubal","vafn_hm3":43.83}
                 ]}]}
 
     monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
-    response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=21")
+    response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=300")
     assert response.status_code==200
-    assert response.json()["source_id"]=="MITECO_ERHIN_EBRO_BHS_2025_2026"
+    assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
 
 
 
@@ -88,6 +88,15 @@ def test_miteco_archive_index_discovers_all_public_seasons_and_zip_reports():
     )
     assert len(urls) == 1
     assert urls[0].endswith("Informes%20nivales%2020260106.zip")
+    legacy = """
+    <a href="/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales_201906_tcm30-501928.zip">2018-19</a>
+    """
+    legacy_urls = discover_miteco_erhin_archive_urls(
+        legacy,
+        page_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2018-2019.html",
+    )
+    assert len(legacy_urls) == 1
+    assert legacy_urls[0].endswith("informesnivales_201906_tcm30-501928.zip")
 
 
 def test_miteco_zip_parser_extracts_only_validated_ebro_pdf_summaries(monkeypatch):
@@ -115,3 +124,20 @@ def test_miteco_zip_parser_extracts_only_validated_ebro_pdf_summaries(monkeypatc
     assert result["pdf_reports_parsed"] == 2
     assert result["basin_summaries"][0]["basin"] == "Gallego En Embalse De Bubal"
     assert result["measurement_scale"] == "BASIN"
+
+
+def test_miteco_historical_archive_alias_uses_same_read_only_parser(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_reports(max_reports=300):
+        return {"status":"PARTIAL",
+                "source_id":"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                "seasons_discovered":["2025-2026","2024-2025"],
+                "reports_parsed":1,"reports":[]}
+
+    monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
+    response=TestClient(main.app).get("/api/v1/observations/erhin/historical-archive?max_reports=300")
+    assert response.status_code==200
+    assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
+    assert response.json()["seasons_discovered"]==["2025-2026","2024-2025"]

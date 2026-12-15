@@ -1,55 +1,40 @@
-# Guía de usuario — NIEVE
+# NIEVE — Guía de usuario P1: datos públicos
 
-**Versión:** MVP de evaluación en modo sombra.  
-**Ámbito:** Formigal.  
-**Uso previsto:** exploración de escenarios y revisión de procedencia; no operación de estación.
+**Versión:** P0 + P1 de consulta de fuentes públicas.  
+**Ámbito:** Formigal, Panticosa y cuenca del Gállego, limitado a la cobertura real de cada fuente.  
+**Uso:** evaluación en modo sombra; no operación de estación.
 
 ## 1. Antes de empezar
+Comprueba el indicador de conexión y la sonda `/ready`. Si la persistencia no está disponible, no interpretes una captura como completada. El SHA de build debe identificar una revisión concreta; «no verificado» no acredita el código.
 
-Comprueba que el indicador de conexión responde y que el banner de persistencia no muestra un error. La sonda `/ready` debe devolver HTTP 200 para considerar disponible la persistencia. Si devuelve HTTP 503, no interpretes resultados ni fuerces una simulación.
+## 2. Panel de datos públicos
+Abre «Datos públicos» y consulta cada fuente por separado. La interfaz muestra disponibilidad, fecha, ámbito, cobertura, procedencia y restricciones. Los estados no son equivalentes:
+- **AVAILABLE:** la consulta devolvió datos que superaron las validaciones implementadas.
+- **DISCOVERED:** se ha localizado la fuente, pero no se ha validado su ingestión completa.
+- **CATALOGUE_ONLY:** se ha consultado un catálogo; no se ha descargado el producto ráster.
+- **LISTA_SIN_CLAVE:** la integración necesita una clave o cuenta que debe aportar el titular.
+- **UNAVAILABLE / AUSENTE / NO VERIFICADO:** no hay respuesta o evidencia suficiente. No sustituyas la ausencia por cero.
 
-El SHA de build aparece en el pie de página. Si muestra «no verificado», no atribuyas la sesión a una revisión concreta del código.
+## 3. AEMET
+El boletín de montaña aporta observaciones nivológicas en estaciones identificadas, entre ellas Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). Son observaciones de estación y no describen todas las pistas. El histórico climatológico diario de AEMET OpenData permanece pendiente de una clave aportada por el titular. No atribuyas a una estación un identificador EMA sin resolverlo en el inventario oficial.
 
-## 2. Qué revisar hoy
+## 4. SAIH Ebro
+N003 Canal Roya y N004 Bachimaña ofrecen valores actuales y resúmenes mensuales/anuales. La exportación de gráficas históricas de 15 minutos requiere cuenta. Distingue la fecha/hora de observación de la fecha de consulta. La ausencia de una variable no significa que su valor sea cero.
 
-La sección «Hoy» resume los eventos disponibles para el ámbito seleccionado. Revisa primero el estado de conexión, la fuente meteorológica y la fecha de captura. El modo por defecto es sintético; Open-Meteo solo aparece activo con plan comercial, clave y endpoint autorizados. Si está activo, sigue siendo previsión y no observación de estación.
+## 5. CHE/MITECO ERHIN
+Las campañas 2013–2014 contienen mediciones de campo en puntos identificados; conserva estación, fecha, unidad, nombre original y posibles conflictos entre fuentes. Los informes semanales de cuenca pueden incluir nieve, superficie innivada, equivalente de agua y VAFN. Los resultados ASTER/VAFN son modelado a escala de cuenca, no medición puntual ni espesor por pista. El GIS oficial describe la red de pértigas, telenivómetros, subcuencas y glaciares; la geometría de red no es telemetría en tiempo real.
 
-La comparación con la captura anterior solo aparece cuando existe historial suficiente. La ausencia de comparación no significa que no haya cambios.
+## 6. Archivo público de Aramón
+El parte del 26-12-2015 contiene información sectorial de Formigal. Su escala es sector, no pista individual. La publicación accesible no implica automáticamente permiso de reutilización o redistribución comercial; el estado de derechos se mantiene separado.
 
-## 3. Catálogo y sectores
+## 7. Copernicus CLMS
+El catálogo devuelve metadatos de productos de cobertura/estado de nieve. FSC/GFSC describen cobertura fraccional y SWS/WDS clases de estado. No son mediciones directas de espesor. En esta versión se consulta el catálogo; los rásteres no se descargan ni procesan. La descarga necesita acceso CDSE y revisión de términos del producto.
 
-El catálogo de esta versión se limita a Formigal. Los nombres y la dificultad proceden de una transcripción del parte público de Aramón. La presencia de un registro no acredita que el inventario sea completo ni que la pista esté abierta.
+## 8. ICEARAGON/IGEAR y CNIG/IGN
+El catálogo WCS/WMS/ATOM descubre MDT, ortofotos y referencias LiDAR. `CATALOGUE_ONLY` significa que no se ha descargado el ráster/LAS. El endpoint CNIG MDT05 puede devolver estadísticas de elevación del terreno con resolución, CRS, NoData y hash. Es terreno desnudo, no superficie de nieve ni espesor. No infieras pendientes de pista ni seguridad sin geometría oficial y validación.
 
-Las cotas, longitudes y geometrías individuales no están verificadas. No deben utilizarse como mediciones topográficas ni para derivar condiciones operativas.
+## 9. Cómo interpretar mapas y escalas
+No mezcles observaciones de estación, medidas de campo, modelos de cuenca, clasificación satelital y elevación del terreno. No asignes un valor de cuenca o píxel a una pista concreta. El GIS público no acredita por sí mismo el trazado oficial de Aramón ni el estado de apertura.
 
-Panticosa no forma parte de este MVP porque no se dispone de cotas individuales verificadas y de una configuración meteorológica admitida para ese ámbito.
-
-## 4. Horizontes e indicadores
-
-El visor presenta cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días. El control no interpola valores intermedios.
-
-La continuidad física y el cribado ROS son indicadores modelados. No son mediciones, probabilidades calibradas en campo ni instrucciones de apertura o cierre. Los cuantiles P10–P90 describen dispersión del ensemble y no son intervalos predictivos calibrados.
-
-Si el estado inicial es sintético, la interfaz oculta magnitudes absolutas y muestra únicamente cambios relativos cuando están disponibles. Los datos sintéticos son fixtures de demostración, no observaciones.
-
-## 5. Procedencia y captura
-
-Abre «Datos y procedencia» y, si necesitas más detalle, expande «Detalles técnicos». Allí se separan la hora de captura, el primer instante del pronóstico y los identificadores técnicos.
-
-Los identificadores de captura sirven para trazabilidad; no demuestran por sí mismos que la fuente sea exacta o que el modelo esté validado.
-
-## 6. Esquema y geometría
-
-La vista por sectores es un esquema de catálogo, no un mapa geográfico. Esta versión no incorpora geometrías GPS verificadas ni cartografía externa. No mide distancias, pendientes ni recorridos.
-
-## 7. Errores y estados no disponibles
-
-- **Sin conexión:** no se ha podido obtener una respuesta; no asumas que los datos anteriores siguen vigentes.
-- **Persistencia no disponible / HTTP 503:** la petición de predicción no debe interpretarse como completada.
-- **Sin observación sectorial:** no sustituyas la ausencia por cero.
-- **Geometría no disponible:** el esquema no representa posiciones reales.
-- **Fuente sintética:** identifica el resultado como demostración y no como dato de estación.
-
-## 8. Límites de uso
-
-NIEVE no está validado para apertura, cierre, transitabilidad, seguridad, estabilidad del manto ni peligro de aludes. No sustituye los partes oficiales, los procedimientos de la estación ni el criterio de profesionales competentes. El MVP se ofrece exclusivamente para evaluación técnica en modo sombra.
+## 10. Límites de uso
+P1 no mide espesor en cada pista, no calibra un modelo nivológico por pista, no predice apertura, no evalúa seguridad ni peligro de aludes y no sustituye al personal de la estación. Las integraciones privadas (SCADA, pisanieves, producción de nieve, agua, energía, ventas y finanzas) no están incluidas. La plataforma es una herramienta de consulta y evaluación en modo sombra.

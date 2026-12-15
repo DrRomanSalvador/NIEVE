@@ -346,7 +346,7 @@ jobs:
   ecmwf-live-probe:
     if: github.event_name == 'pull_request' && github.head_ref == 'feat/ecmwf-open-data-nwp-20261215'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -356,11 +356,11 @@ jobs:
           python-version: '3.12'
       - name: Install pinned ECMWF and backend dependencies
         run: pip install -r backend/requirements.txt
-      - name: Run three live ECMWF GRIB2 probes (read-only, no persistence)
-        run: python scripts/probe_ecmwf_open_data.py --probes 3 --output artifacts/ecmwf-live-probes.json
+      - name: Run one complete live ECMWF same-cycle bundle (read-only, no persistence)
+        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: nieve-ecmwf-live-probes
-          path: artifacts/ecmwf-live-probes.json
+          name: nieve-ecmwf-live-probe
+          path: artifacts/ecmwf-live-probe.json
           if-no-files-found: warn

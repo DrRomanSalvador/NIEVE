@@ -158,10 +158,10 @@ The MITECO cartography catalogue exposes eight public ZIP downloads: SHP and GML
 ## ERHIN long historical record and programme compendium
 
 The official ERHIN programme page describes a four-decade snow and glacier monitoring programme and points to its Geoportal, reports and historical results. The P1 registry now includes:
-- The 1984–2008 ERHIN technical compendium, with field campaigns, methodology and historical snow/glacier studies.
+- The 1984–2008 ERHIN technical compendium. The parser extracts the 10-basin ASTER catalogue (printed page 55) and the 23/04/2007 Ebro campaign table (printed page 58), including snow-covered area, percentage, reported relative density and VAFN.
 - The 31/03/2010 ASTER total snow-resource report.
 - The 1987–2021 Pyrenees VAFN historical chart.
 - Weekly report archives from 2018–2019 through 2025–2026.
 - The 2011–2014 weekly archive portal, whose direct report files remain unresolved.
 
-The compendium and 2010/VAFN PDFs are linked as source documents, not silently digitized. Any table extraction requires page-level validation; graph values are not transcribed as exact measurements. ASTER model output, field observations, glacier records and GIS geometry remain separate provenance classes.
+The compendium parser preserves ND as null and physical zero as zero. The relative-density field is retained exactly as printed, without unit conversion. Historical graphs for 1950/51–2005/06 and 2002/03–2006/07 are indexed but not digitized as exact values. The 2010/VAFN PDFs remain source documents until table extraction is validated. ASTER model output, field observations, glacier records and GIS geometry remain separate provenance classes.

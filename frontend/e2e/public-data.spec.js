@@ -9,13 +9,15 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 14, status_counts: {DISCOVERED:13, LISTA_SIN_CLAVE:1},
+    total_sources: 16, status_counts: {DISCOVERED:15, LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",status:"LISTA_SIN_CLAVE",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía de pértigas, telenivómetros y subcuencas"},
-      {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Informes ASTER semanales de cuenca del Ebro 2025-2026"}
+      {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Informes ASTER semanales de cuenca del Ebro 2025-2026"},
+      {id:"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",coverage:"Informes estacionales 2018-2026 en PDF y ZIP"},
+      {id:"MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH",coverage:"Gráfico VAFN histórico 1987-2021"}
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({
@@ -45,7 +47,16 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     notice:"CSV catalogue files are public metadata indexes.",
     catalogue_files:[{product_type:"FSC",display_name:"CLMS_FSC_catalogue.csv",file_size_bytes:1024,sha256_file_digest:"a".repeat(64),catalogue_file_url:"https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs(csv-id-1)/$value"}]
   }));
-  await page.route("**/api/v1/observations/erhin/ebro-weekly*", fulfill({
+  await page.route("**/api/v1/observations/erhin/historical-archive*", fulfill({
+    status:"PARTIAL",source_id:"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+    years_discovered:["2025-2026","2024-2025"],archives_found:2,archives_processed:2,
+    reports_parsed:1,reports_review_required:0,reports_unparsed:1,
+    notice:"Historical basin-scale ASTER outputs only.",
+    reports:[{hydrological_year:"2025-2026",archive_url:"https://www.miteco.gob.es/content/dam/miteco/es/agua/ERHIN_Ebro_ASTER_21.pdf",
+      basin_summaries:[{report_date:"2026-05-25",basin:"Gallego En Embalse De Bubal",vafn_hm3:43.83,
+        snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01}]}]
+  }));
+
     status:"AVAILABLE",reports_found:1,reports_processed:1,reports_parsed:1,
     notice:"Historical basin-scale ASTER outputs only.",
     reports:[{report_date:"2026-05-25",status:"PARSED",basin_summaries:[{
@@ -77,7 +88,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
-  await expect(page.locator("#public-data-cards")).toContainText("14 fuentes en catálogo");
+  await expect(page.locator("#public-data-cards")).toContainText("16 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
   await expect(page.locator("#public-data-cards")).toContainText("Anayet");
@@ -95,8 +106,9 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
   await page.locator("#erhin-basin-historicals").click();
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
-  await page.locator("#miteco-erhin-weekly").click();
-  await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
+  await page.locator("#miteco-erhin-historical-archive").click();
+  await expect(page.locator("#miteco-erhin-historical-archive-results")).toContainText("2025-2026");
+  await expect(page.locator("#miteco-erhin-historical-archive-results")).toContainText("VAFN ASTER: 43,83 hm³");
   await page.locator("#clms-catalogue-discover").click();
   await expect(page.locator("#clms-catalogue-results")).toContainText("CLMS_FSC_catalogue.csv");
   await expect(page.locator("#clms-catalogue-results")).toContainText("Descargar índice CSV público");

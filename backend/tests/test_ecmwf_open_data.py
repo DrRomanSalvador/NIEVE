@@ -141,6 +141,36 @@ def test_ecmwf_open_data_licence_and_service_attribution_are_complete():
     assert "Modified by NivoFusion-Pyrenees" in ecmwf.ATTRIBUTION
 
 
+
+def test_default_client_uses_bounded_retry_policy_and_public_aws():
+    import sys
+    import types
+
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    package = types.ModuleType("ecmwf")
+    package.__path__ = []
+    module = types.ModuleType("ecmwf.opendata")
+    module.Client = FakeClient
+    sys.modules["ecmwf"] = package
+    sys.modules["ecmwf.opendata"] = module
+    try:
+        ecmwf._default_client_factory("ifs")
+    finally:
+        sys.modules.pop("ecmwf.opendata", None)
+        sys.modules.pop("ecmwf", None)
+
+    assert captured == {
+        "source": "aws", "model": "ifs", "resol": "0p25",
+        "maximum_retries": 3, "retry_after": (5, 30, 2),
+        "use_server_retry_after": True,
+    }
+
+
 def test_naive_cycle_is_explicitly_interpreted_as_utc():
     result = ecmwf._utc_datetime(datetime(2026, 12, 15, 6), "cycle")
     assert result == datetime(2026, 12, 15, 6, tzinfo=timezone.utc)

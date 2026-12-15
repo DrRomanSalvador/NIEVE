@@ -286,7 +286,7 @@ p0_delivery:
     pending_unrelated_patch: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two staged Postgres changes; not applied by this mission"
 
 p1_predictive_architecture:
-  checkpoint_at_utc: "2026-12-15T14:35:00Z"
+  checkpoint_date_utc: "2026-12-15"
   issue: 78
   issue_state: "OPEN"
   current_main_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"

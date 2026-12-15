@@ -136,7 +136,8 @@
         "Collection IDs are verified from official product documentation; no authenticated BYOC raster download has been executed in this PR",
         "SWE 5 km products are only regional context and must not be used for individual piste depth or snow-water equivalent",
         "OData catalogue search returns product metadata only; raster payloads are not downloaded without an owner-provided CDSE account/token",
-        "Historical CLMS archive is available from 2016; methodology and reprocessing status differ by product family and date"
+        "Historical CLMS archive is available from 2016; methodology and reprocessing status differ by product family and date",
+        "CLMS CSV catalogue files are publicly discoverable/downloadable without authentication; raster payload access through CDSE OData/S3 still requires registered account credentials"
       ],
       "products": [
         {
@@ -245,7 +246,20 @@
       ],
       "catalogue_endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
       "catalogue_api_status": "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED",
-      "download_status": "LISTA_SIN_CLAVE"
+      "download_status": "LISTA_SIN_CLAVE",
+      "csv_catalogue_endpoint": "https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs",
+      "csv_catalogue_status": "PUBLIC_METADATA_INDEX_NO_AUTHENTICATION_REQUIRED",
+      "csv_catalogue_contents": [
+        "product UUID",
+        "product name",
+        "content dates",
+        "product size",
+        "checksum",
+        "S3 object path",
+        "product footprint WKT"
+      ],
+      "raster_download_requires_auth": true,
+      "raster_download_status": "LISTA_SIN_CLAVE"
     },
     {
       "id": "ICEARAGON_IGEAR",

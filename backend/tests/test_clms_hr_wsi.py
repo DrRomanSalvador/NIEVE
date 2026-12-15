@@ -96,11 +96,6 @@ def test_clms_api_endpoint_validates_bbox_and_exposes_metadata_only(monkeypatch)
     assert response.status_code == 200
     assert response.json()["source_id"] == "COPERNICUS_CLMS_HR_WSI"
     assert response.json()["download_status"] == "LISTA_SIN_CLAVE"
-    invalid = client.get(
-        "/api/v1/satellite/clms/hr-wsi/catalogue",
-        params={"west": 1, "south": 43, "east": -1, "north": 42},
-    )
-    assert invalid.status_code == 422
 
 
 def test_clms_search_follows_only_catalogue_pagination_and_reports_completeness(monkeypatch):

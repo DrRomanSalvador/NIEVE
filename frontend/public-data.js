@@ -27,7 +27,7 @@
   function safeMitecoUrl(value) {
     try {
       const url = new URL(value);
-      return url.protocol === "https:" && ["www.miteco.gob.es","miteco.gob.es","gis.miteco.gob.es"].includes(url.hostname) ? url.href : null;
+      return url.protocol === "https:" && ["www.miteco.gob.es","miteco.gob.es","gis.miteco.gob.es","origin.miteco.gob.es"].includes(url.hostname) ? url.href : null;
     } catch (_) { return null; }
   }
   function safeIcearagonUrl(value) {

@@ -416,7 +416,8 @@
       "derived_from": "MAPA_NIEVE_ARCHIVE",
       "class": [
         "BASIN_SCALE_MODEL_OUTPUT",
-        "HISTORICAL_SNOW_COVER"
+        "HISTORICAL_SNOW_COVER",
+        "FIELD_MEASUREMENT_REPORTS"
       ],
       "url": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=56&tipo=materia",
       "access": "Public Ebro remote-sensing reports discovered through the MAPA bibliography; PDF text extracted on demand after robots check",
@@ -435,7 +436,8 @@
         "VAFN and snow-covered area are ASTER model outputs combined with field measurements and satellite imagery",
         "ND remains null and is never coerced to zero",
         "basin summaries must not be assigned to piste-level snow depth or SWE",
-        "only reports with extractable text are parsed; scanned PDFs require separate OCR validation"
+        "only reports with extractable text are parsed; scanned PDFs require separate OCR validation",
+        "Field-measurement PDFs may contain station tables that require a separate parser; the basin-summary parser only returns sections it can validate"
       ],
       "cadence": "Historical archive; no publication cadence guaranteed"
     }

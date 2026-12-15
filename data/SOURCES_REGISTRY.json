@@ -304,9 +304,9 @@
       "downloads": [
         "https://centrodedescargas.cnig.es/CentroDescargas/busquedaSerie.do?codSerie=MDT05"
       ],
-      "coverage": "Spain; includes Formigal and Panticosa coverage by national 5 m grid sheets",
-      "access": "Public ASCII downloads and WCS",
-      "resolution": "5 m grid; derived from PNOA LiDAR terrain class, except documented exceptions",
+      "coverage": "Spain; includes Formigal and Panticosa in mainland UTM zone 30",
+      "access": "Public WCS GetCoverage service and downloadable COG/ASCII tiles",
+      "resolution": "5 m; WCS coverage Elevacion25830_5 in EPSG:25830",
       "cadence": "Dataset acquisition/edition-specific; catalogue metadata last updated 2017-09-01",
       "license_status": "CC_BY_4_0_CONFIRMED",
       "commercial_use": "Reusable under CC BY 4.0 with attribution",
@@ -315,7 +315,43 @@
       "limits": [
         "terrain elevation is not snow surface elevation",
         "acquisition epoch and sheet metadata must be preserved",
-        "vertical datum and NoData must be validated for each downloaded tile"
+        "vertical datum and NoData must be validated for each downloaded tile",
+        "MDT05 WCS endpoint serves the first 5 m coverage (2008-2015); newer MDT02 2 m and MDT50cm 0.5 m products are separately distributed by CNIG and require tile-level coverage checks"
+      ],
+      "vertical_datum": "Orthometric heights; geoid model not specified in catalogue metadata",
+      "wcs": {
+        "url": "https://servicios.idee.es/wcs-inspire/mdt",
+        "version": "2.0.1",
+        "coverage_id": "Elevacion25830_5",
+        "crs": "EPSG:25830",
+        "format": "image/tiff",
+        "attribution": "MDT05-cob1 2008-2015 CC-BY 4.0 scne.es"
+      },
+      "products": [
+        {
+          "id": "MDT05_COB1",
+          "resolution_m": 5,
+          "epoch": "2008-2015",
+          "format": "COG/GeoTIFF",
+          "access": "WCS and CNIG download",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "id": "MDT02_COB2",
+          "resolution_m": 2,
+          "epoch": "2015-2021",
+          "format": "COG/GeoTIFF",
+          "access": "CNIG tile download; coverage is still incomplete",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "id": "MDT50CM_COB3",
+          "resolution_m": 0.5,
+          "epoch": "2022-2025",
+          "format": "COG/GeoTIFF",
+          "access": "CNIG tile download; coverage must be verified by tile",
+          "license": "CC-BY-4.0"
+        }
       ]
     },
     {

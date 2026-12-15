@@ -5,7 +5,7 @@ import pytest
 from app.icearagon_wfs import parse_icearagon_wfs_capabilities, parse_icearagon_ski_station_geojson
 
 
-CAPABILITIES = b"""<?xml version="1.0"?>
+CAPABILITIES = """<?xml version="1.0"?>
 <wfs:WFS_Capabilities xmlns:wfs="http://www.opengis.net/wfs/2.0">
   <wfs:FeatureTypeList>
     <wfs:FeatureType>
@@ -14,7 +14,7 @@ CAPABILITIES = b"""<?xml version="1.0"?>
       <wfs:DefaultCRS>urn:ogc:def:crs:EPSG::25830</wfs:DefaultCRS>
     </wfs:FeatureType>
   </wfs:FeatureTypeList>
-</wfs:WFS_Capabilities>"""
+</wfs:WFS_Capabilities>""".encode("utf-8")
 
 
 def test_icearagon_capabilities_discovers_official_ski_resort_feature_type():

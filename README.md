@@ -93,3 +93,9 @@ La demo local utiliza fixtures sintéticos y PostGIS local; no representa observ
 ## Uso previsto
 
 NIEVE es un MVP de plataforma predictiva preoperacional. El motor actual es un baseline experimental no calibrado; la plataforma integra fuentes y componentes de previsión, y el siguiente hito es sustituirlo por el motor multicapa, asimilar observaciones y validar con backtest OOS. La disponibilidad de cada variable, ámbito y horizonte depende de su fuente y del gate de validación correspondiente. Las salidas modeladas son apoyo técnico; no sustituyen inspección de campo, criterio nivológico ni protocolos de seguridad.
+
+## NieveOps — planificación de demanda y recursos
+
+La línea NieveOps aborda la decisión económica de planificar afluencia, capacidad, plantilla y turnos por estación, zona, actividad y horizonte. La especificación funcional, los datos requeridos y los límites están en [docs/OPERATIONS_DEMAND_WORKFORCE_SNOWMAKING.md](docs/OPERATIONS_DEMAND_WORKFORCE_SNOWMAKING.md).
+
+La primera API stateless de planificación usa un baseline histórico por mismo día de semana y escenarios explícitos. Incluye perfil estructural de calidad de datos y backtest cronológico expanding-window. No equivale a un forecast entrenado ni sensible a meteorología; no acredita ahorro ni optimiza turnos. Las capacidades y su validación se mantienen separadas del predictor nivológico y solo se consideran desplegadas tras CI y auditoría de release.

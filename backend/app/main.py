@@ -25,6 +25,7 @@ from .db import (persist_predictions, persist_weather_snapshot, persistence_stat
                  get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
+from .operations_planning import router as operations_planning_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
@@ -74,6 +75,7 @@ app = FastAPI(
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
 app.include_router(phase5_validation_router)
+app.include_router(operations_planning_router)
 if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"}:
     app.include_router(geospatial_pipeline_router)
 app.include_router(ingestion_scheduler_router)

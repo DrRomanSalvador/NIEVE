@@ -156,7 +156,7 @@ def test_miteco_four_decade_erhin_historical_documents_are_registered_as_unparse
     report = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_REPORT_2010_03_31")
     assert book["status"] == "DISCOVERED"
     assert "1984-2008" in book["coverage"]
-    assert "not a normalized machine-readable time-series dataset" in " ".join(book["limits"])
+    assert "not a normalized full-book time series" in " ".join(book["limits"])
     assert report["status"] == "DISCOVERED"
     assert "ASTER model outputs are not direct snow-depth measurements" in " ".join(report["limits"])
 

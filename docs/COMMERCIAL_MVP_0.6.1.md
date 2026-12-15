@@ -42,3 +42,14 @@ Evaluación técnica en modo sombra de 4–8 semanas. Se miden disponibilidad, f
 - `release/BUILD_MANIFEST.txt`
 
 Las capturas de la guía son fixtures de CI y no evidencias de condiciones reales de estación. Los documentos comerciales son borradores y requieren completar precio, entidad, responsabilidades y acuerdo jurídico.
+
+
+## Oferta comercial y estado operativo — 15 diciembre 2026
+
+El producto puede ofrecerse como **piloto técnico de evaluación de datos públicos y procedencia en modo sombra**, con duración orientativa de 4–8 semanas y presupuesto individual tras delimitar alcance. Entregables: inventario de fuentes, matriz de cobertura/frescura/licencia, consultas reproducibles, registro de ausencias/discrepancias y un informe final de calidad y próximos requisitos de integración.
+
+El piloto no incluye previsión meteorológica comercial activa ni predicción nivológica validada. El runtime desplegado está en modo demo sintético; el panel P1 de fuentes públicas es la parte apta para una evaluación de datos. El adaptador ECMWF está integrado pero desactivado: la prueba live acreditó un único ciclo distinto con tres productos GRIB2; la puerta de activación exige tres ciclos distintos y quedan dos. No hay migración NWP ni escrituras ECMWF en producción. Open-Meteo comercial no está configurado y su endpoint gratuito no se utiliza en un servicio de pago.
+
+[VERIFICADO] CI main #1559, job w42-audit, confirmó build SHA adb0d6bc1fb819ac6a91fb22822eadcdcad2220e, readiness=ready, DATA_MODE=demo, PERSISTENCE_AUTO_INIT=false, INGESTION_SCHEDULER_ENABLED=false, ENABLE_GEOPROCESSING_API=false y commercial_forecast_configured=false. Railway deployment d3db6a71-d1ec-46c6-9d99-c83aaa59da37 figura SUCCESS.
+
+No hay tarifa aprobada ni precio publicado. La propuesta económica se emite por alcance; el acuerdo sigue siendo borrador hasta completar proveedor/cliente, precio, impuestos, responsabilidades, tratamiento de datos y revisión jurídica antes de firma o cobro.

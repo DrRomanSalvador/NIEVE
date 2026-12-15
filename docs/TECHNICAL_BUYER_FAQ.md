@@ -4,7 +4,7 @@ Cada respuesta separa la evidencia disponible del hueco no verificado.
 
 ## 1. ¿Qué es NIEVE?
 
-Un MVP experimental para explorar escenarios meteorológicos y nivológicos simplificados en Formigal, con trazabilidad de fuentes y capturas. [EVIDENCIA] `backend/app/main.py`; `frontend/index.html`; `docs/COMMERCIAL_MVP_0.6.1.md`.
+Una plataforma en modo sombra con herramientas ejecutivas P0 para Formigal y un panel P1 de consulta de fuentes públicas cuya cobertura puede incluir Formigal, Panticosa y la cuenca del Gállego según cada proveedor. P1 no crea predicciones por pista en esos ámbitos. [EVIDENCIA] `backend/app/main.py`; `frontend/index.html`; `docs/COMMERCIAL_MVP_0.6.1.md`.
 
 ## 2. ¿Se utiliza para decidir apertura o cierre?
 
@@ -12,7 +12,7 @@ No. No produce una decisión operativa ni está validado para autorizar apertura
 
 ## 3. ¿Qué previsión meteorológica utiliza?
 
-Open-Meteo comercial solo con clave de plan y endpoint `customer-api.open-meteo.com`. El endpoint gratuito se rechaza; sin clave, el backend usa demostración sintética. Es previsión, no observación de estación. La atribución CC BY 4.0 se muestra junto a la fuente. [EVIDENCIA] https://open-meteo.com/en/pricing; https://open-meteo.com/en/terms. [EVIDENCIA] `backend/app/weather.py`; `backend/tests/test_data_sources.py`; `frontend/app.js`.
+El runtime actual está en DATA_MODE=demo y commercial_forecast_configured=false, verificado por CI main #1559. Open-Meteo comercial solo puede activarse con plan, clave y endpoint customer-api.open-meteo.com; el endpoint gratuito se rechaza para servicios de pago. Es previsión, no observación de estación. [EVIDENCIA] https://open-meteo.com/en/pricing; https://open-meteo.com/en/terms; `backend/app/weather.py`.
 
 ## 4. ¿Tiene mediciones de nieve por pista?
 
@@ -36,11 +36,11 @@ No consta un backtest externo con observaciones independientes, partición tempo
 
 ## 9. ¿Qué ámbito cubre el MVP?
 
-Formigal. Panticosa no está incluida porque faltan cotas individuales verificadas y una configuración meteorológica admitida para ese ámbito. [EVIDENCIA] `frontend/index.html`; `frontend/coverage.js`; `backend/app/catalog.py`.
+El motor/modelado P0 está limitado a Formigal. El panel P1 consulta fuentes cuya cobertura puede incluir Formigal, Panticosa y cuenca del Gállego, según el proveedor. No equivale a predicción por pista para todas esas zonas. [EVIDENCIA] `frontend/index.html`; `backend/app/catalog.py`; `docs/COMMERCIAL_MVP_0.6.1.md`.
 
 ## 10. ¿Incluye mapa geográfico o cartografía offline?
 
-No. La vista disponible es un esquema por sectores y no representa posiciones geográficas. [EVIDENCIA] `frontend/index.html`; `frontend/app.js`.
+Incluye consulta WCS del MDT05 CNIG y derivados de pendiente, orientación y bandas de elevación sobre terreno desnudo. No incluye geometría GPS oficial de cada pista ni un gemelo GIS certificado de Aramón; OpenSnowMap es comunitario. [EVIDENCIA] `backend/app/public_dem.py`; `docs/COMMERCIAL_MVP_0.6.1.md`.
 
 ## 11. ¿Qué significa `ready`?
 
@@ -56,4 +56,4 @@ No. No estima peligro de aludes ni estabilidad del manto y no debe utilizarse pa
 
 ## 14. ¿Qué puede contratarse?
 
-Un piloto técnico de evaluación de 4–8 semanas, en modo sombra, sujeto a revisión jurídica, acuerdo específico, licencia de datos y designación de responsables. Precio, impuestos y entidad contratante no están fijados en el repositorio. [EVIDENCIA] `docs/COMMERCIAL_MVP_0.6.1.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.
+Un piloto técnico de evaluación de datos públicos y procedencia de 4–8 semanas, en modo sombra, ofrecido por presupuesto individual tras delimitar alcance. No hay tarifa aprobada en el repositorio. El acuerdo requiere completar partes, precio, impuestos, responsabilidades y revisión jurídica antes de firma o cobro. [EVIDENCIA] `docs/COMMERCIAL_MVP_0.6.1.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.

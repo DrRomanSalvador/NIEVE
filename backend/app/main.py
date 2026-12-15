@@ -30,6 +30,7 @@ from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
 from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
+from .saih_telenivometers import fetch_saih_telenivometers
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -442,6 +443,12 @@ def erhin_field_campaigns(basin: str | None = None):
 def public_snow_stations():
     """Read-only SAIH snow-station inventory; coordinates retain source CRS ambiguity."""
     return saih_snow_station_summary(load_saih_snow_stations())
+
+
+@app.get("/api/v1/observations/saih/telenivometers")
+async def saih_telenivometer_observations():
+    """Read-only current SAIH snow depth/SWE station observations."""
+    return await fetch_saih_telenivometers()
 
 
 @app.get("/api/stations")

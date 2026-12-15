@@ -159,3 +159,14 @@ def test_miteco_four_decade_erhin_historical_documents_are_registered_as_unparse
     assert "not a normalized machine-readable time-series dataset" in " ".join(book["limits"])
     assert report["status"] == "DISCOVERED"
     assert "ASTER model outputs are not direct snow-depth measurements" in " ".join(report["limits"])
+
+
+
+def test_icearagon_wcs_wms_atom_catalogue_is_registered_with_dataset_licence_gate():
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES")
+    assert source["status"] == "DISCOVERED"
+    assert "WCS 1.0.0" in source["protocol"]
+    assert "MDT 5 m" in source["resolution"]
+    assert source["license_status"] == "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET"
+    assert any("does not download" in limit for limit in source["limits"])

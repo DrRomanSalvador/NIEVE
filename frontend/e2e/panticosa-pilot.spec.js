@@ -103,6 +103,6 @@ test("Panticosa Bachimaña historical summaries are visible and explicitly non-l
   const result = page.locator("#saih-telenivometer-historical-results");
   await expect(result).toContainText("Bachimaña");
   await expect(result).toContainText("98 / 187 cm");
-  await expect(result).toContainText("No es una consulta live");
+  await expect(result).toContainText("no es una consulta live");
   await expect(result).toContainText("SUMMARY_ONLY_NO_RAW_TIME_SERIES");
 });

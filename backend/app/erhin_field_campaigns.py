@@ -40,11 +40,17 @@ def load_erhin_field_campaigns() -> dict[str, Any]:
             status = row.get("observation_status")
             if status == "MEASURED":
                 value = row.get("snow_depth_cm")
-                if not isinstance(value, (int, float)) or value < 0:
+                if not isinstance(value, (int, float)) or value <= 0:
                     raise RuntimeError("erhin_measured_depth_invalid")
-            elif status == "DISAPPEARED":
+            elif status == "UNREAD":
                 if row.get("snow_depth_cm") is not None or row.get("source_value_cm") != -10:
-                    raise RuntimeError("erhin_disappeared_marker_invalid")
+                    raise RuntimeError("erhin_unread_marker_invalid")
+            elif status == "NO_SNOW_WITH_SNOW_ABOVE":
+                if row.get("snow_depth_cm") is not None or row.get("source_value_cm") != -1:
+                    raise RuntimeError("erhin_no_snow_above_marker_invalid")
+            elif status == "NO_SNOW_AT_STAKE":
+                if row.get("snow_depth_cm") != 0 or row.get("source_value_cm") != 0:
+                    raise RuntimeError("erhin_zero_snow_marker_invalid")
             else:
                 raise RuntimeError("erhin_observation_status_invalid")
     return payload
@@ -72,5 +78,9 @@ def erhin_field_campaign_summary(payload: dict[str, Any], *, basin: str | None =
         "spatial_support": payload["spatial_support"],
         "measurement_semantics": payload["source_measurement_semantics"],
         "campaigns": campaigns,
-        "notice": "Historical field observations at named ERHIN sites. They are not measurements on individual ski pistes and are marked provisional in the original reports.",
+        "basin_summaries": [
+            item for item in payload.get("basin_summaries", [])
+            if not basin or basin.casefold() in item["basin"].casefold()
+        ],
+        "notice": "Historical field observations at named ERHIN sites are not measurements on individual ski pistes and are marked provisional in the original reports. Basin VAFN summaries are ASTER model outputs, not field measurements.",
     }

@@ -1,0 +1,323 @@
+{
+  "schema_version": "1.0",
+  "source_id": "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014",
+  "source_owner": "Confederación Hidrográfica del Ebro / MITECO",
+  "source_title": "Informe de Mediciones de campo ERHIN — Relación de espesores y densidades, año 2013-2014",
+  "source_urls": [
+    "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf",
+    "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf"
+  ],
+  "source_status": "PROVISIONAL_SUBJECT_TO_REVIEW",
+  "source_measurement_semantics": "Field snow-stake depth and relative density measurements; not resort-wide or piste-level measurements.",
+  "units": {
+    "snow_depth": "cm",
+    "elevation": "m",
+    "relative_density": "dimensionless_fraction"
+  },
+  "spatial_support": "Named field sites in the Gállego and Aragón sub-basins; original report does not provide point coordinates in this table.",
+  "campaigns": [
+    {
+      "campaign_id": "ERHIN_EBRO_2014_02_22",
+      "measured_at": "2014-02-22",
+      "report_number": 1,
+      "observations": [
+        {
+          "station_code": "5001",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "Lecherines",
+          "elevation_m": 1850,
+          "snow_depth_cm": 125,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "5002",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "IP",
+          "elevation_m": 2140,
+          "snow_depth_cm": 150,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "5003",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "Canal Roya",
+          "elevation_m": 1860,
+          "snow_depth_cm": 175,
+          "relative_density": 0.39,
+          "observation_status": "MEASURED",
+          "instrument": "Telenivómetro"
+        },
+        {
+          "station_code": "5004",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "Izas",
+          "elevation_m": 2080,
+          "snow_depth_cm": 360,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "instrument": "Telenivómetro"
+        },
+        {
+          "station_code": "6001",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Anayet",
+          "elevation_m": 2250,
+          "snow_depth_cm": 405,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "source_note": "1ª no vista"
+        },
+        {
+          "station_code": "6002",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Espelunciecha",
+          "elevation_m": 1790,
+          "snow_depth_cm": null,
+          "source_value_cm": -10,
+          "relative_density": null,
+          "observation_status": "DISAPPEARED",
+          "source_note": "Desaparecida"
+        },
+        {
+          "station_code": "6003",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Escarra",
+          "elevation_m": 2050,
+          "snow_depth_cm": 310,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6004",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Cuvillas",
+          "elevation_m": 1700,
+          "snow_depth_cm": 300,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6005",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Puerto Viejo",
+          "elevation_m": 1810,
+          "snow_depth_cm": 110,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6006",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Ministerio",
+          "elevation_m": 1860,
+          "snow_depth_cm": null,
+          "source_value_cm": -10,
+          "relative_density": null,
+          "observation_status": "DISAPPEARED",
+          "source_note": "Desaparecida"
+        },
+        {
+          "station_code": "6007",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Respomuso",
+          "elevation_m": 2150,
+          "snow_depth_cm": 260,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6008",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Llena Cantal",
+          "elevation_m": 2450,
+          "snow_depth_cm": 290,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6009",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Ibones Azules",
+          "elevation_m": 2440,
+          "snow_depth_cm": 260,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6010",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Sabocos",
+          "elevation_m": 1910,
+          "snow_depth_cm": 190,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6011",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Bachimaña",
+          "elevation_m": 2220,
+          "snow_depth_cm": 300,
+          "relative_density": 0.34,
+          "observation_status": "MEASURED",
+          "instrument": "Telenivómetro"
+        }
+      ]
+    },
+    {
+      "campaign_id": "ERHIN_EBRO_2014_03_14",
+      "measured_at": "2014-03-14",
+      "report_number": 2,
+      "observations": [
+        {
+          "station_code": "5001",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "Lecherines",
+          "elevation_m": 1850,
+          "snow_depth_cm": 140,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "5002",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "IP",
+          "elevation_m": 2140,
+          "snow_depth_cm": 140,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "5003",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "Canal Roya",
+          "elevation_m": 1860,
+          "snow_depth_cm": 210,
+          "relative_density": 0.41,
+          "observation_status": "MEASURED",
+          "instrument": "Telenivómetro"
+        },
+        {
+          "station_code": "5004",
+          "basin": "Aragón en embalse de Yesa",
+          "station_name": "Zas",
+          "elevation_m": 2080,
+          "snow_depth_cm": 440,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "instrument": "Telenivómetro",
+          "source_note": "Name rendered as ZAS in report 2; report 1 renders IZAS"
+        },
+        {
+          "station_code": "6001",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Anayet",
+          "elevation_m": 2250,
+          "snow_depth_cm": 405,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "source_note": "1ª y 2ª no vista"
+        },
+        {
+          "station_code": "6002",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Espelunciecha",
+          "elevation_m": 1790,
+          "snow_depth_cm": null,
+          "source_value_cm": -10,
+          "relative_density": null,
+          "observation_status": "DISAPPEARED",
+          "source_note": "Desaparecida"
+        },
+        {
+          "station_code": "6003",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Escarra",
+          "elevation_m": 2050,
+          "snow_depth_cm": 340,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6004",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Gulillas",
+          "elevation_m": 1700,
+          "snow_depth_cm": 290,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "source_note": "Name rendered as GULILLAS in report 2; report 1 renders CUVILLAS"
+        },
+        {
+          "station_code": "6005",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Puerto Viejo",
+          "elevation_m": 1810,
+          "snow_depth_cm": 120,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6006",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Ministerio",
+          "elevation_m": 1860,
+          "snow_depth_cm": null,
+          "source_value_cm": -10,
+          "relative_density": null,
+          "observation_status": "DISAPPEARED",
+          "source_note": "Desaparecida"
+        },
+        {
+          "station_code": "6007",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Respomuso",
+          "elevation_m": 2150,
+          "snow_depth_cm": 310,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6008",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Llena Cantal",
+          "elevation_m": 2450,
+          "snow_depth_cm": 405,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "source_note": "2ª no vista"
+        },
+        {
+          "station_code": "6009",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Ibones Azules",
+          "elevation_m": 2440,
+          "snow_depth_cm": 310,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6010",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Sabocos",
+          "elevation_m": 1910,
+          "snow_depth_cm": 200,
+          "relative_density": null,
+          "observation_status": "MEASURED"
+        },
+        {
+          "station_code": "6011",
+          "basin": "Gállego en embalse de Búbal",
+          "station_name": "Bachimaña",
+          "elevation_m": 2220,
+          "snow_depth_cm": 330,
+          "relative_density": null,
+          "observation_status": "MEASURED",
+          "instrument": "Telenivómetro"
+        }
+      ]
+    }
+  ]
+}

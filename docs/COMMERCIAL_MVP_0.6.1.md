@@ -1,55 +1,49 @@
-# NIEVE — MVP P0 + P1 de datos públicos
+# NIEVE — MVP de plataforma predictiva de nieve
 
-**Versión:** P0 ejecutivo + P1 de consulta de fuentes públicas.  
-**Ámbito de datos:** Formigal, Panticosa y cuenca del Gállego, limitado por la cobertura declarada de cada fuente.  
-**Modalidad:** piloto técnico de evaluación en modo sombra, sujeto a licencias, acuerdos y revisión jurídica.
+**Producto:** plataforma predictiva de evolución del manto nivoso y apoyo a decisiones de explotación de montaña.  
+**Estado:** MVP preoperacional. Componentes de datos/modelado integrados; motor físico-estadístico completo pendiente de implementación y validación.  
+**Ámbito objetivo:** Formigal y Panticosa; granularidad por cota/sector y por tramo de pista solo con geometría oficial y validación espacial suficiente.
 
-## Propuesta
-NIEVE reúne una capa ejecutiva P0 con una capa P1 de fuentes nivológicas públicas. P1 distingue observaciones de estación, mediciones de campo, partes sectoriales, productos modelados de cuenca, clasificaciones satelitales y GIS del terreno. Cada categoría conserva su escala, fecha, procedencia, estado de disponibilidad y restricciones.
+## Propuesta de valor
+NIEVE unifica cinco capas: observaciones meteorológicas/nivológicas, previsión multimodelo y ensembles, teledetección satelital, topografía oficial y modelo físico-estadístico del manto. Preserva procedencia, escala, frescura, incertidumbre y estado de validación. El objetivo es anticipar la evolución de SWE, espesor, densidad y cobertura, con escenarios y abstención cuando los datos no sostienen una estimación.
 
-## Fuentes P1
-- AEMET: boletín de montaña con observaciones de Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). Histórico climatológico diario pendiente de clave.
-- SAIH Ebro: Canal Roya N003 y Bachimaña N004, valores actuales y resúmenes mensuales/anuales; exportación de 15 minutos requiere cuenta.
-- CHE/MITECO ERHIN: campañas de campo 2013–2014, informes semanales de cuenca accesibles en texto y GIS oficial de pértigas, telenivómetros, subcuencas y glaciares.
-- Aramón: parte público de Formigal de 26-12-2015, con información por sector. Los derechos de reutilización comercial del PDF requieren revisión.
-- Copernicus CLMS: catálogo de metadatos FSC/GFSC/SWS/WDS y fenología; el ráster no se descarga ni procesa en esta versión.
-- ICEARAGON/IGEAR: catálogo oficial WCS/WMS/ATOM de terreno, ortofoto y referencias LiDAR. No se han descargado payloads LiDAR/ortofoto desde el catálogo.
-- CNIG/IGN: consulta WCS del MDT05 de terreno desnudo, con QA de CRS, NoData, resolución, rango de elevación y hash.
+La oferta comercial es la **implantación y puesta en servicio de un MVP predictivo**, con entregables de integración, modelización, calibración, backtest y despliegue. No se limita a consulta de datos en modo sombra. Cada capacidad pasa sus gates técnicos y científicos antes de habilitarse para uso operativo.
 
-## Funciones
-- Panel de fuentes públicas con disponibilidad y procedencia.
-- Consulta de boletines, estaciones, campañas de campo, informes ERHIN, catálogos GIS y MDT05.
-- Registro de fecha de consulta, fuente, escala, estado y limitaciones.
-- Separación explícita de observaciones, productos modelados y catálogos sin descarga.
-- Herramientas ejecutivas P0: escenarios hipotéticos, libro local de decisiones, exportación JSON/CSV y consulta determinista de evidencia.
+## Capacidades y evidencia disponible
 
-## Límites científicos y operativos
-No hay espesor medido en cada pista ni calibración nivológica por pista. Los productos ASTER/VAFN son modelado de cuenca; CLMS clasifica cobertura/estado; MDT05 mide elevación del terreno. Ninguno se transforma en espesor de nieve, apertura o seguridad por pista. El GIS público no se presenta como trazado certificado de Aramón. No se predice apertura, no se evalúa seguridad ni peligro de aludes y no se toman decisiones operativas.
+| Componente | Evidencia actual | Estado |
+|---|---|---|
+| Herramientas P0 | Escenarios editables, registro de decisión local y exportación JSON/CSV | Integrado; sin libro multiusuario servidor |
+| ECMWF IFS/AIFS/ENS | Adaptador integrado; probe descargó 9 GRIB2 de 3 ciclos distintos separados 6 h | Integración técnica verificada; habilidad local/activación productiva pendientes |
+| Sentinel-2 L2A COG | Tres escenas reales de un tile, dos con nubosidad alta | Cadena de adquisición/lectura probada; licencia/metadata y validación pendientes |
+| CNIG MDT05 | Consulta WCS y derivados de elevación, pendiente y orientación | Integrado; terreno desnudo, no geometría oficial de pistas |
+| ERHIN 2013/14 | 44 registros, 22 sitios, 2 fechas; 38 MEASURED y 6 UNREAD | Dataset histórico real en repo; sin coordenadas; join GIS sin GML por robots.txt |
+| SAIH Ebro N003/N004 | Fichas públicas con coordenadas, altura de nieve y SWE | Fuente identificada; series completas y QC pendientes de ingesta |
+| MITECO ASTER/VAFN | Modelo distribuido y reportes semanales de SWE/VAFN | Referencia/modelo regional, no ground truth |
+| Copernicus CLMS | SWE V1/V2 5 km, FSC 20 m, GFSC/WDS/SWS/SAR Wet Snow 60 m | Productos identificados; ingesta ráster pendiente |
+| Aramón | Estado operativo individual de pistas y espesor agregado por sector | Etiquetas operativas; no espesor medido por pista |
+| Calibradores estadísticos | Métricas, PAVA isotónica y corrección residual estratificada | Código integrado; fixtures, no ajuste empírico |
+| Motor nivológico | Baseline experimental de una capa, no calibrado | Sustitución por motor multicapa pendiente (issue #109) |
 
-## Límites de integración
-No se integran SCADA, telemetría privada de pisanieves, producción de nieve, agua, energía, ventas, CRM, finanzas, turnos ni incidencias internas. No hay scheduler de ingesta ni persistencia multiusuario de la capa pública. Las consultas son de solo lectura.
+## Entregables de implantación
 
-## Derechos y requisitos
-Acceso público no implica derecho comercial. AEMET histórico, SAIH de alta frecuencia y rásteres CLMS requieren clave/cuenta; el parte Aramón requiere revisión de derechos; los términos de cada producto CLMS se deben revisar por versión. No se crean cuentas ni se aceptan términos por el cliente. La activación comercial queda condicionada a la revisión de licencia, atribución, coste y estabilidad de cada fuente.
+1. **Datos y licencias:** conectores reproducibles para AEMET, SAIH, ERHIN/MITECO, CLMS, ECMWF y CNIG; inventario de cobertura, frescura, QC, términos y atribución.
+2. **Topografía y unidad espacial:** DEM y geometrías oficiales autorizadas; segmentación por cota, pendiente, orientación y exposición, con trazabilidad de resolución.
+3. **Motor físico multicapa:** balances conservativos de masa y energía, estados de hielo/agua líquida, metamorfismo, compactación, fusión, percolación y redistribución cuando sea identificable.
+4. **Asimilación y calibración:** operadores y errores por tipo de observación; ajuste de parámetros físicos solo en train; calibración residual y probabilística versionada.
+5. **Backtest temporal y espacial:** temporadas y estaciones holdout, nested CV, benchmarks, ablaciones y métricas por variable, cota, orientación, horizonte y temporada.
+6. **Producto y despliegue:** panel/API con previsión, observación, estimación, incertidumbre, cobertura, procedencia, frescura, abstención, registro de decisiones y monitorización.
 
-## Piloto propuesto
-Evaluación técnica en modo sombra de 4–8 semanas. Se miden disponibilidad, frescura, cobertura espacial/temporal, discrepancias entre fuentes y calidad de procedencia. La validación por pista requiere observaciones independientes, fechadas y comparables. Sin ellas no se declara precisión científica ni se promete un resultado operativo.
+## Validación y aceptación
+No se declara predictor validado hasta disponer de observaciones independientes de espesor/SWE con coordenadas, fecha, unidad, instrumento y QC; split temporal por temporada y espacial por estación/sector congelados; comparación con persistencia, climatología, ERA5-Land, ASTER/VAFN y NWP sin calibrar; métricas MAE, RMSE, bias, CRPS, Brier/BSS, fiabilidad, cobertura de intervalos y skill; y artefactos reproducibles con hashes.
 
-## Material de entrega
-- `release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx`
-- `release/NivoFusion-Pyrenees_One_Pager.pdf`
-- `release/NivoFusion-Pyrenees_Guia_Usuario_ES.pdf`
-- `release/BUILD_MANIFEST.txt`
+## Límites actuales
+- Railway está en DATA_MODE=demo; scheduler desactivado y previsión comercial no configurada. No hay forecast de nieve activo en producción.
+- El motor actual es experimental y no calibrado; la arquitectura multicapa está diseñada, no implementada.
+- No hay profundidad medida en cada pista. SAIH/ERHIN son puntos/campañas; Aramón publica estado por pista y espesor agregado por sector.
+- No hay backtest OOS ni calibración empírica independiente completados.
+- No se ofrece decisión automática de apertura/cierre, seguridad, estabilidad ni peligro de aludes.
+- Los cuantiles del ensemble no son intervalos calibrados hasta superar validación.
 
-Las capturas de la guía son fixtures de CI y no evidencias de condiciones reales de estación. Los documentos comerciales son borradores y requieren completar precio, entidad, responsabilidades y acuerdo jurídico.
-
-
-## Oferta comercial y estado operativo — 15 diciembre 2026
-
-El producto puede ofrecerse como **piloto técnico de evaluación de datos públicos y procedencia en modo sombra**, con duración orientativa de 4–8 semanas y presupuesto individual tras delimitar alcance. Entregables: inventario de fuentes, matriz de cobertura/frescura/licencia, consultas reproducibles, registro de ausencias/discrepancias y un informe final de calidad y próximos requisitos de integración.
-
-El piloto no incluye previsión meteorológica comercial activa ni predicción nivológica validada. El runtime desplegado está en modo demo sintético; el panel P1 de fuentes públicas es la parte apta para una evaluación de datos. El adaptador ECMWF está integrado pero desactivado: la prueba live acreditó un único ciclo distinto con tres productos GRIB2; la puerta de activación exige tres ciclos distintos y quedan dos. No hay migración NWP ni escrituras ECMWF en producción. Open-Meteo comercial no está configurado y su endpoint gratuito no se utiliza en un servicio de pago.
-
-[VERIFICADO] CI main #1559, job w42-audit, confirmó build SHA adb0d6bc1fb819ac6a91fb22822eadcdcad2220e, readiness=ready, DATA_MODE=demo, PERSISTENCE_AUTO_INIT=false, INGESTION_SCHEDULER_ENABLED=false, ENABLE_GEOPROCESSING_API=false y commercial_forecast_configured=false. Railway deployment d3db6a71-d1ec-46c6-9d99-c83aaa59da37 figura SUCCESS.
-
-No hay tarifa aprobada ni precio publicado. La propuesta económica se emite por alcance; el acuerdo sigue siendo borrador hasta completar proveedor/cliente, precio, impuestos, responsabilidades, tratamiento de datos y revisión jurídica antes de firma o cobro.
+## Condiciones comerciales
+Contrato de implantación del MVP predictivo, con alcance, hitos y aceptación definidos en propuesta específica. Precio, calendario, impuestos, responsabilidades, SLA, tratamiento de datos, propiedad intelectual y soporte requieren aprobación y revisión jurídica; no existe tarifa aprobada en el repositorio. Derechos revisados por producto/proveedor.

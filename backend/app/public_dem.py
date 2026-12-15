@@ -61,9 +61,10 @@ def derive_mdt05_terrain_features(
     cells are excluded rather than interpolated.
     """
     z = np.asarray(elevation_m, dtype=np.float64)
-    valid = np.asarray(valid_mask, dtype=bool) & np.isfinite(z)
-    if z.ndim != 2 or valid.shape != z.shape:
+    valid_input = np.asarray(valid_mask, dtype=bool)
+    if z.ndim != 2 or valid_input.ndim != 2 or valid_input.shape != z.shape:
         raise ValueError("terrain_array_and_valid_mask_must_be_matching_2d_arrays")
+    valid = valid_input & np.isfinite(z)
     if (not math.isfinite(float(pixel_size_m)) or pixel_size_m <= 0
             or isinstance(elevation_band_width_m, bool)
             or not isinstance(elevation_band_width_m, int)

@@ -244,9 +244,10 @@ executive_product_vision:
   status: "VISION_CAPTURED_IN_ISSUE; IMPLEMENTATION_REQUIRES_PHASED_BACKLOG"
 
 p0_delivery:
-  branch: "rc1/mvp-sellable-20261214"
-  head_before_state_checkpoint: "e71b5589e6f81212638ff25d3cbfef0eb3aec808"
-  status: "CODE_AND_PACKAGE_READY; DEPLOYMENT_PENDING"
+  branch: "main"
+  release_candidate_head: "1e7868cc42c55b624d7d165ded3dc7e8d19fd370"
+  merge_commit_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+  status: "P0_COMPLETE; SHADOW_PILOT_FORMIGAL_ONLY; DEPLOYED_AND_SMOKE_HTTP_200"
   implemented_in_branch:
     - "frontend/p0-executive.js: registro local de escenarios hipotéticos con inputs editables"
     - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC, actor declarado, snapshot_id/snapshot_sha256 cuando están disponibles y SHA-256 del registro"
@@ -267,16 +268,25 @@ p0_delivery:
     - "Asistente generativo/RAG sobre fuentes autorizadas"
     - "Licencia comercial de redistribución del parte de nieve Aramón verificada"
     - "Clave y plan comercial Open-Meteo configurados en Railway"
-    - "Merge, despliegue y smoke de runtime para la cabeza final"
+    - "GIS oficial de Aramón, integración de datos privados y cobertura Panticosa/Anayet: onboarding P1 sujeto a entrega y autorización del propietario"
+    - "Persistencia multiusuario, autenticación/roles y auditoría inmutable: P1"
+    - "Modelo nivológico calibrado, balance masa/energía y validación OOS: P1"
+    - "Asistente generativo/RAG: P1; P0 usa consulta determinista con enlaces y abstención"
+    - "Clave comercial Open-Meteo y licencia de redistribución de partes Aramón: dependencia externa; no activadas"
   ci:
-    exact_head_sha: "e71b5589e6f81212638ff25d3cbfef0eb3aec808"
-    run_id: 49426335391
-    run_number: 1186
+    exact_head_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+    run_id: 49427879861
+    run_number: 1188
     jobs_success: "7/7"
     browser_e2e: "113 passed; 22 skipped; 0 failed"
     commercial_package: "SUCCESS"
     status: "SUCCESS"
   production:
-    deployed_sha_last_known: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-    new_code_deployed: false
-    readiness_after_new_code: "NOT_VERIFIED"
+    deployment_id: "4199caf4-4064-4181-b8fe-3655926b19d1"
+    deployed_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+    deployment_status: "SUCCESS"
+    service_status: "ONLINE; 1/1 replica; 0 warnings; 0 criticals; 0 recent failures"
+    url: "https://nieve-production.up.railway.app"
+    smoke_http: "GET /api/health=200; GET /ready=200; GET /api/metadata=200; observed in Railway HTTP logs at 2026-12-15T00:19:18Z"
+    response_body_build_sha: "NOT_CAPTURED; deployment metadata SHA matches merge commit"
+    pending_unrelated_patch: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two staged Postgres changes; not applied by this mission"

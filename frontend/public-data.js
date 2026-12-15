@@ -64,12 +64,23 @@
         '<li>' + esc(names[item.variable] || item.variable) + ': ' +
         (item.value === null || item.value === undefined ? "Sin valor publicado" : fmt(item.value,2) + " " + esc(item.unit)) +
         ' · ' + esc(item.valid_at_local || "fecha no indicada") + '</li>').join("");
+      const history = Array.isArray(station.historical_statistics) ? station.historical_statistics : [];
+      const periodNames = {CURRENT_MONTH:"Mes actual",PREVIOUS_MONTH:"Mes anterior",PREVIOUS_YEAR:"Año anterior"};
+      const historyRows = history.map(item =>
+        '<tr><td>' + esc(periodNames[item.period] || item.period) + '</td><td>' +
+        esc(names[item.variable] || item.variable) + '</td><td>' + fmt(item.minimum,2) +
+        '</td><td>' + fmt(item.mean,2) + '</td><td>' + fmt(item.maximum,2) +
+        '</td><td>' + fmt(item.accumulated,2) + '</td></tr>').join("");
+      const historyTable = historyRows ? '<details><summary>Estadísticos históricos SAIH (' +
+        history.length + ')</summary><div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Periodo</th><th>Variable</th><th>Mín.</th><th>Media</th><th>Máx.</th><th>Acum.</th></tr></thead><tbody>' +
+        historyRows + '</tbody></table></div></details>' : "";
       return '<div class="public-data-station"><strong>' + esc(station.station_name) +
         '</strong> <span class="public-data-status">' + esc(labelStatus(station.status)) +
-        '</span><ul>' + (rows || "<li>Sin variables disponibles</li>") + '</ul></div>';
+        '</span><ul>' + (rows || "<li>Sin valores actuales publicados</li>") + '</ul>' +
+        historyTable + '</div>';
     }).join("");
     return card("SAIH Ebro · Canal Roya y Bachimaña", data.status, body || "<p>Sin estaciones disponibles.</p>",
-      'Observaciones puntuales, no valores por pista. <a href="https://saihebro.es/datos/" target="_blank" rel="noopener noreferrer">Portal SAIH Ebro</a>. Las coordenadas conservan el CRS publicado sin transformación.');
+      'Observaciones puntuales y estadísticos históricos del portal; no valores por pista. <a href="https://www.saihebro.com/datos/graficas" target="_blank" rel="noopener noreferrer">Portal SAIH Ebro</a>. Las coordenadas conservan el CRS publicado sin transformación.');
   }
   function renderErhin(data) {
     if (!data) return card("ERHIN · campañas de campo", "UNAVAILABLE", "<p>Dataset histórico no disponible.</p>");

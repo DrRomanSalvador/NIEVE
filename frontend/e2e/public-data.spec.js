@@ -38,6 +38,14 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
     commercial_use_permitted:false
   }));
+  await page.route("**/api/v1/sources/mapa/nieve-archive*", fulfill({
+    status:"COMPLETE_CATALOG_SCAN",pages_scanned:60,articles_found:1,pdfs_downloaded:0,
+    notice:"Bibliography discovery only; PDFs not downloaded.",
+    articles:[{report_date:"2012-03-12",report_type:"FIELD_MEASUREMENTS",
+      title:"Hipsometría mediciones nivales Ebro : 12/03/2012",
+      article_url:"https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp?articuloid=7&codrevista=IMC",
+      pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2012_1Ebro.pdf"}]
+  }));
   await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
     status:"AVAILABLE",features_count:1,features:[],
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
@@ -47,7 +55,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("6/6");
+  await expect(page.locator("#public-source-summary")).toContainText("10 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
@@ -60,4 +68,8 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
   await expect(bachimana).toContainText("Sin valor publicado");
   await expect(bachimana).not.toContainText("0 cm");
+  await expect(page.locator("#public-data-cards .public-data-table td").filter({hasText:/^0 cm$/})).toHaveCount(0);
+  await page.locator("#mapa-archive-discover").click();
+  await expect(page.locator("#mapa-archive-results")).toContainText("Hipsometría mediciones nivales Ebro");
+  await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
 });

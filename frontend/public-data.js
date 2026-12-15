@@ -150,6 +150,38 @@
     ].join("");
     if (button) button.disabled = false;
   }
+  function safeMapaUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && ["www.mapa.gob.es","mapa.gob.es"].includes(url.hostname) ? url.href : null;
+    } catch (_) { return null; }
+  }
+  async function discoverMapaArchive() {
+    const button = $("#mapa-archive-discover");
+    const host = $("#mapa-archive-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Comprobando robots.txt y descubriendo informes Ebro…";
+    try {
+      const data = await getJson("/api/v1/sources/mapa/nieve-archive?max_pages=60&resolve_pdf=true");
+      const articles = Array.isArray(data.articles) ? data.articles : [];
+      const items = articles.map(item => {
+        const articleUrl = safeMapaUrl(item.article_url);
+        const pdfUrl = safeMapaUrl(item.pdf_url);
+        const articleLink = articleUrl ? '<a href="' + esc(articleUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(item.title) + '</a>' : esc(item.title);
+        const pdfLink = pdfUrl ? ' · <a href="' + esc(pdfUrl) + '" target="_blank" rel="noopener noreferrer">PDF</a>' : ' · PDF no resuelto';
+        return '<li>' + esc(item.report_date || "Fecha no extraída") + ' · ' + esc(item.report_type) + ' · ' + articleLink + pdfLink + '</li>';
+      }).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Páginas: ' +
+        fmt(data.pages_scanned,0) + ' · Informes Ebro: ' + fmt(data.articles_found,0) +
+        ' · PDFs descargados: 0.</p>' + (items ? '<ol>' + items + '</ol>' : '<p>No se han localizado artículos Ebro en el alcance consultado.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el archivo MAPA: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -162,6 +194,8 @@
     });
   }
   document.addEventListener("DOMContentLoaded", () => {
+    const archiveButton = $("#mapa-archive-discover");
+    if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

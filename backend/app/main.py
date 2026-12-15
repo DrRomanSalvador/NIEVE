@@ -34,6 +34,7 @@ from .saih_telenivometers import fetch_saih_telenivometers
 from .public_dem import fetch_cnig_mdt05
 from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations
+from .mapa_nieve_archive import discover_mapa_nieve_archive
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -473,6 +474,15 @@ async def aramon_public_historical_report_20151226():
 async def icearagon_official_ski_stations():
     """Read-only official Aragón ski-resort inventory WFS feed."""
     return await fetch_icearagon_ski_stations()
+
+
+@app.get("/api/v1/sources/mapa/nieve-archive")
+async def mapa_nieve_public_archive(max_pages: int = 60, resolve_pdf: bool = True):
+    """Discover public MAPA/ERHIN Ebro snow reports, respecting robots.txt."""
+    try:
+        return await discover_mapa_nieve_archive(max_pages=max_pages, resolve_pdf=resolve_pdf)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/stations")

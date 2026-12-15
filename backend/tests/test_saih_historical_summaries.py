@@ -6,6 +6,8 @@ def test_saih_historical_summary_contains_panticosa_bachimana_sensor_statistics(
     bachimana = next(item for item in result["stations"] if item["station_id"] == "N004")
     assert bachimana["municipality"] == "Panticosa"
     assert bachimana["coordinates_source"]["elevation_m"] == 2220
+    assert bachimana["coordinates_source"]["datum_or_epsg"] == "ETRS89 / UTM zone 30N (EPSG:25830)"
+    assert bachimana["coordinate_verification"]["status"] == "CROSS_CHECKED_BY_PUBLISHED_PAPER"
     annual = next(item for item in bachimana["periods"] if item["period_label"] == "Año anterior (2025)")
     assert annual["snow_depth_cm"]["mean"] == 98
     assert annual["snow_depth_cm"]["maximum"] == 187

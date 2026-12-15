@@ -48,11 +48,9 @@ railway:
     production_writes: false
     production_migrations: false
 product:
-  release_classification: "PREDICTIVE_PLATFORM_MVP_PREOPERATIONAL"
+  release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"
   commercial_positioning: "MVP predictive platform implementation and commissioning; not a shadow-only source evaluation"
   live_operational_forecast: false
-  nieveops_workforce_planning: "DEPLOYED_PR_114"
-  predictive_snow_mvp: "NOT_VALIDATED"
   nieveops_workforce_planning: "DEPLOYED_PR_114"
   predictive_snow_mvp: "NOT_VALIDATED"
   validated_snowpack_predictor: false
@@ -83,8 +81,6 @@ public_data_evidence:
     GIS_join: "ROBOTS_UNVERIFIED; 0 GML; 0 matches"
     official_GML_download_links_identified: true
     official_GML_payload_ingested: false
-    official_GML_download_links_identified: true
-    official_GML_payload_ingested: false
   SAIH_Ebro:
     N003_Canal_Roya:
       UTM30: [708659.6, 4740540.9, 1971.0]
@@ -93,7 +89,6 @@ public_data_evidence:
       UTM30: [727281.8, 4741345.0, 2220.0]
       variables: ["snow_depth_cm", "SWE_mm", "temperature", "pressure"]
     timeseries_ingested: false
-    historical_probe_new_rows: 0
     historical_probe_new_rows: 0
     realtime_quality: "PROVISIONAL_UNTIL_REVIEW"
   ECMWF:
@@ -120,7 +115,6 @@ public_data_evidence:
     snow_depth: "SECTOR_AGGREGATE_NOT_PER_PISTE"
 issues:
   predictive_definition_of_done: 78
-  scientific_gates: 115
   scientific_gates: 115
   CLMS_ingestion: 98
   ERHIN_ASTER: 99

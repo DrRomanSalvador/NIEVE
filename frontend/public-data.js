@@ -370,12 +370,18 @@
     const host = $("#sentinel2-public-snow-cover-results");
     if (!host) return;
     if (button) button.disabled = true;
-    host.textContent = "Buscando una escena Sentinel-2 pública y procesando B03/B11/SCL…";
+    host.textContent = "Buscando escena Sentinel-2 para " + ($("#resort")?.value || "Formigal") + " y procesando B03/B11/SCL…";
     try {
+      const resort = $("#resort")?.value === "panticosa" ? "panticosa" : "formigal";
+      const windows = {
+        formigal: [-0.48, 42.68, -0.25, 42.86],
+        panticosa: [-0.34, 42.64, -0.20, 42.76]
+      };
+      const [west, south, east, north] = windows[resort];
       const end = new Date();
       const start = new Date(end.getTime() - 90 * 86400000);
       const params = new URLSearchParams({
-        west: "-0.40", south: "42.74", east: "-0.32", north: "42.80",
+        west: String(west), south: String(south), east: String(east), north: String(north),
         start_date: start.toISOString(), end_date: end.toISOString(),
         cloud_cover_max: "80", ndsi_threshold: "0.4"
       });

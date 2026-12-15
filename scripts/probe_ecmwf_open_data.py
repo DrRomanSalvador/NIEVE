@@ -38,6 +38,7 @@ def summarize(bundle: dict) -> dict:
             ),
             "raw_bytes": run["raw_bytes"],
             "raw_sha256": run["raw_sha256"],
+            "raw_archive_file": run.get("raw_archive_file"),
             "retrieved_at_utc": run["retrieved_at_utc"],
         })
     expected_counts = {
@@ -75,10 +76,13 @@ def main() -> int:
     parser.add_argument("--latitude", type=float, default=42.77)
     parser.add_argument("--longitude", type=float, default=-0.36)
     parser.add_argument("--output", type=Path, default=Path("artifacts/ecmwf-live-probe.json"))
+    parser.add_argument("--raw-dir", type=Path, default=Path("artifacts/raw-grib"))
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     try:
-        bundle = asyncio.run(fetch_ecmwf_open_data(args.latitude, args.longitude))
+        bundle = asyncio.run(fetch_ecmwf_open_data(
+            args.latitude, args.longitude, raw_archive_dir=args.raw_dir,
+        ))
         if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
             result = {
                 "status": "FAIL",
@@ -92,6 +96,16 @@ def main() -> int:
             print(json.dumps(result, indent=2, default=str))
             return 1
         result = summarize(bundle)
+        archived = [run.get("raw_archive_file") for run in bundle["runs"]]
+        if len(archived) != 3 or any(not name for name in archived):
+            raise ValueError("live_probe_raw_grib_archive_incomplete")
+        for run in bundle["runs"]:
+            path = args.raw_dir / run["raw_archive_file"]
+            if not path.is_file() or path.stat().st_size != run["raw_bytes"]:
+                raise ValueError("live_probe_raw_grib_archive_missing_or_truncated")
+        result["raw_archive_directory"] = str(args.raw_dir)
+        result["raw_archive_file_count"] = len(archived)
+        result["raw_archive_total_bytes"] = sum(run["raw_bytes"] for run in bundle["runs"])
         args.output.write_text(json.dumps(result, indent=2, default=str) + "\n", encoding="utf-8")
         print(json.dumps(result, indent=2, default=str))
         return 0

@@ -412,6 +412,37 @@
         "document-level rights and scientific status must be retained for every report"
       ],
       "resolution": "Bibliographic metadata and report PDF links; no spatial resolution"
+    },
+    {
+      "id": "MAPA_ERHIN_BASIN_HISTORICALS",
+      "name": "MAPA/ERHIN basin-scale ASTER snow-resource historicals",
+      "owner": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "class": [
+        "BASIN_SCALE_MODEL_OUTPUT",
+        "HISTORICAL_SNOW_COVER",
+        "FIELD_MEASUREMENT_REPORTS"
+      ],
+      "url": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=56&tipo=materia",
+      "coverage": "Ebro basin sub-basins and elevation bands; historic report dates depend on public archive",
+      "access": "Public Ebro reports discovered through MAPA bibliography; PDF text extracted on demand after robots check",
+      "protocol": [
+        "HTML",
+        "PDF",
+        "pypdf"
+      ],
+      "resolution": "Basin and elevation-band aggregates; not individual pistes",
+      "cadence": "Historical archive; no publication cadence guaranteed",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE_PER_DOCUMENT",
+      "commercial_use": "Do not activate commercially until each report's reuse rights are confirmed",
+      "attribution": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "VAFN and snow-covered area are ASTER model outputs combined with field measurements and satellite imagery",
+        "ND remains null and is never coerced to zero",
+        "basin summaries must not be assigned to piste-level snow depth or SWE",
+        "only reports with extractable text are parsed; scanned PDFs require separate OCR validation",
+        "field-measurement PDFs may contain station tables requiring a separate parser"
+      ]
     }
   ]
 }

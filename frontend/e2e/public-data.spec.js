@@ -9,11 +9,12 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 18, status_counts: {DISCOVERED:17,LISTA_SIN_CLAVE:1},
+    total_sources: 19, status_counts: {DISCOVERED:18,LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
+      {id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",coverage:"WCS MDT, WMS ortofoto y ATOM"},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
       {id:"MITECO_ERHIN_EBRO_BHS",coverage:"Publicly listed hydrological seasons 2018-2019 through 2025-2026."},
       {id:"MITECO_ERHIN_VAFN_PYRENEES_1987_2021",coverage:"Pyrenees 1987-2021."},
@@ -76,6 +77,33 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     historical_graph_references:[{printed_page:59,period:"1950/51-2005/06",metric:"Precipitación anual",numeric_values_digitized:false}],
     notice:"ASTER model output with field and satellite support; basin scale."
   }));
+  await page.route("**/api/v1/observations/erhin/book-1984-2008", fulfill({
+    status:"PARSED",source_id:"MITECO_ERHIN_BOOK_1984_2008",report_date:"2007-04-23",
+    pdf_page_count:237,pdf_sha256:"a".repeat(64),
+    historical_campaigns:[
+      {basin:"Gállego en E. de Búbal",report_date:"2007-04-23",vafn_hm3:79.3,
+       snow_covered_area_km2:129.8,snow_covered_percent:44.0,relative_density_mean_reported:0.4},
+      {basin:"Aragón en E. de Yesa",report_date:"2007-04-23",vafn_hm3:56.2,
+       snow_covered_area_km2:150.7,snow_covered_percent:7.0,relative_density_mean_reported:0.5}
+    ],
+    basin_catalogue:[{river_or_basin:"Gállego",closure_station:"E. de Búbal",basin_area_km2:295.1,mean_elevation_m:1940}],
+    historical_graph_references:[{printed_page:68,period:"2002/03-2006/07",metric:"VAFN evolution",numeric_values_digitized:false}],
+    notice:"Basin-scale ASTER model outputs, not piste-level measurements. ND remains null."
+  }));
+  await page.route("**/api/v1/geospatial/icearagon/services", fulfill({
+    status:"PARTIAL",source_id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",download_status:"CATALOGUE_ONLY",
+    services:{
+      wcs_terrain:{status:"AVAILABLE",count:4,coverages:[
+        {name:"MDT_5m",label:"Modelo Digital del Terreno 5 m"},
+        {name:"MDT_20m",label:"Modelo Digital del Terreno 20 m"},
+        {name:"Orientacion_20m",label:"Orientaciones 20 m"},
+        {name:"Pendiente_20m",label:"Pendientes 20 m"}]},
+      wms_orthophoto_current:{status:"AVAILABLE",count:1,layers:[{name:"ortofoto_2025",title:"Ortofoto reciente"}]},
+      wms_orthophoto_historical:{status:"AVAILABLE",count:1,layers:[{name:"ortofoto_2018",title:"Ortofoto histórica"}]},
+      atom_download_catalogue:{status:"AVAILABLE",count:1,entries:[{title:"LiDAR Aragón",updated:"2025-01-01",link:"https://icearagon.aragon.es/downloads/lidar.zip"}]}
+    },
+    notice:"Catalogue metadata only; no raster or LiDAR payloads downloaded."
+  }));
   await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
     status:"AVAILABLE",features_count:1,features:[],
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
@@ -85,7 +113,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("18 fuentes en catálogo");
+  await expect(page.locator("#public-source-summary")).toContainText("19 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
@@ -114,4 +142,11 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#miteco-erhin-book-results")).toContainText("valores no digitalizados");
   await page.locator("#miteco-erhin-weekly").click();
   await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
+  await page.locator("#miteco-erhin-book-parse").click();
+  await expect(page.locator("#miteco-erhin-book-results")).toContainText("Gállego en E. de Búbal");
+  await expect(page.locator("#miteco-erhin-book-results")).toContainText("79,3 hm³");
+  await page.locator("#icearagon-services-discover").click();
+  await expect(page.locator("#icearagon-services-results")).toContainText("Modelo Digital del Terreno 5 m");
+  await expect(page.locator("#icearagon-services-results")).toContainText("Ortofoto reciente");
+  await expect(page.locator("#icearagon-services-results")).toContainText("LiDAR Aragón");
 });

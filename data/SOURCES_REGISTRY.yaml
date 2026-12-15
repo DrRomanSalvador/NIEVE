@@ -211,6 +211,7 @@ sources:
     provider: "European Centre for Medium-Range Weather Forecasts (ECMWF)"
     category: ["numerical_weather_forecast", "deterministic_forecast", "ensemble_forecast"]
     endpoints:
+      - "https://registry.opendata.aws/ecmwf-forecasts/"
       - "https://data.ecmwf.int/forecasts/"
       - "https://www.ecmwf.int/en/forecasts/datasets/open-data"
     access: "Anonymous public access through ECMWF Open Data AWS mirror using ecmwf-opendata; no API key"
@@ -219,7 +220,7 @@ sources:
     resolution: "0.25 degree for IFS and AIFS; product-specific forecast steps"
     cadence: "Four cycles daily at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days"
     license_status: "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
-    commercial_use: "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with ECMWF attribution and terms-of-use disclaimer. Exact terms snapshot remains a pre-activation gate."
+    commercial_use: "The public IFS/AIFS Open Data subset is licensed CC BY 4.0 and permits commercial reuse with required ECMWF attribution and disclaimer. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. The source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review."
     attribution: "ECMWF; include CC BY 4.0 attribution and ECMWF disclaimer; indicate modifications"
     limits:
       - "IFS and AIFS share the ECMWF provider; statistical independence must not be assumed"

@@ -1,7 +1,7 @@
 # FAQ técnico para comprador — NIEVE
 
 ## 1. ¿Qué es NIEVE?
-Una plataforma/prototipo preoperacional para integrar y auditar fuentes meteorológicas y nivológicas y desarrollar un predictor de evolución del manto. El predictor multicapa calibrado y validado todavía no está disponible.
+Una plataforma/prototipo preoperacional para integrar y auditar fuentes meteorológicas y nivológicas y desarrollar un predictor de evolución del manto. No hay un predictor multicapa calibrado ni validado disponible.
 
 ## 2. ¿Está ofreciendo ya una previsión operativa en producción?
 No. La release actual de Railway está en DATA_MODE=demo, con scheduler desactivado y previsión comercial no configurada. El producto está preparado para demostración y para una implantación por hitos; no hay forecast de nieve activo en producción.

@@ -37,3 +37,23 @@ def test_saih_parser_keeps_empty_snow_cell_unavailable_not_zero():
     assert result["status"] == "NO_VALUES_REPORTED"
     assert all(row["value"] is None for row in result["observations"])
     assert all(row["status"] == "UNAVAILABLE" for row in result["observations"])
+
+
+def test_saih_parser_does_not_mix_monthly_or_annual_statistics_with_current_values():
+    html = """
+    <table>
+      <tr><th>Señal</th><th>Valor</th><th>Fecha</th><th>Gráfica</th></tr>
+      <tr><td>Altura de Nieve en Bachimaña (cm)</td><td>54 cm</td><td>06/05/2026 05:00</td><td>-</td></tr>
+      <tr><td>Equivalente en Agua en Bachimaña (mm)</td><td>212,34 mm</td><td>31/05/2026 23:45</td><td>-</td></tr>
+      <tr><td>Temperatura Ambiente Bachimaña (º C)</td><td>6,7º C</td><td>15/05/2026 23:00</td><td>-</td></tr>
+      <tr><td>Presión Atmosférica Bachimaña (mbar)</td><td>780,3 mbar</td><td>25/05/2026 21:00</td><td>-</td></tr>
+    </table>
+    <table>
+      <tr><th>Señal</th><th>Día 1</th><th>Mín.</th><th>Med.</th><th>Máx.</th><th>Acum.</th></tr>
+      <tr><td>Altura de Nieve en Bachimaña (cm)</td><td>-</td><td>-</td><td>54</td><td>79</td><td>-</td></tr>
+    </table>
+    """
+    station = {"station_id": "N004", "name": "Bachimaña", "url": "https://www.saihebro.com/example"}
+    result = parse_saih_telenivometer_page(html, station)
+    assert len(result["observations"]) == 4
+    assert all(row["status"] == "SOURCE_REPORTED" for row in result["observations"])

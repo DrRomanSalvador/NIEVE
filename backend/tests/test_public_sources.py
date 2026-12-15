@@ -138,7 +138,7 @@ def test_miteco_historical_vafn_chart_and_2011_2014_archive_are_registered_witho
     assert "chart" in " ".join(vafn["limits"]).lower()
     assert "No exact annual values are digitized" in " ".join(vafn["limits"])
     assert archive["status"] == "DISCOVERED"
-    assert "discovers official direct PDF/ZIP links" in archive["access"]
+    assert "direct PDF/ZIP links are discovered on demand" in archive["access"]
     assert "No observations from this archive are included" in " ".join(archive["limits"])
     assert national["status"] == "SCHEMA_VALIDATED"
     assert national["resolution"].startswith("National aggregate")

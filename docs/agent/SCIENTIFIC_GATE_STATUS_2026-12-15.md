@@ -18,7 +18,7 @@
 |---|---|---|---|
 | DESIGN | PASS — alcance definido | Issue #115 y contrato P1 | Mantener alcance por variable/soporte |
 | IMPLEMENTED | PARTIAL | Adaptadores, probes, catálogo, calibradores con fixtures; baseline experimental una capa | Completar adquisición/engine sin atribuir capacidad a fixtures |
-| ECMWF adicionales | NOT MET | 3 ciclos descargados: 14-12 18Z, 15-12 00Z y 15-12 06Z; coinciden con ciclos ya registrados en PR #93 | Obtener 2 inicializaciones realmente nuevas respecto del manifiesto histórico; GRIB metadata, checksum y cobertura de ambos resorts |
+| ECMWF adicionales | NOT MET | 3 ciclos descargados: 14-12 18Z, 15-12 00Z y 15-12 06Z; coinciden con ciclos ya registrados en PR #93 y no son dos ciclos adicionales | Obtener 2 inicializaciones realmente nuevas respecto del manifiesto histórico; GRIB metadata, checksum y cobertura de ambos resorts |
 | L1 observaciones independientes | NOT READY | ERHIN 2013/14: 44 filas, 38 medidas, 6 UNREAD, 22 sitios y 2 fechas; SAIH N003/N004 tienen fichas/resúmenes agregados; probe histórico anónimo: 0 filas nuevas | Series/observaciones con timestamp, unidad, QC, instrumento, coordenadas, licencia y soporte compatibles |
 | ERHIN GIS | NOT READY | MITECO publica inventarios GIS GML/SHP; el probe del repo terminó ROBOTS_UNVERIFIED, 0 GML y 0 matches | Descargar por canal oficial permitido, registrar bytes/SHA/CRS/licencia y ejecutar join exacto |
 | CLMS | NOT READY | Productos FSC 20 m, SWE 5 km y snow-state 60 m identificados; raster ingestion no acreditada en este checkpoint | Payloads reales, QA, fechas, versión, CRS, resolución, nodata y licencia |

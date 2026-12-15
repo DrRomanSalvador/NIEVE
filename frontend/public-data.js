@@ -199,6 +199,7 @@
     const body = '<p>WCS: ' + fmt(wcs.count,0) + ' coberturas · WMS actual: ' +
       fmt(current.count,0) + ' capas · WMS histórico: ' + fmt(historical.count,0) +
       ' capas · ATOM: ' + fmt(atom.count,0) + ' entradas.</p>' +
+      '<p>Estado de descarga de productos: ' + esc(data.download_status || "no declarado") + '.</p>' +
       (coverageNames.length ? '<p>WCS: ' + esc(coverageNames.join(" · ")) + '.</p>' : '') +
       (atomTitles.length ? '<p>Descargas catalogadas: ' + esc(atomTitles.slice(0,8).join(" · ")) + '.</p>' : '') +
       '<p>' + esc(data.notice || "Descubrimiento de catálogo; no se ha descargado ningún ráster ni fichero LAS/LAZ.") + '</p>';

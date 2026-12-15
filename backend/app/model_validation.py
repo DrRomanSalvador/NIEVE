@@ -77,6 +77,16 @@ def metrics_by_elevation(rows, *, forecast_key, observation_key, bands_m,
     return result
 
 
+def temperature_by_elevation_metrics(rows, *, bands_m):
+    return metrics_by_elevation(rows, forecast_key="forecast_temperature_c",
+        observation_key="observed_temperature_c", bands_m=bands_m)
+
+
+def precipitation_by_elevation_metrics(rows, *, bands_m):
+    return metrics_by_elevation(rows, forecast_key="forecast_precipitation_mm",
+        observation_key="observed_precipitation_mm", bands_m=bands_m)
+
+
 def snow_cover_metrics(rows):
     return continuous_metrics(rows, forecast_key="forecast_snow_cover_fraction",
         observation_key="observed_snow_cover_fraction", value_range=(0.0, 1.0))
@@ -97,7 +107,7 @@ def snow_loss_event_metrics(rows, *, probability_threshold):
     if threshold is None or not 0 <= threshold <= 1:
         raise ValueError("probability_threshold must be between 0 and 1")
     tp = fp = fn = tn = missing = 0
-    brier = 0.0
+    brier, lead_times, missing_lead_times = 0.0, [], 0
     for row in _rows(rows):
         probability = _number(row.get("forecast_snow_loss_probability"),
                               "forecast_snow_loss_probability")
@@ -108,21 +118,36 @@ def snow_loss_event_metrics(rows, *, probability_threshold):
         if not 0 <= probability <= 1 or not isinstance(observed, bool):
             raise ValueError("event probability must be 0..1 and observation boolean")
         predicted = probability >= threshold
-        if predicted and observed: tp += 1
-        elif predicted: fp += 1
-        elif observed: fn += 1
-        else: tn += 1
+        if predicted and observed:
+            tp += 1
+            lead = _number(row.get("forecast_snow_loss_lead_time_hours"),
+                           "forecast_snow_loss_lead_time_hours")
+            if lead is None:
+                missing_lead_times += 1
+            elif lead < 0:
+                raise ValueError("event lead time must be non-negative")
+            else:
+                lead_times.append(lead)
+        elif predicted:
+            fp += 1
+        elif observed:
+            fn += 1
+        else:
+            tn += 1
         brier += (probability - float(observed)) ** 2
     n = tp + fp + fn + tn
     if not n:
         return {"n": 0, "missing_pairs": missing, "brier_score": None,
-                "pod": None, "far": None, "csi": None,
-                "status": "INSUFFICIENT_PAIRED_DATA"}
+                "pod": None, "far": None, "csi": None, "mean_lead_time_hours": None,
+                "lead_time_n": 0, "status": "INSUFFICIENT_PAIRED_DATA"}
     return {"n": n, "missing_pairs": missing, "probability_threshold": threshold,
         "confusion": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
         "brier_score": brier/n, "pod": tp/(tp+fn) if tp+fn else None,
         "far": fp/(tp+fp) if tp+fp else None,
-        "csi": tp/(tp+fp+fn) if tp+fp+fn else None, "status": "SCORED"}
+        "csi": tp/(tp+fp+fn) if tp+fp+fn else None,
+        "mean_lead_time_hours": sum(lead_times)/len(lead_times) if lead_times else None,
+        "lead_time_n": len(lead_times), "missing_lead_times": missing_lead_times,
+        "status": "SCORED"}
 
 
 def ensemble_interval_metrics(rows):
@@ -165,6 +190,11 @@ def compare_reference_model(forecast_rows, reference_rows, *,
         maps.append(indexed)
     forecast, reference = maps
     common = sorted(set(forecast) & set(reference), key=str)
+    for case in common:
+        model_observation = _number(forecast[case].get(observation_key), observation_key)
+        reference_observation = _number(reference[case].get(observation_key), observation_key)
+        if model_observation != reference_observation:
+            raise ValueError("forecast and reference must use identical observations per case")
     model = continuous_metrics([forecast[k] for k in common],
         forecast_key=forecast_key, observation_key=observation_key)
     baseline = continuous_metrics([reference[k] for k in common],

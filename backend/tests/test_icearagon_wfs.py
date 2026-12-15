@@ -48,3 +48,18 @@ def test_icearagon_geojson_preserves_official_geometry_and_license_gate():
 def test_icearagon_geojson_rejects_non_feature_collection():
     with pytest.raises(ValueError, match="not_feature_collection"):
         parse_icearagon_ski_station_geojson(b'{"type":"Feature"}', {"name":"x"})
+
+
+def test_icearagon_ski_station_api_exposes_official_features(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_layer():
+        return {"status": "AVAILABLE", "source_id": "ICEARAGON_OMA_SKISTATIONS",
+                "features_count": 1, "features": [{"type": "Feature", "properties": {"nombre": "Formigal-Panticosa"}}]}
+
+    monkeypatch.setattr(main, "fetch_icearagon_ski_stations", fake_layer)
+    response = TestClient(main.app).get("/api/v1/geospatial/icearagon/ski-stations")
+    assert response.status_code == 200
+    assert response.json()["source_id"] == "ICEARAGON_OMA_SKISTATIONS"
+    assert response.json()["features_count"] == 1

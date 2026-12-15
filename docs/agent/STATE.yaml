@@ -227,7 +227,7 @@ executive_product_vision:
     - platform_security_integrations_and_adoption
     - automated_reports_and_grounded_director_assistant
   release_boundary:
-    today: "Commercially presentable and contractable pilot in shadow mode; not a validated operational decision system."
+    today: "Commercially presentable paid shadow data-evaluation pilot, offered by individual quote; complete price and legal agreement before signature/payment; not a validated operational decision system."
     p0: "Executive cockpit, verified available map/data, provenance, weather context, editable scenarios, decision ledger, demo, export and commercial package."
     p1: "Pilot with Aramon-owned GIS, field snow observations, historical datasets and authorized station integrations."
     p2: "Operational integrations, customer/partner channels, workforce, lifts, access, rescue, sales and SCADA."
@@ -277,13 +277,13 @@ p0_delivery:
     governance: "SUCCESS; artifact 16826808528"
     status: "SUCCESS"
   production:
-    deployment_id: "4199caf4-4064-4181-b8fe-3655926b19d1"
-    deployed_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+    deployment_id: "ccce1e16-d551-46c5-9f94-b4c7f1b1ae69"
+    deployed_sha: "b5393e045d04d5d6d3b79437fa36fc49b0f18e9f"
     deployment_status: "SUCCESS"
     service_status: "ONLINE; 1/1 replica; 0 warnings; 0 criticals; 0 recent failures"
     url: "https://nieve-production.up.railway.app"
-    smoke_http: "GET /api/health=200 at 2026-12-15T00:19:18.718Z; GET /ready=200 at 00:19:18.877Z; GET /api/metadata=200 at 00:19:19.061Z"
-    response_body_build_sha: "NOT_CAPTURED; deployment metadata SHA matches merge commit"
+    smoke_http: "CI main #1543 w42-audit: GET /api/health returned exact build_sha=b5393e0; GET /ready status=ready; GET /api/metadata confirmed demo mode and disabled scheduler/geoprocessing"
+    response_body_build_sha: "VERIFIED; exact build SHA matches GITHUB_SHA"
     pending_unrelated_patch: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two staged Postgres changes; not applied by this mission"
 
 p1_predictive_architecture:

@@ -483,6 +483,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
         reports_parsed = sum(report.get("status") == "PARSED" for report in reports)
         review_count = sum(report.get("status") == "REVIEW_REQUIRED" for report in reports)
         unparsed_count = sum(report.get("status") == "UNPARSED" for report in reports)
+        archives_not_selected_due_to_limit = max(0, archives_discovered_total - candidate_archive_count)
         result = {
             "status": (
                 "AVAILABLE"
@@ -501,7 +502,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
             "robots_blocked_pages": robots_blocked_pages,
             "archives_found": archives_discovered_total,
             "archives_selected": candidate_archive_count,
-            "archives_not_selected_due_to_limit": max(0, archives_discovered_total - candidate_archive_count),
+            "archives_not_selected_due_to_limit": archives_not_selected_due_to_limit,
             "archives_processed": len(archives),
             "robots_blocked_archives": robots_blocked_archives,
             "archives_parsed": parsed_count,

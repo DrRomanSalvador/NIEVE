@@ -15,6 +15,7 @@ from pathlib import Path
 
 import certifi
 import httpx
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OBS_PATH = ROOT / "data" / "erhin_published_annual_accumulation_2008_2013.json"
@@ -34,12 +35,13 @@ def hydrological_year(day: date) -> int:
 
 
 async def fetch_station(client: httpx.AsyncClient, station: dict, semaphore: asyncio.Semaphore) -> dict:
+    variables = ("snowfall_sum", "precipitation_sum", "temperature_2m_mean", "wind_speed_10m_mean")
     params = {
         "latitude": str(station["lat"]),
         "longitude": str(station["lon"]),
         "start_date": START,
         "end_date": END,
-        "daily": "snowfall_sum",
+        "daily": ",".join(variables),
         "models": "cerra",
         "timezone": "UTC",
         "cell_selection": "land",
@@ -53,34 +55,48 @@ async def fetch_station(client: httpx.AsyncClient, station: dict, semaphore: asy
                 payload = response.json()
                 daily = payload.get("daily") or {}
                 times = daily.get("time")
-                snowfall = daily.get("snowfall_sum")
-                if not isinstance(times, list) or not isinstance(snowfall, list) or len(times) != len(snowfall):
-                    raise ValueError("invalid_daily_snowfall_arrays")
-                totals = {year: 0.0 for year in range(2008, 2014)}
-                valid_days = {year: 0 for year in range(2008, 2014)}
-                missing_days = {year: 0 for year in range(2008, 2014)}
-                for raw_day, raw_value in zip(times, snowfall):
-                    day = date.fromisoformat(raw_day)
-                    year = hydrological_year(day)
+                arrays = {name: daily.get(name) for name in variables}
+                if not isinstance(times, list) or any(
+                    not isinstance(values, list) or len(values) != len(times)
+                    for values in arrays.values()
+                ):
+                    raise ValueError("invalid_daily_cerra_arrays")
+                totals = {year: {name: 0.0 for name in variables} for year in range(2008, 2014)}
+                valid_days = {year: {name: 0 for name in variables} for year in range(2008, 2014)}
+                missing_days = {year: {name: 0 for name in variables} for year in range(2008, 2014)}
+                for index, raw_day in enumerate(times):
+                    year = hydrological_year(date.fromisoformat(raw_day))
                     if year not in totals:
                         continue
-                    if raw_value is None or not isinstance(raw_value, (int, float)) or not math.isfinite(raw_value):
-                        missing_days[year] += 1
-                        continue
-                    totals[year] += float(raw_value)
-                    valid_days[year] += 1
+                    for name in variables:
+                        raw_value = arrays[name][index]
+                        if raw_value is None or not isinstance(raw_value, (int, float)) or not math.isfinite(raw_value):
+                            missing_days[year][name] += 1
+                            continue
+                        totals[year][name] += float(raw_value)
+                        valid_days[year][name] += 1
                 seasons = {}
                 for year in range(2008, 2014):
                     season_start = date(year, 10, 1)
                     season_end = date(year + 1, 9, 30)
                     expected = expected_days(season_start, season_end)
+                    means = {}
+                    coverage = {}
+                    for name in variables:
+                        count = valid_days[year][name]
+                        means[name] = totals[year][name] / count if count else None
+                        coverage[name] = round(count / expected, 6)
                     seasons[str(year)] = {
-                        "reanalysis_snowfall_sum_cm": round(totals[year], 3),
+                        "reanalysis_snowfall_sum_cm": round(totals[year]["snowfall_sum"], 3),
+                        "reanalysis_precipitation_sum_mm": round(totals[year]["precipitation_sum"], 3),
+                        "reanalysis_temperature_mean_c": round(means["temperature_2m_mean"], 3) if means["temperature_2m_mean"] is not None else None,
+                        "reanalysis_wind_speed_mean_kmh": round(means["wind_speed_10m_mean"], 3) if means["wind_speed_10m_mean"] is not None else None,
                         "valid_days": valid_days[year],
                         "missing_days": missing_days[year],
+                        "coverage_by_variable": coverage,
                         "expected_days": expected,
-                        "coverage_fraction": round(valid_days[year] / expected, 6),
-                        "eligible": valid_days[year] == expected and missing_days[year] == 0,
+                        "coverage_fraction": min(coverage.values()),
+                        "eligible": all(valid_days[year][name] == expected and missing_days[year][name] == 0 for name in variables),
                     }
                 return {
                     "station_id": station["id"],
@@ -96,6 +112,7 @@ async def fetch_station(client: httpx.AsyncClient, station: dict, semaphore: asy
                     },
                     "model": "CERRA",
                     "model_resolution": "5 km",
+                    "daily_units": payload.get("daily_units"),
                     "seasons": seasons,
                     "http_status": response.status_code,
                     "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -148,13 +165,50 @@ def score(rows: list[dict]) -> dict:
     }
 
 
+FEATURES = (
+    "reanalysis_snowfall_sum_cm",
+    "reanalysis_precipitation_sum_mm",
+    "reanalysis_temperature_mean_c",
+    "reanalysis_wind_speed_mean_kmh",
+)
+
+
+def fit_ridge(train: list[dict], alpha: float = 1.0) -> dict:
+    if len(train) <= len(FEATURES) + 2:
+        raise ValueError("insufficient_training_cases_for_multivariate_ridge")
+    x = np.asarray([[row[name] for name in FEATURES] for row in train], dtype=float)
+    y = np.asarray([row["observed_accumulation_cm"] for row in train], dtype=float)
+    mean = x.mean(axis=0)
+    scale = x.std(axis=0)
+    scale[scale < 1e-8] = 1.0
+    z = (x - mean) / scale
+    design = np.column_stack([np.ones(len(z)), z])
+    penalty = np.eye(design.shape[1]) * alpha
+    penalty[0, 0] = 0.0
+    coefficients = np.linalg.solve(design.T @ design + penalty, design.T @ y)
+    return {
+        "feature_names": list(FEATURES),
+        "feature_mean": mean.tolist(),
+        "feature_scale": scale.tolist(),
+        "coefficients_standardized": coefficients.tolist(),
+        "alpha": alpha,
+    }
+
+
 def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
     intercept, slope = fit_linear(train)
+    ridge = fit_ridge(train, alpha=1.0)
     raw = [{**row, "prediction_cm": row["reanalysis_snowfall_sum_cm"]} for row in test]
     corrected = [{
         **row,
         "prediction_cm": max(0.0, intercept + slope * row["reanalysis_snowfall_sum_cm"]),
     } for row in test]
+    x_test = np.asarray([[row[name] for name in FEATURES] for row in test], dtype=float)
+    z_test = (x_test - np.asarray(ridge["feature_mean"])) / np.asarray(ridge["feature_scale"])
+    design_test = np.column_stack([np.ones(len(z_test)), z_test])
+    ridge_predictions = np.maximum(0.0, design_test @ np.asarray(ridge["coefficients_standardized"]))
+    multivariate = [{**row, "prediction_cm": float(prediction)}
+                    for row, prediction in zip(test, ridge_predictions)]
     return {
         "split": label,
         "training_cases": len(train),
@@ -165,6 +219,12 @@ def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
         },
         "linear_bias_correction": {"intercept_cm": round(intercept, 4), "slope": round(slope, 6),
                                    "nonnegative_clipping": True},
+        "multivariate_ridge": {
+            "fit": ridge,
+            "nonnegative_clipping": True,
+            "metrics": score(multivariate),
+            "cases": multivariate,
+        },
         "raw_cerra": {"metrics": score(raw), "cases": raw},
         "train_only_linear_correction": {"metrics": score(corrected), "cases": corrected},
     }
@@ -186,6 +246,9 @@ def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
                 "year": year,
                 "observed_accumulation_cm": float(obs),
                 "reanalysis_snowfall_sum_cm": reanalysis["reanalysis_snowfall_sum_cm"],
+                "reanalysis_precipitation_sum_mm": reanalysis["reanalysis_precipitation_sum_mm"],
+                "reanalysis_temperature_mean_c": reanalysis["reanalysis_temperature_mean_c"],
+                "reanalysis_wind_speed_mean_kmh": reanalysis["reanalysis_wind_speed_mean_kmh"],
                 "coverage_fraction": reanalysis["coverage_fraction"],
                 "eligible": reanalysis["eligible"],
             })
@@ -228,18 +291,21 @@ def run_splits(cases: list[dict]) -> dict:
             "test_years": [2012, 2013],
             "raw_cerra": aggregate(temporal, "raw_cerra"),
             "train_only_linear_correction": aggregate(temporal, "train_only_linear_correction"),
+            "multivariate_ridge": aggregate(temporal, "multivariate_ridge"),
             "folds": temporal,
         },
         "spatial_leave_one_station_out": {
             "station_count": len(spatial),
             "raw_cerra": aggregate(spatial, "raw_cerra"),
             "train_only_linear_correction": aggregate(spatial, "train_only_linear_correction"),
+            "multivariate_ridge": aggregate(spatial, "multivariate_ridge"),
             "folds": spatial,
         },
         "combined_spatiotemporal_oos": {
             "test_years": [2012, 2013],
             "raw_cerra": aggregate(combined, "raw_cerra"),
             "train_only_linear_correction": aggregate(combined, "train_only_linear_correction"),
+            "multivariate_ridge": aggregate(combined, "multivariate_ridge"),
             "folds": combined,
         },
         "limitations": [
@@ -288,10 +354,13 @@ async def main() -> int:
         "status": splits.get("status"),
         "temporal_raw": splits.get("temporal_forward_oos", {}).get("raw_cerra"),
         "temporal_corrected": splits.get("temporal_forward_oos", {}).get("train_only_linear_correction"),
+        "temporal_multivariate": splits.get("temporal_forward_oos", {}).get("multivariate_ridge"),
         "spatial_raw": splits.get("spatial_leave_one_station_out", {}).get("raw_cerra"),
         "spatial_corrected": splits.get("spatial_leave_one_station_out", {}).get("train_only_linear_correction"),
+        "spatial_multivariate": splits.get("spatial_leave_one_station_out", {}).get("multivariate_ridge"),
         "combined_raw": splits.get("combined_spatiotemporal_oos", {}).get("raw_cerra"),
         "combined_corrected": splits.get("combined_spatiotemporal_oos", {}).get("train_only_linear_correction"),
+        "combined_multivariate": splits.get("combined_spatiotemporal_oos", {}).get("multivariate_ridge"),
         "artifact": str(OUTPUT),
     }, ensure_ascii=False))
     return 0  # Blocked coverage is recorded in the artifact; it does not fabricate values or fail unrelated CI.

@@ -31,6 +31,8 @@ El visor incorpora un panel de fuentes y herramientas de consulta/descubrimiento
 
 La cobertura P1 puede abarcar Formigal, Panticosa y la cuenca del Gállego según el proveedor. Esto no amplía automáticamente el ámbito del motor P0 ni crea predicciones por pista. Cada resultado conserva su procedencia, escala, estado y límites.
 
+El adaptador ECMWF IFS/AIFS se integró en main mediante PR #81. Es opt-in y no se conecta al motor P0. La evidencia disponible cubre un solo ciclo distinto; la activación exige tres ciclos distintos, revisión de valores y esquema en staging. La bandera ECMWF_OPEN_DATA_ENABLED tiene default false y no aparece en el inventario de variables compartidas de Railway. No hay migración NWP aplicada en producción; no presentar ECMWF como feed activo del piloto.
+
 ## Límites científicos y operativos
 
 - No hay backtest científico externo con observaciones independientes, partición temporal y métricas acordadas.
@@ -48,7 +50,7 @@ Acceso público no equivale a derecho comercial. Cada fuente se habilita tras re
 
 ## Estado de producción observado — 15 diciembre 2026
 
-[VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. Deployment NIEVE: SUCCESS, ID f4097df9-d7bc-41d9-8b99-b9033a4d64fb, commit f3bfcd5eccb3199097e416ada95f28e8612ef0ca, región SFO.
+[VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. Deployment NIEVE: SUCCESS, ID ccce1e16-d551-46c5-9f94-b4c7f1b1ae69, commit b5393e045d04d5d6d3b79437fa36fc49b0f18e9f, región SFO.
 
 [AUSENTE / NO VERIFICADO] Las consultas HTTP posteriores al deployment a /ready, /api/health y /api/metadata no han podido completarse desde el transporte disponible. Los valores efectivos de DATA_MODE, INGESTION_SCHEDULER_ENABLED, PERSISTENCE_AUTO_INIT y la configuración meteorológica no se afirman a partir de defaults de código.
 

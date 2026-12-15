@@ -231,7 +231,7 @@
     const host = $("#miteco-erhin-weekly-results");
     if (!host) return;
     if (button) button.disabled = true;
-    host.textContent = "Consultando archivo oficial MITECO y procesando informes PDF…";
+    host.textContent = "Consultando archivo oficial MITECO y procesando ZIP/PDF…";
     try {
       const data = await getJson("/api/v1/observations/erhin/ebro-weekly?max_reports=21");
       const reports = Array.isArray(data.reports) ? data.reports : [];

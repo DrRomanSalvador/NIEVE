@@ -123,16 +123,88 @@
       "url": "https://land.copernicus.eu/en/products/snow",
       "public_reference": "https://documentation.dataspace.copernicus.eu/Data/CopernicusServices/CLMS.html",
       "coverage": "Pan-European; historical archive from 2016",
-      "access": "Public catalogue; registration required for some download paths",
+      "access": "Public product catalogue and free-to-use data; raster API processing/download via Sentinel Hub BYOC requires CDSE/Sentinel Hub authentication and product-specific evalscript",
       "resolution": "20 m fractional snow cover; 60 m gap-filled cover and SAR wet snow products",
       "cadence": "Satellite revisit and product release; not continuous",
       "license_status": "COPERNICUS_OPEN_DATA_POLICY_TERMS_SNAPSHOT_REQUIRED",
-      "commercial_use": "Open reuse subject to Copernicus attribution and product policy",
+      "commercial_use": "CLMS products are free of charge and may be used for any purpose, with Copernicus attribution",
       "status": "DISCOVERED",
       "limits": [
         "cover fraction and wet/dry class are not depth or SWE",
         "cloud, terrain shadow, revisit and processing latency apply",
-        "methodology changed in 2024-2025; archive reprocessing affects homogeneity"
+        "methodology changed in 2024-2025; archive reprocessing affects homogeneity",
+        "Collection IDs are verified from official product documentation; no authenticated BYOC raster download has been executed in this PR",
+        "SWE 5 km products are only regional context and must not be used for individual piste depth or snow-water equivalent"
+      ],
+      "products": [
+        {
+          "id": "FSC_EUROPE_20M_DAILY_V2",
+          "collection_id": "2bb9974a-0eb8-484d-adf1-20cc307021b6",
+          "resolution_m": 20,
+          "temporal_extent": "2016-present",
+          "variable": "fractional_snow_cover_on_ground_and_top_of_canopy_percent",
+          "quality": "FSCOG_QA and FSCTOC_QA; cloud/shadow codes 205, inland water 210",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/clms_wsi_fractional-snow-cover_europe_utm_20m_daily_v2.html"
+        },
+        {
+          "id": "GFSC_EUROPE_60M_DAILY_V1",
+          "collection_id": "0b5265f5-3664-44c2-96ab-e91aba67b0c3",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "gap_filled_fractional_snow_cover_percent",
+          "quality": "merges available Sentinel-1/2 observations over previous 7 days; QA band",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/clms_wsi_gap-filled-fractional-snow-cover_europe_utm_60m_daily_v1.html"
+        },
+        {
+          "id": "SCE_EUROPE_500M_DAILY_V1",
+          "collection_id": "4b3fe9bb-77d8-4699-b50c-02136939ed0c",
+          "resolution_m": 500,
+          "temporal_extent": "2017-present",
+          "variable": "snow_cover_extent_percent",
+          "quality": "regional coverage fraction; too coarse for piste-level inference",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/sce_europe_500m_daily_v1.html"
+        },
+        {
+          "id": "SWS_EUROPE_HIGH_MOUNTAINS_60M_DAILY_V2",
+          "collection_id": "41fc21f0-b657-4346-a4ab-aafc8cc636f2",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "SAR_wet_snow_extent_class",
+          "quality": "WSM 110 wet snow; 125 dry snow/no snow/patchy; radar shadow and layover masks",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-state/clms_wsi_sar-wet-snow_europe_utm_60m_daily_v2.html"
+        },
+        {
+          "id": "WDS_EUROPE_60M_DAILY_V2",
+          "collection_id": "e52773f2-d35d-492d-8144-371a9e741212",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "wet_dry_snow_state_classification",
+          "quality": "only where Sentinel-1/2 tracks overlap; cloud and quality masks",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-state/clms_wsi_wet-dry-snow_europe_utm_60m_daily_v2.html"
+        },
+        {
+          "id": "SWE_NORTHERN_HEMISPHERE_5KM_V1",
+          "collection_id": "662b538b-8de9-43dc-85fd-3859b42f7482",
+          "resolution_m": 5000,
+          "temporal_extent": "2006-2024",
+          "variable": "snow_water_equivalent_mm",
+          "quality": "coarse regional context only; not resort/piste resolution",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v1.html"
+        },
+        {
+          "id": "SWE_NORTHERN_HEMISPHERE_5KM_V2",
+          "collection_id": "f38bc9f2-5a14-448f-8265-b8070fe288bb",
+          "resolution_m": 5000,
+          "temporal_extent": "2024-present",
+          "variable": "snow_water_equivalent_mm",
+          "quality": "coarse regional context only; not resort/piste resolution",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html"
+        }
+      ],
+      "gates": [
+        "SENTINEL_HUB_CREDENTIALS",
+        "EVALSCRIPT_VERSION_PINNING",
+        "RASTER_DOWNLOAD_QA"
       ]
     },
     {

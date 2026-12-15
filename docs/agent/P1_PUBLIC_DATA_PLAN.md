@@ -108,11 +108,11 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - AEMET mountain past bulletin and observed snow depths at Formigal Sarrios / Panticosa Petrosos: https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2
 - Public Aramón historic report PDF, dated 26-12-2015, with sector thickness ranges and piste/lift states: https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/23108/20151226071450527.pdf
 - CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html and https://spesaingenieria.com/wp-content/uploads/2023/05/MODELO_ASTER_Manual_Usuario_2023.pdf and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
-- Copernicus CLMS snow products and archive: https://land.copernicus.eu/en/products/snow
+- Copernicus CLMS snow products and archive: https://documentation.dataspace.copernicus.eu/Data/CopernicusServices/CLMS.html
 - ICEARAGON download portal (ATOM/WFS/WCS): https://icearagon.aragon.es/portal/descargas.jsp
 - MITECO ERHIN official GIS: snow-stake and telenivometer Shapefile/GML, WMS and free reuse with attribution: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
-- SAIH Ebro N003 Canal Roya: https://www.saihebro.com/tiempo-real/estacion-telenivometros-N003-canal-roya
-- SAIH Ebro N004 Bachimaña: https://www.saihebro.com/tiempo-real/estacion-telenivometros-N004-bachimana
+- SAIH Ebro N003 Canal Roya: https://www.saihebro.com/datos/graficas
+- SAIH Ebro N004 Bachimaña: https://www.saihebro.com/datos/graficas
 - Digitized ERHIN Ebro field reports (2013-2014): https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf and https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf
 - CNIG/IGN MDT05 5 m terrain model, WCS and CC BY 4.0: https://datos.gob.es/es/catalogo/e00125901-spaignmdt05
 - IGEAR terrain product inventory (5 m MDT and LiDAR epochs): https://www.aragon.es/documents/d/guest/pigar_2025_2028

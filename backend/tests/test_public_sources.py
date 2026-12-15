@@ -68,3 +68,15 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert any(item["id"] == "CNIG_MDT05" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_OMA_SKISTATIONS" for item in payload["sources"])
     assert any(item["id"] == "CHE_ERHIN" and "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS" == item["license_status"] for item in payload["sources"])
+
+
+def test_copernicus_snow_products_have_verified_collection_ids_and_resolution_limits():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "COPERNICUS_CLMS_HR_WSI")
+    products = {item["id"]: item for item in source["products"]}
+    assert products["FSC_EUROPE_20M_DAILY_V2"]["collection_id"] == "2bb9974a-0eb8-484d-adf1-20cc307021b6"
+    assert products["SWS_EUROPE_HIGH_MOUNTAINS_60M_DAILY_V2"]["resolution_m"] == 60
+    assert products["SWE_NORTHERN_HEMISPHERE_5KM_V2"]["resolution_m"] == 5000
+    assert "must not be used for individual piste depth" in " ".join(source["limits"])

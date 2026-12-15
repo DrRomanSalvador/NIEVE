@@ -77,3 +77,32 @@ test("Panticosa Sentinel-2 query uses its own geographic discovery window", asyn
   expect(requested.searchParams.get("east")).toBe("-0.2");
   expect(requested.searchParams.get("north")).toBe("42.76");
 });
+
+
+test("Panticosa Bachimaña historical summaries are visible and explicitly non-live", async ({ page }) => {
+  await page.route("**/api/v1/observations/saih/telenivometer-historical-summaries", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      source_capture: { live_access_verified_by_ci: false },
+      stations: [{
+        station_id: "N004", station_name: "Bachimaña", municipality: "Panticosa",
+        coordinates_source: { elevation_m: 2220, datum_or_epsg: "ETRS89 / UTM zone 30N (EPSG:25830)" },
+        periods: [{
+          period_label: "Año anterior (2025)",
+          snow_depth_cm: { mean: 98, maximum: 187 },
+          swe_mm: { mean: 173.56, maximum: 614.8 },
+          quality_flags: ["SUMMARY_ONLY_NO_RAW_TIME_SERIES"]
+        }]
+      }],
+      limitations: ["These statistics are measured sensor summaries, but they are not raw time series."]
+    })
+  }));
+  await page.goto("/");
+  await page.locator('a[href="#data-tab"]').click();
+  await page.locator("#saih-telenivometer-historicals").click();
+  const result = page.locator("#saih-telenivometer-historical-results");
+  await expect(result).toContainText("Bachimaña");
+  await expect(result).toContainText("98 / 187 cm");
+  await expect(result).toContainText("No es una consulta live");
+  await expect(result).toContainText("SUMMARY_ONLY_NO_RAW_TIME_SERIES");
+});

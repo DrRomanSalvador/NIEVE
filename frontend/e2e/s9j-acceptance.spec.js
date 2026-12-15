@@ -211,7 +211,7 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
   await capture(page, testInfo, "axe-audit", "after");
 });
 
-test("S9j D5: Formigal-only coverage disclosure and Panticosa exclusion", async ({ page }, testInfo) => {
+test("S9j D5: Formigal predictive coverage disclosure keeps Panticosa explicitly out of scope", async ({ page }, testInfo) => {
   await setupApp(page, 1);
   await page.route("**/api/pistes*", route => route.fulfill({
     status: 200, contentType: "application/json",
@@ -222,7 +222,9 @@ test("S9j D5: Formigal-only coverage disclosure and Panticosa exclusion", async 
   }));
   await page.goto("/?mode=demo");
   await capture(page, testInfo, "coverage-panel", "before");
-  await expect(page.locator("#resort option")).toHaveCount(1);
+  await expect(page.locator("#resort option")).toHaveCount(2);
+  await expect(page.locator('#resort option[value="formigal"]')).toHaveCount(1);
+  await expect(page.locator('#resort option[value="panticosa"]')).toHaveCount(1);
   await expect(page.locator("#resort")).toHaveValue("formigal");
   await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector y 1 registro del catálogo.");
   await expect(page.locator("#coverage-status")).not.toContainText("Panticosa");

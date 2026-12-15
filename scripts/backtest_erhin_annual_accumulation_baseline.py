@@ -48,19 +48,10 @@ def run_backtest(data: dict) -> dict:
 
     temporal, spatial, combined = [], [], []
     for year in years:
-        if years.index(year) < 4:
-            continue
         train_years = [candidate for candidate in years if candidate < year]
         for station in stations:
             sid = station["id"]
             observed = values[str(year)][sid]
-            train = [values[str(y)][sid] for y in train_years]
-            prediction = sum(train) / len(train)
-            temporal.append({
-                "year": year, "station_id": sid, "train_years": train_years,
-                "prediction_cm": prediction, "observed_cm": observed,
-            })
-
             neighbors = sorted(
                 (other for other in stations if other["id"] != sid),
                 key=lambda other: haversine_km(station, other),
@@ -74,6 +65,14 @@ def run_backtest(data: dict) -> dict:
                 "year": year, "station_id": sid,
                 "neighbor_station_ids": [other["id"] for other in neighbors],
                 "prediction_cm": prediction_spatial, "observed_cm": observed,
+            })
+
+            if len(train_years) < 4:
+                continue
+            prediction_temporal = sum(values[str(y)][sid] for y in train_years) / len(train_years)
+            temporal.append({
+                "year": year, "station_id": sid, "train_years": train_years,
+                "prediction_cm": prediction_temporal, "observed_cm": observed,
             })
 
             neighbor_climatologies = [

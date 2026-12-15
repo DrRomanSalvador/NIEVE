@@ -39,7 +39,7 @@ from .icearagon_wfs import fetch_icearagon_ski_stations, discover_icearagon_wfs_
 from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
-from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
+from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers, fetch_miteco_erhin_gis_inventory
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive, fetch_miteco_erhin_legacy_historicals
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
@@ -574,6 +574,12 @@ async def miteco_erhin_ebro_weekly(max_reports: int = 300):
 async def miteco_erhin_book_historicals():
     """Read-only extraction of the 2007 Ebro ASTER table in the public ERHIN 1984-2008 book."""
     return await fetch_miteco_erhin_book_historicals()
+
+
+@app.get("/api/v1/geospatial/erhin/inventory")
+async def miteco_erhin_gis_inventory():
+    """Fetch official ERHIN GML inventories after robots.txt verification."""
+    return await fetch_miteco_erhin_gis_inventory()
 
 
 @app.get("/api/v1/geospatial/erhin/layers")

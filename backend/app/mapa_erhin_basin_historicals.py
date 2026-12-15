@@ -177,7 +177,7 @@ async def fetch_erhin_basin_historical_series(*, max_reports: int = 50, force_re
         parsed_count = sum(1 for report in reports if report.get("status") == "PARSED")
         status = "AVAILABLE" if (
             parsed_count == len(reports)
-            and len(candidates) == len(remote_articles)
+            and len(candidates) == len(historical_articles)
             and archive.get("status") == "COMPLETE_CATALOG_SCAN"
         ) else "PARTIAL"
         result = {

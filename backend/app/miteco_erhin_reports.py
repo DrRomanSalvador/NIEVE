@@ -313,6 +313,18 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
         parsed_count = sum(item.get("status") == "PARSED" for item in archives)
         basin_summaries = [summary for item in archives for summary in item.get("basin_summaries", [])]
         seasons = sorted({item["hydrological_year"] for item in archive_items}, reverse=True)
+        reports = []
+        for archive_item in archives:
+            nested_reports = archive_item.get("reports") or []
+            if nested_reports:
+                reports.extend({
+                    "hydrological_year": archive_item.get("hydrological_year"),
+                    "archive_url": archive_item.get("archive_url"),
+                    **report,
+                } for report in nested_reports)
+            elif archive_item.get("basin_summaries"):
+                reports.append(archive_item)
+        reports_parsed = sum(report.get("status") == "PARSED" for report in reports)
         result = {
             "status": "AVAILABLE" if parsed_count == len(archives) else "PARTIAL" if parsed_count else "UNAVAILABLE",
             "source_id": "MITECO_ERHIN_EBRO_BHS",
@@ -322,6 +334,9 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
             "archives_found": len(archive_items),
             "archives_processed": len(archives),
             "archives_parsed": parsed_count,
+            "reports_processed": len(reports),
+            "reports_parsed": reports_parsed,
+            "reports": reports,
             "basin_summary_count": len(basin_summaries),
             "archives": archives,
             "basin_summaries": basin_summaries,

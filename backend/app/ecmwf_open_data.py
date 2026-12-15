@@ -166,6 +166,9 @@ def validate_ecmwf_bundle(bundle: dict) -> dict:
         raise ValueError("ecmwf_bundle_source_id_invalid")
     if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
         raise ValueError("ecmwf_bundle_is_not_persistable")
+    bundle_mirror = bundle.get("transport_mirror")
+    if bundle_mirror not in {"aws", "google", "azure", "ecmwf"}:
+        raise ValueError("ecmwf_bundle_transport_mirror_invalid")
     coordinates = bundle.get("coordinates")
     if not isinstance(coordinates, dict) or set(coordinates) != {"latitude", "longitude"}:
         raise ValueError("ecmwf_bundle_coordinates_invalid")
@@ -194,7 +197,7 @@ def validate_ecmwf_bundle(bundle: dict) -> dict:
         if any(run.get(field) is None for field in required):
             raise ValueError("ecmwf_run_provenance_incomplete")
         if (run["source_id"] != SOURCE_ID or run["dependence_group"] != "ECMWF"
-                or run["transport_mirror"] not in {"aws", "google", "azure", "ecmwf"}):
+                or run["transport_mirror"] != bundle_mirror):
             raise ValueError("ecmwf_run_source_or_dependence_group_invalid")
         if run["license_status"] != LICENCE_STATUS or not run["attribution"]:
             raise ValueError("ecmwf_run_license_or_attribution_invalid")
@@ -347,7 +350,7 @@ async def fetch_ecmwf_open_data(
         cycles.append(_utc_datetime(latest, "latest_cycle"))
     if any(cycle.minute != 0 or cycle.hour not in {0, 6, 12, 18} for cycle in cycles):
         return {
-            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID,
+            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
             "cycles_utc": [cycle.isoformat() for cycle in cycles],
             "persistable": False, "runs": [],
         }
@@ -358,10 +361,10 @@ async def fetch_ecmwf_open_data(
     fetched_at = _utc_datetime(now or datetime.now(timezone.utc), "now")
     run_age_hours = (fetched_at - cycle).total_seconds() / 3600
     if run_age_hours < -0.25:
-        return {"status": "FUTURE_CYCLE", "source_id": SOURCE_ID, "runs": [], "persistable": False}
+        return {"status": "FUTURE_CYCLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE, "runs": [], "persistable": False}
     if run_age_hours > MAX_RUN_AGE_HOURS:
         return {
-            "status": "STALE", "source_id": SOURCE_ID,
+            "status": "STALE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
             "run_issued_at_utc": cycle.isoformat(),
             "run_age_hours": run_age_hours, "runs": [], "persistable": False,
         }
@@ -391,7 +394,7 @@ async def fetch_ecmwf_open_data(
             )
         except Exception as exc:
             return {
-                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID,
+                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
                 "selected_cycle_utc": cycle.isoformat(),
                 "latest_cycles_utc": [item.isoformat() for item in cycles],
                 "failed_product": model["model_id"],
@@ -407,7 +410,7 @@ async def fetch_ecmwf_open_data(
         expected = {(param, step) for param in DETERMINISTIC_PARAMETERS for step in DETERMINISTIC_STEPS_HOURS}
         if not expected.issubset(found):
             return {
-                "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID,
+                "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
                 "model_id": run["model_id"], "missing_fields": sorted(expected - found),
                 "persistable": False, "runs": [],
             }
@@ -419,7 +422,7 @@ async def fetch_ecmwf_open_data(
         }
         if members != {str(number) for number in ENSEMBLE_MEMBERS}:
             return {
-                "status": "INCOMPLETE_ENSEMBLE", "source_id": SOURCE_ID,
+                "status": "INCOMPLETE_ENSEMBLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
                 "parameter": parameter, "members_found": len(members),
                 "persistable": False, "runs": [],
             }

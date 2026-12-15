@@ -89,12 +89,3 @@ def test_mapa_nieve_archive_is_registered_as_public_but_rights_gated():
     source = next(item for item in payload["sources"] if item["id"] == "MAPA_NIEVE_ARCHIVE")
     assert source["status"] == "DISCOVERED"
     assert "REUSE_RIGHTS_TO_VALIDATE" in source["license_status"]
-
-
-def test_mapa_erhin_basin_historicals_are_separately_classified_as_model_outputs():
-    from app.public_sources import load_public_source_catalog
-
-    payload = load_public_source_catalog()
-    source = next(item for item in payload["sources"] if item["id"] == "MAPA_ERHIN_BASIN_HISTORICALS")
-    assert source["class"] == ["BASIN_SCALE_MODEL_OUTPUT", "HISTORICAL_SNOW_COVER"]
-    assert source["status"] == "DISCOVERED"

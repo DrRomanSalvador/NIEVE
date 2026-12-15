@@ -63,3 +63,41 @@ def test_icearagon_ski_station_api_exposes_official_features(monkeypatch):
     assert response.status_code == 200
     assert response.json()["source_id"] == "ICEARAGON_OMA_SKISTATIONS"
     assert response.json()["features_count"] == 1
+
+
+def test_icearagon_wfs_catalogue_flags_ski_layers_only_as_candidates():
+    capabilities = CAPABILITIES.replace(
+        b"</wfs:FeatureTypeList>",
+        b"""<wfs:FeatureType>
+          <wfs:Name>ski:Pistas_esqui</wfs:Name>
+          <wfs:Title>Pistas de esquí</wfs:Title>
+          <wfs:DefaultCRS>EPSG:25830</wfs:DefaultCRS>
+        </wfs:FeatureType></wfs:FeatureTypeList>""",
+    )
+    items = parse_icearagon_wfs_capabilities(capabilities)
+    candidate = next(item for item in items if "Pistas" in item["title"])
+    assert candidate["name"] == "ski:Pistas_esqui"
+    assert candidate["default_crs"] == "EPSG:25830"
+
+
+def test_icearagon_wfs_feature_catalogue_api_preserves_candidate_status(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_catalogue():
+        return {
+            "status": "AVAILABLE",
+            "source_id": "ICEARAGON_WFS_CATALOGUE",
+            "feature_types_count": 2,
+            "ski_related_candidates_count": 1,
+            "ski_related_candidates": [{
+                "name": "ski:Pistas_esqui",
+                "classification": "CANDIDATE_REQUIRES_SCHEMA_AND_GEOMETRY_REVIEW",
+            }],
+        }
+
+    monkeypatch.setattr(main, "discover_icearagon_wfs_feature_types", fake_catalogue)
+    response = TestClient(main.app).get("/api/v1/geospatial/icearagon/wfs/catalogue")
+    assert response.status_code == 200
+    assert response.json()["ski_related_candidates_count"] == 1
+    assert response.json()["ski_related_candidates"][0]["classification"] == "CANDIDATE_REQUIRES_SCHEMA_AND_GEOMETRY_REVIEW"

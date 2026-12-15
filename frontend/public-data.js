@@ -209,6 +209,31 @@
       if (button) button.disabled = false;
     }
   }
+  async function loadMitecoErhinWeeklyReports() {
+    const button = $("#miteco-erhin-weekly");
+    const host = $("#miteco-erhin-weekly-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando archivo oficial MITECO y procesando informes PDF…";
+    try {
+      const data = await getJson("/api/v1/observations/erhin/ebro-weekly?max_reports=21");
+      const reports = Array.isArray(data.reports) ? data.reports : [];
+      const rows = reports.flatMap(report => (report.basin_summaries || []).map(item =>
+        '<li><strong>' + esc(item.report_date || report.report_date || "Fecha no extraída") +
+        '</strong> · ' + esc(item.basin) + ' · VAFN ASTER: ' + fmt(item.vafn_hm3,2) +
+        ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,2) +
+        ' km² · Cota inicio: ' + fmt(item.snowline_elevation_m,0) + ' m</li>'
+      )).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Informes procesados: ' +
+        fmt(data.reports_processed,0) + ' · Parseados: ' + fmt(data.reports_parsed,0) + '.</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron resúmenes de cuenca.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo procesar el archivo MITECO ERHIN: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   let requested = false;
   function startOnce() {
     if (requested) return;
@@ -225,6 +250,8 @@
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const erhinButton = $("#erhin-basin-historicals");
     if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
+    const mitecoButton = $("#miteco-erhin-weekly");
+    if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

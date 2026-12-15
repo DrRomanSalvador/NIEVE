@@ -127,7 +127,7 @@ All URLs above were discoverable on 2026-12-15. The presence of a URL is not pro
 ## MITECO / ERHIN official GIS and multi-season weekly archive
 
 - `GET /api/v1/geospatial/erhin/layers` reads the official MITECO WMS capabilities for ERHIN snow stakes, telenivometers and snow sub-basins. The map adds only layers actually advertised by the live WMS response. The published network inventory is dated 2022-03-02 and is not a live snow-depth feed.
-- `GET /api/v1/observations/erhin/ebro-weekly?max_reports=21` discovers the latest 21 official weekly ZIP/PDF archives; use `max_reports=300` to traverse the public season index (2018–2019 through 2025–2026). ZIPs are inspected in memory and only PDF members with validated Ebro sub-basin sections are retained. The API preserves hydrological season, archive URL, PDF member, report date, basin, parsed values, SHA-256 and per-archive status. Scanned/image-only PDFs remain unparsed; OCR is not attempted.
+- `GET /api/v1/observations/erhin/ebro-weekly?max_reports=300` discovers the up to 300 official weekly ZIP/PDF archives across all public season pages; use `max_reports=300` to traverse the public season index (2018–2019 through 2025–2026). ZIPs are inspected in memory and only PDF members with validated Ebro sub-basin sections are retained. The API preserves hydrological season, archive URL, PDF member, report date, basin, parsed values, SHA-256 and per-archive status. Scanned/image-only PDFs remain unparsed; OCR is not attempted.
 - The report parser extracts snowline elevation, snow-covered area, mean water equivalent and VAFN only when present in the PDF text. Missing values remain null; numeric zero remains zero.
 - VAFN, snow-covered area and equivalent water height are basin-scale ASTER hydrological model outputs, not direct measurements and not piste-level snow depth or SWE.
 - MITECO ERHIN cartography is recorded as reusable with attribution under the official statement. Report-specific reuse rights remain unverified; no commercial redistribution or extraction is activated until the applicable terms are checked.
@@ -141,3 +141,10 @@ All URLs above were discoverable on 2026-12-15. The presence of a URL is not pro
 - The endpoint returns product-tile metadata and provenance only. It does not download or process raster payloads; that step requires an owner-provided CDSE account/token and remains `LISTA_SIN_CLAVE`.
 - FSC/GFSC represent fractional snow cover; SWS/WDS are satellite snow-state classifications; SPS products are annual snow phenology; 5 km SWE is regional context only. None is piste-level snow depth or a direct field measurement.
 - Copernicus product terms and attribution must be snapshotted for the exact product/version before commercial activation.
+
+
+## Historical ERHIN publications beyond weekly archives
+
+- The official MITECO publications catalogue lists a Pirineos VAFN campaign chart covering 1987–2021. It is a regional aggregate in hm³, presented as a chart rather than a machine-readable table. The dashboard links the original PDF; no numerical series is digitized from visual bars.
+- The same catalogue lists weekly ERHIN reports for 2011–2014 through the legacy MITECO publication portal. The portal is registered as discovered, but its direct report files are not yet resolved and are not included in the parsed time series.
+- The public catalogue also lists snow-persistence maps and remote-sensing reports for 2018–2021, VAFN calculation methodology based on field-measured depth and density, and other historical ERHIN documentation. These remain source-linked references until each file is individually inventoried and its reuse terms reviewed.

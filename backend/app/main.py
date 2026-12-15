@@ -482,7 +482,7 @@ async def icearagon_official_ski_stations():
 async def clms_hr_wsi_catalogue(
     west: float, south: float, east: float, north: float,
     start_date: str = "2016-09-01",
-    end_date: str = "2025-12-31",
+    end_date: str | None = None,
     product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC",
     max_results: int = 500,
 ):

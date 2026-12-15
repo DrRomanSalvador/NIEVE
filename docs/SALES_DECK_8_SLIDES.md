@@ -3,7 +3,7 @@
 La nieve cambia por cota, orientación, radiación, viento, precipitación, compactación y fusión. Las fuentes existentes tienen escalas y errores distintos. NIEVE conserva esas diferencias y las integra en una cadena trazable.
 
 ## 2. Qué es NIEVE
-Un MVP de plataforma predictiva para estimar la evolución del manto nivoso, generar escenarios y cuantificar incertidumbre. No confunde observaciones, productos modelados, estimaciones y decisiones operativas.
+Una plataforma preoperacional para integrar evidencia meteorológica/nival y desarrollar apoyo analítico. El predictor de evolución del manto aún no está calibrado ni validado con evaluación independiente; no se ofrece como forecast operativo.
 
 ## 3. Arquitectura de cinco capas
 - Observaciones meteorológicas/nivológicas: AEMET, SAIH Ebro, ERHIN.
@@ -13,10 +13,10 @@ Un MVP de plataforma predictiva para estimar la evolución del manto nivoso, gen
 - Modelo físico-estadístico: balance de masa/energía, asimilación, calibración y backtest.
 
 ## 4. Datos públicos localizados
-- ECMWF: tres ciclos distintos descargados, nueve productos GRIB2.
+- ECMWF: nueve GRIB2 de tres inicializaciones descargadas; el probe posterior repitió las mismas tres ya registradas en PR #93, por lo que no acredita dos ciclos adicionales.
 - Sentinel-2: tres escenas L2A COG reales procesadas en un tile.
 - ERHIN: 44 observaciones de campo, 22 sitios y dos campañas; 38 medidas y 6 UNREAD.
-- SAIH Ebro: N003 Canal Roya y N004 Bachimaña con altura de nieve, SWE y coordenadas.
+- SAIH Ebro: fichas/resúmenes N003 Canal Roya y N004 Bachimaña con altura/SWE; serie bruta histórica no ingerida.
 - MITECO ASTER/VAFN e informes nivales semanales.
 - Copernicus CLMS: SWE 5 km, FSC 20 m y productos de estado de nieve 60 m.
 - CNIG MDT05: derivados topográficos integrados.

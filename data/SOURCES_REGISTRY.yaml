@@ -1,0 +1,207 @@
+version: "1.0"
+updated_at_utc: "2026-12-15"
+project: "NivoFusion-Pyrenees"
+scope:
+  resorts: ["Formigal", "Panticosa"]
+  anayet: "Sector Anayet dentro del dominio Formigal; no se presume un feed GIS separado"
+  substitution_policy: "Usar fuentes públicas trazables como sustitutos explícitos de datos privados no disponibles; nunca atribuirlas a Aramón ni equipararlas a datos internos."
+  activation_rule: "DISCOVERED -> TERMS_REVIEW -> TECHNICAL_PROBE -> SCHEMA_VALIDATED -> VALUE_REVIEW -> ACTIVE"
+  default_state: "DISCOVERED"
+  no_synthetic_substitution: true
+  no_inference_of_piste_snow_depth_from_satellite: true
+sources:
+  - id: "AEMET_OPEN_DATA"
+    name: "AEMET OpenData"
+    provider: "Agencia Estatal de Meteorología"
+    category: ["weather_observations", "climatology", "mountain_forecast", "snow_bulletin"]
+    endpoints:
+      - "https://opendata.aemet.es/opendata"
+      - "https://opendata.aemet.es/dist/"
+      - "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
+    access: "REST API with api_key; public web/XML mountain products"
+    protocol: ["REST", "JSON", "XML", "HTML"]
+    coverage: "Pirineo Aragonés; station observations include Formigal Sarrios (1800 m) and Panticosa Petrosos (1850 m) in mountain bulletins"
+    resolution: "Depends on product; station bulletins and daily/periodic climate products"
+    cadence: "Product-specific; current mountain bulletin plus historical climate products"
+    license_status: "PUBLIC_REUSE_FRAMEWORK_IDENTIFIED_TERMS_SNAPSHOT_REQUIRED"
+    commercial_use: "Potentially reusable under AEMET public-data reuse framework; validate product-specific conditions and attribution before activation"
+    attribution: "AEMET, Agencia Estatal de Meteorología"
+    limits:
+      - "Nivological API and mountain past endpoint require API key"
+      - "Mountain bulletin is not a per-piste observation"
+      - "Station measurements represent station location/elevation, not piste-wide snow depth"
+      - "Historical climate series are not equivalent to historical snow-depth series"
+    formats: ["JSON", "XML", "HTML", "CSV where offered"]
+    status: "DISCOVERED"
+    gates: ["API_KEY", "TERMS_SNAPSHOT", "STATION_METADATA", "SCHEMA_VALIDATION", "TEMPORAL_COVERAGE_AUDIT"]
+    use: ["weather forcing", "station observations", "mountain bulletin", "historical climate baseline"]
+    prohibit: ["claiming station values as piste measurements", "interpolating station depth to all pistes without validated model"]
+  - id: "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE"
+    name: "Aramón public daily snow report archive"
+    provider: "Aramón"
+    category: ["historical_snow_reports", "sector_snow_depth", "operations_status"]
+    endpoints:
+      - "https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/"
+    access: "Publicly indexed PDF archive; discoverable direct historical PDF URLs"
+    protocol: ["HTTPS", "PDF"]
+    coverage: "Historical daily reports for Formigal-Panticosa; examples contain sector thickness ranges, snow quality, weather by elevation, piste/lift status"
+    resolution: "Sector-level; report-specific"
+    cadence: "Daily report archive; historical coverage must be enumerated"
+    license_status: "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED"
+    commercial_use: "Do not bulk redistribute or commercialize extracted content until rights/terms are reviewed; retain source URL and minimal derived facts for audit"
+    attribution: "Aramón; original report date and PDF URL"
+    limits:
+      - "Sector ranges are not individual piste measurements"
+      - "Operational statuses are historical snapshots, not current state"
+      - "Archive completeness and retention window not yet enumerated"
+    formats: ["PDF"]
+    status: "DISCOVERED"
+    gates: ["TERMS_REVIEW", "ARCHIVE_ENUMERATION", "PDF_EXTRACTION_QA", "DUPLICATE_DETECTION", "DATE_AND_SECTOR_NORMALIZATION"]
+    use: ["historical sector snow depth range", "historical snow quality labels", "historical piste/lift status with timestamp"]
+    prohibit: ["current operational claims from historical PDFs", "assigning sector thickness to individual pistes"]
+  - id: "CHE_ERHIN"
+    name: "Programa ERHIN - Confederación Hidrográfica del Ebro"
+    provider: "MITECO / Confederación Hidrográfica del Ebro"
+    category: ["snow_water_equivalent", "snow_course_measurements", "snow_remote_sensing", "hydrological_snow_model"]
+    endpoints:
+      - "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html"
+      - "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html"
+      - "https://www.chebro.es/"
+    access: "Public reports, downloadable documents and cartographic data; some source tables/products need catalogue-level discovery"
+    protocol: ["HTTPS", "PDF", "GIS"]
+    coverage: "Ebro basin and Pyrenean snow sub-basins, including Gállego at Búbal and Gállego at Sabiñánigo"
+    resolution: "Sub-basin / snow-course campaign / model grid depending on product"
+    cadence: "Seasonal reports and historical campaigns; latest report cadence varies"
+    license_status: "PUBLIC_ACCESS_CONFIRMED_PRODUCT_TERMS_REVIEW_REQUIRED"
+    commercial_use: "Verify product-specific reuse and attribution conditions before commercial activation"
+    attribution: "MITECO / Confederación Hidrográfica del Ebro, Programa ERHIN"
+    limits:
+      - "ASTER outputs are modeled snow-water-equivalent estimates, not direct piste snow depth"
+      - "Basin/sub-basin values cannot be assigned to resort pistes"
+      - "Field campaign observations have campaign dates and spatial sampling limits"
+    formats: ["PDF", "GIS", "reports"]
+    status: "DISCOVERED"
+    gates: ["PRODUCT_CATALOGUE", "TERMS_REVIEW", "SPATIAL_SUPPORT_AUDIT", "OBSERVATION_MODEL_SEPARATION"]
+    use: ["regional SWE context", "snow resource historical context", "methodological reference", "field campaign observations where spatially explicit"]
+    prohibit: ["using basin SWE as piste depth", "treating ASTER modeled outputs as direct measurements"]
+  - id: "COPERNICUS_CLMS_HR_WSI"
+    name: "Copernicus Land Monitoring Service High Resolution Water, Snow and Ice"
+    provider: "European Commission / Copernicus"
+    category: ["satellite_snow_cover", "wet_dry_snow", "snow_state"]
+    endpoints:
+      - "https://land.copernicus.eu/en/products/snow"
+      - "https://documentation.dataspace.copernicus.eu/Data/CopernicusServices/CLMS.html"
+      - "https://dataspace.copernicus.eu/"
+    access: "Public catalogue; registered account required for some download/API paths"
+    protocol: ["STAC", "OData", "S3", "HTTP"]
+    coverage: "Pan-European high-resolution snow products; historical archive 2016-2025 and continuing products"
+    resolution: "Product-specific: 20 m FSC, 60 m gap-filled FSC / SAR wet snow and other layers"
+    cadence: "Satellite revisit / product release; not continuous real-time"
+    license_status: "COPERNICUS_OPEN_DATA_POLICY_TERMS_SNAPSHOT_REQUIRED"
+    commercial_use: "Copernicus data generally open for reuse with attribution; confirm product-specific policy and downstream processing conditions"
+    attribution: "Contains modified Copernicus data [year]"
+    limits:
+      - "Snow cover fraction and wet/dry snow class are not snow depth, density or SWE"
+      - "Cloud, terrain shadow, revisit and product-generation latency apply"
+      - "Pixel support is not individual piste support"
+      - "CLMS product methods changed in 2024-2025; archive reprocessing affects time-series homogeneity"
+    formats: ["COG", "GeoTIFF", "NetCDF", "STAC metadata", "S3"]
+    status: "DISCOVERED"
+    gates: ["TERMS_SNAPSHOT", "ACCOUNT_OR_PUBLIC_ACCESS_PROBE", "PRODUCT_VERSION_PINNING", "PIXEL_QA", "CLOUD_AND_TERRAIN_MASKS"]
+    use: ["snow cover fraction", "wet/dry snow state classification", "seasonal coverage history"]
+    prohibit: ["deriving snow depth or SWE from cover fraction", "claiming continuous live data"]
+  - id: "ICEARAGON_IGEAR"
+    name: "ICEARAGON / Instituto Geográfico de Aragón"
+    provider: "Gobierno de Aragón / IGEAR"
+    category: ["official_topography", "orthophoto", "DEM", "LiDAR", "cartography"]
+    endpoints:
+      - "https://icearagon.aragon.es/portal/descargas.jsp"
+      - "https://idearagon.aragon.es/portal/visores.jsp"
+      - "https://www.aragon.es/-/instituto-geografico-de-aragon-igear-portales-web"
+    access: "Public download portal; ATOM, WFS and WCS discovery/download options"
+    protocol: ["ATOM", "WFS", "WCS", "GIS"]
+    coverage: "Aragón; municipal/collection-based geodata"
+    resolution: "Official MDT 5 m PNOA series (2006, 2009, 2012, 2015, 2018, 2021, 2024); LiDAR 2010, 2016-2021 and 2023 at stated point densities"
+    cadence: "Dataset-specific; multi-year survey epochs"
+    license_status: "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET"
+    commercial_use: "Do not assume open commercial licence from public download availability; validate each dataset metadata and terms"
+    attribution: "IGEAR / Gobierno de Aragón; dataset-specific metadata"
+    limits:
+      - "DEM is terrain elevation, not snow surface"
+      - "Survey epoch and vertical datum must be preserved"
+      - "LiDAR point density and acquisition year vary"
+      - "No official Aramón piste geometry established by this source alone"
+    formats: ["GeoTIFF", "LAS/LAZ", "GML", "WFS", "WCS", "ATOM"]
+    status: "DISCOVERED"
+    gates: ["DATASET_SELECTION", "LICENCE_REVIEW", "CRS_AND_VERTICAL_DATUM", "EPOCH_AUDIT", "NODATA_AUDIT", "CHECKSUM"]
+    use: ["terrain DEM", "terrain slope/aspect", "orthophoto context", "surface/vegetation analysis where fit"]
+    prohibit: ["representing terrain DEM as snow depth", "labelling public topography as Aramón official GIS"]
+  - id: "SAIH_EBRO"
+    name: "Sistema Automático de Información Hidrológica del Ebro"
+    provider: "Confederación Hidrográfica del Ebro"
+    category: ["hydrometeorological_observations", "precipitation", "temperature", "water"]
+    endpoints:
+      - "https://saihebro.es/datos/"
+    access: "Public near-real-time portal and historical data-on-request service"
+    protocol: ["HTTPS", "web portal", "download/request"]
+    coverage: "Ebro basin; point-control stations, including relevant Pyrenean catchments subject to station inventory"
+    resolution: "Station-specific; portal reports updates approximately every 15 minutes"
+    cadence: "Near-real-time provisional observations; historical request turnaround is not immediate"
+    license_status: "REPRODUCTION_WITH_SOURCE_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED"
+    commercial_use: "Confirm current CHE reuse terms and station-level access conditions"
+    attribution: "Confederación Hidrográfica del Ebro, SAIH"
+    limits:
+      - "Provisional data may be revised"
+      - "Station inventory and variable availability vary"
+      - "Not a direct piste snow measurement network"
+    formats: ["web", "data-on-request"]
+    status: "DISCOVERED"
+    gates: ["STATION_INVENTORY", "TERMS_SNAPSHOT", "API_OR_EXPORT_DISCOVERY", "QUALITY_FLAGS"]
+    use: ["precipitation", "temperature", "hydrological context"]
+    prohibit: ["claiming station data as piste-level snow observations"]
+  - id: "ARAMON_OFFICIAL_RESORT_MAP"
+    name: "Aramón official resort map and technical sheet"
+    provider: "Aramón"
+    category: ["official_resort_map", "piste_inventory", "lift_inventory"]
+    endpoints:
+      - "https://www.aramon.com/formigal-panticosa/conoce-la-estacion-formigal-panticosa.html?cat=38"
+    access: "Public web page and downloadable piste map"
+    protocol: ["HTTPS", "PDF/image"]
+    coverage: "Formigal-Panticosa; public technical sheet lists sectors, pistes and lifts"
+    resolution: "Map scale and georeferencing not yet inspected"
+    cadence: "Web page current; downloadable map version must be dated"
+    license_status: "PUBLIC_VIEW_DOWNLOAD_REUSE_RIGHTS_NOT_ESTABLISHED"
+    commercial_use: "Do not redistribute or digitize for commercial use until map terms/permission are verified"
+    attribution: "Aramón"
+    limits:
+      - "Public display/download does not establish GIS licence"
+      - "Map may not be georeferenced or machine-readable"
+      - "Public inventory counts can differ by season/version"
+    formats: ["PDF", "image", "HTML"]
+    status: "DISCOVERED"
+    gates: ["MAP_FILE_CAPTURE", "VERSION_DATE", "GEOREFERENCING_QA", "TERMS_REVIEW"]
+    use: ["reference map and public inventory cross-check"]
+    prohibit: ["claiming georeferenced official GIS until validated"]
+  - id: "INFONIEVE_ARCHIVE"
+    name: "Infonieve historical snow and opening archive"
+    provider: "Infonieve"
+    category: ["secondary_historical_reports", "opening_history"]
+    endpoints:
+      - "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
+    access: "Public web archive"
+    protocol: ["HTTPS", "HTML"]
+    coverage: "Formigal-Panticosa; season-level historical opening/closing and daily reports where retained"
+    resolution: "Daily / season-level; archive coverage must be enumerated"
+    cadence: "Seasonal archive updates"
+    license_status: "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED"
+    commercial_use: "Secondary source only; terms review required before automated extraction or commercial reuse"
+    attribution: "Infonieve; retain original report/source dates"
+    limits:
+      - "Some seasonal snowfall/precipitation statistics are explicitly forecast/model-derived, not measured precipitation"
+      - "Secondary transcription may contain omissions or errors"
+      - "Not an official Aramón data feed"
+    formats: ["HTML"]
+    status: "DISCOVERED"
+    gates: ["TERMS_REVIEW", "ARCHIVE_COVERAGE_AUDIT", "CROSS_SOURCE_RECONCILIATION"]
+    use: ["secondary opening-history cross-check", "historical report discovery"]
+    prohibit: ["using model-derived snowfall totals as measurements", "treating archive as authoritative operator record"]

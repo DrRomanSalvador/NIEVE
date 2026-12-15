@@ -1,30 +1,33 @@
-# NivoFusion-Pyrenees (NIEVE) — P1 public-data pilot
+# NivoFusion-Pyrenees (NIEVE) — piloto técnico en modo sombra
 
-## 1. El problema: fuentes públicas con escalas distintas
-Los datos nivológicos públicos no forman una serie homogénea: hay observaciones puntuales, boletines de montaña, partes sectoriales, modelos de cuenca, clasificaciones satelitales y cartografía del terreno. NIEVE conserva su escala, fecha, procedencia y estado; no los convierte en una falsa medición por pista.
+## 1. La propuesta
+Una evaluación técnica de fuentes nivológicas públicas y su trazabilidad para estaciones de montaña. NIEVE reúne consulta de fuentes, estados de disponibilidad y herramientas ejecutivas para documentar qué datos existen, qué falta y qué puede reutilizarse.
 
-## 2. Qué es P1
-P1 amplía el MVP P0 con un catálogo y una capa de consulta de fuentes públicas reales para Formigal, Panticosa y el entorno de la cuenca del Gállego. Las consultas son de solo lectura y muestran cobertura, disponibilidad y límites. No sustituye a los sistemas de Aramón ni decide apertura o seguridad.
+## 2. El problema de datos
+Boletines, estaciones, campañas de campo, informes de cuenca, satélite y cartografía describen escalas y variables distintas. Un catálogo no es una medición; una estación no representa todas las pistas; un producto satelital de cobertura no mide espesor. NIEVE conserva esas diferencias.
 
-## 3. Fuentes públicas incorporadas
-- AEMET: boletín de montaña con observaciones nivológicas de Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). El histórico climatológico diario de OpenData requiere una clave aportada por el titular.
-- SAIH Ebro: consulta pública de Canal Roya (N003) y Bachimaña (N004), con valores actuales y resúmenes mensuales/anuales. La exportación histórica de 15 minutos requiere cuenta.
-- CHE/MITECO ERHIN: campañas de campo 2013–2014, informes semanales de cuenca disponibles en texto (2018–2026) y cartografía oficial de pértigas, telenivómetros, subcuencas y glaciares.
-- Aramón: parte histórico público de Formigal del 26-12-2015, con espesores y estados por sector. El acceso público al PDF no acredita por sí solo derechos de reutilización comercial.
-- Copernicus CLMS: catálogo de metadatos de productos FSC/GFSC/SWS/WDS y fenología. El catálogo no descarga ni procesa los rásteres.
-- ICEARAGON/IGEAR y CNIG/IGN: catálogo oficial WCS/WMS/ATOM, MDT y productos LiDAR/ortofoto; el MDT05 CNIG puede consultarse por WCS con control de CRS, NoData y resolución.
+## 3. Qué incorpora
+- Panel P1 de consulta y descubrimiento de fuentes públicas.
+- Procedencia, cobertura declarada, estado de acceso y limitaciones.
+- Consulta de históricos y productos disponibles en cada conector.
+- Herramientas P0 de escenarios hipotéticos, registro local y exportación.
+- Visor web y API desplegados.
 
-## 4. Qué mide cada fuente y qué no
-Las campañas ERHIN son observaciones puntuales de campo. Los resultados ASTER/VAFN y las superficies innivadas son productos modelados a escala de cuenca. Las clases CLMS describen cobertura/estado satelital, no espesor de nieve por pista. El MDT es elevación del terreno desnudo, no superficie de nieve. La estación SAIH es una observación de estación, no una medición de todas las pistas. Estas categorías no se mezclan ni se espacializan artificialmente.
+## 4. Qué recibe el comprador
+- Inventario de fuentes, licencias y requisitos de acceso.
+- Revisión de consultas y productos recuperables dentro del alcance.
+- Matriz de frescura, cobertura, ausencias y discrepancias.
+- Registro de procedencia y evidencias reproducibles.
+- Informe final y requisitos de una fase posterior.
 
-## 5. Derechos, disponibilidad y límites de integración
-Cada fuente conserva su estado: disponible, descubierta, catálogo solamente, pendiente de clave/cuenta, no verificada o rechazada. AEMET histórico necesita clave; la exportación SAIH de alta frecuencia necesita cuenta; los rásteres CLMS necesitan acceso CDSE; los informes Aramón requieren revisión de derechos de reutilización. No se crean cuentas, no se aceptan términos y no se presume licencia comercial por el mero acceso público.
+## 5. Alcance real
+El motor/modelado P0 está limitado a Formigal. El panel P1 consulta fuentes cuya cobertura puede incluir Formigal, Panticosa y cuenca del Gállego, según cada proveedor. P1 no alimenta automáticamente el motor para producir predicciones por pista. Los escenarios P0 son hipótesis introducidas por el usuario.
 
-## 6. Qué entrega la plataforma
-Panel de datos públicos, registro de fuentes, consultas con procedencia y estado de disponibilidad, series históricas que pueden parsearse con validación, catálogo GIS oficial y consulta de MDT05 con metadatos de resolución, CRS, NoData y hash. La capa es de lectura; no activa un scheduler ni escribe datos de producción.
+## 6. Datos y licencias
+Cada proveedor conserva su estado: disponible, descubierto, pendiente de clave, revisión de términos, prueba técnica o rechazado. Acceso público no significa uso comercial autorizado. Open-Meteo requiere plan comercial y endpoint/clave comerciales; el parte de Aramón requiere revisión de derechos. No se redistribuyen datos sin autorización.
 
-## 7. Qué no demuestra P1
-P1 no proporciona espesor medido en cada pista, un modelo de manto calibrado por pista, predicción validada de apertura, seguridad, estabilidad, riesgo de aludes ni integración con SCADA, pisanieves, ventas, producción de nieve, agua, energía o finanzas internas. Tampoco acredita que el inventario GIS público sea el trazado oficial de pistas de Aramón.
+## 7. Lo que no promete
+No ofrece apertura/cierre, seguridad, peligro de aludes, transitabilidad ni estado del manto. No hay backtest externo ni calibración independiente por pista. No se garantiza precisión, disponibilidad, ahorro o mejora operativa. El modo sintético no representa observaciones reales.
 
-## 8. Piloto público en modo sombra
-Propuesta de evaluación técnica de 4–8 semanas. Se revisan disponibilidad, frescura, cobertura espacial/temporal, discrepancias entre fuentes y calidad de procedencia. La validación científica por pista exige observaciones independientes, fechadas y comparables; sin ellas no se publica una cifra de precisión. Las decisiones operativas permanecen en la estación.
+## 8. Piloto y contratación
+Evaluación de 4–8 semanas, en modo sombra, con alcance, fuentes y criterios acordados antes del inicio. Precio por presupuesto individual; no existe tarifa aprobada en el repositorio. El acuerdo requiere completar las partes, precio, impuestos, datos, responsabilidades y propiedad intelectual, además de revisión jurídica previa a firma o cobro.

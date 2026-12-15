@@ -35,7 +35,7 @@ def test_erhin_gml_parser_extracts_official_point_geometry_and_attributes():
     assert result["feature_count"] == 1
     feature = result["features"][0]
     assert feature["feature_id"] == "stake-001"
-    assert feature["geometry"]["coordinates_native"] == [(700000.0, 4720000.0)]
+    assert feature["geometry"]["coordinates_native"] == [[700000.0, 4720000.0]]
     assert feature["geometry"]["crs"] == "urn:ogc:def:crs:EPSG::25830"
     assert feature["properties"]["stationName"] == "Canal Roya 1"
     assert "geometry" not in feature["properties"]

@@ -75,6 +75,14 @@ def test_clms_api_endpoint_validates_bbox_and_exposes_metadata_only(monkeypatch)
     from app import main
 
     async def fake_search(**kwargs):
+        from app.clms_hr_wsi import validate_clms_query
+        from datetime import date
+
+        validate_clms_query(
+            kwargs["west"], kwargs["south"], kwargs["east"], kwargs["north"],
+            kwargs["start_date"], kwargs["end_date"] or date.today().isoformat(),
+            kwargs["product_types"],
+        )
         return {
             "status": "AVAILABLE",
             "source_id": "COPERNICUS_CLMS_HR_WSI",

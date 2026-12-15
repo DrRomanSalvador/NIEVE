@@ -520,6 +520,7 @@
       "name": "MITECO ERHIN Ebro weekly snow-resource reports 2025-2026",
       "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
       "class": [
+        "BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL",
         "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
         "WEEKLY_HYDROLOGICAL_REPORT"
       ],

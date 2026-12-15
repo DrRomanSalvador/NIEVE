@@ -11,7 +11,8 @@
     AVAILABLE:"Disponible", PARSED:"Procesado", UNAVAILABLE:"No disponible",
     NO_VALUES_REPORTED:"Sin valores publicados",
     NO_USABLE_STATION_OBSERVATIONS:"Sin observación utilizable",
-    REVIEW_REQUIRED:"Revisión necesaria"
+    REVIEW_REQUIRED:"Revisión necesaria", PARTIAL:"Parcial",
+    ROBOTS_DISALLOW:"Bloqueado por robots.txt", ROBOTS_UNVERIFIED:"robots.txt no verificado"
   }[value] || value || "Sin estado");
   const card = (title, status, body, extra) =>
     '<section class="public-data-card"><div class="public-data-card-head"><h3>' +
@@ -32,6 +33,8 @@
     const cnig = sources.find(item => item.id === "CNIG_MDT05");
     const mitecoErhin = sources.find(item => item.id === "MITECO_ERHIN_GIS");
     const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS_2025_2026");
+    const mitecoArchive = sources.find(item => item.id === "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026");
+    const vafnHistory = sources.find(item => item.id === "MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH");
     const products = Array.isArray(clms?.products) ? clms.products : [];
     const productRows = products.map(item =>
       '<tr><td>' + esc(item.id) + '</td><td>' + fmt(item.resolution_m,0) +
@@ -46,6 +49,10 @@
       '. Actualización cartográfica: 02/03/2022; WMS consultable desde el mapa. No es una medición en tiempo real.</p>' +
       '<p>Archivo semanal MITECO / ERHIN 2025–26: ' + esc(mitecoReports?.coverage || "resúmenes ASTER de cuenca del Ebro") +
       '. Datos históricos modelados, no espesores por pista.</p>' +
+      '<p>Archivo histórico MITECO / ERHIN 2018–2026: ' + esc(mitecoArchive?.coverage || "informes estacionales en PDF y ZIP") +
+      '. <a href="' + esc(safeMitecoUrl(mitecoArchive?.url) || "#") + '" target="_blank" rel="noopener noreferrer">Índice oficial de históricos</a>.</p>' +
+      '<p>VAFN Pirineos 1987–2021: gráfico histórico oficial de campañas. No incluye tabla numérica; no se han digitalizado valores. ' +
+      '<a href="' + esc(safeMitecoUrl(vafnHistory?.url) || "#") + '" target="_blank" rel="noopener noreferrer">Abrir gráfico PDF</a>.</p>' +
       '<p>' + esc(data.notice || "") + '</p>';
     return card("Fuentes públicas registradas", "AVAILABLE", body,
       "El acceso público no acredita por sí solo licencia comercial, cobertura completa ni idoneidad científica.");
@@ -167,6 +174,12 @@
     ].join("");
     if (button) button.disabled = false;
   }
+  function safeMitecoUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && ["www.miteco.gob.es","miteco.gob.es"].includes(url.hostname) ? url.href : null;
+    } catch (_) { return null; }
+  }
   function safeMapaUrl(value) {
     try {
       const url = new URL(value);
@@ -258,27 +271,34 @@
       if (button) button.disabled = false;
     }
   }
-async function loadMitecoErhinWeeklyReports() {
-    const button = $("#miteco-erhin-weekly");
-    const host = $("#miteco-erhin-weekly-results");
+async function loadMitecoErhinHistoricalArchive() {
+    const button = $("#miteco-erhin-historical-archive");
+    const host = $("#miteco-erhin-historical-archive-results");
     if (!host) return;
     if (button) button.disabled = true;
-    host.textContent = "Consultando archivo oficial MITECO y procesando informes PDF…";
+    host.textContent = "Consultando índices estacionales MITECO y procesando PDF/ZIP…";
     try {
-      const data = await getJson("/api/v1/observations/erhin/ebro-weekly?max_reports=21");
+      const data = await getJson("/api/v1/observations/erhin/historical-archive?max_year_pages=8&max_archives=60");
       const reports = Array.isArray(data.reports) ? data.reports : [];
-      const rows = reports.flatMap(report => (report.basin_summaries || []).map(item =>
-        '<li><strong>' + esc(item.report_date || report.report_date || "Fecha no extraída") +
-        '</strong> · ' + esc(item.basin) + ' · VAFN ASTER: ' + fmt(item.vafn_hm3,2) +
-        ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,2) +
-        ' km² · Cota inicio: ' + fmt(item.snowline_elevation_m,0) + ' m</li>'
-      )).join("");
-      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Informes procesados: ' +
-        fmt(data.reports_processed,0) + ' · Parseados: ' + fmt(data.reports_parsed,0) + '.</p>' +
-        (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron resúmenes de cuenca.</p>') +
+      const rows = reports.flatMap(report => (report.basin_summaries || []).map(item => {
+        const sourceUrl = safeMitecoUrl(report.pdf_url || report.archive_url);
+        const link = sourceUrl ? ' · <a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(report.pdf_member || report.archive_file_name || "Informe PDF/ZIP") + '</a>' : "";
+        return '<li><strong>' + esc(item.report_date || report.hydrological_year || "Fecha no extraída") +
+          '</strong> · ' + esc(item.basin) + ' · VAFN ASTER: ' + fmt(item.vafn_hm3,2) +
+          ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,2) +
+          ' km² · Cota inicio: ' + fmt(item.snowline_elevation_m,0) + ' m' + link + '</li>';
+      })).join("");
+      const years = Array.isArray(data.years_discovered) ? data.years_discovered.join(", ") : "no disponibles";
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Temporadas: ' + esc(years) +
+        ' · Archivos: ' + fmt(data.archives_processed,0) + '/' + fmt(data.archives_found,0) +
+        ' · Informes parseados: ' + fmt(data.reports_parsed,0) +
+        ' · Revisión: ' + fmt(data.reports_review_required,0) +
+        ' · No parseados: ' + fmt(data.reports_unparsed,0) + '.</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron resúmenes de cuenca en esta consulta.</p>') +
         '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
     } catch (error) {
-      host.textContent = "No se pudo procesar el archivo MITECO ERHIN: " + String(error.message || error);
+      host.textContent = "No se pudo procesar el archivo histórico MITECO ERHIN: " + String(error.message || error);
     } finally {
       if (button) button.disabled = false;
     }
@@ -299,8 +319,8 @@ async function loadMitecoErhinWeeklyReports() {
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const erhinButton = $("#erhin-basin-historicals");
     if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
-    const mitecoButton = $("#miteco-erhin-weekly");
-    if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
+    const mitecoButton = $("#miteco-erhin-historical-archive");
+    if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinHistoricalArchive);
     const clmsButton = $("#clms-catalogue-discover");
     if (clmsButton) clmsButton.addEventListener("click", loadClmsCatalogueFiles);
     const button = $("#public-data-refresh");

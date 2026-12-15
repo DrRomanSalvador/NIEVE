@@ -90,6 +90,48 @@ def test_validate_bundle_rejects_mixed_forecast_cycles():
         ecmwf.validate_ecmwf_bundle(bundle)
 
 
+
+def test_grib_nearest_decodes_ec_codes_five_array_return(tmp_path, monkeypatch):
+    import sys
+
+    class FakeEcCodes:
+        def __init__(self):
+            self.read_count = 0
+
+        def codes_grib_new_from_file(self, stream):
+            self.read_count += 1
+            return object() if self.read_count == 1 else None
+
+        def codes_get(self, handle, key):
+            fields = {
+                "shortName": "2t", "units": "K", "endStep": 24,
+                "startStep": 0, "stepRange": "0-24", "typeOfLevel": "surface",
+            }
+            if key not in fields:
+                raise KeyError(key)
+            return fields[key]
+
+        def codes_grib_find_nearest(self, handle, latitude, longitude, npoints=1):
+            return ([42.75], [-0.25], [273.15], [4.0], [123])
+
+        def codes_release(self, handle):
+            return None
+
+    fake = FakeEcCodes()
+    monkeypatch.setitem(sys.modules, "eccodes", fake)
+    path = tmp_path / "one.grib2"
+    path.write_bytes(b"fixture")
+    rows = ecmwf.decode_grib_nearest(
+        path, latitude=42.77, longitude=-0.36,
+        run_issued_at=datetime(2026, 12, 15, 0, tzinfo=timezone.utc),
+        model_id="ifs", model_family="IFS", stream="oper", product_type="fc",
+    )
+    assert len(rows) == 1
+    assert rows[0]["parameter"] == "2t"
+    assert rows[0]["value"] == 273.15
+    assert rows[0]["grid_distance_km"] == 4.0
+    assert rows[0]["member_id"] == "control"
+
 def test_naive_cycle_is_explicitly_interpreted_as_utc():
     result = ecmwf._utc_datetime(datetime(2026, 12, 15, 6), "cycle")
     assert result == datetime(2026, 12, 15, 6, tzinfo=timezone.utc)

@@ -174,3 +174,10 @@ The compendium and 2010/VAFN PDFs are linked as source documents, not silently d
 - Activation requires the owner-provided `AEMET_OPEN_DATA_API_KEY`; no key is created or assumed by the agent. Until configured, endpoints return `LISTA_SIN_CLAVE`.
 - Station IDs must first be resolved from the official AEMET inventory. No assumption is made that Formigal-Sarrios or Panticosa-Petrosos has a climatological EMA identifier.
 - Daily climatology is meteorological context only. It is not snow depth, snow-water equivalent, or piste condition.
+
+
+## ERHIN national VAFN table (2011–2013)
+- Added the exact VAFN snapshots from the official PAE 2012 report, printed page 60, for 2011-06-30, 2012-06-02 and 2013-04-07.
+- The table is a national aggregate across the Pyrenees, Cantabrian Mountains, Central System and Sierra Nevada. It is not a Pyrenees-only or Gállego series and is not spatially downscaled.
+- Values are transcribed from the published table; no graph digitization or interpolation is performed.
+- Exposed at `GET /api/v1/observations/erhin/national-vafn` and shown separately from Gállego field measurements and basin-scale ASTER reports.

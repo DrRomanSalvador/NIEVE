@@ -347,6 +347,8 @@ jobs:
     if: github.event_name == 'pull_request' && github.head_ref == 'feat/ecmwf-open-data-nwp-20261215'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ECMWF_OPEN_DATA_SOURCE: google
     permissions:
       contents: read
     steps:

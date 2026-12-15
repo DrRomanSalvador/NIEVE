@@ -52,3 +52,29 @@ def test_non_http_lychee_errors_remain_fatal():
     unverified, fatal = MODULE.classify(report, request=lambda _: 200, sleep=lambda _: None)
     assert not unverified
     assert fatal[0]["http_status"] == 404
+
+
+
+def test_connection_reset_with_lychee_status_zero_is_unverified_not_broken():
+    report = {
+        "total": 1,
+        "error_map": {
+            "README.md": [{
+                "url": "https://icearagon.aragon.es/portal/descargas.jsp",
+                "status": {"code": 0, "text": "Network error: Connection reset by peer (os error 104)"},
+                "span": {"line": 113, "column": 45},
+            }]
+        },
+        "timeout_map": {},
+    }
+    unverified, fatal = MODULE.classify(
+        report,
+        request=lambda _url: 200,
+        sleep=lambda _seconds: None,
+        clock=lambda: "2026-12-15T00:00:00+00:00",
+    )
+    assert fatal == []
+    assert len(unverified) == 1
+    assert unverified[0]["classification"] == "AUSENTE / NO VERIFICADO"
+    assert unverified[0]["initial_reason"] == "NETWORK_ERROR"
+    assert unverified[0]["retry_results"][-1]["http_status"] == 200

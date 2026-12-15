@@ -235,3 +235,46 @@ sources:
     gates: ["TERMS_SNAPSHOT", "THREE_DISTINCT_CYCLE_FULL_BUNDLE_PROBES", "GRIB_SCHEMA_VALIDATION", "CYCLE_ALIGNMENT", "MEMBER_COMPLETENESS", "VALUE_REVIEW", "DEPENDENCE_ANALYSIS"]
     use: ["multimodel weather forcing candidate", "temperature and precipitation comparison", "snowfall water-equivalent forcing candidate", "ensemble spread evaluation"]
     prohibit: ["mixing forecast cycles", "treating model output as observation", "assuming IFS and AIFS independence", "assigning grid value as piste measurement", "feeding unvalidated output into production snow model"]
+
+  - id: "EARTH_SEARCH_SENTINEL2_C1_L2A"
+    name: "Sentinel-2 Collection 1 Level-2A Cloud Optimized GeoTIFFs"
+    provider: "Copernicus Sentinel-2 via Element 84 Earth Search and AWS Open Data"
+    category: ["satellite_observation", "snow_cover_classification", "optical_imagery"]
+    endpoints:
+      - "https://earth-search.aws.element84.com/v1/search"
+      - "https://registry.opendata.aws/sentinel-2-l2a-cogs/"
+      - "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice"
+    access: "Anonymous STAC catalogue and public AWS COG range reads; no account or token"
+    protocol: ["STAC API", "Cloud Optimized GeoTIFF", "HTTPS range reads"]
+    coverage: "Global Sentinel-2 L2A; Formigal/Panticosa scene availability depends on acquisition and cloud"
+    resolution: "B03 10 m; B11 and SCL 20 m; processed to common 20 m window"
+    cadence: "Sentinel-2 revisit and cloud-dependent scene availability; not continuous"
+    license_status: "OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED"
+    commercial_use: "Copernicus Sentinel legal notice permits reuse and modification, and AWS Open Data Registry describes Sentinel-2 as free/full/open; Earth Search STAC collection currently reports license=proprietary while linking the Sentinel legal notice. Resolve and archive exact applicable terms before commercial activation."
+    attribution: "Contains modified Copernicus Sentinel data [acquisition year]."
+    limits:
+      - "NDSI >= 0.4 is a screening threshold, not a validated CLMS FSC product"
+      - "SCL class 11 is a product classification, not a field snow-depth measurement"
+      - "Cloud, shadow, water, vegetation, acquisition geometry and revisit affect valid coverage"
+      - "No snow depth, SWE, density, stability, piste continuity or opening is inferred"
+      - "Window SHA-256 covers derived pixel arrays, not complete source COG files"
+      - "A single scene is selected only when its item bbox fully covers the requested bbox"
+    formats: ["STAC Item JSON", "COG GeoTIFF"]
+    status: "DISCOVERED"
+    gates: ["TERMS_SNAPSHOT_AND_CONFLICT_RESOLUTION", "THREE_LIVE_SCENE_PROBES", "ASSET_HOST_AND_RANGE_READ_QA", "SCL_AND_NDSI_SCHEMA_REVIEW", "CLOUD_AND_COVERAGE_QA", "INDEPENDENT_FSC_VALIDATION"]
+    use: ["satellite snow-cover screening", "historical scene context", "independent cover comparison after quality control"]
+    prohibit: ["equating NDSI threshold with validated fractional snow cover", "treating SCL class 11 as snow depth or SWE", "using cloud-obscured or partial scenes as full-area observations", "feeding unvalidated satellite classifications into production snow model"]
+    technical_probe:
+      status: "PASS_3_DISTINCT_SCENES"
+      run_id: 49569311838
+      date_utc: "2026-12-15"
+      scene_ids:
+        - "S2C_T30TYN_20260330T105645_L2A"
+        - "S2B_T30TYN_20260427T110056_L2A"
+        - "S2C_T30TYN_20260529T105105_L2A"
+      window_sha256:
+        - "c6e82f31787b76ebe6143fbcd4e87642af5424f956793caa80c5292381467e87"
+        - "93cc280b423449269bef40e09b3d44e155575ae17c9573d74afa1c6f14445c06"
+        - "7e1bdb17200d3725721bc1fc890a6b3cdf28a6766fd0cb45dcc22f7d995d47b0"
+      note: "All three scenes are tile 30TYN; technical acquisition gate passes, but this is not spatially independent validation and does not resolve licensing metadata conflict."
+

@@ -13,6 +13,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
+      {id:"EARTH_SEARCH_SENTINEL2_C1_L2A",status:"DISCOVERED",license_status:"OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED"},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
       {id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",protocol:["WCS 1.0.0","WMS","ATOM"]},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
@@ -138,6 +139,13 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     notice:"CSV is metadata index; raster download requires CDSE credentials."
   }));
 
+  await page.route("**/api/v1/satellite/sentinel2/public-snow-cover*", fulfill({
+    status:"AVAILABLE",source_id:"EARTH_SEARCH_SENTINEL2_C1_L2A",item_id:"S2A_FORMIGAL_FIXTURE",
+    acquired_at_utc:"2026-03-15T10:00:00Z",cloud_cover_percent:8,
+    valid_land_fraction:.75,window_sha256:"a".repeat(64),
+    ndsi_screening:{threshold:.4,fractional_snow_cover:.62},
+    scl_product_classification:{snow_ice_fraction:.58}
+  }));
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
@@ -191,6 +199,11 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator("#clms-catalogue-discover").click();
   await expect(page.locator("#clms-catalogue-results")).toContainText("FSC 20 m CSV catalogue");
   await expect(page.locator("#clms-catalogue-results")).toContainText("LISTA_SIN_CLAVE");
+  await page.locator("#sentinel2-public-snow-cover").click();
+  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("S2A_FORMIGAL_FIXTURE");
+  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("62%");
+  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("58%");
+
   if (test.info().project.name === "chromium-mobile") {
     await page.screenshot({ path: test.info().outputPath("public-data-panel.png"), fullPage: true });
   }

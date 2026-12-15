@@ -46,6 +46,17 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
     commercial_use_permitted:false
   }));
+  await page.route("**/api/v1/observations/erhin/national-vafn", fulfill({
+    status:"AVAILABLE",source_id:"MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013",
+    spatial_support:"NATIONAL_TOTAL_FOUR_MOUNTAIN_SYSTEMS",
+    source_url:"https://www.miteco.gob.es/content/dam/miteco/es/calidad-y-evaluacion-ambiental/publicaciones/PAE_2012_completo_baja_tcm30-185199.pdf",
+    notice:"National-scale model output; not Pyrenees-only or piste-level.",
+    snapshots:[
+      {report_date:"2011-06-30",modelled_surface_km2:48386.9,vafn_hm3:0.3,contributions_hm3:24644.2},
+      {report_date:"2012-06-02",modelled_surface_km2:48386.9,vafn_hm3:32.8,contributions_hm3:12629.7},
+      {report_date:"2013-04-07",modelled_surface_km2:48664.5,vafn_hm3:2654.3,contributions_hm3:21281.2}
+    ]
+  }));
   await page.route("**/api/v1/satellite/clms/hr-wsi/catalogue-files*", fulfill({
     status:"AVAILABLE",catalogue_files_found:1,
     notice:"CSV catalogue files are public metadata indexes.",
@@ -129,4 +140,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator("#clms-catalogue-discover").click();
   await expect(page.locator("#clms-catalogue-results")).toContainText("CLMS_FSC_catalogue.csv");
   await expect(page.locator("#clms-catalogue-results")).toContainText("Descargar índice CSV público");
+  await page.locator("#miteco-national-vafn").click();
+  await expect(page.locator("#miteco-national-vafn-results")).toContainText("2.654,3 hm³");
+  await expect(page.locator("#miteco-national-vafn-results")).toContainText("NATIONAL_TOTAL_FOUR_MOUNTAIN_SYSTEMS");
 });

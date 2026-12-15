@@ -27,7 +27,7 @@ No. MDT representa elevación del terreno desnudo. Las clases satelitales descri
 ## 9. ¿Tiene mapa GIS oficial de la estación?
 No consta un trazado GPS oficial y validado por pista. La capa comunitaria externa no se presenta como GIS certificado de Aramón ni se usa para inferir apertura.
 
-## 10. ¿Está validado científicamente?
+## 10. ¿Qué evidencia científica independiente existe?
 No consta backtest externo con observaciones independientes, partición temporal y métricas acordadas, ni calibración independiente por pista. Los cuantiles describen dispersión de simulaciones, no intervalos predictivos calibrados.
 
 ## 11. ¿Puede utilizarse para apertura, seguridad o aludes?

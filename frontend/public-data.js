@@ -239,6 +239,14 @@
     ].join("");
     if (button) button.disabled = false;
   }
+  function safeMitecoUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" &&
+        ["www.miteco.gob.es","miteco.gob.es","gis.miteco.gob.es","origin.miteco.gob.es"].includes(url.hostname)
+        ? url.href : null;
+    } catch (_) { return null; }
+  }
   function safeMapaUrl(value) {
     try {
       const url = new URL(value);
@@ -323,6 +331,31 @@
     }
   }
 
+  async function loadMitecoLegacyArchive() {
+    const button = $("#miteco-legacy-archive");
+    const host = $("#miteco-legacy-archive-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando el portal oficial ERHIN 2011–2014 y verificando robots.txt…";
+    try {
+      const data = await getJson("/api/v1/observations/erhin/legacy-archive");
+      const links = Array.isArray(data.links) ? data.links : [];
+      const rows = links.map(item => {
+        const url = safeMitecoUrl(item.url);
+        return url ? '<li>' + esc(item.title || "Informe ERHIN") + ' · ' + esc(item.kind) +
+          ' · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Abrir enlace oficial</a></li>' : "";
+      }).join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Enlaces: ' +
+        fmt(data.links_found,0) + ' · Archivos PDF/ZIP directos: ' + fmt(data.direct_report_files_found,0) + '.</p>' +
+        (rows ? '<ul>' + rows + '</ul>' : '<p>El portal no ha devuelto enlaces accesibles en esta consulta.</p>') +
+        '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el archivo ERHIN 2011–2014: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadErhinBasinHistoricals() {
     const button = $("#erhin-basin-historicals");
     const host = $("#erhin-basin-historical-results");
@@ -395,6 +428,8 @@
     if (erhinButton) erhinButton.addEventListener("click", loadErhinBasinHistoricals);
     const mitecoButton = $("#miteco-erhin-weekly");
     if (mitecoButton) mitecoButton.addEventListener("click", loadMitecoErhinWeeklyReports);
+    const legacyArchiveButton = $("#miteco-legacy-archive");
+    if (legacyArchiveButton) legacyArchiveButton.addEventListener("click", loadMitecoLegacyArchive);
     const clmsButton = $("#clms-catalogue-discover");
     if (clmsButton) clmsButton.addEventListener("click", discoverClmsCsvCatalogue);
     const iceServicesButton = $("#icearagon-services-discover");

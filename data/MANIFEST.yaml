@@ -89,6 +89,45 @@ datasets:
     sha256: null
     downloaded_at: null
     valid_at: null
+  - dataset_id: aemet_station_snow_depth_formigal_sarrios
+    source: "AEMET station 9445L; historical pages publicly presented by Tutiempo pending direct-source confirmation"
+    url: https://www.tutiempo.net/estaciones/formigal-sarrios/
+    license: "AEMET public-information reuse terms; third-party presentation terms not reviewed"
+    data_type: observed_station_snow_depth
+    status: DISCOVERED_NOT_INGESTED
+    crs: EPSG:4326
+    resolution: "Station point; hourly values appear on date-specific pages"
+    coverage: "Examples verified for 2022-2026; complete archive and continuity not audited"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Station: Formigal Sarrios 9445L, 42.7625,-0.3927778, 1800 m. Do not equate to piste depth. Do not ingest until direct provenance, legal terms, complete temporal coverage and QC are validated."
+  - dataset_id: aemet_station_snow_depth_panticosa_petrosos
+    source: "AEMET station 9451F; historical pages publicly presented by Tutiempo pending direct-source confirmation"
+    url: https://www.tutiempo.net/estaciones/panticosa-petrosos/
+    license: "AEMET public-information reuse terms; third-party presentation terms not reviewed"
+    data_type: observed_station_snow_depth
+    status: DISCOVERED_NOT_INGESTED
+    crs: EPSG:4326
+    resolution: "Station point; current snow-depth display verified, historical completeness not audited"
+    coverage: "Panticosa Petrosos 9451F, 42.7044444,-0.2752778, 1850 m; historical archive not enumerated"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Do not conflate this station with AEMET PanticosaIa sensor installation until official station identity is reconciled. Not a piste measurement."
+  - dataset_id: open_meteo_archived_forecasts
+    source: Open-Meteo Historical Forecast / Previous Runs / Single Runs APIs
+    url: https://open-meteo.com/en/docs/single-runs-api
+    license: "Open-Meteo applicable terms and underlying provider terms; verify per product and use tier"
+    data_type: archived_numerical_weather_forecast
+    status: DISCOVERED_NOT_INGESTED
+    crs: "Model grid; point extraction must preserve grid and elevation metadata"
+    resolution: "ECMWF IFS HRES 9 km hourly individual runs from 2024-03-14; other models vary"
+    coverage: "Historical forecast series from approximately 2021/2022; exact run availability must be probed per model/date"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Use Single Runs for run-preserving backtests; Historical Forecast is stitched and not a run-level hindcast. Model snowfall/snow depth remain forecast fields, never ground truth."
   - dataset_id: era5_land
     source: Copernicus Climate Data Store
     url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land
@@ -125,6 +164,19 @@ datasets:
     sha256: null
     downloaded_at: null
     valid_at: null
+  - dataset_id: saih_ebro_telenivometer_historical_daily_statistics
+    source: "SAIH Ebro / CHE historical graph UI; N004 Bachimaña and other station variables where available"
+    url: https://www.saihebro.com/datos/graficas
+    license: "CHE data reuse terms; verify current product-specific terms and attribution"
+    data_type: observed_station_snow_depth_and_swe_daily_statistics
+    status: DISCOVERED_NOT_INGESTED
+    crs: "Station-specific; N004 published coordinates in UTM zone 30, datum/EPSG must be verified before conversion"
+    resolution: "Daily/monthly/annual statistics for historical telenivometer variables; raw 15-minute series only latest 365 days in public UI"
+    coverage: "Public graph UI documents all historical daily/monthly/annual statistics; older high-frequency raw data require formal data-on-request"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Do not treat summary statistics as full raw observations. Retrieve daily min/mean/max and QC/coverage metadata before forecast matching; historical 15-minute data need formal request."
   - dataset_id: meteo_france_s2m
     source: Météo-France / SAFRAN-S2M
     url: https://meteo.data.gouv.fr/

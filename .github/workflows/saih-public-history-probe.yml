@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   discover-public-history:
-    if: github.head_ref == 'product/nieveops-buyer-ready-20261215'
+    if: contains(fromJSON('["product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

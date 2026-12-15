@@ -142,19 +142,23 @@ sources:
     category: ["hydrometeorological_observations", "precipitation", "temperature", "water"]
     endpoints:
       - "https://saihebro.es/datos/"
-    access: "Public near-real-time portal and historical data-on-request service"
+      - "https://www.saihebro.com/datos/graficas"
+      - "https://www.saihebro.com/tiempo-real/estacion-telenivometros-N004-bachimana"
+    access: "Public near-real-time portal; public historical graph UI exposes daily, monthly and annual statistics for telenivometer variables across the historical series. 15-minute raw records are shown for the latest 365 days; older high-frequency data require a data-on-request submission."
     protocol: ["HTTPS", "web portal", "download/request"]
     coverage: "Ebro basin; point-control stations, including relevant Pyrenean catchments subject to station inventory"
-    resolution: "Station-specific; portal reports updates approximately every 15 minutes"
-    cadence: "Near-real-time provisional observations; historical request turnaround is not immediate"
+    resolution: "Station-specific; daily/monthly/annual telenivometer statistics are selectable in the public graph UI; 15-minute raw records are limited to the latest 365 days in the public UI"
+    cadence: "Near-real-time observations approximately every 15 minutes; daily/monthly/annual historical statistics available through the graph UI; older high-frequency raw data by request"
     license_status: "REPRODUCTION_WITH_SOURCE_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED"
     commercial_use: "Confirm current CHE reuse terms and station-level access conditions"
     attribution: "Confederación Hidrográfica del Ebro, SAIH"
     limits:
       - "Provisional data may be revised"
       - "Station inventory and variable availability vary"
+      - "The public historical graph UI exposes long-run daily/monthly/annual telenivometer statistics, but automated export/API endpoint and full date coverage remain to be technically mapped"
+      - "The 15-minute raw series is documented as limited to the latest 365 days; older high-frequency data require a formal request"
       - "Not a direct piste snow measurement network"
-    formats: ["web", "data-on-request"]
+    formats: ["web", "historical graph UI", "data-on-request"]
     status: "DISCOVERED"
     gates: ["STATION_INVENTORY", "TERMS_SNAPSHOT", "API_OR_EXPORT_DISCOVERY", "QUALITY_FLAGS"]
     use: ["precipitation", "temperature", "hydrological context"]
@@ -206,6 +210,65 @@ sources:
     use: ["secondary opening-history cross-check", "historical report discovery"]
     prohibit: ["using model-derived snowfall totals as measurements", "treating archive as authoritative operator record"]
 
+  - id: "AEMET_SNOW_DEPTH_STATIONS_PUBLIC_ARCHIVE"
+    name: "AEMET snow-depth station observations - Formigal Sarrios and Panticosa Petrosos candidate records"
+    provider: "AEMET; publicly indexed through Tutiempo secondary presentation"
+    category: ["snow_depth_observations", "station_observations"]
+    endpoints:
+      - "https://www.tutiempo.net/estaciones/formigal-sarrios/"
+      - "https://www.tutiempo.net/estaciones/panticosa-petrosos/"
+      - "https://opendata.aemet.es/dist/"
+      - "https://opendata.aemet.es/"
+    access: "Public hourly historical pages indexed by date; AEMET OpenData conventional observations API requires API key and documents only current/recent station observations. The third-party historical presentation is not an official AEMET endpoint."
+    protocol: ["HTTPS", "HTML", "AEMET REST candidate"]
+    coverage: "Publicly indexed hourly snow-depth examples for Formigal Sarrios station 9445L (1800 m; coordinates 42.7625,-0.3927778) in 2022-2026; Panticosa Petrosos 9451F (1850 m; coordinates 42.7044444,-0.2752778) has current snow-depth display. Complete date coverage and raw series export not yet audited."
+    resolution: "Hourly station point observations where published; station-level, not piste-level"
+    cadence: "Hourly values shown on date-specific pages; completeness varies"
+    license_status: "AEMET_REUSE_CC_BY_4_0_IDENTIFIED; THIRD_PARTY_PRESENTATION_TERMS_NOT_REVIEWED"
+    commercial_use: "AEMET observation data are reusable under AEMET terms with attribution, but do not bulk scrape or redistribute the third-party presentation until its access and reuse terms are reviewed. Prefer direct AEMET API or written confirmation for the snow-depth field and historical access."
+    attribution: "Fuente: AEMET. If data were accessed through Tutiempo, preserve provenance and the retrieval URL; do not imply Tutiempo is the measurement authority."
+    limits:
+      - "The public AEMET conventional API documents current/recent station observations, not a long-term hourly snow-depth archive."
+      - "Tutiempo pages are a secondary presentation; underlying data lineage and completeness must be confirmed."
+      - "The snow-depth sensor point is not a piste measurement."
+      - "Panticosa Petrosos station identity must not be conflated with the AEMET annual-report station PanticosaIa until coordinates and station metadata are reconciled."
+      - "Snow-depth readings may contain sensor artefacts, vegetation effects, maintenance shifts and missing values; apply physical and QC screening."
+    formats: ["HTML", "JSON/CSV only where explicitly provided by source"]
+    status: "DISCOVERED"
+    gates: ["AEMET_STATION_ID_CROSSWALK", "THIRD_PARTY_TERMS_REVIEW", "DIRECT_SOURCE_ACCESS", "FULL_TEMPORAL_COVERAGE_AUDIT", "SENSOR_QC", "RAW_VALUE_HASHES", "SPATIAL_SUPPORT_REVIEW"]
+    use: ["candidate independent point snow-depth observations after provenance and QC validation"]
+    prohibit: ["claiming station readings as piste depth", "treating indexed examples as a complete time series", "using Tutiempo as the data origin", "merging Panticosa Petrosos and PanticosaIa without identity proof"]
+  - id: "OPEN_METEO_ARCHIVED_FORECASTS"
+    name: "Open-Meteo Historical Forecast, Previous Runs and Single Runs APIs"
+    provider: "Open-Meteo; forecast model providers include ECMWF, DWD, NOAA and others"
+    category: ["archived_numerical_weather_forecasts", "multimodel_forecast", "forecast_verification"]
+    endpoints:
+      - "https://historical-forecast-api.open-meteo.com/v1/forecast"
+      - "https://previous-runs-api.open-meteo.com/v1/forecast"
+      - "https://single-runs-api.open-meteo.com/v1/forecast"
+      - "https://open-meteo.com/en/docs/historical-forecast-api"
+      - "https://open-meteo.com/en/docs/previous-runs-api"
+      - "https://open-meteo.com/en/docs/single-runs-api"
+    access: "Public HTTP APIs; usage tier, attribution and commercial-use conditions depend on deployment and licence"
+    protocol: ["HTTPS", "JSON"]
+    coverage: "Historical forecast series from approximately 2021/2022; previous model runs generally from January 2024; ECMWF IFS HRES 9 km individual runs from 2024-03-14; other individual models from 2026-04-02"
+    resolution: "Model-specific; ECMWF IFS HRES 9 km hourly; other models vary by provider and domain"
+    cadence: "Historical Forecast stitches initial forecast hours into a continuous series; Previous Runs provides fixed lead-time offsets; Single Runs preserves individual initialisation cycles and full forecast horizons"
+    license_status: "CC_BY_4_0_PUBLIC_API_TERMS_CAPTURE_REQUIRED"
+    commercial_use: "Open-Meteo documents its public JSON API as CC BY 4.0 and no-authentication for the free API. Commercial use is supported under that licence with attribution; verify whether the selected API mode, usage tier or self-hosted arrangement adds separate service terms before production activation. Underlying ECMWF Open Data also carries CC BY 4.0 where applicable."
+    attribution: "Open-Meteo and the underlying weather model/provider as required by the applicable terms; ECMWF attribution where applicable."
+    limits:
+      - "Historical Forecast is stitched and must not be treated as an individual forecast run."
+      - "Single Runs is required for run-initialisation and lead-time-preserving backtests."
+      - "Model availability and variable coverage vary by model and date."
+      - "Snow depth and snowfall are model outputs, not independent observations or piste measurements."
+      - "Model versions and operational configurations change over time; stratify by model cycle/version where possible."
+      - "Grid-cell elevation and representativeness must be audited against each station and piste elevation band."
+    formats: ["JSON"]
+    status: "DISCOVERED"
+    gates: ["TERMS_SNAPSHOT", "MODEL_AND_VARIABLE_COVERAGE_PROBE", "RUN_INITIALISATION_AUDIT", "LEAD_TIME_PRESERVATION", "GRID_ELEVATION_AUDIT", "OBSERVATION_MATCHING", "OUT_OF_SAMPLE_BACKTEST"]
+    use: ["archived weather forecast forcing", "multi-model forecast comparison", "forecast-skill backtesting at station support"]
+    prohibit: ["using stitched time series as run-level forecasts", "using forecast snow depth as ground truth", "claiming piste-level skill from a single grid cell"]
   - id: "ECMWF_OPEN_DATA"
     name: "ECMWF IFS and AIFS real-time Open Data"
     provider: "European Centre for Medium-Range Weather Forecasts (ECMWF)"

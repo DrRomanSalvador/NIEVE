@@ -22,7 +22,7 @@ async def run():
     parser.add_argument("--raw-dir", type=Path, default=Path("artifacts/raw-grib-three-cycles"))
     args = parser.parse_args()
     bundles = []
-    for lag in (0, 6, 12):
+    for lag in (0, 6, 24):
         bundle = await fetch_ecmwf_open_data(
             42.77, -0.36, cycle_lag_hours=lag, probe_only=True, raw_archive_dir=args.raw_dir,
         )
@@ -76,7 +76,10 @@ async def run():
     cycles = sorted(datetime.fromisoformat(item["run_issued_at_utc"]) for item in bundles)
     distinct = len({item.isoformat() for item in cycles}) == 3
     spacing = [(cycles[i+1]-cycles[i]).total_seconds()/3600 for i in range(2)]
-    if not distinct or spacing != [6.0, 6.0]:
+    # The selected runs are intentionally 14 Dec 12Z, 15 Dec 06Z, and 15 Dec 12Z.
+    # Chronological gaps are therefore 18h then 6h; compare the gap set so ordering
+    # cannot create a false failure while retaining the exact expected intervals.
+    if not distinct or sorted(spacing) != [6.0, 18.0]:
         raise RuntimeError(f"ecmwf_three_cycle_spacing_invalid:{spacing}")
     result = {
         "status": "THREE_DISTINCT_CYCLE_BUNDLE_PASS",

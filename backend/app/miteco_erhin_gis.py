@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from datetime import datetime, timezone
 
 import httpx
-import certifi
+import ssl
 
 SERVICES = {
     "snow_stakes": {
@@ -191,7 +191,7 @@ async def fetch_miteco_erhin_gis_inventory(*, force_refresh: bool = False) -> di
         timeout=TIMEOUT,
         follow_redirects=True,
         headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (MITECO public ERHIN GIS)"},
-        verify=certifi.where(),
+        verify=ssl.create_default_context(),
     ) as client:
         try:
             robots_response = await client.get("https://gis.miteco.gob.es/robots.txt")

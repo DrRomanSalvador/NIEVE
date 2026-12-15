@@ -9,7 +9,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 16, status_counts: {DISCOVERED:15,LISTA_SIN_CLAVE:1},
+    total_sources: 18, status_counts: {DISCOVERED:17,LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
@@ -17,7 +17,9 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
       {id:"MITECO_ERHIN_EBRO_BHS",coverage:"Publicly listed hydrological seasons 2018-2019 through 2025-2026."},
       {id:"MITECO_ERHIN_VAFN_PYRENEES_1987_2021",coverage:"Pyrenees 1987-2021."},
-      {id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",access:"Historical 2011-2014 reports; direct files unresolved."}
+      {id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",access:"Historical 2011-2014 reports; direct files unresolved."},
+      {id:"MITECO_ERHIN_BOOK_1984_2008",coverage:"Spanish mountain ranges, 1984-2008."},
+      {id:"MITECO_ERHIN_REPORT_2010_03_31",coverage:"31 March 2010; basin-scale ASTER report."}
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({
@@ -74,7 +76,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("16 fuentes en catálogo");
+  await expect(page.locator("#public-source-summary")).toContainText("18 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
@@ -85,6 +87,8 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-cards")).toContainText("MITECO ERHIN");
   await expect(page.locator("#public-data-cards")).toContainText("Pértigas SHP");
   await expect(page.locator("#public-data-cards")).toContainText("Glaciares GML");
+  await expect(page.locator("#public-data-cards")).toContainText("Abrir libro histórico");
+  await expect(page.locator("#public-data-cards")).toContainText("Abrir informe");
   await expect(page.locator("#public-data-cards")).toContainText("20–40 cm");
   await expect(page.locator("#public-data-cards")).toContainText("Sin valor publicado");
   const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});

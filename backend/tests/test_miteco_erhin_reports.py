@@ -1,4 +1,4 @@
-from app.miteco_erhin_reports import parse_miteco_erhin_ebro_text, parse_miteco_erhin_ebro_pdf
+from app.miteco_erhin_reports import (\n    parse_miteco_erhin_ebro_text, parse_miteco_erhin_ebro_pdf,\n    discover_miteco_erhin_season_pages, discover_miteco_erhin_archive_urls,\n    parse_miteco_erhin_ebro_zip,\n)
 
 
 REPORT = """
@@ -63,3 +63,51 @@ def test_miteco_erhin_weekly_api_returns_historical_basin_reports(monkeypatch):
     response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=21")
     assert response.status_code==200
     assert response.json()["source_id"]=="MITECO_ERHIN_EBRO_BHS_2025_2026"
+
+
+
+def test_miteco_archive_index_discovers_all_public_seasons_and_zip_reports():
+    root = """
+    <a href="/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html">2025-26</a>
+    <a href="/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2024-2025.html">2024-25</a>
+    <a href="https://evil.example/erhin-informes-evolucion-recursos-nivales-2023-2024.html">evil</a>
+    """
+    seasons = discover_miteco_erhin_season_pages(root)
+    assert [item["hydrological_year"] for item in seasons] == ["2025-2026", "2024-2025"]
+    page = """
+    <a href="/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/Informes%20nivales%2020260106.zip">6 enero</a>
+    <a href="https://evil.example/steal.zip">evil</a>
+    """
+    urls = discover_miteco_erhin_archive_urls(
+        page,
+        page_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html",
+    )
+    assert len(urls) == 1
+    assert urls[0].endswith("Informes%20nivales%2020260106.zip")
+
+
+def test_miteco_zip_parser_extracts_only_validated_ebro_pdf_summaries(monkeypatch):
+    from io import BytesIO
+    from zipfile import ZipFile
+    import app.miteco_erhin_reports as module
+
+    archive_bytes = BytesIO()
+    with ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("Ebro/Informe_Ebro.pdf", b"%PDF-1.4 fixture")
+        archive.writestr("Duero/Informe_Duero.pdf", b"%PDF-1.4 fixture")
+        archive.writestr("README.txt", "not a report")
+
+    def fake_parse(payload):
+        return {
+            "status": "PARSED",
+            "pdf_sha256": "a" * 64,
+            "basin_summaries": [{"basin": "Gallego En Embalse De Bubal", "vafn_hm3": 43.83}],
+        }
+
+    monkeypatch.setattr(module, "parse_miteco_erhin_ebro_pdf", fake_parse)
+    result = parse_miteco_erhin_ebro_zip(archive_bytes.getvalue())
+    assert result["status"] == "PARSED"
+    assert result["pdf_members_seen"] == 2
+    assert result["pdf_reports_parsed"] == 2
+    assert result["basin_summaries"][0]["basin"] == "Gallego En Embalse De Bubal"
+    assert result["measurement_scale"] == "BASIN"

@@ -20,7 +20,7 @@ def test_erhin_2014_field_campaigns_include_formigal_panticosa_region_measured_s
     assert feb["Espelunciecha"]["snow_depth_cm"] is None
     assert feb["Espelunciecha"]["observation_status"] == "UNREAD"
     assert feb["Espelunciecha"]["source_value_cm"] == -10
-    assert len(summary["campaigns"][0]["observations"]) == 18
+    assert len(summary["campaigns"][0]["observations"]) == 11
     assert feb["Quimboa"]["relative_density"] == 0.43
 
 
@@ -43,8 +43,8 @@ def test_erhin_campaign_filter_preserves_source_provenance():
     summary = erhin_field_campaign_summary(payload, basin="Gállego")
     assert "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014" == summary["source_id"]
     assert summary["source_status"] == "PROVISIONAL_SUBJECT_TO_REVIEW"
-    assert len(summary["campaigns"][0]["observations"]) == 22
-    assert len(summary["basin_summaries"]) == 4
+    assert len(summary["campaigns"][0]["observations"]) == 11
+    assert len(summary["basin_summaries"]) == 2
     assert summary["units"]["snow_depth"] == "cm"
     assert summary["units"]["relative_density"] == "g/cm3"
     assert "individual ski pistes" in summary["notice"]
@@ -60,3 +60,10 @@ def test_erhin_api_endpoint_exposes_gallego_historical_campaigns():
     assert payload["source_id"] == "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014"
     assert len(payload["campaigns"]) == 2
     assert any(row["station_name"] == "Anayet" for row in payload["campaigns"][0]["observations"])
+
+
+def test_erhin_unfiltered_campaign_contains_all_22_target_basin_stations():
+    payload = load_erhin_field_campaigns()
+    summary = erhin_field_campaign_summary(payload)
+    assert len(summary['campaigns'][0]['observations']) == 22
+    assert len(summary['campaigns'][1]['observations']) == 22

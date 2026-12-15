@@ -118,12 +118,22 @@
 
     <section class="data-page panel" id="data-tab" aria-label="Datos y procedencia">
       <div class="section-heading"><div><div class="eyebrow">DATOS</div><h2>Datos y procedencia</h2></div></div>
-      <p>El modo por defecto utiliza datos sintéticos de demostración. Open-Meteo solo se consulta cuando hay un plan comercial, clave y endpoint autorizados; su salida es previsión, no observación de estación. El parte público de Aramón aporta observaciones sectoriales cuando están disponibles; no son mediciones individuales de pista.</p>
+      <p>Esta vista separa observaciones puntuales, campañas históricas, productos satelitales, modelos y cartografía. La ausencia de una lectura no se convierte en cero. Ninguna fuente de estación representa por sí sola el estado de todas las pistas.</p>
       <details id="evidence-layers" class="technical-details"><summary>Glosario</summary><dl><dt>Continuidad física modelada</dt><dd>Indicador producido por el modelo; no es una observación ni una autorización operativa.</dd><dt>ROS</dt><dd>Cribado de lluvia sobre nieve (rain-on-snow); no es un índice de peligro de aludes.</dd><dt>P10–P90</dt><dd>Rango de dispersión del ensemble; no es un intervalo predictivo calibrado.</dd><dt>Modo sintético</dt><dd>Datos de demostración generados artificialmente; no proceden de una estación.</dd></dl></details>
+      <section id="public-data-dashboard" class="public-data-dashboard" aria-label="Fuentes públicas integradas">
+        <div class="section-heading">
+          <div><div class="eyebrow">FUENTES PÚBLICAS</div><h3>Observaciones, históricos y GIS</h3></div>
+          <button id="public-data-refresh" type="button">Actualizar fuentes</button>
+        </div>
+        <p id="public-source-summary" role="status" aria-live="polite">Consultando fuentes públicas…</p>
+        <div id="public-data-cards" class="public-data-grid" aria-live="polite">
+          <p class="muted">Cargando catálogo, estaciones y campañas históricas…</p>
+        </div>
+      </section>
       <div class="source-list">
-        <p><strong>Disponible en código:</strong> adaptador Open-Meteo comercial, habilitado solo con plan, clave y endpoint autorizados; modo sintético para demo. Parte público de nieve Aramón (alcance sectorial), sujeto a vigencia y condiciones de uso.</p>
-        <p><strong>Pendiente:</strong> AEMET (sin clave configurada ni observaciones estructuradas); SAIH Ebro (feed y condiciones de reutilización pendientes); Météo-France/S2M (adaptador y validación pendientes); ERA5-Land (reanálisis, no observación); Sentinel-1/2 (descubrimiento de catálogo sin ráster procesado); DEM CNIG (sin descarga ni muestreo).</p>
-        <p>La ausencia de una fuente no se interpreta como ausencia de nieve, lluvia o riesgo. Ninguna de las fuentes pendientes fija el estado inicial del manto.</p>
+        <p><strong>Alcance:</strong> AEMET (boletín de montaña), SAIH Ebro (Canal Roya y Bachimaña), ERHIN (campañas de campo 2014), parte público histórico de Aramón (26-12-2015), CNIG MDT05 WCS e inventario oficial de estaciones ICEARAGON.</p>
+        <p><strong>Limitaciones:</strong> no hay GIS oficial público de geometrías individuales de pistas verificado; el inventario ICEARAGON es de estaciones. Los datos ERHIN son históricos y provisionales. El parte Aramón está marcado como interno y no tiene derechos de reutilización comercial confirmados. CLMS requiere credenciales para descargar ráster.</p>
+        <p>Los valores de nieve de estaciones/campañas no se interpolan automáticamente a pistas. Los productos satelitales de cobertura o estado no son espesor de nieve.</p>
       </div>
       <div class="glossary">
         <h3>Glosario</h3>
@@ -153,9 +163,10 @@
     <span>Open-Meteo comercial, si se activa: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> · CC BY 4.0. No es observación de estación.</span>
     <span>Sin feed oficial de apertura. Modelo experimental, no validado para decisiones operativas.</span>
     <span id="build-sha">Build SHA: verificando…</span>
-    <span>Cartografía geográfica: no incluida en esta versión.</span>
+    <span>GIS oficial de pistas individuales no verificado; el WFS ICEARAGON disponible es un inventario de estaciones.</span>
   </footer>
   <script src="/static/app.js" defer></script>
   <script src="/static/coverage.js" defer></script>
+  <script src="/static/public-data.js" defer></script>
 </body>
 </html>

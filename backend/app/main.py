@@ -39,7 +39,7 @@ from .icearagon_wfs import fetch_icearagon_ski_stations, discover_icearagon_wfs_
 from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
-from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers, fetch_miteco_erhin_gis_inventory
+from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers, fetch_miteco_erhin_gis_inventory, join_erhin_field_campaigns_to_gis
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive, fetch_miteco_erhin_legacy_historicals
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
@@ -580,6 +580,17 @@ async def miteco_erhin_book_historicals():
 async def miteco_erhin_gis_inventory():
     """Fetch official ERHIN GML inventories after robots.txt verification."""
     return await fetch_miteco_erhin_gis_inventory()
+
+
+@app.get("/api/v1/observations/erhin/field-campaigns/georeferenced")
+async def erhin_georeferenced_field_campaigns():
+    """Join public 2013/14 ERHIN field measurements to official GIS only by exact station match."""
+    try:
+        field_campaign = load_erhin_field_campaigns()
+        gis_inventory = await fetch_miteco_erhin_gis_inventory()
+        return join_erhin_field_campaigns_to_gis(field_campaign, gis_inventory)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/geospatial/erhin/layers")

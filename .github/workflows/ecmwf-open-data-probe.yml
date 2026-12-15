@@ -26,12 +26,12 @@ jobs:
       - name: Install pinned ECMWF decoder
         run: python -m pip install ecmwf-opendata==0.3.35 eccodes==2.50.1
       - name: Download and validate one complete same-cycle IFS/AIFS bundle
-        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json
+        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json --raw-dir artifacts/raw-grib
       - name: Archive live probe evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nieve-ecmwf-cycle-probe-${{ github.run_id }}
-          path: artifacts/ecmwf-live-probe.json
+          path: artifacts/
           if-no-files-found: warn
           retention-days: 30

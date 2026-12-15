@@ -22,6 +22,8 @@ jobs:
           CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
           CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
         run: python scripts/fetch_cdse_sample_assets.py
+      - name: Probe archived run-preserving ECMWF forecasts
+        run: python scripts/probe_open_meteo_single_runs.py
       - name: Optional ERA5-Land point retrieval
         env:
           CDSAPI_URL: ${{ secrets.CDSAPI_URL }}
@@ -41,4 +43,5 @@ jobs:
             data/*.json
             data/era5_land/
             data/cdse/
+            artifacts/open-meteo-single-runs-probe.json
           if-no-files-found: warn

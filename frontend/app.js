@@ -203,7 +203,7 @@ function restorePreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem("nieve-ui-preferences") || "null");
     if (!saved) return;
-    $("#resort").value = "formigal";
+    $("#resort").value = ["formigal", "panticosa"].includes(saved.resort) ? saved.resort : "formigal";
     if (typeof saved.query === "string") $("#filter").value = saved.query;
     if (typeof saved.sector === "string") state.savedSector = saved.sector;
     if (["","green","blue","red","black","itinerary"].includes(saved.difficulty)) $("#catalog-difficulty").value = saved.difficulty;
@@ -1178,6 +1178,8 @@ async function load() {
   state.busy = true;
   $("#refresh").disabled = true;
   const resort = $("#resort").value, mode = $("#source").value;
+  const mapTitle = $("#map-title");
+  if (mapTitle) mapTitle.textContent = "Sectores de " + (resort === "panticosa" ? "Panticosa" : "Formigal");
   const cycleId = newCycleId();
   setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
 
@@ -1189,7 +1191,6 @@ async function load() {
       if (!response.ok) throw new Error("HTTP " + response.status);
       catalog = await response.json();
       if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
-      catalog = catalog.filter(piste => piste.resort === "formigal");
     } catch (error) {
       state.rows = [];
       state.selected = null;

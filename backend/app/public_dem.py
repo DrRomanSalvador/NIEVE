@@ -52,6 +52,12 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
     try:
         import rasterio
         from rasterio.io import MemoryFile
+    except ImportError as exc:
+        raise RuntimeError("rasterio_required_for_cnig_mdt05") from exc
+    try:
+        import rasterio
+        from rasterio.io import MemoryFile
+    try:
         with MemoryFile(content) as mem:
             with mem.open() as dataset:
                 if dataset.count != 1:
@@ -102,8 +108,8 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
                     "raster_sha256": hashlib.sha256(content).hexdigest(),
                     "notice": "Terrain elevation only. It must not be interpreted as snow depth, snow surface elevation, piste condition or piste safety.",
                 }
-    except ImportError as exc:
-        raise RuntimeError("rasterio_required_for_cnig_mdt05") from exc
+    except rasterio.errors.RasterioError as exc:
+        raise ValueError("CNIG response is not a readable GeoTIFF") from exc
 
 
 async def fetch_cnig_mdt05(xmin: float, ymin: float, xmax: float, ymax: float, *, force_refresh: bool = False) -> dict[str, Any]:

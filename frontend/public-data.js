@@ -365,6 +365,41 @@
     } catch (_) { return null; }
   }
 
+  async function loadSaihHistoricalSummaries() {
+    const button = $("#saih-telenivometer-historicals");
+    const host = $("#saih-telenivometer-historical-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando resúmenes históricos públicos de N003 Canal Roya y N004 Bachimaña…";
+    try {
+      const data = await getJson("/api/v1/observations/saih/telenivometer-historical-summaries");
+      const rows = (data.stations || []).flatMap(station => (station.periods || []).map(period => {
+        const depth = period.snow_depth_cm || {};
+        const swe = period.swe_mm || {};
+        const flags = (period.quality_flags || []).join(", ");
+        return '<tr><td>' + esc(station.station_id) + ' · ' + esc(station.station_name) +
+          '</td><td>' + esc(period.period_label) + '</td><td>' +
+          fmt(depth.mean, 1) + ' / ' + fmt(depth.maximum, 1) + ' cm</td><td>' +
+          fmt(swe.mean, 2) + ' / ' + fmt(swe.maximum, 2) + ' mm</td><td>' +
+          esc(flags || "—") + '</td></tr>';
+      })).join("");
+      const stationNotes = (data.stations || []).map(station =>
+        '<li><strong>' + esc(station.station_id + " " + station.station_name) + '</strong> · ' +
+        esc(station.municipality || "—") + ' · ' + fmt(station.coordinates_source?.elevation_m, 0) +
+        ' m · ' + esc(station.coordinates_source?.datum_or_epsg || "CRS no verificado") + '</li>'
+      ).join("");
+      host.innerHTML = '<p><strong>Resumen histórico indexado; no es una consulta live.</strong> La descarga de series brutas no está disponible en esta integración.</p>' +
+        (rows ? '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Estación</th><th>Periodo</th><th>Espesor medio / máximo</th><th>SWE media / máxima</th><th>QC</th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+          '<p>No hay agregados históricos disponibles.</p>') +
+        (stationNotes ? '<ul>' + stationNotes + '</ul>' : '') +
+        '<p class="public-data-note">' + esc((data.limitations || []).join(" ")) + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudieron consultar los resúmenes históricos SAIH: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadSentinel2SnowCover() {
     const button = $("#sentinel2-public-snow-cover");
     const host = $("#sentinel2-public-snow-cover-results");
@@ -570,6 +605,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     const aemetInventoryButton = $("#aemet-open-data-discover");
     if (aemetInventoryButton) aemetInventoryButton.addEventListener("click", discoverAemetStations);
+    const saihHistoricalButton = $("#saih-telenivometer-historicals");
+    if (saihHistoricalButton) saihHistoricalButton.addEventListener("click", loadSaihHistoricalSummaries);
     const archiveButton = $("#mapa-archive-discover");
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const erhinButton = $("#erhin-basin-historicals");

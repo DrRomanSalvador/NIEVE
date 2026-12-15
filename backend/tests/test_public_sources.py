@@ -61,7 +61,8 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert response.status_code == 200
     payload = response.json()
     assert payload["total_sources"] >= 8
-    assert payload["status_counts"] == {"DISCOVERED": payload["total_sources"]}
+    assert payload["status_counts"]["LISTA_SIN_CLAVE"] == 1
+    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 1
     assert payload["notice"].startswith("Public availability")
     assert any(item["id"] == "CHE_ERHIN" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_IGEAR" for item in payload["sources"])
@@ -99,3 +100,17 @@ def test_mapa_erhin_basin_historicals_are_separately_classified_as_model_outputs
     assert source["class"] == ["BASIN_SCALE_MODEL_OUTPUT", "HISTORICAL_SNOW_COVER", "FIELD_MEASUREMENT_REPORTS"]
     assert source["status"] == "DISCOVERED"
     assert "REUSE_RIGHTS_TO_VALIDATE" in source["license_status"]
+
+
+def test_clms_hr_wsi_odata_catalogue_and_download_gate_are_registered():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "COPERNICUS_CLMS_HR_WSI")
+    assert source["status"] == "LISTA_SIN_CLAVE"
+    assert source["catalogue_endpoint"] == "https://catalogue.dataspace.copernicus.eu/odata/v1/Products"
+    assert source["catalogue_api_status"] == "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED"
+    dataset_ids = {item.get("odata_dataset_id") for item in source["products"]}
+    assert "clms_wsi_fractional-snow-cover_europe_utm_20m_daily_v2" in dataset_ids
+    assert "clms_wsi_snow-phenology-s1-s2_europe_utm_60m_yearly_v1" in dataset_ids
+    assert source["download_status"] == "LISTA_SIN_CLAVE"

@@ -1,30 +1,33 @@
-# NIEVE — ficha del piloto P1 de datos públicos
+# NIEVE — piloto técnico de datos y procedencia
 
-**Posicionamiento:** piloto técnico de consulta, procedencia y evaluación de fuentes nivológicas públicas.  
-**Ámbito:** Formigal, Panticosa y cuenca del Gállego, según cobertura de cada fuente.  
-**Uso:** modo sombra; no interviene en la operación de la estación.
+**Oferta:** evaluación técnica de fuentes nivológicas públicas en modo sombra.  
+**Duración orientativa:** 4–8 semanas. **Precio:** presupuesto individual tras delimitar alcance.
 
-## Qué incorpora
-- **AEMET:** boletines del Pirineo Aragonés con observaciones de Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). El histórico climatológico diario requiere clave.
-- **SAIH Ebro:** Canal Roya N003 y Bachimaña N004, valores actuales y resúmenes mensuales/anuales. La exportación de 15 minutos requiere cuenta.
-- **CHE/MITECO ERHIN:** campañas de campo 2013–2014, informes semanales de cuenca disponibles en texto y GIS oficial de pértigas, telenivómetros y subcuencas.
-- **Aramón:** parte público de Formigal de 26-12-2015 con datos sectoriales. Los derechos de reutilización comercial del PDF siguen sujetos a revisión.
-- **Copernicus CLMS:** catálogo de metadatos de cobertura/estado de nieve; los rásteres no se descargan en esta versión.
-- **ICEARAGON/IGEAR y CNIG/IGN:** catálogo WCS/WMS/ATOM, MDT y referencias LiDAR/ortofoto. El MDT05 CNIG permite consulta WCS con QA del ráster.
+## Qué recibe la estación
 
-## Qué significa cada dato
-Observación de campo, telemetría de estación, parte sectorial, producto ASTER de cuenca, clasificación satelital y elevación del terreno son categorías diferentes. No se convierten en espesor de nieve por pista. El MDT representa terreno desnudo; CLMS no mide espesor; ASTER/VAFN es modelado de cuenca.
+- Panel web de consulta de fuentes públicas y su procedencia.
+- Inventario de proveedor, cobertura, cadencia, acceso, licencia y estado.
+- Revisión de históricos y productos que puedan recuperarse y validarse en el alcance acordado.
+- Informe de frescura, ausencias, discrepancias y restricciones de reutilización.
+- Recomendación de requisitos para una fase posterior de integración y validación.
 
-## Qué entrega
-Panel de fuentes públicas, consulta de históricos disponibles, procedencia, fecha de captura, estado de acceso/licencia, catálogo GIS oficial y consulta de MDT05 con CRS, NoData, resolución y hash. Las consultas son de solo lectura.
+## Qué incluye
 
-## Límites
-No hay espesor medido en cada pista, calibración nivológica por pista, predicción validada de apertura, decisión de seguridad ni integración con SCADA, pisanieves, producción de nieve, agua, energía, ventas o finanzas internas. El GIS público no se presenta como trazado certificado de Aramón.
+**P1 — fuentes públicas:** herramientas de consulta y descubrimiento para AEMET, SAIH Ebro, MITECO/ERHIN, Copernicus CLMS, ICEARAGON/IGEAR y CNIG/IGN, además de referencias históricas públicas. La disponibilidad y profundidad varían por fuente; algunas consultas devuelven catálogo o payload bruto, no series normalizadas.
 
-## Derechos y condiciones
-Acceso público no equivale a derecho comercial. AEMET histórico, SAIH de alta frecuencia y rásteres CLMS tienen requisitos de clave/cuenta. El parte Aramón necesita revisión de reutilización. No se crean cuentas ni se aceptan términos por el cliente.
+**P0 — herramientas ejecutivas:** escenarios hipotéticos, libro local de decisiones, exportación JSON/CSV y consulta determinista de evidencia. El libro se guarda en el navegador y no es multiusuario.
 
-## Piloto propuesto
-Evaluación técnica en modo sombra de 4–8 semanas: disponibilidad, frescura, cobertura, discrepancias y calidad de procedencia. La validación por pista requiere mediciones independientes, fechadas y comparables. Sin ellas no se afirma precisión científica ni se recomienda una decisión operativa.
+## Alcance y límites
 
-**BORRADOR COMERCIAL:** precio, entidad, impuestos, responsabilidades, licencias y acuerdo quedan sujetos a cumplimentación y revisión jurídica.
+El motor/modelado P0 se limita a Formigal. P1 consulta fuentes cuya cobertura puede abarcar Formigal, Panticosa y cuenca del Gállego, sin convertir esa cobertura en predicción por pista. El modo por defecto del motor es sintético; Open-Meteo solo se utiliza en un servicio de pago con plan comercial, clave y endpoint autorizados.
+
+No hay calibración independiente por pista, backtest externo con observaciones independientes ni feed oficial de apertura/cierre. No se mide espesor por pista a partir de DEM, satélite o datos de cuenca.
+
+**Solo modo sombra.** No se utiliza para apertura/cierre, seguridad, rescate, aludes, remontes ni decisiones de explotación.
+
+## Condiciones
+
+Acceso público no equivale a licencia comercial. Cada fuente se habilita tras revisar sus términos. El parte de Aramón requiere revisión de derechos antes de su reutilización comercial. El acuerdo, el precio, los impuestos, las partes y las responsabilidades se completan y revisan jurídicamente antes de firma o cobro.
+
+**Aplicación:** https://nieve-production.up.railway.app/  
+**Documentación técnica y límites:** docs/COMMERCIAL_MVP_0.6.1.md

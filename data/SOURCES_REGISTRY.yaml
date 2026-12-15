@@ -142,19 +142,23 @@ sources:
     category: ["hydrometeorological_observations", "precipitation", "temperature", "water"]
     endpoints:
       - "https://saihebro.es/datos/"
-    access: "Public near-real-time portal and historical data-on-request service"
+      - "https://www.saihebro.com/datos/graficas"
+      - "https://www.saihebro.com/tiempo-real/estacion-telenivometros-N004-bachimana"
+    access: "Public near-real-time portal; public historical graph UI exposes daily, monthly and annual statistics for telenivometer variables across the historical series. 15-minute raw records are shown for the latest 365 days; older high-frequency data require a data-on-request submission."
     protocol: ["HTTPS", "web portal", "download/request"]
     coverage: "Ebro basin; point-control stations, including relevant Pyrenean catchments subject to station inventory"
-    resolution: "Station-specific; portal reports updates approximately every 15 minutes"
-    cadence: "Near-real-time provisional observations; historical request turnaround is not immediate"
+    resolution: "Station-specific; daily/monthly/annual telenivometer statistics are selectable in the public graph UI; 15-minute raw records are limited to the latest 365 days in the public UI"
+    cadence: "Near-real-time observations approximately every 15 minutes; daily/monthly/annual historical statistics available through the graph UI; older high-frequency raw data by request"
     license_status: "REPRODUCTION_WITH_SOURCE_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED"
     commercial_use: "Confirm current CHE reuse terms and station-level access conditions"
     attribution: "Confederación Hidrográfica del Ebro, SAIH"
     limits:
       - "Provisional data may be revised"
       - "Station inventory and variable availability vary"
+      - "The public historical graph UI exposes long-run daily/monthly/annual telenivometer statistics, but automated export/API endpoint and full date coverage remain to be technically mapped"
+      - "The 15-minute raw series is documented as limited to the latest 365 days; older high-frequency data require a formal request"
       - "Not a direct piste snow measurement network"
-    formats: ["web", "data-on-request"]
+    formats: ["web", "historical graph UI", "data-on-request"]
     status: "DISCOVERED"
     gates: ["STATION_INVENTORY", "TERMS_SNAPSHOT", "API_OR_EXPORT_DISCOVERY", "QUALITY_FLAGS"]
     use: ["precipitation", "temperature", "hydrological context"]

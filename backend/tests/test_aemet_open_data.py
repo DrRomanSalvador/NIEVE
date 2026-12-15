@@ -25,10 +25,9 @@ def test_aemet_metadata_url_is_restricted_to_the_official_host():
         module._metadata_url({"estado": 401, "datos": "https://opendata.aemet.es/data"})
 
 
-@pytest.mark.asyncio
-async def test_aemet_inventory_is_explicitly_key_gated(monkeypatch):
+def test_aemet_inventory_is_explicitly_key_gated(monkeypatch):
     monkeypatch.delenv("AEMET_OPEN_DATA_API_KEY", raising=False)
-    result = await module.fetch_aemet_station_inventory(force_refresh=True)
+    result = asyncio.run(module.fetch_aemet_station_inventory(force_refresh=True))
     assert result["status"] == "LISTA_SIN_CLAVE"
     assert result["stations"] == []
     assert result["required_environment_variable"] == "AEMET_OPEN_DATA_API_KEY"

@@ -48,7 +48,7 @@ async def main():
         "notice": "Read-only anonymous GET probe. No login, cookies, account creation, POST or data writes.",
     }
     async with httpx.AsyncClient(
-        timeout=httpx.Timeout(20.0, connect=8.0), follow_redirects=True,
+        timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=True,
         headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/javascript,*/*"},
     ) as client:
         for name, url in URLS.items():
@@ -63,7 +63,7 @@ async def main():
                     "http_status": response.status_code,
                     "content_type": response.headers.get("content-type"),
                     "bytes_read": len(body), "title": " ".join(parser.title).strip(),
-                    "script_urls": [urljoin(str(response.url), src) for src in parser.scripts[:40]],
+                    "script_urls": [urljoin(str(response.url), src) for src in parser.scripts[:15]],
                     "forms": parser.forms[:20],
                     "links": [{"url": urljoin(str(response.url), x["href"]), "text": x["text"]} for x in parser.links[:100]],
                     "text_excerpt": " ".join(parser._text)[:4000],

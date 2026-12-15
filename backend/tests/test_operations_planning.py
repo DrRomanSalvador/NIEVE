@@ -185,3 +185,29 @@ def test_csv_preview_flags_duplicate_business_keys_for_review():
     result = parse_demand_csv(raw)
     assert result["status"] == "review_required"
     assert result["data_quality"]["duplicate_key_count"] == 1
+
+
+
+def test_workforce_plan_excludes_same_day_and_future_history():
+    payload = _payload()
+    target = payload.periods[0].day
+    payload.history.extend([
+        DemandObservation(day=target, zone="Anayet", activity="rental", visitors=9000),
+        DemandObservation(day=target + timedelta(days=7), zone="Anayet",
+                          activity="rental", visitors=10000),
+    ])
+    result = build_workforce_plan(payload)
+    period = result["periods"][0]
+    assert period["matching_history_count"] == 3
+    assert period["expected_visitors"]["p50"] == 120
+
+
+def test_rolling_backtest_enforces_input_limit():
+    rows = [
+        DemandObservation(day=date(2020, 1, 6) + timedelta(days=7 * i),
+                          zone="Anayet", activity="rental", visitors=100)
+        for i in range(5001)
+    ]
+    result = build_rolling_backtest(rows)
+    assert result["status"] == "input_limit_exceeded"
+    assert result["maximum_rows"] == 5000

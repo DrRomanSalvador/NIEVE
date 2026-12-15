@@ -33,6 +33,7 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | Sentinel-2 L2A COG | Reflectancia B03/B11 y SCL para cribado | Tres escenas reales procesadas en un tile; no validación espacial independiente. Discrepancia de licencia/metadata STAC por resolver. |
 | ERA5-Land | Profundidad/SWE y variables meteorológicas históricas modeladas | Rejilla aproximada 0,1° (~11 km); reanálisis, no observación de pista. |
 | ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador fusionado; probe de tres ciclos distintos pasó. La habilidad local sigue sin validación OOS. |
+| SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Canal Roya 1971 m y Bachimaña 2220 m, UTM publicados; históricos diarios/mensuales/anuales y 15-min últimos 365 días. Tiempo real provisional. |
 | CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
 | Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |
 | SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Canal Roya 1971 m y Bachimaña 2220 m, coordenadas UTM publicadas; históricos diarios/mensuales/anuales y 15-min últimos 365 días. Tiempo real provisional. No representan todas las pistas. |
@@ -48,12 +49,12 @@ La especificación reproducible está en [docs/PREDICTIVE_MODEL_CALIBRATION.md](
 - P0 ejecutivo: escenarios editables, registro de decisiones local y exportación JSON/CSV.
 - P1 fuentes: catálogo, procedencia y adaptadores en evolución; cobertura variable por producto.
 - Sentinel-2: PR #92 fusionada; adquisición/lectura COG probada en tres escenas temporales del mismo tile (dos con nubosidad alta); licencia/metadata y validación científica pendientes.
-- ERHIN: la red pública MITECO contiene 113 pértigas y 11 telenivómetros en Pirineos; join de campaña 2013/14 a GIS en PR #104; el probe live terminó correctamente pero devolvió ROBOTS_UNVERIFIED, 0 matches y 0 puntos elegibles. No hubo descarga GML.
-- ECMWF: adaptador IFS/AIFS/ENS fusionado; probe de tres ciclos distintos completado con éxito en PR #93. La habilidad meteorológica local y la independencia de los modelos aún requieren evaluación.
-- Calibración: métricas, PAVA isotónica y corrección continua estratificada fusionadas en PR #95; todavía no ajustadas con observaciones reales independientes. El modelo físico multicapa y su protocolo se especifican en docs/PREDICTIVE_MODEL_CALIBRATION.md.
+- ERHIN: 44 registros/22 sitios/2 campañas en dataset local (38 MEASURED, 6 UNREAD), sin coordenadas. PR #108 añade join exacto a GIS; probe live devolvió ROBOTS_UNVERIFIED, 0 GML, 0 matches y 0 puntos elegibles.
+- ECMWF: adaptador IFS/AIFS/ENS fusionado; probe PR #93 descargó 9 GRIB2 en 3 ciclos distintos separados 6 h (14-12 18Z, 15-12 00Z y 06Z). Habilidad local y dependencia entre modelos aún requieren evaluación.
+- Calibración: métricas, PAVA isotónica y corrección residual estratificada fusionadas en PR #95; no ajustadas con observaciones reales independientes. El motor actual sigue siendo baseline experimental de una capa y no calibrado; la implementación multicapa está especificada y asignada a issue #109.
 - Producción: Railway en modo demo; INGESTION_SCHEDULER_ENABLED=false, commercial_forecast_configured=false y ENABLE_GEOPROCESSING_API=false en la auditoría W42 del SHA dad9f3d.
 
-PR #92 (Sentinel-2), PR #93 (ECMWF tres ciclos) y PR #95 (métricas/calibradores) están fusionadas. El probe técnico de tres ciclos ECMWF pasó en PR #93; esto valida disponibilidad repetida de productos, no habilidad predictiva ni calibración. La georreferenciación ERHIN continúa en PR #104; el probe live respetó robots.txt y no pudo descargar GML. Los issues #98–#100 desglosan la ingesta CLMS, ERHIN/ASTER y el histórico oficial de estado de pistas.
+PR #92 (Sentinel-2), #93 (ECMWF), #95 (calibradores), #106 (gobernanza) y #108 (ERHIN GIS) están fusionadas. El probe ECMWF valida tres ciclos descargables, no skill meteorológica. El probe ERHIN respetó robots.txt y no obtuvo GML. Issues #98–#100, #109 y #110 cubren CLMS, ERHIN/ASTER, estados de pista, motor multicapa y series SAIH.
 
 ## Validación científica: definición de aceptación
 

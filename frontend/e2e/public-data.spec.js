@@ -42,6 +42,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.route("**/api/v1/observations/aramon/public-history/2015-12-26", fulfill({
     status:"PARSED",report_at_local:"2015-12-26T07:13:00+01:00",
     sectors:[{sector:"Anayet",snow_depth_min_cm:20,snow_depth_max_cm:40,snow_quality:"polvo-dura"}],
+    visibility_reported:"buena",
+    weather_by_elevation:[{elevation_m:1800,temperature_c:1,wind_speed_kmh:5}],
+    lifts:[{name:"TS. SALLENT",status_code:"A",status:"OPEN"}],
+    pistes:[{name:"ANAYET",status_code:"A",status:"OPEN"}],
     operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
     commercial_use_permitted:false
   }));
@@ -104,6 +108,9 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-cards")).toContainText("Anayet");
   await expect(page.locator("#public-data-cards")).toContainText("VAFN modelado");
   await expect(page.locator("#public-data-cards")).toContainText("Aramón");
+  await expect(page.locator("#public-data-cards")).toContainText("Meteorología reportada por cota");
+  await expect(page.locator("#public-data-cards")).toContainText("TS. SALLENT");
+  await expect(page.locator("#public-data-cards")).toContainText("ANAYET");
   await expect(page.locator("#public-data-cards")).toContainText("ICEARAGON");
   await expect(page.locator("#public-data-cards")).toContainText("MITECO ERHIN");
   await expect(page.locator("#public-data-cards")).toContainText("Pértigas SHP");

@@ -1,104 +1,94 @@
 # NivoFusion-Pyrenees (NIEVE)
 
 **Versión de software:** 0.6.1  
-**Estado:** prototipo experimental para exploración de escenarios y evaluación en modo sombra.
+**Estado comercial:** piloto técnico de evaluación de fuentes públicas y procedencia, en modo sombra.  
+**Estado científico:** experimental; sin validación independiente para uso operativo.
 
-NivoFusion-Pyrenees combina previsión meteorológica, catálogo sectorial, indicadores físicos modelados y persistencia PostgreSQL/PostGIS. No es un sistema operativo de estación ni un predictor validado de apertura, tránsito, seguridad o peligro de aludes.
+NIEVE combina un visor web/API, consulta de fuentes públicas, trazabilidad de datos y herramientas ejecutivas de exploración. No es un sistema de explotación de estaciones ni un predictor validado de apertura, tránsito, seguridad o peligro de aludes.
 
-## Estado del MVP de evaluación — 14 diciembre 2026
+## Oferta comercial disponible — 15 diciembre 2026
 
-El ámbito de esta entrega es **Formigal**. Panticosa, GIS oficial, cartografía offline propia, geometría GPS oficial no disponible, DEM, Sentinel-1/2 y carga de datos de estación no están incluidos. La interfaz incorpora OpenSnowMap como visor comunitario externo (OSM, ODbL / CC BY-SA), no oficial y no vinculado a las alertas o predicciones; el esquema interno por sectores no representa coordenadas. El producto se ofrece únicamente para evaluación técnica en modo sombra.
+El producto puede contratarse como **piloto técnico de evaluación de datos**, con duración orientativa de 4–8 semanas y presupuesto individual tras delimitar el alcance. Entrega inventario de fuentes, consulta de productos recuperables, procedencia, cobertura, frescura, ausencias, discrepancias e informe final.
 
-El valor por defecto del código es modo de demostración sintética; el valor efectivo de `DATA_MODE` en Railway no está verificado. Open-Meteo solo se activa con una clave de plan comercial y el endpoint `customer-api.open-meteo.com`; el adaptador rechaza el endpoint gratuito. Los datos se atribuyen bajo CC BY 4.0. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. El valor efectivo de esas variables en Railway no se declara sin lectura de runtime.
+El piloto no se vende como predicción nivológica validada. Los entregables, precio, impuestos, calendario y obligaciones deben fijarse en una propuesta y acuerdo específicos. El borrador contractual y el aviso funcional requieren cumplimentación y revisión jurídica antes de firma o cobro.
 
-Cuando se activa Open-Meteo comercial, su salida es una previsión y no una observación de estación. El parte público de Aramón tiene alcance sectorial. Los nombres y la dificultad del catálogo no certifican inventario completo; las cotas heredadas son proxies internos no verificados. Los indicadores de continuidad y cribado ROS son modelados, no validados para decisiones operativas.
+## Dos capas distintas
 
-La guía española, el deck y la ficha de piloto se generan en CI. Las capturas Playwright de la guía son fixtures de interfaz y no datos reales de estación. Los borradores legales y comerciales requieren revisión y cumplimentación antes de aceptar un contrato o cobrar un piloto.
+### P0 — herramientas ejecutivas y motor experimental
 
-**Readiness de código:** `PERSISTENCE_AUTO_INIT=false` es el valor por defecto de `backend/app/db.py`. El valor efectivo en el proceso Railway no se declara sin lectura de runtime. El último inventario de Railway observado el 14-12-2026 mostró NIEVE y Postgres ONLINE; no sustituye un GET posterior de `/ready`.
+- Escenarios hipotéticos introducidos por el usuario.
+- Libro local de decisiones y exportación JSON/CSV.
+- Consulta determinista y acotada de evidencia.
+- Motor de escenarios con cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días.
 
-El scheduler de ingesta queda desactivado por defecto y el router geoespacial no se monta salvo activación explícita; así, el MVP no inicia consultas Overpass/DEM/Sentinel ni escrituras automáticas de Fase 5. El pie de página muestra el SHA de build si Railway proporciona `RAILWAY_GIT_COMMIT_SHA`; si no, indica que el SHA no está verificado.
+El motor/modelado P0 está limitado a **Formigal**. El modo por defecto del código es DEMO sintético. Las salidas de continuidad y cribado ROS son modeladas y no están calibradas para decisiones operativas. El libro de decisiones se almacena en el navegador; no es multiusuario ni se sincroniza con PostgreSQL.
 
-## Registro histórico de producción — 13 diciembre 2026 (no representa el estado actual), 19:42 UTC
+Open-Meteo solo se puede utilizar en una prestación de pago con plan comercial, clave y endpoint comerciales autorizados. Es una previsión meteorológica, no una observación de estación. El endpoint gratuito no se utiliza para servicios de pago. La configuración efectiva de Railway no se declara sin lectura de runtime.
 
-- Deployment Railway 82830110-15aa-41e3-a1af-cfdf9983b496: SUCCESS sobre SHA 469f8dc7c1e076c33e19d5e3cf215c66f2c4540a, región sfo. NIEVE y Postgres aparecen online con 1/1 réplicas. [Repositorio](https://github.com/DrRomanSalvador/NIEVE) · [Readiness GET /ready](https://nieve-production.up.railway.app/ready) · [Health GET /api/health](https://nieve-production.up.railway.app/api/health).
-- El entorno informa 0 warnings, 0 criticals y un fallo histórico reciente: 6cbb16ba-b2fa-46ee-9af8-20d10d206f16. No hay trabajo pendiente en el último estado consultado.
-- La variable Railway PERSISTENCE_AUTO_INIT no está configurada; el valor por defecto del código es true.
-- El job de solo lectura del CI main #505 consultó /api/health, /health y /ready a las 19:41:40 UTC. Los tres devolvieron HTTP 200; /ready indicó ready, schema_ready=true, missing_tables=[] y PostGIS 3.7.0.
-- Esas consultas ocurrieron mientras el nuevo deployment aún estaba BUILDING, antes de que Railway informara SUCCESS a las 19:42:03 UTC. No se han repetido los GET después de completarse el nuevo deployment.
-- No se ha ejecutado la migración versionada en producción, ni backup/restore, ni escrituras de prueba. El deployment fue automático tras el merge; no hubo despliegue manual.
-- La readiness técnica no acredita integridad científica, completitud de datos ni validación del modelo.
+### P1 — consulta de fuentes públicas
 
-## Capacidades disponibles
+El visor incorpora un panel de fuentes y herramientas de consulta/descubrimiento para AEMET, archivos públicos de nieve, MITECO/ERHIN, SAIH Ebro, Copernicus CLMS, ICEARAGON/IGEAR y CNIG/IGN. Las capacidades difieren por fuente: consulta directa, payload bruto, catálogo, histórico o ráster. No todas son series normalizadas ni feeds continuos.
 
-- API FastAPI para salud, readiness, catálogo, predicciones, alertas y estado de persistencia.
-- Cinco horizontes discretos: 24 h, 48 h, 72 h, 7 días y 14 días.
-- Indicadores modelados de continuidad física y cribado ROS.
-- Identidad canónica SHA-256 de snapshots meteorológicos y registro separado de capturas.
-- Visor web con procedencia y clasificación de datos.
+La cobertura P1 puede abarcar Formigal, Panticosa y la cuenca del Gállego según el proveedor. Esto no amplía automáticamente el ámbito del motor P0 ni crea predicciones por pista. Cada resultado conserva su procedencia, escala, estado y límites.
 
-## Límites de evidencia
+El adaptador ECMWF IFS/AIFS se integró en main mediante PR #81. Es opt-in y no se conecta al motor P0. La evidencia disponible cubre un solo ciclo distinto; la activación exige tres ciclos distintos, revisión de valores y esquema en staging. La bandera ECMWF_OPEN_DATA_ENABLED tiene default false y no aparece en el inventario de variables compartidas de Railway. No hay migración NWP aplicada en producción; no presentar ECMWF como feed activo del piloto.
+
+## Límites científicos y operativos
 
 - No hay backtest científico externo con observaciones independientes, partición temporal y métricas acordadas.
-- No hay calibración independiente de espesor, densidad o continuidad por pista.
-- No hay cobertura GPS validada de todas las pistas.
-- No hay DEM integrado ni productos Sentinel-1/2 descargados, procesados y validados.
-- No hay feed oficial de apertura/cierre conectado.
-- Los cuantiles del ensemble no son intervalos predictivos calibrados.
-- Los datos sintéticos del modo demo no son observaciones de estación.
+- No hay calibración independiente por pista de espesor, densidad, continuidad o estabilidad.
+- No hay geometría GPS oficial y validada por pista ni feed oficial de apertura/cierre.
+- Un MDT representa terreno desnudo; una clasificación satelital no mide espesor; una estación o producto de cuenca no representa todas las pistas.
+- Los cuantiles del ensemble describen dispersión de simulaciones, no intervalos predictivos calibrados.
+- No se evalúa peligro de aludes ni seguridad de explotación.
 
-## Persistencia y readiness
+**No usar las salidas para abrir/cerrar pistas o remontes, autorizar actividades, rescate, seguridad ni decisiones de explotación.**
 
-`GET /ready` es una sonda de solo lectura: HTTP 200 únicamente cuando PostGIS y el esquema requerido están disponibles; HTTP 503 si la conexión, PostGIS o el esquema no están listos. No debe ejecutar DDL ni DML.
+## Fuentes y licencias
 
-`PERSISTENCE_AUTO_INIT=false` es el valor por defecto del código en main (`31de15e0a238146341da359701b78c1def15b0e6`). En ese modo, la API solo inspecciona el esquema existente y falla cerrado con HTTP 503 antes de simular si falta. Con el esquema listo, la persistencia normal continúa. `true` habilita el comportamiento histórico de inicialización lazy, que puede ejecutar DDL y sembrar catálogo durante una petición.
+Acceso público no equivale a derecho comercial. Cada fuente se habilita tras revisar licencia del dato, términos de API, atribución, redistribución, cuotas y uso comercial. El parte de Aramón requiere revisión de derechos antes de su reutilización comercial. Los datos del cliente requieren autorización y metadatos de fecha, unidad, método y alcance.
 
-El valor efectivo de `PERSISTENCE_AUTO_INIT` en Railway production no se ha verificado en esta revisión; el default del repositorio no demuestra el valor del proceso desplegado. Los eventos y lecturas del 13 de diciembre documentados arriba son históricos y no deben extrapolarse al runtime actual. Cualquier cambio de configuración de producción sigue sujeto a autorización independiente.
+## Estado de producción observado — 15 diciembre 2026
 
-La migración versionada está preparada en `backend/app/migrate.py` y `.github/workflows/production-migrate.yml`. No se ha ejecutado en producción. La ejecución exige backup, restauración y ensayo aislado, G0 válido y aprobación del environment de GitHub.
+[VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. Deployment NIEVE: SUCCESS, ID ccce1e16-d551-46c5-9f94-b4c7f1b1ae69, commit b5393e045d04d5d6d3b79437fa36fc49b0f18e9f, región SFO.
+
+[VERIFICADO] El job w42-audit de CI main #1543 ejecutó GET de solo lectura a /api/health, /ready y /api/metadata después del deployment y confirmó build_sha=b5393e045d04d5d6d3b79437fa36fc49b0f18e9f, /ready=ready, PERSISTENCE_AUTO_INIT=false, DATA_MODE=demo, INGESTION_SCHEDULER_ENABLED=false, ENABLE_GEOPROCESSING_API=false y commercial_forecast_configured=false. El job valida el SHA desplegado exacto; no ejecuta escrituras de prueba.
+
+[VERIFICADO] El runtime productivo está en modo demo sintético, con persistencia preparada, scheduler y geoprocesamiento desactivados y sin previsión comercial configurada. La disponibilidad ONLINE de Railway no debe confundirse con un feed meteorológico comercial activo.
 
 ## Demo local desde clon limpio
 
 Requisitos: Docker Engine, Docker Compose v2 y Python 3.
 
-~~~bash
+```bash
 git clone https://github.com/DrRomanSalvador/NIEVE.git
 cd NIEVE
 ./scripts/demo.sh
-~~~
+```
 
-El comando levanta la pila local, mide el tiempo hasta readiness y deja el visor disponible en `http://localhost:8000`. Usa datos meteorológicos sintéticos y una base PostGIS local. La demo establece `PERSISTENCE_AUTO_INIT=false`; el esquema local se crea por el SQL de inicialización de Compose.
+La demo usa datos sintéticos y una base PostGIS local. Para detenerla y eliminar el volumen local:
 
-Para detener y eliminar el volumen de demo:
-
-~~~bash
+```bash
 docker compose -p nieve-demo down -v
-~~~
+```
 
-## Paquete comercial reproducible
+## Paquete de entrega
 
-CI genera un deck PPTX de ocho diapositivas y un one-pager PDF de una página, y los publica como artefacto. El FAQ, acuerdo de piloto y guion de demo son borradores técnicos/comerciales; el acuerdo y el disclaimer requieren revisión jurídica.
+CI genera:
+- release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx
+- release/NivoFusion-Pyrenees_One_Pager.pdf
+- release/NivoFusion-Pyrenees_Guia_Usuario_ES.pdf
+- release/BUILD_MANIFEST.txt
 
-## Pruebas y gobernanza
+Las capturas Playwright de la guía son fixtures de interfaz, no evidencia meteorológica ni nivológica real. Consulta docs/COMMERCIAL_MVP_0.6.1.md, docs/ONE_PAGER_STATION_PILOT.md, docs/TECHNICAL_BUYER_FAQ.md y docs/OWNER_ACTIONS.md.
 
-CI ejecuta pytest, integración PostgreSQL/PostGIS, Playwright, demo desde clon limpio, generación del paquete comercial, claim-lint, provenance-lint, guardia de ficheros protegidos, secret scan, pip-audit, SBOM, inventario de licencias y comprobación de enlaces.
+## Migraciones y persistencia
 
-## Uso previsto
+La aplicación tiene PERSISTENCE_AUTO_INIT=false por defecto. El proceso API no debe crear ni sembrar el esquema en producción. En Docker Compose, el volumen local de desarrollo se inicializa desde database/init.sql y el servicio de migración ejecuta la migración antes de iniciar la API.
 
-Exploración de escenarios y evaluación en modo sombra. No usar las salidas para apertura/cierre, seguridad, rescate, gestión de remontes ni decisiones de explotación.
+Para una base existente, ejecutar desde el repositorio con PYTHONPATH=backend y solo después de backup verificado y restauración aislada:
+- Plan de solo lectura: PYTHONPATH=backend python -m app.migrate --dry-run
+- Verificación de solo lectura: PYTHONPATH=backend python -m app.migrate --verify
+- Aplicación: definir MIGRATE_CONFIRM=I_HAVE_A_BACKUP y ejecutar PYTHONPATH=backend python -m app.migrate apply.
 
-## Local startup and schema migrations
-
-The application defaults to `PERSISTENCE_AUTO_INIT=false`. The API process does not create or seed the application schema. In Docker Compose, the PostgreSQL service initializes a new development volume from the checked-in `database/init.sql`; the one-shot `migrate` service then runs `python -m app.migrate apply` before the API container starts. The API depends on successful completion of that migration service.
-
-For an existing database, run from the repository root with `PYTHONPATH=backend` after a verified backup and isolated restore:
-- Read-only plan: `PYTHONPATH=backend python -m app.migrate --dry-run`
-- Read-only schema check: `PYTHONPATH=backend python -m app.migrate --verify`
-- Apply: set `MIGRATE_CONFIRM=I_HAVE_A_BACKUP` and run `PYTHONPATH=backend python -m app.migrate apply`.
-
-Do not use the development Compose initialization flow against production. Production adoption follows the separately approved backup, isolated-restore, read-only verification and migration workflow.
-
-
-## Herramientas ejecutivas P0 — 15 diciembre 2026
-
-La sección P0 añade registro de escenarios hipotéticos, libro de decisiones local, exportación JSON/CSV y consulta acotada de evidencia con abstención. No es un motor de simulación nivológica ni un ledger multiusuario: los registros permanecen en el navegador y no se sincronizan con el servidor. Consulta [la guía P0](docs/P0_EXECUTIVE_TOOLS.md) y el [registro de fuentes/licencias](docs/P0_SOURCE_REGISTER.md). El mapa geográfico y las geometrías oficiales siguen fuera de RC1.
+No utilizar el flujo de inicialización de Compose contra producción. La adopción en producción requiere el runbook de backup, restauración aislada, verificación y aprobación correspondientes.

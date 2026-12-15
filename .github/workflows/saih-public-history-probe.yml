@@ -1,0 +1,29 @@
+name: SAIH public historical snow-data discovery
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  discover-public-history:
+    if: github.head_ref == 'product/nieveops-buyer-ready-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned HTTP client
+        run: pip install httpx==0.28.1
+      - name: Inspect public SAIH chart and station pages (read-only GET)
+        run: python scripts/probe_saih_public_history.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nieve-saih-public-history-discovery
+          path: artifacts/saih-public-history-probe.json
+          if-no-files-found: warn

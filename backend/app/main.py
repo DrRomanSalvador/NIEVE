@@ -35,6 +35,7 @@ from .public_dem import fetch_cnig_mdt05
 from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations
 from .mapa_nieve_archive import discover_mapa_nieve_archive
+from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -481,6 +482,15 @@ async def mapa_nieve_public_archive(max_pages: int = 60, resolve_pdf: bool = Tru
     """Discover public MAPA/ERHIN Ebro snow reports, respecting robots.txt."""
     try:
         return await discover_mapa_nieve_archive(max_pages=max_pages, resolve_pdf=resolve_pdf)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/basin-historicals")
+async def erhin_basin_historicals(max_reports: int = 50):
+    """Read-only parsing of public ERHIN/ASTER basin-scale historical reports."""
+    try:
+        return await fetch_erhin_basin_historical_series(max_reports=max_reports)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

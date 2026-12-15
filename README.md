@@ -2,17 +2,11 @@
 
 Plataforma de evaluación y apoyo a decisiones de montaña en **modo sombra**. La release desplegada no es un sistema validado para decidir aperturas, cierres, transitabilidad, seguridad, rescate ni peligro de aludes.
 
-## Estado de release — 15 diciembre 2026
+## Estado del release
 
-- Rama: `main`
-- Commit desplegado: `2484f1b4b5e7d8defc414631e15e54979c30a608` (merge de PR #82).
-- Railway deployment: `32bbf507-f2fd-4bb4-abcb-1147ad1350fd`, estado `SUCCESS`, región `sfo`.
-- Smoke de Railway: `GET /api/health`, `GET /ready` y `GET /api/metadata` respondieron HTTP 200 en el deployment indicado.
-- CI de PR #82: 7/7 jobs SUCCESS. CI de push a main para el commit desplegado: en ejecución en el último chequeo; no se declara verde hasta su conclusión.
-- Railway: NIEVE y Postgres online, 1/1 réplica cada uno, sin avisos, críticos ni fallos recientes en el último estado consultado.
-- URL pública observada en el tráfico HTTP de Railway: https://nieve-production.up.railway.app
-- El SHA de metadatos del deployment coincide con el commit de merge. La coincidencia del SHA devuelto por el HTML/API de la aplicación aún no se ha capturado.
+La línea funcional de esta release incluye el piloto P0 en sombra, el adaptador ECMWF desactivado y los derivados topográficos CNIG MDT05 integrados en PR #82. La documentación de alcance, licencias y dependencias se alineó en PR #86.
 
+Los identificadores de commits, deployments, workflows, smoke tests y estados de Railway son datos temporales: se mantienen en el checkpoint fechado y en el registro de ejecución de [issue #25](https://github.com/DrRomanSalvador/NIEVE/issues/25), no como afirmaciones dinámicas dentro de este README. La URL pública observada es https://nieve-production.up.railway.app. El estado de una release debe comprobarse contra el SHA concreto antes de usarla.
 El detalle auditable y las dependencias externas están en [el checkpoint de release](docs/agent/RELEASE-CHECKPOINT-2026-12-15.md), [issue #25](https://github.com/DrRomanSalvador/NIEVE/issues/25) y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78).
 
 ## Qué incluye esta release
@@ -96,4 +90,4 @@ CI cubre pruebas Python, PostgreSQL/PostGIS, Playwright, auditoría de gobernanz
 
 ## Uso previsto
 
-Evaluación técnica y apoyo a decisiones en modo sombra. Todas las decisiones operativas siguen bajo responsabilidad humana y fuera del alcance validado de esta release.
+Evaluación técnica y apoyo a decisiones en modo sombra. Esta release no acredita aptitud para decisiones operativas; estas siguen bajo responsabilidad humana.

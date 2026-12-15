@@ -1,58 +1,68 @@
-# NivoFusion-Pyrenees (NIEVE)
+# NIEVE — NivoFusion Pyrenees
 
-Plataforma de evaluación y apoyo a decisiones de montaña en **modo sombra**. La release desplegada no dispone de evidencia científica suficiente para decidir aperturas, cierres, transitabilidad, seguridad, rescate ni peligro de aludes.
+**Plataforma predictiva de nieve y apoyo a decisiones de explotación de montaña.** Integra observaciones meteorológicas y nivológicas, predicción multimodelo, teledetección, topografía y modelización de evolución del manto. Toda salida distingue observación, producto de proveedor, estimación del modelo y decisión humana.
 
-## Estado del release
+> **Estado de esta revisión (15-12-2026):** la arquitectura y varios adaptadores predictivos están implementados en el producto y en PRs de trabajo. La release desplegada en Railway continúa en modo demo; el scheduler y la previsión comercial no están activados. Existen pruebas técnicas con fuentes públicas reales, pero todavía no hay validación independiente completa del predictor por pista. Esto define lo acreditado, no el objetivo funcional del producto.
 
-La línea funcional de esta release incluye el piloto P0 en sombra, el adaptador ECMWF desactivado y los derivados topográficos CNIG MDT05 integrados en PR #82. La documentación de alcance, licencias y dependencias se alineó en PR #86.
+## Producto
 
-Los identificadores de commits, deployments, workflows, smoke tests y estados de Railway son datos temporales: se mantienen en el checkpoint fechado y en el registro de ejecución de [issue #25](https://github.com/DrRomanSalvador/NIEVE/issues/25), no como afirmaciones dinámicas dentro de este README. La URL pública observada es https://nieve-production.up.railway.app. El estado de una release debe comprobarse contra el SHA concreto antes de usarla.
-El detalle auditable y las dependencias externas están en [el checkpoint de release](docs/agent/RELEASE-CHECKPOINT-2026-12-15.md), [issue #25](https://github.com/DrRomanSalvador/NIEVE/issues/25) y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78).
+NIEVE está diseñado para producir por ámbito espacial y horizonte: cobertura nival observada/estimada; evolución estimada de SWE, espesor y densidad cuando exista soporte de observación y estado identificable; forzantes meteorológicos multimodelo; cambios esperados del manto; incertidumbre; procedencia y suficiencia de evidencia; y explicación de factores con abstención cuando los datos no permitan una estimación defendible.
 
-## Qué incluye esta release
+Una salida a escala de píxel, celda o tramo no es una medición directa en ese lugar. La resolución efectiva no puede ser más fina que el soporte conjunto de observaciones, modelo y topografía.
 
-- Aplicación FastAPI y visor web, catálogo sectorial y horizontes de consulta meteorológica.
-- Herramientas ejecutivas P0: escenarios editables, registro de decisiones local, exportación JSON/CSV y consulta determinista de evidencia con abstención.
-- Registro de procedencia, estado y antigüedad de fuentes.
-- Paquete comercial reproducible mediante CI: presentación, one-pager y guía de usuario.
-- Piloto de datos públicos con inventario de fuentes y controles de licencia/procedencia.
-- Adaptador de previsión ECMWF Open Data integrado en código, **desactivado por defecto** y sin superar todavía la puerta de activación por ciclos distintos.
-- Adaptador CNIG MDT05: derivados de pendiente, orientación y bandas de elevación sobre ráster real, con máscara NoData y procedencia. Son variables de terreno desnudo; no son mediciones de nieve ni están enlazadas a geometrías oficiales de pista.
+## Arquitectura predictiva de cinco capas
 
-## Alcance actual y límites
+1. **Observaciones meteorológicas y nivológicas.** Estaciones AEMET/Meteocat, redes hidrológicas y campañas de campo. Conservar magnitud, unidad, estación, coordenadas, cota, instrumento, tiempos de observación/recepción, QC, incertidumbre, licencia y soporte espacial.
+2. **Previsión meteorológica multimodelo y ensembles.** ECMWF IFS/AIFS/ENS y otros modelos admitidos por cobertura/licencia. Conservar proveedor, modelo, ciclo, miembro, resolución, lead time, variable y unidad. No contar miembros/modelos correlacionados como muestras independientes.
+3. **Observación satelital.** Sentinel-2 L2A, Sentinel-1 y productos Copernicus CLMS de fracción de nieve y estado superficial. Conservar adquisición, resolución, CRS, QA, nubosidad, sombras, geometría, versión y checksum. FSC/NDSI/SCL/SAR wet-snow describen cobertura/clasificación; no miden directamente espesor o SWE.
+4. **Topografía oficial.** CNIG MDT05, LiDAR y cartografía oficial tras descarga y QA. Derivar elevación, pendiente, orientación y exposición con CRS, datum, época, resolución y NoData explícitos. GIS comunitario no es geometría oficial de estación.
+5. **Modelo físico-estadístico del manto.** Balance de masa y energía, evolución de capas, asimilación de observaciones, corrección estadística residual e incertidumbre. Calibración y evaluación temporal/espacial independientes.
 
-- Alcance funcional comercial actual: piloto de evaluación en sombra para Formigal. Panticosa/Anayet y el gemelo GIS oficial no están acreditados como integrados.
-- El mapa comunitario OpenSnowMap no es cartografía oficial de Aramón ni está conectado a las alertas o al modelo.
-- Las derivadas MDT05 no certifican cotas de pista, geometría, longitud, estado del manto ni espesor.
-- ECMWF está integrado como adaptador, pero permanece inactivo hasta completar sus puertas técnicas y de valor; los sondeos repetidos del mismo ciclo no cuentan como ciclos independientes.
-- Open-Meteo comercial requiere plan/clave comercial y endpoint `customer-api.open-meteo.com`. El valor efectivo de `DATA_MODE`, `OPEN_METEO_API_KEY` y `OPEN_METEO_BASE_URL` en Railway no está verificado en esta revisión; por tanto, no se afirma que la previsión meteorológica comercial esté activa.
-- El modo demo del código utiliza datos sintéticos. Los valores efectivos de configuración del proceso Railway no se deducen de los defaults del repositorio.
-- El libro de decisiones y escenarios P0 reside en el navegador; no hay sincronización multiusuario, identidad autenticada ni auditoría inmutable del servidor.
-- No hay backtest científico independiente, calibración por pista, observaciones de campo suficientes ni métricas OOS que acrediten rendimiento predictivo del manto.
-- No existe feed oficial conectado de apertura/cierre ni autorización para decisiones operativas automáticas.
-- Capturas Playwright y fixtures CI son pruebas de interfaz; no son observaciones de estación.
+## Fuentes públicas identificadas
 
-## Capas predictivas y estado de validación
+| Fuente | Variable útil | Resolución/soporte y límite |
+|---|---|---|
+| AEMET OpenData — Formigal-Sarrios | Observaciones de estación, incluida nieve cuando el parte/campo la informa | Punto de estación; no representa todas las pistas. Histórico sujeto a endpoint, clave y términos. |
+| MITECO/CHE ERHIN 2013/14 | Campaña histórica de profundidad/densidad | Medición puntual; no serie continua ni medida por pista. Georreferenciación GIS real pendiente de acceso verificable. |
+| Copernicus CLMS Fractional Snow Cover | Fracción de cobertura Sentinel-2 | 20 m desde 2016; nubes/sombras producen faltantes. |
+| Copernicus CLMS GFSC / Wet-Dry Snow / SAR Wet Snow | Cobertura y estado superficial | Productos de 60 m; frecuencia condicionada por adquisición. No mide espesor local. |
+| Sentinel-2 L2A COG | Reflectancia B03/B11 y SCL para cribado | Tres escenas reales procesadas en un tile; no validación espacial independiente. Discrepancia de licencia/metadata STAC por resolver. |
+| ERA5-Land | Profundidad/SWE y variables meteorológicas históricas modeladas | Rejilla aproximada 0,1° (~11 km); reanálisis, no observación de pista. |
+| ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador en desarrollo; ciclos distintos deben pasar sondeo reproducible. |
+| CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
+| SAIH Ebro | Variables hidrometeorológicas en estaciones | Requiere endpoint, esquema y permisos concretos; no inferir SWE de caudal. |
 
-La arquitectura se gobierna en [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78):
+La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
 
-1. Observaciones meteorológicas/nivológicas: requiere mediciones fechadas, georreferenciadas, control de calidad y calibración.
-2. Previsiones multimodelo/ensembles: conservar ciclo, miembro, horizonte, procedencia y dependencia entre modelos.
-3. Satélite: distinguir cobertura/clasificación de espesor o SWE.
-4. Topografía oficial: derivados MDT05 implementados; asociación a pistas y verificación operacional pendientes.
-5. Modelo físico-estadístico del manto: baseline, calibración y validación temporal/espacial independiente pendientes.
+## Calibración física-estadística
 
-No se publicarán métricas de precisión, intervalos calibrados ni estados de pista hasta que exista referencia independiente y protocolo de validación reproducible.
+La especificación reproducible está en [docs/PREDICTIVE_MODEL_CALIBRATION.md](docs/PREDICTIVE_MODEL_CALIBRATION.md). Define modelo de estado multicapa, balance de masa/energía, forzantes, asimilación, calibración de parámetros físicos, corrección residual por cota/orientación/pendiente/horizonte, calibración probabilística, intervalos, hindcast bloqueado y métricas. Los calibradores de PR #95 son herramientas metodológicas probadas con fixtures; no equivalen a parámetros ajustados con datos reales de Formigal/Panticosa ni a validación del motor físico.
 
-## Licencias y datos
+## Estado de implementación
 
-- Open-Meteo: la API gratuita no habilita uso comercial; el código requiere endpoint de cliente y clave de plan comercial. Consultar [precios](https://open-meteo.com/en/pricing) y [términos](https://open-meteo.com/en/terms).
-- ECMWF Open Data: sujeto a CC BY 4.0 y a su atribución/disclaimer obligatorios. Integración en código no equivale a activación comercial.
-- MDT05/CNIG: conservar atribución, época, resolución, CRS, datum vertical, NoData y checksum del producto.
-- OSM/OpenSnowMap: datos y representación comunitarios sujetos a sus licencias y atribución; no son GIS oficial.
-- No activar ni redistribuir un producto/API sin comprobar los términos del producto concreto, sus límites, atribución y derechos comerciales.
+- P0 ejecutivo: escenarios editables, registro de decisiones local y exportación JSON/CSV.
+- P1 fuentes: catálogo, procedencia y adaptadores en evolución; cobertura variable por producto.
+- Sentinel-2: adquisición/lectura COG real probada en tres escenas temporales del mismo tile; licencia y validación científica pendientes.
+- ERHIN: mediciones históricas identificadas y join GIS implementado con fixtures; sondeo GIS devolvió ROBOTS_UNVERIFIED, sin descarga de geometrías.
+- ECMWF: adaptador IFS/AIFS/ENS y prueba de ciclos en rama; no activar hasta completar estabilidad, licencia y evaluación de valores.
+- Calibración: métricas, PAVA isotónica y corrección continua estratificada en PR #95; todavía no ajustadas con observaciones reales independientes.
+- Producción: Railway en modo demo; INGESTION_SCHEDULER_ENABLED=false, commercial_forecast_configured=false y ENABLE_GEOPROCESSING_API=false en la última auditoría.
 
-## Demo local desde clon limpio
+Las PR #92–#95 contienen líneas P1 de Sentinel-2, ECMWF, ERHIN y calibración. No se consideran integradas en main hasta merge y CI verde sobre el SHA exacto.
+
+## Validación científica: definición de aceptación
+
+1. Dataset de referencia con observaciones reales, trazables y comparables en tiempo, ubicación, cota y variable.
+2. Protocolo congelado antes de abrir el test final.
+3. Train/validation/test separados por temporada y bloques espaciales; impedir solapamiento de estación, escena o evento entre particiones incompatibles.
+4. Comparación con persistencia, climatología, ERA5-Land y previsiones sin calibrar.
+5. Reportar N, cobertura, sesgo, MAE, RMSE, CRPS, Brier, fiabilidad, IoU/F1 para cobertura, intervalos y skill frente a benchmarks.
+6. Ablaciones para medir contribución de cada capa y degradación ante fuentes ausentes/stale.
+7. Métricas por estación, cota, orientación, pendiente, horizonte y temporada; no extrapolar estratos insuficientes.
+
+No publicar precisión, intervalos calibrados ni estados de apertura/seguridad sin esa evidencia. La ausencia de una medición no se transforma en cero.
+
+## Ejecución local
 
 Requisitos: Docker Engine, Docker Compose v2 y Python 3.
 
@@ -62,32 +72,18 @@ cd NIEVE
 ./scripts/demo.sh
 ```
 
-La demo utiliza datos sintéticos y una base PostGIS local. No representa observaciones reales.
+La demo local utiliza fixtures sintéticos y PostGIS local; no representa observaciones reales.
 
-Para detener la demo y eliminar su volumen local:
+## Producción, seguridad y licencias
 
-```bash
-docker compose -p nieve-demo down -v
-```
-
-## Persistencia y migraciones
-
-`PERSISTENCE_AUTO_INIT=false` es el default del código. `GET /ready` debe ser una sonda de solo lectura y no ejecutar DDL/DML. La configuración efectiva en Railway y la adopción de migraciones productivas deben comprobarse por separado.
-
-Para una base existente, desde la raíz del repositorio y solo tras backup verificado y restore aislado:
-
-```bash
-PYTHONPATH=backend python -m app.migrate --dry-run
-PYTHONPATH=backend python -m app.migrate --verify
-MIGRATE_CONFIRM=I_HAVE_A_BACKUP PYTHONPATH=backend python -m app.migrate apply
-```
-
-No ejecutar el flujo de inicialización de Compose contra producción. La migración productiva exige el procedimiento de backup, restauración aislada, revisión y aprobación documentado en el repositorio.
-
-## Pruebas y gobernanza
-
-CI cubre pruebas Python, PostgreSQL/PostGIS, Playwright, auditoría de gobernanza, procedencia/claims, dependencias, SBOM y paquete comercial. Consultar el workflow asociado al SHA concreto antes de afirmar que una release está aprobada.
+- Identificar la release por SHA; no atribuirle funciones de ramas no fusionadas.
+- Mantener PERSISTENCE_AUTO_INIT=false y readiness de solo lectura; no ejecutar DDL/DML de prueba contra producción.
+- No activar scheduler, conectores o endpoints geoespaciales sin gates de licencia, estabilidad y seguridad.
+- Open-Meteo gratuito no se utiliza en un servicio comercial; requiere plan y endpoint comerciales autorizados.
+- ECMWF Open Data requiere atribución y cumplimiento de CC BY 4.0.
+- Sentinel/Copernicus, CNIG, MITECO, AEMET y SAIH se revisan por producto, licencia, términos, atribución, cuota y redistribución.
+- OSM/OpenSnowMap es cartografía comunitaria, no GIS certificado de Aramón.
 
 ## Uso previsto
 
-Evaluación técnica y apoyo a decisiones en modo sombra. Esta release no acredita aptitud para decisiones operativas; estas siguen bajo responsabilidad humana.
+NIEVE es una plataforma predictiva en desarrollo con herramientas de análisis, escenarios y estimaciones basadas en fuentes trazables. La disponibilidad de cada variable, ámbito y horizonte depende de su fuente y del gate de validación correspondiente. Las salidas modeladas son apoyo técnico; no sustituyen inspección de campo, criterio nivológico ni protocolos de seguridad.

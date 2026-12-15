@@ -144,9 +144,9 @@ def test_rolling_backtest_never_uses_same_day_or_future_observations():
 
 def test_csv_preview_accepts_explicit_schema_and_does_not_persist():
     raw = (
-        "day,zone,activity,visitors,open,capacity\\n"
-        "2026-12-01,Anayet,rental,120,true,300\\n"
-        "2026-12-02,Anayet,rental,0,false,300\\n"
+        "day,zone,activity,visitors,open,capacity\n"
+        "2026-12-01,Anayet,rental,120,true,300\n"
+        "2026-12-02,Anayet,rental,0,false,300\n"
     ).encode()
     result = parse_demand_csv(raw)
     assert result["status"] == "ready_for_review"
@@ -157,7 +157,7 @@ def test_csv_preview_accepts_explicit_schema_and_does_not_persist():
 
 
 def test_csv_preview_rejects_missing_open_column_instead_of_assuming_open():
-    raw = "day,zone,activity,visitors\\n2026-12-01,Anayet,rental,120\\n".encode()
+    raw = "day,zone,activity,visitors\n2026-12-01,Anayet,rental,120\n".encode()
     result = parse_demand_csv(raw)
     assert result["status"] == "rejected"
     assert result["errors"][0]["code"] == "invalid_headers"
@@ -166,9 +166,9 @@ def test_csv_preview_rejects_missing_open_column_instead_of_assuming_open():
 
 def test_csv_preview_rejects_entire_file_on_any_invalid_row():
     raw = (
-        "day,zone,activity,visitors,open\\n"
-        "2026-12-01,Anayet,rental,120,true\\n"
-        "not-a-date,Anayet,rental,not-an-int,unknown\\n"
+        "day,zone,activity,visitors,open\n"
+        "2026-12-01,Anayet,rental,120,true\n"
+        "not-a-date,Anayet,rental,not-an-int,unknown\n"
     ).encode()
     result = parse_demand_csv(raw)
     assert result["status"] == "rejected"
@@ -178,9 +178,9 @@ def test_csv_preview_rejects_entire_file_on_any_invalid_row():
 
 def test_csv_preview_flags_duplicate_business_keys_for_review():
     raw = (
-        "day,zone,activity,visitors,open\\n"
-        "2026-12-01,Anayet,rental,120,true\\n"
-        "2026-12-01,Anayet,rental,125,true\\n"
+        "day,zone,activity,visitors,open\n"
+        "2026-12-01,Anayet,rental,120,true\n"
+        "2026-12-01,Anayet,rental,125,true\n"
     ).encode()
     result = parse_demand_csv(raw)
     assert result["status"] == "review_required"

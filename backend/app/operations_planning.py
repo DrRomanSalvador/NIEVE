@@ -399,7 +399,7 @@ def workforce_planning_health():
         "method": "historical_same_weekday_scenario_baseline",
         "validated_forecast": False,
         "automatic_assignment": False,
-        "capabilities": ["scenario_planning", "data_quality_profile", "rolling_origin_backtest"],
+        "capabilities": ["scenario_planning", "csv_preview", "data_quality_profile", "rolling_origin_backtest"],
     }
 
 

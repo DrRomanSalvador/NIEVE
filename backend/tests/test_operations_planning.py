@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
-    build_workforce_data_quality, build_rolling_backtest,
+    build_workforce_data_quality, build_rolling_backtest, parse_demand_csv,
 )
 
 
@@ -139,3 +139,49 @@ def test_rolling_backtest_never_uses_same_day_or_future_observations():
     target_prediction = next(p for p in result["predictions"] if p["day"] == target.isoformat())
     assert target_prediction["p50"] == 100
     assert target_prediction["training_rows"] == 3
+
+
+
+def test_csv_preview_accepts_explicit_schema_and_does_not_persist():
+    raw = (
+        "day,zone,activity,visitors,open,capacity\\n"
+        "2026-12-01,Anayet,rental,120,true,300\\n"
+        "2026-12-02,Anayet,rental,0,false,300\\n"
+    ).encode()
+    result = parse_demand_csv(raw)
+    assert result["status"] == "ready_for_review"
+    assert result["row_count"] == 2
+    assert result["observations"][0]["visitors"] == 120
+    assert result["observations"][1]["open"] is False
+    assert result["persistence"] == "none"
+
+
+def test_csv_preview_rejects_missing_open_column_instead_of_assuming_open():
+    raw = "day,zone,activity,visitors\\n2026-12-01,Anayet,rental,120\\n".encode()
+    result = parse_demand_csv(raw)
+    assert result["status"] == "rejected"
+    assert result["errors"][0]["code"] == "invalid_headers"
+    assert result["observations"] == []
+
+
+def test_csv_preview_rejects_entire_file_on_any_invalid_row():
+    raw = (
+        "day,zone,activity,visitors,open\\n"
+        "2026-12-01,Anayet,rental,120,true\\n"
+        "not-a-date,Anayet,rental,not-an-int,unknown\\n"
+    ).encode()
+    result = parse_demand_csv(raw)
+    assert result["status"] == "rejected"
+    assert result["valid_rows_before_rejection"] == 1
+    assert result["observations"] == []
+
+
+def test_csv_preview_flags_duplicate_business_keys_for_review():
+    raw = (
+        "day,zone,activity,visitors,open\\n"
+        "2026-12-01,Anayet,rental,120,true\\n"
+        "2026-12-01,Anayet,rental,125,true\\n"
+    ).encode()
+    result = parse_demand_csv(raw)
+    assert result["status"] == "review_required"
+    assert result["data_quality"]["duplicate_key_count"] == 1

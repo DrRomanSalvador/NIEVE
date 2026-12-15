@@ -302,7 +302,7 @@ p1_predictive_architecture:
     ecmwf_ingestion:
       pr: 81
       state: "OPEN"
-      head_sha: "ff630329e9c87708a6979f3ee439926d5b56e893"
+      head_sha_at_ci_1534: "ff630329e9c87708a6979f3ee439926d5b56e893"
       url: "https://github.com/DrRomanSalvador/NIEVE/pull/81"
   ci:
     latest_run_id: 49563475112

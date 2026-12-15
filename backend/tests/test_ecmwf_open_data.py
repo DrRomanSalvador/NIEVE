@@ -10,33 +10,56 @@ def _value(member, parameter, step, *, distance=4.0):
     return {
         "member_id": str(member), "parameter": parameter,
         "step_start_hours": 0, "step_end_hours": step,
+        "step_range": f"0-{step}",
         "valid_at_utc": "2026-12-15T12:00:00+00:00",
         "value": 273.15, "units": "K",
         "grid_latitude": 42.75, "grid_longitude": -0.25,
         "grid_distance_km": distance,
         "spatial_support": "NEAREST_ECMWF_0P25_GRID_NODE_NO_INTERPOLATION",
+        "level_type": "surface",
     }
 
 
 def _bundle():
+    cycle = "2026-12-15T00:00:00+00:00"
     runs = []
-    for model, stream, product_type, rows in (
-        ("ifs", "oper", "fc", [_value("control", "2t", 24)]),
-        ("aifs-single", "oper", "fc", [_value("control", "2t", 24)]),
-        ("ifs", "enfo", "ef", [_value("1", "2t", 24)]),
+    for model, family, stream, product_type in (
+        ("ifs", "IFS", "oper", "fc"),
+        ("aifs-single", "AIFS", "oper", "fc"),
+        ("ifs", "IFS", "enfo", "ef"),
     ):
+        if stream == "enfo":
+            rows = [
+                _value(member, parameter, ecmwf.ENSEMBLE_STEP_HOURS)
+                for parameter in ecmwf.ENSEMBLE_PARAMETERS
+                for member in ecmwf.ENSEMBLE_MEMBERS
+            ]
+        else:
+            rows = [
+                _value("control", parameter, step)
+                for parameter in ecmwf.DETERMINISTIC_PARAMETERS
+                for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+            ]
         runs.append({
-            "model_id": model, "model_family": "IFS" if model == "ifs" else "AIFS",
-            "stream": stream, "product_type": product_type,
-            "run_issued_at_utc": "2026-12-15T00:00:00+00:00",
+            "source_id": ecmwf.SOURCE_ID, "model_id": model,
+            "model_family": family, "stream": stream, "product_type": product_type,
+            "dependence_group": "ECMWF", "run_issued_at_utc": cycle,
             "retrieved_at_utc": "2026-12-15T01:00:00+00:00",
-            "raw_sha256": "a" * 64, "values": rows,
+            "grid_resolution_degrees": 0.25,
+            "source_url": ecmwf.SOURCE_URL, "raw_sha256": "a" * 64,
+            "raw_bytes": 100, "license_status": ecmwf.LICENCE_STATUS,
+            "attribution": ecmwf.ATTRIBUTION, "values": rows,
         })
-    return {"status": "AVAILABLE", "source_id": ecmwf.SOURCE_ID, "runs": runs}
+    return {
+        "status": "AVAILABLE", "persistable": True, "source_id": ecmwf.SOURCE_ID,
+        "coordinates": {"latitude": 42.77, "longitude": -0.36},
+        "run_issued_at_utc": cycle, "runs": runs,
+    }
 
 
-def test_validate_bundle_accepts_three_separate_products():
-    assert ecmwf.validate_ecmwf_bundle(_bundle())["status"] == "AVAILABLE"
+def test_validate_bundle_accepts_three_complete_same_cycle_products():
+    bundle = _bundle()
+    assert ecmwf.validate_ecmwf_bundle(bundle)["status"] == "AVAILABLE"
 
 
 def test_validate_bundle_rejects_non_finite_values():
@@ -57,6 +80,13 @@ def test_validate_bundle_rejects_nearest_node_outside_support():
     bundle = _bundle()
     bundle["runs"][0]["values"][0]["grid_distance_km"] = 25.1
     with pytest.raises(ValueError, match="outside_spatial_support"):
+        ecmwf.validate_ecmwf_bundle(bundle)
+
+
+def test_validate_bundle_rejects_mixed_forecast_cycles():
+    bundle = _bundle()
+    bundle["runs"][1]["run_issued_at_utc"] = "2026-12-15T06:00:00+00:00"
+    with pytest.raises(ValueError, match="cycles_mixed"):
         ecmwf.validate_ecmwf_bundle(bundle)
 
 
@@ -105,16 +135,17 @@ def test_same_cycle_fetches_ifs_aifs_and_full_50_member_ensemble():
 
     def decoder(path, *, latitude, longitude, run_issued_at, model_id,
                 model_family, stream, product_type):
-        rows = []
         if stream == "enfo":
-            for parameter in ecmwf.ENSEMBLE_PARAMETERS:
-                for member in ecmwf.ENSEMBLE_MEMBERS:
-                    rows.append(_value(member, parameter, ecmwf.ENSEMBLE_STEP_HOURS))
-        else:
-            for parameter in ecmwf.DETERMINISTIC_PARAMETERS:
-                for step in ecmwf.DETERMINISTIC_STEPS_HOURS:
-                    rows.append(_value("control", parameter, step))
-        return rows
+            return [
+                _value(member, parameter, ecmwf.ENSEMBLE_STEP_HOURS)
+                for parameter in ecmwf.ENSEMBLE_PARAMETERS
+                for member in ecmwf.ENSEMBLE_MEMBERS
+            ]
+        return [
+            _value("control", parameter, step)
+            for parameter in ecmwf.DETERMINISTIC_PARAMETERS
+            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+        ]
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
         42.77, -0.36, client_factory=Client, decoder=decoder,

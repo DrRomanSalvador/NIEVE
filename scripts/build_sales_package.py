@@ -92,7 +92,7 @@ def build_deck(output: Path) -> None:
             paragraph.space_after = Pt(10)
         footer = slide.shapes.add_textbox(Inches(0.75), Inches(7.05), Inches(11.8), Inches(0.2))
         footer_paragraph = footer.text_frame.paragraphs[0]
-        footer_paragraph.text = "NivoFusion-Pyrenees · Prototipo experimental · 13 diciembre 2026"
+        footer_paragraph.text = "NivoFusion-Pyrenees · Prototipo experimental · 15 diciembre 2026"
         footer_paragraph.alignment = PP_ALIGN.RIGHT
         footer_paragraph.font.size = Pt(8)
         footer_paragraph.font.color.rgb = RGBColor(153, 177, 190)

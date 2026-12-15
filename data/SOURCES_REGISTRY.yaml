@@ -218,7 +218,7 @@ sources:
     coverage: "Global 0.25 degree grid; current adapter samples the nearest grid node to Formigal only"
     resolution: "0.25 degree for IFS and AIFS; product-specific forecast steps"
     cadence: "Four cycles daily at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days"
-    license_status: "CC_BY_4_0_TERMS_SNAPSHOT_PENDING_NOT_ACTIVATED"
+    license_status: "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
     commercial_use: "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with ECMWF attribution and terms-of-use disclaimer. Exact terms snapshot remains a pre-activation gate."
     attribution: "ECMWF; include CC BY 4.0 attribution and ECMWF disclaimer; indicate modifications"
     limits:

@@ -16,13 +16,19 @@ from pathlib import Path
 from typing import Callable
 
 SOURCE_ID = "ECMWF_OPEN_DATA"
-SOURCE_URL = "https://data.ecmwf.int/forecasts/"
-LICENCE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION"
+ SOURCE_URL = "https://registry.opendata.aws/ecmwf-forecasts/"
+PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
+LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
+LICENCE_STATUS = "CC_BY_4_0_TERMS_SNAPSHOT_PENDING_NOT_ACTIVATED"
 ATTRIBUTION = (
     "This service is based on data and products of the European Centre for "
-    "Medium-Range Weather Forecasts (ECMWF). Copyright © 2026 ECMWF. "
-    "Source: www.ecmwf.int. Licence: CC BY 4.0. Modified by NivoFusion-Pyrenees. "
-    "ECMWF disclaimer applies."
+    "Medium-Range Weather Forecasts (ECMWF). Copyright © 2026 European Centre "
+    "for Medium-Range Weather Forecasts (ECMWF). Source: www.ecmwf.int. "
+    "This ECMWF data is published under a Creative Commons Attribution 4.0 "
+    "International (CC BY 4.0) licence: https://creativecommons.org/licenses/by/4.0/. "
+    "Modified by NivoFusion-Pyrenees. ECMWF does not accept any liability whatsoever "
+    "for any error or omission in the data, their availability, or for any loss "
+    "or damage arising from their use."
 )
 DETERMINISTIC_MODELS = (
     {"model_id": "ifs", "model_family": "IFS", "stream": "oper", "product_type": "fc"},

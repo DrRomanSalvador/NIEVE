@@ -71,3 +71,13 @@ def test_erhin_book_preserves_nd_as_null_and_real_zero_as_zero():
 
 def test_erhin_2007_campaign_requires_source_date():
     assert parse_erhin_2007_campaign_table("1 Gállego 295.1 129.8 44.0 0.4 79.3") == []
+
+
+def test_miteco_erhin_book_api_returns_2007_basin_historical_table():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get("/api/v1/observations/erhin/book-1984-2008")
+    assert response.status_code == 200
+    assert response.json()["source_id"] == "MITECO_ERHIN_BOOK_1984_2008"
+    assert response.json()["campaigns"][0]["campaign_year"] == 2007

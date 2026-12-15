@@ -486,9 +486,9 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
         result = {
             "status": (
                 "AVAILABLE"
-                if parsed_count == len(archives) and not robots_blocked_pages
-                and not robots_blocked_archives and not year_pages_unavailable
-                and not review_count and not unparsed_count
+                if parsed_count == len(archives) and not archives_not_selected_due_to_limit
+                and not robots_blocked_pages and not robots_blocked_archives
+                and not year_pages_unavailable and not review_count and not unparsed_count
                 else "PARTIAL" if parsed_count
                 else "ROBOTS_DISALLOW" if robots_blocked_pages or robots_blocked_archives
                 else "UNAVAILABLE"
@@ -515,7 +515,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
             "basin_summaries": basin_summaries,
             "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
             "commercial_use_permitted": False,
-            "notice": "MITECO seasonal ZIP/PDF archive across publicly listed hydrological seasons 2018-19 onward. robots.txt is checked before each request. VAFN, snow-covered area and equivalent water height are basin-scale ASTER model outputs, provisional and subject to review; not piste-level measurements. Unextractable PDFs remain unparsed; OCR is not attempted.",
+            "notice": "MITECO seasonal ZIP/PDF archive across publicly listed hydrological seasons 2018-19 onward. robots.txt is checked before each request. At most max_reports archives are processed per request; any discovered but unselected archives are counted explicitly. VAFN, snow-covered area and equivalent water height are basin-scale ASTER model outputs, provisional and subject to review; not piste-level measurements. Unextractable PDFs remain unparsed; OCR is not attempted.",
             "served_from_cache": False,
         }
         if parsed_count:

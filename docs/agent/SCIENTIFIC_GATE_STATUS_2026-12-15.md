@@ -40,6 +40,15 @@ La página oficial publica inventarios cartográficos de pértigas y telenivóme
 - Descripción del programa y campañas de campo, teledetección y modelos hidrológicos: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/info-programa-erhin.html
 - Publicaciones e informes: https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html
 
+El catálogo de Datos Abiertos MITECO expone además dos fichas espaciales públicas:
+- Pértigas ERHIN: dataset `8a82bf1c-238f-4184-b37c-955e68ecc23d`, identificador INSPIRE `ESMAGRAMADGAPHERHINPERTIGA0052`, CRS declarado EPSG:4258. La ficha enumera recursos WMS, ATOM XML, WMTS y descargas SHP/GML.
+- Telenivómetros ERHIN: dataset `533e50fe-0a30-4aea-b31c-6f5ae36e0e40`, identificador INSPIRE `ESMAGRAMADGAPHERHINTELENIV0053`, CRS declarado EPSG:4258. La ficha describe la red de registro continuo integrada en sistemas SAIH y enumera recursos WMS, ATOM XML, WMTS y descargas SHP/GML.
+
+El catálogo clasifica las fichas como públicas; la página cartográfica de MITECO declara la reutilización gratuita con atribución. Ninguna de esas fichas prueba que se haya descargado el fichero, que el WMS entregue una serie temporal ni que los datos de sensores sean accesibles sin autorización. Mantener el gate de ingesta cerrado hasta inspeccionar el recurso concreto, el payload y sus términos.
+
+- https://catalogo.datosabiertos.miteco.gob.es/catalogo/dataset/8a82bf1c-238f-4184-b37c-955e68ecc23d
+- https://catalogo.datosabiertos.miteco.gob.es/catalogo/dataset/533e50fe-0a30-4aea-b31c-6f5ae36e0e40
+
 ### AEMET
 
 El Informe Anual 2024 indica instalación de sensores láser de espesor de nieve en Formigal-Sarrios y PanticosaIa, entre otras estaciones. Es evidencia de instrumentación instalada en 2024, no evidencia de que las series históricas estén abiertas, descargadas o validadas.

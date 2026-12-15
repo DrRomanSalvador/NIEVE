@@ -64,7 +64,7 @@
         "SATELLITE_CLASSIFICATION"
       ],
       "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
-      "coverage": "Pyrenees: 113 snow stakes and 11 snow gauges in ERHIN network; field measurements since late 1980s; experimental Izas catchment and Canal Roya measurement references; basin/sub-basin reports include Gállego at Búbal and Sabiñánigo",
+      "coverage": "Pyrenees: 113 snow stakes and 11 telenivometers in ERHIN network; field measurements since late 1980s; experimental Izas catchment and Canal Roya measurement references; basin/sub-basin reports include Gállego at Búbal and Sabiñánigo",
       "access": "Public Shapefile and GML downloads for snow stakes, telenivometers and snow sub-basins; public WMS services; reports and campaign documentation",
       "resolution": "Field campaign snow depth and density at stake locations; telenivometer temperature/precipitation/snow-density data; sub-basin modeled SWE",
       "cadence": "Campaign and seasonal reports",
@@ -76,7 +76,9 @@
         "basin values cannot be assigned to piste locations",
         "field measurements retain campaign sampling support",
         "ERHIN network has broad Pyrenean coverage; exact station coordinates and series for Izas/Canal Roya must be extracted from official viewer/catalogue before spatial matching",
-        "ERHIN GIS network inventory was updated 02/03/2022; current operational status and actual time-series availability must be checked separately"
+        "ERHIN GIS network inventory was updated 02/03/2022; current operational status and actual time-series availability must be checked separately",
+        "The digitized 2013-2014 Ebro field campaigns are explicitly marked provisional subject to review in the original PDFs",
+        "ERHIN field report E1 is snow depth in cm and D1 is density in g/cm3, as defined in the ASTER model user manual"
       ],
       "public_reference": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
       "use": [
@@ -93,6 +95,22 @@
       "wms_services": [
         "https://wms.mapama.gob.es/sig/Agua/ERHIN/Pertigas/wms.aspx?",
         "https://wms.mapama.gob.es/sig/Agua/Telenivometros/wms.aspx?"
+      ],
+      "field_campaign_archives": [
+        {
+          "id": "ERHIN_EBRO_2014_1",
+          "url": "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf",
+          "measured_at": "2014-02-22",
+          "data": "snow-stake depth and relative density",
+          "status": "DIGITIZED_IN_REPOSITORY"
+        },
+        {
+          "id": "ERHIN_EBRO_2014_2",
+          "url": "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf",
+          "measured_at": "2014-03-14",
+          "data": "snow-stake depth and relative density",
+          "status": "DIGITIZED_IN_REPOSITORY"
+        }
       ]
     },
     {
@@ -226,6 +244,34 @@
         "terrain elevation is not snow surface elevation",
         "acquisition epoch and sheet metadata must be preserved",
         "vertical datum and NoData must be validated for each downloaded tile"
+      ]
+    },
+    {
+      "id": "ICEARAGON_OMA_SKISTATIONS",
+      "name": "Observatorio de la Montaña de Aragón — Estaciones de esquí",
+      "owner": "Gobierno de Aragón / IGEAR / Observatorio de la Montaña de Aragón",
+      "class": [
+        "OFFICIAL_RESORT_GIS"
+      ],
+      "url": "https://icearagon.aragon.es/fichaDescarga/fichaDescarga_22204000201.html",
+      "public_reference": "https://icearagon.aragon.es/portal/wfs.jsp",
+      "access": "Public WFS Documentos Informativos Territoriales (DIT); dataset listed in Formigal locality geodata catalogue",
+      "protocol": [
+        "WFS",
+        "GML",
+        "GIS"
+      ],
+      "coverage": "Aragón ski resort inventory; dataset entry OMA_Estaciones_esqui, update 2025-01",
+      "resolution": "Resort-level feature; exact feature type and geometry must be discovered from WFS GetCapabilities",
+      "cadence": "Catalogue update 2025-01",
+      "license_status": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Dataset-level licence and attribution must be verified before commercial reuse",
+      "attribution": "IGEAR / Gobierno de Aragón / Observatorio de la Montaña de Aragón",
+      "status": "DISCOVERED",
+      "limits": [
+        "resort inventory is not an individual piste/lift GIS",
+        "WFS feature type and exact geometry have not yet been probed",
+        "public access does not prove commercial reuse rights"
       ]
     }
   ]

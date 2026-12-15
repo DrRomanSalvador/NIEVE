@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
-REGISTRY_PATH = Path(__file__).resolve().parents[2] / "data" / "SOURCES_REGISTRY.json"
+_DEFAULT_REGISTRY = Path(__file__).resolve().parents[2] / "data" / "SOURCES_REGISTRY.json"
+REGISTRY_PATH = Path(os.getenv("PUBLIC_SOURCE_REGISTRY", str(_DEFAULT_REGISTRY)))
 REQUIRED_FIELDS = {"id", "name", "owner", "class", "url", "coverage", "access", "resolution", "cadence", "license_status", "commercial_use", "status", "limits"}
 
 

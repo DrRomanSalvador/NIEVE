@@ -9,10 +9,10 @@ P1 will replace unavailable Aramón-private inputs with the strongest publicly a
 The initial public-source set is:
 - AEMET: weather observations, mountain past products, nivological bulletins and historical climatology. Its public mountain products explicitly report snow observations at Formigal Sarrios (1800 m) and Panticosa Petrosos (1850 m), among other Nivomet and automatic stations.
 - Aramón public historical snow-report PDFs: dated sector-level snow-depth ranges, snow quality, weather by elevation, piste/lift states and access status. A report dated 26-12-2015 is publicly indexed and demonstrates the archive's useful structure; archive completeness and reuse rights remain to be audited.
-- CHE/MITECO ERHIN: public Shapefile/GML and WMS for the national snow-stake and telenivometer networks plus snow-sub-basin boundaries. The GIS download is explicitly free to reuse with MITECO attribution; catalogue updated 02/03/2022. ERHIN has 113 snow stakes and 11 telenivometers in the Pyrenees, with field measurements since the late 1980s. Official material references the Izas experimental catchment and Canal Roya measurement campaigns. The Gállego sub-basin (Búbal/Sabiñánigo) is covered by weekly basin reports. ASTER/VAFN outputs remain modelled SWE, not direct piste snow depth.
+- CHE/MITECO ERHIN: public Shapefile/GML and WMS for the national snow-stake and telenivometer networks plus snow-sub-basin boundaries. The GIS download is explicitly free to reuse with MITECO attribution; catalogue updated 02/03/2022. ERHIN has 113 snow stakes and 11 telenivometers in the Pyrenees (out of 281 stakes and 16 telenivometers across the national network), with field measurements since the late 1980s. Official material references the Izas experimental catchment and Canal Roya measurement campaigns. The Gállego sub-basin (Búbal/Sabiñánigo) is covered by weekly basin reports. ASTER/VAFN outputs remain modelled SWE, not direct piste snow depth.
 - Copernicus CLMS HR-WSI: fractional snow cover, wet/dry snow and SAR wet snow products; historical coverage from 2016. These are satellite classifications/cover fractions, not depth or SWE.
 - CNIG/IGN MDT05: official national 5 m terrain model with public WCS and downloadable ASCII tiles under CC BY 4.0; this is the initial terrain-elevation fallback. ICEARAGON/IGEAR additionally exposes official regional MDT 5 m, LiDAR, orthophoto and cartography through ATOM/WFS/WCS; product-specific commercial reuse terms, CRS and vertical datum still require verification.
-- SAIH Ebro: hydrometeorological observations at catchment stations and historical data-on-request; useful for precipitation/temperature/hydrology, not piste snow depth.
+- SAIH Ebro: public telenivometer pages for N003 Canal Roya and N004 Bachimaña expose snow depth, snow-water equivalent, temperature, pressure, station metadata and statistical summaries. Their reported coordinates are UTM zone 30, but the station pages do not state the datum/EPSG code; the implementation preserves raw coordinates and does not transform or map them until the CRS is verified. Historical raw time-series download remains unverified.
 - Aramón official resort map: public map and technical sheet as an inventory/reference source; public access does not prove a reusable georeferenced GIS licence.
 - Infonieve: secondary historical opening/report archive; snowfall totals may be forecast/model-derived and must not be stored as observed snowfall.
 
@@ -72,7 +72,7 @@ Rules:
 
 ### P1-E — Weather and hydrological context
 - Integrate AEMET station and mountain products; AEMET API key is required for API endpoints.
-- Integrate SAIH Ebro station inventory and permitted observations/historical exports.
+- Integrate the public SAIH N003 Canal Roya and N004 Bachimaña station inventory. Verify datum and inspect graph payloads/exports before ingesting time series; do not infer missing values or claim historical raw-series access from summary tables.
 - Add forecast-vs-observation verification by station and valid time.
 - Do not claim station representativeness for pistes without validated downscaling.
 
@@ -107,10 +107,13 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - AEMET OpenData and its reuse framework: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData and https://www.aemet.es/es/datos_abiertos/
 - AEMET mountain past bulletin and observed snow depths at Formigal Sarrios / Panticosa Petrosos: https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2
 - Public Aramón historic report PDF, dated 26-12-2015, with sector thickness ranges and piste/lift states: https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/23108/20151226071450527.pdf
-- CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
-- Copernicus CLMS snow products and archive: https://land.copernicus.eu/en/products/snow
+- CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html and https://spesaingenieria.com/wp-content/uploads/2023/05/MODELO_ASTER_Manual_Usuario_2023.pdf and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
+- Copernicus CLMS snow products and archive: https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/sce_europe_500m_daily_v1.html
 - ICEARAGON download portal (ATOM/WFS/WCS): https://icearagon.aragon.es/portal/descargas.jsp
 - MITECO ERHIN official GIS: snow-stake and telenivometer Shapefile/GML, WMS and free reuse with attribution: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
+- SAIH Ebro N003 Canal Roya: https://saihebro.es/datos/
+- SAIH Ebro N004 Bachimaña: https://saihebro.es/datos/
+- Digitized ERHIN Ebro field reports (2013-2014): https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf and https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf
 - CNIG/IGN MDT05 5 m terrain model, WCS and CC BY 4.0: https://datos.gob.es/es/catalogo/e00125901-spaignmdt05
 - IGEAR terrain product inventory (5 m MDT and LiDAR epochs): https://www.aragon.es/documents/d/guest/pigar_2025_2028
 - SAIH Ebro public and historical data service: https://saihebro.es/datos/

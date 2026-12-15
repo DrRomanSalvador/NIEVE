@@ -38,6 +38,12 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
     commercial_use_permitted:false
   }));
+  await page.route("**/api/v1/observations/erhin/basin-historicals*", fulfill({
+    status:"AVAILABLE",reports_processed:1,reports_parsed:1,
+    notice:"Basin-scale ASTER outputs only.",
+    reports:[{pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_HTE/HTE_2012_1Enero.pdf",
+      basin_summaries:[{report_date:"2012-01-03",basin:"Gállego en embalse de Búbal",vafn_hm3:264.6,snow_covered_area_km2:229.2,snow_covered_percent:77.3}]}]
+  }));
   await page.route("**/api/v1/sources/mapa/nieve-archive*", fulfill({
     status:"COMPLETE_CATALOG_SCAN",pages_scanned:60,articles_found:1,pdfs_downloaded:0,
     notice:"Bibliography discovery only; PDFs not downloaded.",
@@ -69,4 +75,6 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator("#mapa-archive-discover").click();
   await expect(page.locator("#mapa-archive-results")).toContainText("Hipsometría mediciones nivales Ebro");
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
+  await page.locator("#erhin-basin-historicals").click();
+  await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
 });

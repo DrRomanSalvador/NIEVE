@@ -38,6 +38,7 @@ from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
+from .miteco_erhin_reports import fetch_miteco_erhin_historical_archive
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files
 
 BRAND_CONFIG_CANDIDATES = (
@@ -533,6 +534,17 @@ async def miteco_erhin_ebro_weekly(max_reports: int = 21):
     """Read-only MITECO/ERHIN 2025-2026 weekly Ebro basin reports."""
     try:
         return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/historical-archive")
+async def miteco_erhin_historical_archive(max_year_pages: int = 8, max_archives: int = 60):
+    """Discover and parse public MITECO/ERHIN seasonal archives from 2018-19 onward."""
+    try:
+        return await fetch_miteco_erhin_historical_archive(
+            max_year_pages=max_year_pages, max_archives=max_archives
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

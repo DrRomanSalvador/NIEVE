@@ -1,0 +1,118 @@
+# P1 — Public-data substitution plan and evidence contract
+
+**Status at creation:** source discovery performed; no source is yet marked ACTIVE. This document distinguishes public availability from legal permission, technical access and scientific suitability.
+
+## 1. Product decision
+
+P1 will replace unavailable Aramón-private inputs with the strongest publicly accessible sources found for Formigal, Panticosa and the Anayet sector. Every substitute must retain its actual owner, spatial support, temporal support, method, licence, timestamp, quality and uncertainty. A public source is never relabelled as Aramón internal data.
+
+The initial public-source set is:
+- AEMET: weather observations, mountain past products, nivological bulletins and historical climatology. Its public mountain products explicitly report snow observations at Formigal Sarrios (1800 m) and Panticosa Petrosos (1850 m), among other Nivomet and automatic stations.
+- Aramón public historical snow-report PDFs: dated sector-level snow-depth ranges, snow quality, weather by elevation, piste/lift states and access status. A report dated 26-12-2015 is publicly indexed and demonstrates the archive's useful structure; archive completeness and reuse rights remain to be audited.
+- CHE/MITECO ERHIN: snow-course field campaigns, basin/sub-basin snow-water-equivalent context, remote sensing reports and ASTER model products. ASTER is modelled SWE, not direct piste snow depth.
+- Copernicus CLMS HR-WSI: fractional snow cover, wet/dry snow and SAR wet snow products; historical coverage from 2016. These are satellite classifications/cover fractions, not depth or SWE.
+- ICEARAGON/IGEAR: official regional terrain DEM, LiDAR, orthophoto and cartography, with public ATOM/WFS/WCS discovery/download. The published plan identifies 5 m MDT epochs and LiDAR collections. Dataset-specific commercial reuse terms, CRS and vertical datum must be checked.
+- SAIH Ebro: hydrometeorological observations at catchment stations and historical data-on-request; useful for precipitation/temperature/hydrology, not piste snow depth.
+- Aramón official resort map: public map and technical sheet as an inventory/reference source; public access does not prove a reusable georeferenced GIS licence.
+- Infonieve: secondary historical opening/report archive; snowfall totals may be forecast/model-derived and must not be stored as observed snowfall.
+
+The machine-readable catalogue is `data/SOURCES_REGISTRY.yaml`.
+
+## 2. Evidence classes and substitution rules
+
+| Class | Meaning | Permitted use |
+|---|---|---|
+| `MEASURED_STATION` | Instrument measurement at a named station | Station point/time only; no automatic piste extrapolation |
+| `MEASURED_FIELD_CAMPAIGN` | Field snow course / sampled location with method | Sample location/date and campaign support only |
+| `OPERATOR_PUBLIC_REPORT` | Dated operator report, often sector aggregation | Historical sector-level record; not current state |
+| `SATELLITE_CLASSIFICATION` | Product-derived cover or snow-state class | Pixel footprint and product resolution only |
+| `OFFICIAL_TERRAIN` | DEM/LiDAR/orthophoto from official mapping agency | Terrain geometry/elevation; never snow surface |
+| `HYDROLOGICAL_MODEL` | Modelled basin SWE or runoff | Catchment context, clearly modelled |
+| `SECONDARY_ARCHIVE` | Third-party transcription/aggregation | Cross-check and discovery; not primary truth |
+| `WEATHER_OBSERVATION` | Meteorological station observation | Station support only |
+| `WEATHER_FORECAST` | Numerical/weather forecast | Forecast, never observation |
+
+Rules:
+1. Preserve original raw payload or immutable source artifact where the licence permits; otherwise preserve a cryptographic digest, URL, retrieval time and extracted fields only.
+2. Every normalized record includes `source_id`, `source_owner`, `source_url`, `retrieved_at_utc`, `valid_time_utc`, `spatial_support`, `measurement_or_model`, `units`, `quality_flag`, `licence_status`, `parser_version`, `raw_sha256`.
+3. Never fill missing snow depth with zero; zero is valid only when explicitly reported.
+4. Never assign station depth, sector range, basin SWE or satellite snow cover to a piste as a measurement.
+5. No fusion of sources with incompatible support until a declared transformation and independent validation exist.
+6. No source becomes ACTIVE until licence/attribution, stable endpoint, schema, cadence, data quality and value gates pass.
+7. Public availability does not imply permission for bulk scraping, redistribution or commercial reuse.
+8. No credentials, account creation, acceptance of terms or paywall/captcha bypass. AEMET API key is an owner action and must be stored as a Railway/GitHub secret, never committed.
+
+## 3. P1 implementation workstreams
+
+### P1-A — Source registry and governance
+- Validate the registry schema and status transitions.
+- Record product-specific legal terms and their SHA-256 snapshots.
+- Implement source health, last-success time, data age, latency, coverage and circuit breaker.
+- Publish source catalogue with provenance and limitations.
+
+### P1-B — Historical snow observations
+- Enumerate the public Aramón PDF archive and record actual date coverage before declaring historical completeness.
+- Extract dated sector snow-depth min/max, snow quality, elevation weather, piste/lift state and access status.
+- Extract AEMET Formigal Sarrios and Panticosa Petrosos observations and mountain bulletins.
+- Extract ERHIN field campaigns and keep campaign measurements separate from ASTER SWE estimates.
+- Add source-level deduplication, units, temporal normalization and human-review queue for low-confidence PDF OCR.
+
+### P1-C — Official terrain and map
+- Discover ICEARAGON datasets covering Formigal/Panticosa, capture metadata and terms, and obtain MDT 5 m / LiDAR / orthophoto.
+- Validate horizontal CRS, vertical datum, NoData, acquisition epoch, resolution and checksums.
+- Capture the Aramón official piste map version and inspect whether it is georeferenced.
+- Keep OSM as community geometry; do not silently substitute it for official piste lines.
+- No individual piste geometry is labelled official until source identity and georeferencing are independently checked.
+
+### P1-D — Satellite snow state
+- Integrate CLMS HR-WSI products (FSC, GFSC, SWS/WDS as available) through supported catalogue/download mechanisms.
+- Store product version, acquisition time, processing time, cloud/terrain masks, pixel size and product class.
+- Display snow-cover fraction/state separately from snow depth, SWE and piste condition.
+- Pin processing versions and mark the 2024–2025 methodology change and 2016–2025 archive reprocessing.
+
+### P1-E — Weather and hydrological context
+- Integrate AEMET station and mountain products; AEMET API key is required for API endpoints.
+- Integrate SAIH Ebro station inventory and permitted observations/historical exports.
+- Add forecast-vs-observation verification by station and valid time.
+- Do not claim station representativeness for pistes without validated downscaling.
+
+### P1-F — Backtest and model evaluation
+- Build chronological, leakage-free dataset splits by season/year.
+- Separate station, sector, basin and satellite product support.
+- Evaluate missingness, bias, MAE/RMSE for continuous observations, Brier/reliability for categorical/probabilistic events, and calibration only where labels and sample size support it.
+- Do not claim a calibrated P10/P50/P90 until empirical coverage and reliability are measured out of sample.
+- Existing physical thresholds and canonical SHA-256 contract remain unchanged unless separately authorized and scientifically justified.
+
+## 4. P1 release gates
+
+P1 is not complete until:
+- [ ] Source registry schema and legal-state transitions pass tests.
+- [ ] At least one real AEMET public product and one independent snow-data source are ingested with exact raw provenance.
+- [ ] Aramón public archive coverage is enumerated and its legal reuse status is documented; if rights are unclear, only permitted access patterns are used.
+- [ ] ERHIN field measurements and ASTER model outputs are separated.
+- [ ] ICEARAGON terrain product metadata and terms are verified; at least one real DEM/orthophoto product is downloaded and QA-tested before use.
+- [ ] CLMS snow products are ingested and displayed only as satellite snow-state/cover.
+- [ ] All source adapters have fixture tests, schema tests, retry/backoff, rate limits, checksum, cache and fail-closed behavior.
+- [ ] Backtest uses actual public observations and chronological holdout; no synthetic fixtures count as validation.
+- [ ] API/UI expose provenance, source age, resolution, licence, quality and uncertainty.
+- [ ] CI, security, license and claim lint pass; deployment SHA and production readiness are checked after deployment.
+- [ ] No production database writes are used for tests; schema changes require versioned migration, backup plan and safe rollback.
+
+## 5. Explicitly unavailable from public sources
+
+Public sources do not establish Aramón's internal SCADA telemetry, snowmaking plant capacity and operating logs, water/energy costs, machine GPS tracks, snow groomer compaction/quality measurements, staff/shift rosters, maintenance incidents, sales/demand/CRM, financial margins, insurer terms, evacuation plans, access-control or safety systems. P1 will expose connector contracts and data-import templates for these inputs, but will not fabricate them.
+
+## 6. Source evidence reviewed
+
+- AEMET OpenData and its reuse framework: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData and https://www.aemet.es/es/datos_abiertos/
+- AEMET mountain past bulletin and observed snow depths at Formigal Sarrios / Panticosa Petrosos: https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2
+- Public Aramón historic report PDF, dated 26-12-2015, with sector thickness ranges and piste/lift states: https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/23108/20151226071450527.pdf
+- CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
+- Copernicus CLMS snow products and archive: https://land.copernicus.eu/en/products/snow
+- ICEARAGON download portal (ATOM/WFS/WCS): https://icearagon.aragon.es/portal/descargas.jsp
+- IGEAR terrain product inventory (5 m MDT and LiDAR epochs): https://www.aragon.es/documents/d/guest/pigar_2025_2028
+- SAIH Ebro public and historical data service: https://saihebro.es/datos/
+- Aramón public piste map and technical sheet: https://www.aramon.com/formigal-panticosa/conoce-la-estacion-formigal-panticosa.html?cat=38
+- Infonieve secondary archive: https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/
+
+All URLs above were discoverable on 2026-12-15. The presence of a URL is not proof of licence clearance, full historical coverage or successful automated ingestion.

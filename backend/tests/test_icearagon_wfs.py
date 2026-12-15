@@ -70,7 +70,7 @@ def test_icearagon_wfs_catalogue_flags_ski_layers_only_as_candidates():
         b"</wfs:FeatureTypeList>",
         b"""<wfs:FeatureType>
           <wfs:Name>ski:Pistas_esqui</wfs:Name>
-          <wfs:Title>Pistas de esquí</wfs:Title>
+          <wfs:Title>Pistas de esqui</wfs:Title>
           <wfs:DefaultCRS>EPSG:25830</wfs:DefaultCRS>
         </wfs:FeatureType></wfs:FeatureTypeList>""",
     )

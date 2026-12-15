@@ -970,6 +970,30 @@
         ],
         "note": "All three scenes are tile 30TYN; technical acquisition gate passes, but this is not spatially independent validation and does not resolve licensing metadata conflict."
       }
+    },
+    {
+      "id": "CHE_ERHIN_WEEKLY_REPORTS",
+      "name": "Confederación Hidrográfica del Ebro weekly ERHIN snow-reserve report",
+      "owner": "Confederación Hidrográfica del Ebro / MITECO",
+      "class": [
+        "HYDROLOGICAL_MODEL"
+      ],
+      "url": "https://chebro.es/es/web/guest/parte-semanal-de-nieve",
+      "coverage": "17 Ebro snow sub-basins; includes Gállego control points at Búbal and Sabiñánigo",
+      "access": "Public weekly PDF reports",
+      "resolution": "Basin/control-point aggregates",
+      "cadence": "Weekly in snow season (November-May)",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not activate commercially until reuse terms for each report are confirmed",
+      "attribution": "Confederación Hidrográfica del Ebro / Ministerio para la Transición Ecológica y el Reto Demográfico. Programa ERHIN.",
+      "status": "DISCOVERED",
+      "limits": [
+        "ASTER snow reserve is a hydrological model output, not direct snow depth/SWE observations",
+        "forecast variations use HIRES.IFS ECMWF and are not observed outcomes",
+        "basin values are not Panticosa resort or piste measurements",
+        "do not spatially downscale to piste level",
+        "public access does not establish commercial reuse rights"
+      ]
     }
   ]
 }

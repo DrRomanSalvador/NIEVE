@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
-DATASET_PATH = Path(__file__).resolve().parents[2] / "data" / "saih_telenivometer_stations.json"
+_DEFAULT_DATASET = Path(__file__).resolve().parents[2] / "data" / "saih_telenivometer_stations.json"
+DATASET_PATH = Path(os.getenv("SAIH_SNOW_STATIONS_PATH", str(_DEFAULT_DATASET)))"
 
 
 def load_saih_snow_stations() -> dict[str, Any]:

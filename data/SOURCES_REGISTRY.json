@@ -525,9 +525,10 @@
       ],
       "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html",
       "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
-      "access": "Public weekly PDF reports linked from the official MITECO archive",
+      "access": "Public weekly ZIP archives containing official PDF reports linked from the MITECO archive index; ZIP members are parsed in memory with bounded size and entry limits",
       "protocol": [
         "HTML",
+        "ZIP",
         "PDF"
       ],
       "coverage": "Ebro basin control sub-basins including Aragón en embalse de Yesa, Gállego en embalse de Búbal and Gállego en Sabiñánigo",
@@ -541,7 +542,8 @@
         "VAFN and snow-covered area are ASTER hydrological model outputs, not direct measurements",
         "report values are historical for 2025-2026 and are not current-season observations",
         "basin aggregates and elevation bands must not be presented as piste-level snow depth or SWE",
-        "reports state provisional data subject to review"
+        "reports state provisional data subject to review",
+        "The official index links dated ZIP archives; only bounded PDF members are parsed in memory, and archives without extractable PDFs remain unparsed"
       ]
     }
   ]

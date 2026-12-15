@@ -57,11 +57,13 @@ def test_erhin_api_endpoint_exposes_gallego_historical_campaigns():
     assert any(row["station_name"] == "Anayet" for row in payload["campaigns"][0]["observations"])
 
 
-def test_erhin_source_conflicts_and_name_variants_remain_explicit():
+def test_erhin_station_codes_and_original_names_are_preserved_without_invented_conflicts():
     payload = load_erhin_field_campaigns()
     summary = erhin_field_campaign_summary(payload)
     feb = {row["station_code"]: row for row in summary["campaigns"][0]["observations"]}
-    assert feb["2002"]["source_conflict"]["other_report_value_cm"] == -40
-    assert feb["3001"]["source_conflict"]["other_report_value_cm"] == 125
-    assert feb["5004"]["name_conflict"] is True
-    assert feb["6004"]["name_conflict"] is True
+    assert feb["5004"]["station_name"] == "Izas"
+    assert feb["5004"]["elevation_m"] == 2080
+    assert feb["6004"]["station_name"] == "Cuvillas"
+    assert feb["6004"]["elevation_m"] == 1700
+    assert "source_conflict" not in feb["5004"]
+    assert "name_conflict" not in feb["6004"]

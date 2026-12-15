@@ -1,30 +1,38 @@
-# NIEVE — ficha del piloto P1 de datos públicos
+# NIEVE — MVP de plataforma predictiva de nieve
 
-**Posicionamiento:** piloto técnico de consulta, procedencia y evaluación de fuentes nivológicas públicas.  
-**Ámbito:** motor P0 de Formigal; panel P1 de fuentes con cobertura variable que puede incluir Formigal, Panticosa y cuenca del Gállego.  
-**Uso:** modo sombra; no interviene en la operación de la estación.
+**Del dato fragmentado a la evolución del manto:** observaciones + previsión multimodelo + satélite + topografía + modelo físico-estadístico.
 
-## Qué incorpora
-- **AEMET:** boletines del Pirineo Aragonés con observaciones de Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). El histórico climatológico diario requiere clave.
-- **SAIH Ebro:** Canal Roya N003 y Bachimaña N004, valores actuales y resúmenes mensuales/anuales. La exportación de 15 minutos requiere cuenta.
-- **CHE/MITECO ERHIN:** campañas de campo 2013–2014, informes semanales de cuenca disponibles en texto y GIS oficial de pértigas, telenivómetros y subcuencas.
-- **Aramón:** parte público de Formigal de 26-12-2015 con datos sectoriales. Los derechos de reutilización comercial del PDF siguen sujetos a revisión.
-- **Copernicus CLMS:** catálogo de metadatos de cobertura/estado de nieve; los rásteres no se descargan en esta versión.
-- **ICEARAGON/IGEAR y CNIG/IGN:** catálogo WCS/WMS/ATOM, MDT y referencias LiDAR/ortofoto. El MDT05 CNIG permite consulta WCS con QA del ráster.
+## Qué es
+Una plataforma predictiva en desarrollo para estimar la evolución del manto y proporcionar escenarios con incertidumbre, procedencia y control de calidad. Diseñada para Formigal y Panticosa; granularidad por pista condicionada a GIS oficial y validación espacial.
 
-## Qué significa cada dato
-Observación de campo, telemetría de estación, parte sectorial, producto ASTER de cuenca, clasificación satelital y elevación del terreno son categorías diferentes. No se convierten en espesor de nieve por pista. El MDT representa terreno desnudo; CLMS no mide espesor; ASTER/VAFN es modelado de cuenca.
+## Cinco capas
+1. Observaciones: AEMET, SAIH Ebro, ERHIN/MITECO y campañas de campo.
+2. Previsión: ECMWF IFS/AIFS/ENS y ensembles.
+3. Satélite: Sentinel-1/2 y Copernicus CLMS.
+4. Terreno: CNIG MDT05, pendiente, orientación y exposición.
+5. Modelo: balance de masa/energía, asimilación, calibración y backtest.
 
-## Qué entrega
-Panel de fuentes públicas, consulta de históricos disponibles, procedencia, fecha de captura, estado de acceso/licencia, catálogo GIS oficial y consulta de MDT05 con CRS, NoData, resolución y hash. Las consultas son de solo lectura.
+## Evidencia pública localizada
+- ECMWF: 3 ciclos distintos y 9 GRIB2 descargados en el probe técnico.
+- Sentinel-2: 3 escenas reales L2A COG procesadas en un tile.
+- ERHIN: 44 registros de campo, 22 sitios, dos fechas; 38 MEASURED y 6 UNREAD.
+- SAIH Ebro: N003 Canal Roya (1971 m) y N004 Bachimaña (2220 m), con altura de nieve y SWE.
+- CLMS: SWE diario 5 km, FSC 20 m y productos de estado de nieve 60 m.
+- CNIG MDT05: derivados de elevación, pendiente y orientación integrados.
+- Aramón: estados operativos individuales de pistas; espesores comunicados por sector.
 
-## Límites
-No hay espesor medido en cada pista, calibración nivológica por pista, predicción validada de apertura, decisión de seguridad ni integración con SCADA, pisanieves, producción de nieve, agua, energía, ventas o finanzas internas. El GIS público no se presenta como trazado certificado de Aramón.
+## Qué recibe Aramón
+- Integración de fuentes con licencia, procedencia, frescura y QC.
+- Motor físico multicapa con balance conservativo de masa/energía.
+- Asimilación de estaciones y satélite respetando soporte y errores.
+- Calibración física y estadística sin leakage.
+- Backtest temporal y espacial con benchmarks y métricas probabilísticas.
+- Panel/API de previsión, escenarios, incertidumbre, explicación y abstención.
 
-## Derechos y condiciones
-Acceso público no equivale a derecho comercial. AEMET histórico, SAIH de alta frecuencia y rásteres CLMS tienen requisitos de clave/cuenta. El parte Aramón necesita revisión de reutilización. No se crean cuentas ni se aceptan términos por el cliente.
+## Estado real hoy
+El baseline actual es experimental, de una sola capa y no calibrado. Los calibradores estadísticos están integrados con fixtures, no ajustados con observaciones reales. Railway permanece en demo, sin scheduler ni forecast comercial activo. El join ERHIN no obtuvo GML por robots.txt. El predictor completo y su backtest aún deben implementarse.
 
-## Piloto propuesto
-Evaluación técnica en modo sombra de 4–8 semanas: disponibilidad, frescura, cobertura, discrepancias y calidad de procedencia. La validación por pista requiere mediciones independientes, fechadas y comparables. Sin ellas no se afirma precisión científica ni se recomienda una decisión operativa. Precio por presupuesto individual tras delimitar el alcance; no existe tarifa aprobada en el repositorio. El acuerdo y los datos de las partes requieren cumplimentación y revisión jurídica antes de firma o cobro.
+## Propuesta
+Contrato de implantación del MVP predictivo con hitos y aceptación por evidencias: datos/licencias; motor físico; calibración; backtest; despliegue y transferencia. No se ofrece decisión automática de apertura/seguridad ni se afirma espesor medido por pista.
 
-**Condición comercial:** presupuesto individual; contrato no firmable hasta completar partes, precio, impuestos, responsabilidades y revisión jurídica.
+**Condiciones económicas:** presupuesto individual tras delimitar alcance; precio, calendario, SLA, responsabilidades, propiedad intelectual y revisión jurídica pendientes.

@@ -1,4 +1,8 @@
-from app.miteco_erhin_reports import (\n    parse_miteco_erhin_ebro_text, parse_miteco_erhin_ebro_pdf,\n    discover_miteco_erhin_season_pages, discover_miteco_erhin_archive_urls,\n    parse_miteco_erhin_ebro_zip,\n)
+from app.miteco_erhin_reports import (
+    parse_miteco_erhin_ebro_text, parse_miteco_erhin_ebro_pdf,
+    discover_miteco_erhin_season_pages, discover_miteco_erhin_archive_urls,
+    parse_miteco_erhin_ebro_zip,
+)
 
 
 REPORT = """

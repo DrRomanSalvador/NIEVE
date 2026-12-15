@@ -702,7 +702,7 @@
       ],
       "url": "https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE",
       "public_reference": "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html",
-      "access": "Public MITECO publications portal linked as the 2011-2014 weekly ERHIN report archive; direct report files are not yet resolved by the current parser",
+      "access": "Public legacy ERHIN portal at origin.miteco.gob.es; robots-aware discovery endpoint checks origin robots.txt before reading the portal and returns only official-host links",
       "protocol": [
         "HTML",
         "PUBLICATION_PORTAL"
@@ -715,7 +715,7 @@
       "attribution": "MITECO / Programa ERHIN",
       "status": "DISCOVERED",
       "limits": [
-        "The official publication portal link is public but the direct report files have not been resolved",
+        "A successful live scan has not yet verified the individual report links; the endpoint returns only links actually advertised by the portal and allowed by robots.txt.",
         "No observations from this archive are included in current parsed time series",
         "Do not infer missing values or claim archive completeness until individual files are inventoried"
       ]

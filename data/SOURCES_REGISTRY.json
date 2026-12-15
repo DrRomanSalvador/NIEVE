@@ -751,6 +751,30 @@
         "DATASET_LICENCE_AND_ATTRIBUTION_SNAPSHOT",
         "RASTER_QA_BEFORE_USE"
       ]
+    },
+    {
+      "id": "MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013",
+      "name": "ERHIN national VAFN snapshots from PAE 2012",
+      "owner": "MAGRAMA / Programa ERHIN",
+      "class": [
+        "NATIONAL_SCALE_MODEL_OUTPUT",
+        "HISTORICAL_SNOW_WATER_VOLUME"
+      ],
+      "url": "https://www.miteco.gob.es/content/dam/miteco/es/calidad-y-evaluacion-ambiental/publicaciones/PAE_2012_completo_baja_tcm30-185199.pdf",
+      "coverage": "National total across Pyrenees, Cantabrian Mountains, Central System and Sierra Nevada",
+      "access": "Public PDF; values transcribed from official table, printed page 60",
+      "resolution": "National aggregate; 72 programme basins; not basin/piste-specific",
+      "cadence": "Three dated snapshots in the cited table: 2011-06-30, 2012-06-02, 2013-04-07",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not use commercially until the report's reuse terms are confirmed",
+      "attribution": "MAGRAMA / Programa ERHIN",
+      "status": "SCHEMA_VALIDATED",
+      "limits": [
+        "VAFN is a national model output, not direct snow-depth measurement",
+        "The national total includes four mountain systems and cannot be assigned to the Gállego or Formigal",
+        "No graph digitization or spatial disaggregation was performed",
+        "Exact values are transcribed from the official table"
+      ]
     }
   ]
 }

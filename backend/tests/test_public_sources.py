@@ -139,3 +139,13 @@ def test_official_miteco_erhin_sources_are_registered_with_distinct_support():
     assert weekly["class"] == ["HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "WEEKLY_HYDROLOGICAL_REPORT"]
     assert weekly["commercial_use"].startswith("No bulk redistribution")
     assert "Gállego en embalse de Búbal" in weekly["coverage"]
+
+
+def test_icearagon_wfs_catalogue_is_registered_as_official_discovery_not_verified_piste_gis():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "ICEARAGON_WFS_CATALOGUE")
+    assert source["status"] == "DISCOVERED"
+    assert source["class"] == ["OFFICIAL_GIS_CATALOGUE"]
+    assert "do not prove a layer contains ski pistes" in " ".join(source["limits"])

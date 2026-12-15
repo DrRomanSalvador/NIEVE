@@ -148,7 +148,7 @@ Validación: rolling-origin temporal, holdout de temporada y holdout por estaci�
 
 ## 7. Capacidades backend implementadas en la rama de producto
 
-La rama incorpora una primera API stateless de planificación y dos herramientas de control de datos/validación. Su disponibilidad en producción depende de merge, CI y despliegue; una rama abierta no equivale a servicio operativo.
+La rama incorpora una primera API stateless de planificación y tres herramientas de control de datos/validación. Su disponibilidad en producción depende de merge, CI y despliegue; una rama abierta no equivale a servicio operativo.
 
 - `POST /api/v1/operations/workforce/plan`: baseline empírico por mismo día de semana, zona y actividad, usando solo observaciones anteriores a cada fecha planificada; escenarios explícitos; conversión a dotación y coste con estándares introducidos por el cliente; abstención si faltan muestras o estándares.
 - `POST /api/v1/operations/workforce/import/csv/preview`: valida CSV UTF-8 con esquema explícito (fecha, zona, actividad, visitantes y estado de apertura; capacidad opcional), límite de 5 MiB/20.000 filas, rechazo de archivo completo ante errores y detección de duplicados. No persiste los datos.

@@ -113,3 +113,21 @@ def test_sentinel2_ndsi_does_not_claim_snow_depth_or_swe():
     from app.public_sentinel2 import SOURCE_ID, LICENSE_STATUS
     assert SOURCE_ID == "EARTH_SEARCH_SENTINEL2_C1_L2A"
     assert LICENSE_STATUS == "COPERNICUS_SENTINEL_DATA_FREE_FULL_OPEN_WITH_ATTRIBUTION"
+
+def test_sentinel2_public_endpoint_exposes_read_only_screening(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_fetch(west, south, east, north, **kwargs):
+        return {"status": "AVAILABLE", "source_id": "EARTH_SEARCH_SENTINEL2_C1_L2A",
+                "ndsi_screening": {"fractional_snow_cover": 0.7}}
+
+    monkeypatch.setattr(main, "fetch_public_sentinel2_snow_cover", fake_fetch)
+    response = TestClient(main.app).get(
+        "/api/v1/satellite/sentinel2/public-snow-cover"
+        "?west=-0.4&south=42.74&east=-0.32&north=42.8"
+        "&start_date=2026-03-01T00:00:00Z&end_date=2026-03-31T23:59:59Z"
+    )
+    assert response.status_code == 200
+    assert response.json()["source_id"] == "EARTH_SEARCH_SENTINEL2_C1_L2A"
+    assert response.json()["ndsi_screening"]["fractional_snow_cover"] == 0.7

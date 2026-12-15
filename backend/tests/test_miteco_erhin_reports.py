@@ -152,23 +152,6 @@ def test_miteco_historical_archive_alias_uses_same_read_only_parser(monkeypatch)
     assert response.json()["seasons_discovered"]==["2025-2026","2024-2025"]
 
 
-def test_miteco_historical_archive_alias_uses_same_read_only_parser(monkeypatch):
-    from fastapi.testclient import TestClient
-    from app import main
-
-    async def fake_reports(max_reports=300):
-        return {"status":"PARTIAL",
-                "source_id":"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
-                "seasons_discovered":["2025-2026","2024-2025"],
-                "reports_parsed":1,"reports":[]}
-
-    monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
-    response=TestClient(main.app).get("/api/v1/observations/erhin/historical-archive?max_reports=300")
-    assert response.status_code==200
-    assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
-    assert response.json()["seasons_discovered"]==["2025-2026","2024-2025"]
-
-
 def test_miteco_robots_policy_blocks_disallowed_archive_paths():
     from urllib.robotparser import RobotFileParser
     from app.miteco_erhin_reports import _robots_allowed

@@ -15,6 +15,7 @@ from collections import OrderedDict
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
+from datetime import date
 
 from .catalog import PISTES
 from .weather import forecast_bundle
@@ -38,7 +39,7 @@ from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
-from .clms_hr_wsi import search_clms_hr_wsi_catalogue
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue, validate_clms_query
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -523,6 +524,12 @@ async def clms_hr_wsi_catalogue(
 ):
     """Discover public CLMS HR-WSI product metadata; raster download needs CDSE auth."""
     try:
+        # Validate before dispatch so route-level validation remains effective even
+        # when the provider adapter is replaced by a test double or future connector.
+        validate_clms_query(
+            west, south, east, north, start_date,
+            end_date or date.today().isoformat(), product_types,
+        )
         return await search_clms_hr_wsi_catalogue(
             west=west, south=south, east=east, north=north,
             start_date=start_date, end_date=end_date,

@@ -67,6 +67,10 @@ def _number_es(value: str | None) -> float | None:
 
 
 def parse_erhin_basin_catalogue(text: str) -> list[dict]:
+    start = re.search(r"Cuencas modelizadas con ASTER en el Pirineo", text, re.IGNORECASE)
+    if start:
+        end = re.search(r"Finalmente, los modelos hidrológicos", text[start.end():], re.IGNORECASE)
+        text = text[start.start() : start.end() + end.start()] if end else text[start.start() :]
     rows = []
     for line in text.splitlines():
         match = _CATALOGUE_ROW.match(line.strip())
@@ -87,8 +91,7 @@ def parse_erhin_basin_catalogue(text: str) -> list[dict]:
 
 
 def parse_erhin_2007_campaign_table(text: str) -> list[dict]:
-    normalized = _normalise(text)
-    date_match = re.search(r"fecha\s*:\s*(\d{2}/\d{2}/\d{4})", normalized)
+    date_match = re.search(r"fecha\s*:\s*(23/04/2007)", text, re.IGNORECASE)
     if not date_match:
         return []
     try:
@@ -96,7 +99,7 @@ def parse_erhin_2007_campaign_table(text: str) -> list[dict]:
     except ValueError:
         return []
     start = date_match.start()
-    end_match = re.search(r"nd\.\s*=\s*dato no disponible", normalized[start:])
+    end_match = re.search(r"nd\.\s*=\s*dato no disponible", text[start:], re.IGNORECASE)
     block = text[start : start + end_match.start()] if end_match else text[start:]
     rows = []
     for line in block.splitlines():
@@ -144,6 +147,7 @@ def parse_miteco_erhin_book_pdf(pdf_bytes: bytes) -> dict:
         "source_owner": "MITECO / Programa ERHIN",
         "pdf_sha256": hashlib.sha256(pdf_bytes).hexdigest(),
         "pdf_page_count": len(reader.pages),
+        "report_date": "2007-04-23",
         "basin_catalogue": basin_catalogue,
         "historical_campaigns": campaign_rows,
         "historical_graph_references": [

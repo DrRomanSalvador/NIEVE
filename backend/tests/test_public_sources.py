@@ -114,3 +114,14 @@ def test_clms_hr_wsi_odata_catalogue_and_download_gate_are_registered():
     assert "clms_wsi_fractional-snow-cover_europe_utm_20m_daily_v2" in dataset_ids
     assert "clms_wsi_snow-phenology-s1-s2_europe_utm_60m_yearly_v1" in dataset_ids
     assert source["download_status"] == "LISTA_SIN_CLAVE"
+
+
+def test_clms_source_registry_distinguishes_public_csv_index_from_authenticated_rasters():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "COPERNICUS_CLMS_HR_WSI")
+    assert source["csv_catalogue_endpoint"] == "https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs"
+    assert source["csv_catalogue_status"] == "PUBLIC_METADATA_INDEX_NO_AUTHENTICATION_REQUIRED"
+    assert source["raster_download_requires_auth"] is True
+    assert source["raster_download_status"] == "LISTA_SIN_CLAVE"

@@ -150,3 +150,14 @@ def test_icearagon_wfs_catalogue_is_registered_as_official_discovery_not_verifie
     assert source["status"] == "DISCOVERED"
     assert source["class"] == ["OFFICIAL_GIS_CATALOGUE"]
     assert "do not prove a layer contains ski pistes" in " ".join(source["limits"])
+
+
+
+def test_icearagon_official_wcs_wms_atom_catalogue_is_registered_without_claiming_downloads():
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES")
+    assert source["status"] == "DISCOVERED"
+    assert "WCS 1.0.0" in source["protocol"]
+    assert "MDT 5 m" in source["resolution"]
+    assert "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET" == source["license_status"]
+    assert "does not download" in " ".join(source["limits"])

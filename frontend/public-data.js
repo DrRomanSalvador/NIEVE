@@ -394,21 +394,31 @@
     const host = $("#miteco-legacy-archive-results");
     if (!host) return;
     if (button) button.disabled = true;
-    host.textContent = "Consultando el portal oficial ERHIN 2011–2014 y verificando robots.txt…";
+    host.textContent = "Consultando el portal oficial ERHIN 2011–2014, verificando robots.txt y procesando PDF/ZIP…";
     try {
-      const data = await getJson("/api/v1/observations/erhin/legacy-archive");
+      const data = await getJson("/api/v1/observations/erhin/legacy-historicals?max_reports=100");
+      const summaries = Array.isArray(data.basin_summaries) ? data.basin_summaries : [];
       const links = Array.isArray(data.links) ? data.links : [];
-      const rows = links.map(item => {
+      const rows = summaries.map(item =>
+        '<tr><td>' + esc(item.report_date || "—") + '</td><td>' + esc(item.basin || "—") +
+        '</td><td>' + fmt(item.vafn_hm3,2) + ' hm³</td><td>' +
+        fmt(item.snow_covered_area_km2,2) + ' km²</td><td>' +
+        fmt(item.snowline_elevation_m,0) + ' m</td></tr>').join("");
+      const linkRows = links.map(item => {
         const url = safeMitecoUrl(item.url);
         return url ? '<li>' + esc(item.title || "Informe ERHIN") + ' · ' + esc(item.kind) +
           ' · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Abrir enlace oficial</a></li>' : "";
       }).join("");
-      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Enlaces: ' +
-        fmt(data.links_found,0) + ' · Archivos PDF/ZIP directos: ' + fmt(data.direct_report_files_found,0) + '.</p>' +
-        (rows ? '<ul>' + rows + '</ul>' : '<p>El portal no ha devuelto enlaces accesibles en esta consulta.</p>') +
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Archivos procesados: ' +
+        fmt(data.files_processed,0) + '/' + fmt(data.files_discovered,0) +
+        ' · No seleccionados por límite: ' + fmt(data.files_not_selected_due_to_limit,0) +
+        ' · Archivos con datos extraídos: ' + fmt(data.files_parsed,0) + '.</p>' +
+        (rows ? '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Fecha</th><th>Cuenca</th><th>VAFN ASTER</th><th>Área innivada</th><th>Cota inicio</th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+          '<p>No se extrajeron resúmenes de cuenca de los informes seleccionados.</p>') +
+        (linkRows ? '<details><summary>Enlaces originales del portal MITECO</summary><ul>' + linkRows + '</ul></details>' : '') +
         '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
     } catch (error) {
-      host.textContent = "No se pudo consultar el archivo ERHIN 2011–2014: " + String(error.message || error);
+      host.textContent = "No se pudo procesar el archivo ERHIN 2011–2014: " + String(error.message || error);
     } finally {
       if (button) button.disabled = false;
     }

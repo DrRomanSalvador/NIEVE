@@ -46,6 +46,15 @@
       ', 5 m, EPSG:25830. WCS bajo demanda; no se ha descargado ningún ráster en esta carga.</p>' +
       '<p>MITECO ERHIN: ' + esc(mitecoErhin?.coverage || "cartografía oficial de pértigas, telenivómetros y subcuencas") +
       '. Actualización cartográfica: 02/03/2022; WMS consultable desde el mapa. No es una medición en tiempo real.</p>' +
+      '<p>Descargas oficiales MITECO (SHP/GML, ETRS89, escala 1:25.000): ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=pertigas_peninsula_etrs89.zip" target="_blank" rel="noopener noreferrer">Pértigas SHP</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-pertigas_erhin.zip" target="_blank" rel="noopener noreferrer">Pértigas GML</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=telenivometros_etrs89.zip" target="_blank" rel="noopener noreferrer">Telenivómetros SHP</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-telenivometros_erhin.zip" target="_blank" rel="noopener noreferrer">Telenivómetros GML</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=subcuencas_nivales_etrs89.zip" target="_blank" rel="noopener noreferrer">Subcuencas SHP</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-subcuencasnivales.zip" target="_blank" rel="noopener noreferrer">Subcuencas GML</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=glaciares_etrs89.zip" target="_blank" rel="noopener noreferrer">Glaciares SHP</a> · ' +
+      '<a href="https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-glaciares_erhih.zip" target="_blank" rel="noopener noreferrer">Glaciares GML</a>.</p>' +
       '<p>Archivo semanal MITECO / ERHIN: ' + esc(mitecoReports?.coverage || "resúmenes ASTER de varias temporadas") +
       '. Datos históricos modelados, no espesores por pista.</p>' +
       '<p>Serie histórica VAFN Pirineos 1987–2021: ' + esc(mitecoVafn?.coverage || "gráfico oficial agregado de campañas ERHIN") +

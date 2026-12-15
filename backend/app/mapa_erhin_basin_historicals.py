@@ -133,12 +133,12 @@ async def fetch_erhin_basin_historical_series(*, max_reports: int = 50, force_re
         if archive.get("status") in {"ROBOTS_UNVERIFIED", "ROBOTS_DISALLOW", "UNAVAILABLE"}:
             return {"status": archive["status"], "source_id":"MAPA_ERHIN_BASIN_HISTORICALS",
                     "reports": [], "notice": archive.get("notice")}
-        remote_articles = [item for item in archive.get("articles", [])
-                           if item.get("report_type") == "REMOTE_SENSING"]
-        candidates = [item for item in remote_articles if item.get("pdf_url")][:max_reports]
+        historical_articles = [item for item in archive.get("articles", [])
+                                if item.get("report_type") in {"REMOTE_SENSING", "FIELD_MEASUREMENTS"}]
+        candidates = [item for item in historical_articles if item.get("pdf_url")][:max_reports]
         if not candidates:
             return {"status":"UNAVAILABLE","source_id":"MAPA_ERHIN_BASIN_HISTORICALS",
-                    "reports":[],"remote_sensing_reports_found":len(remote_articles),
+                    "reports":[],"historical_reports_found":len(historical_articles),
                     "notice":"No Ebro remote-sensing PDFs were resolved from the public bibliography."}
         semaphore = asyncio.Semaphore(2)
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
@@ -165,12 +165,12 @@ async def fetch_erhin_basin_historical_series(*, max_reports: int = 50, force_re
                         parsed_pdf = parse_aster_basin_report_pdf(response.content)
                         return {
                             "article_id":article["article_id"],"title":article["title"],
-                            "report_date_index":article.get("report_date"),"pdf_url":url,
+                            "report_date_index":article.get("report_date"),"report_type":article.get("report_type"),"pdf_url":url,
                             **parsed_pdf,
                         }
                     except Exception as exc:
                         return {"article_id":article["article_id"],"title":article["title"],
-                                "report_date_index":article.get("report_date"),"pdf_url":url,
+                                "report_date_index":article.get("report_date"),"report_type":article.get("report_type"),"pdf_url":url,
                                 "status":"UNPARSED","basin_summaries":[],"error_code":type(exc).__name__}
 
             reports = await asyncio.gather(*(process(article) for article in candidates))

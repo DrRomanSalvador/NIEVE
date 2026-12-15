@@ -201,8 +201,8 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#clms-catalogue-results")).toContainText("LISTA_SIN_CLAVE");
   await page.locator("#sentinel2-public-snow-cover").click();
   await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("S2A_FORMIGAL_FIXTURE");
-  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("62,0%");
-  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("58,0%");
+  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("62%");
+  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("58%");
 
   if (test.info().project.name === "chromium-mobile") {
     await page.screenshot({ path: test.info().outputPath("public-data-panel.png"), fullPage: true });

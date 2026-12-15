@@ -264,3 +264,17 @@ sources:
     gates: ["TERMS_SNAPSHOT_AND_CONFLICT_RESOLUTION", "THREE_LIVE_SCENE_PROBES", "ASSET_HOST_AND_RANGE_READ_QA", "SCL_AND_NDSI_SCHEMA_REVIEW", "CLOUD_AND_COVERAGE_QA", "INDEPENDENT_FSC_VALIDATION"]
     use: ["satellite snow-cover screening", "historical scene context", "independent cover comparison after quality control"]
     prohibit: ["equating NDSI threshold with validated fractional snow cover", "treating SCL class 11 as snow depth or SWE", "using cloud-obscured or partial scenes as full-area observations", "feeding unvalidated satellite classifications into production snow model"]
+    technical_probe:
+      status: "PASS_3_DISTINCT_SCENES"
+      run_id: 49569311838
+      date_utc: "2026-12-15"
+      scene_ids:
+        - "S2C_T30TYN_20260330T105645_L2A"
+        - "S2B_T30TYN_20260427T110056_L2A"
+        - "S2C_T30TYN_20260529T105105_L2A"
+      window_sha256:
+        - "c6e82f31787b76ebe6143fbcd4e87642af5424f956793caa80c5292381467e87"
+        - "93cc280b423449269bef40e09b3d44e155575ae17c9573d74afa1c6f14445c06"
+        - "7e1bdb17200d3725721bc1fc890a6b3cdf28a6766fd0cb45dcc22f7d995d47b0"
+      note: "All three scenes are tile 30TYN; technical acquisition gate passes, but this is not spatially independent validation and does not resolve licensing metadata conflict."
+

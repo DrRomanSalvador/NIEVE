@@ -307,3 +307,76 @@ def test_miteco_archive_cap_is_reported_and_never_claimed_complete(monkeypatch):
     assert result["archives_not_selected_due_to_limit"] == 1
     assert result["archives_processed"] == 1
     assert result["status"] == "PARTIAL"
+
+
+def test_legacy_historicals_fetch_only_public_files_and_report_cap(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_reports as module
+
+    files = [
+        {"title": "ERHIN 2011 PDF", "url": "https://origin.miteco.gob.es/app/publicaciones/one.pdf", "kind": "DIRECT_REPORT"},
+        {"title": "ERHIN 2012 ZIP", "url": "https://origin.miteco.gob.es/app/publicaciones/two.zip", "kind": "DIRECT_REPORT"},
+    ]
+    async def fake_discovery(force_refresh=False):
+        return {
+            "status": "AVAILABLE",
+            "direct_report_files": files,
+            "direct_report_files_found": 2,
+            "links": files,
+        }
+
+    class FakeResponse:
+        def __init__(self, url, text="", content=b""):
+            self.url = url
+            self.text = text
+            self.content = content
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return None
+        async def get(self, url):
+            if url == module.LEGACY_ROBOTS_URL:
+                return FakeResponse(url, text="User-agent: *\nAllow: /app/publicaciones/\n")
+            if url.endswith("one.pdf"):
+                return FakeResponse(url, content=b"%PDF-fixture")
+            if url.endswith("two.zip"):
+                return FakeResponse(url, content=b"PK-fixture")
+            raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(module, "discover_miteco_erhin_legacy_archive", fake_discovery)
+    monkeypatch.setattr(module.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(module, "parse_miteco_erhin_ebro_pdf", lambda payload: {
+        "status": "PARSED",
+        "basin_summaries": [{"basin": "Gallego", "vafn_hm3": 3.2}],
+    })
+    result = asyncio.run(module.fetch_miteco_erhin_legacy_historicals(max_reports=1, force_refresh=True))
+    assert result["status"] == "PARTIAL"
+    assert result["files_discovered"] == 2
+    assert result["files_selected"] == 1
+    assert result["files_not_selected_due_to_limit"] == 1
+    assert result["files_parsed"] == 1
+    assert result["basin_summaries"][0]["basin"] == "Gallego"
+
+
+def test_legacy_historicals_api_exposes_parsed_report_summary(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_historicals(max_reports=100):
+        return {
+            "status": "AVAILABLE",
+            "source_id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+            "files_processed": 1,
+            "basin_summaries": [{"basin": "Gallego", "vafn_hm3": 3.2}],
+        }
+
+    monkeypatch.setattr(main, "fetch_miteco_erhin_legacy_historicals", fake_historicals)
+    response = TestClient(main.app).get("/api/v1/observations/erhin/legacy-historicals?max_reports=100")
+    assert response.status_code == 200
+    assert response.json()["basin_summaries"][0]["vafn_hm3"] == 3.2

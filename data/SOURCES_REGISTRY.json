@@ -588,6 +588,45 @@
         "Every candidate requires DescribeFeatureType, feature retrieval, CRS/geometry validation and dataset-level licence review",
         "The currently verified OMA_Estaciones_esqui layer is a resort inventory point layer, not individual piste/lift GIS"
       ]
+    },
+    {
+      "id": "ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",
+      "name": "ICEARAGON / IGEAR official WCS terrain, WMS orthophoto and ATOM download catalogue",
+      "owner": "Gobierno de Aragón / Instituto Geográfico de Aragón (IGEAR)",
+      "class": [
+        "OFFICIAL_TERRAIN_RASTER_CATALOGUE",
+        "OFFICIAL_ORTHOPHOTO_SERVICE",
+        "OFFICIAL_LIDAR_DOWNLOAD_CATALOGUE"
+      ],
+      "url": "https://icearagon.aragon.es/portal/wcs.jsp",
+      "public_reference": "https://icearagon.aragon.es/atom/ICEARAGON.aragon.es.xml",
+      "access": "Public OGC WCS GetCapabilities for MDT 5 m/20 m, aspect and slope; WMS current/historical orthophoto layers; public ATOM download feed for catalogued geodata including LiDAR/terrain/orthophoto products",
+      "protocol": [
+        "WCS 1.0.0",
+        "WMS",
+        "ATOM",
+        "XML"
+      ],
+      "coverage": "Aragón; terrain grids and orthophoto/LiDAR datasets vary by coverage, tile and acquisition year",
+      "resolution": "MDT 5 m and 20 m; aspect/slope 20 m; LiDAR 2016 catalogued at 1 point/m² where available",
+      "cadence": "Dataset- and flight-specific; not a continuous feed",
+      "license_status": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET",
+      "commercial_use": "Do not activate commercial raster or LiDAR redistribution until each dataset licence and attribution requirements are verified",
+      "attribution": "Gobierno de Aragón / Instituto Geográfico de Aragón (IGEAR) / ICEARAGON",
+      "status": "DISCOVERED",
+      "limits": [
+        "WCS/WMS/ATOM discovery is metadata only; this endpoint does not download terrain, LAS/LAZ or orthophoto payloads",
+        "MDT describes bare terrain and is not snow-surface elevation",
+        "LiDAR availability, acquisition year, density, CRS and vertical datum must be checked per tile",
+        "Orthophoto is imagery, not a direct snow-depth measurement",
+        "Public access does not establish commercial reuse rights for every dataset"
+      ],
+      "gates": [
+        "WCS_COVERAGE_ID_VALIDATION",
+        "TILE_COVERAGE_AND_CRS_CHECK",
+        "DATASET_LICENCE_AND_ATTRIBUTION_SNAPSHOT",
+        "RASTER_QA_BEFORE_USE"
+      ]
     }
   ]
 }

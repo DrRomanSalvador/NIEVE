@@ -281,6 +281,34 @@
   }
 
 
+  async function discoverIcearagonWfsCatalogue() {
+    const button = $("#icearagon-wfs-catalogue");
+    const host = $("#icearagon-wfs-catalogue-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando GetCapabilities WFS oficial ICEARAGON…";
+    try {
+      const data = await getJson("/api/v1/geospatial/icearagon/wfs/catalogue");
+      const types = Array.isArray(data.feature_types) ? data.feature_types : [];
+      const candidates = Array.isArray(data.ski_related_candidates) ? data.ski_related_candidates : [];
+      const rows = types.map(item =>
+        '<li><strong>' + esc(item.title || item.name) + '</strong> · ' + esc(item.name) +
+        ' · CRS: ' + esc(item.default_crs || "no declarado") + '</li>').join("");
+      const candidateRows = candidates.map(item =>
+        '<li>' + esc(item.name) + ' · ' + esc(item.classification) + '</li>').join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Tipos WFS: ' +
+        fmt(data.feature_types_count,0) + ' · Candidatos de esquí: ' +
+        fmt(data.ski_related_candidates_count,0) + '.</p>' +
+        (rows ? '<details><summary>Tipos publicados</summary><ul>' + rows + '</ul></details>' : '<p>Sin tipos WFS devueltos.</p>') +
+        (candidateRows ? '<p>Candidatos que requieren validación:</p><ul>' + candidateRows + '</ul>' : '') +
+        '<p class="public-data-note">' + esc(data.notice || "Un nombre de capa no acredita geometría oficial de pistas.") + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el catálogo WFS ICEARAGON: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function discoverIcearagonServices() {
     const button = $("#icearagon-services-discover");
     const host = $("#icearagon-services-results");
@@ -434,6 +462,8 @@
     if (clmsButton) clmsButton.addEventListener("click", discoverClmsCsvCatalogue);
     const iceServicesButton = $("#icearagon-services-discover");
     if (iceServicesButton) iceServicesButton.addEventListener("click", discoverIcearagonServices);
+    const iceWfsButton = $("#icearagon-wfs-catalogue");
+    if (iceWfsButton) iceWfsButton.addEventListener("click", discoverIcearagonWfsCatalogue);
     const button = $("#public-data-refresh");
     if (button) button.addEventListener("click", () => {
       requested = true;

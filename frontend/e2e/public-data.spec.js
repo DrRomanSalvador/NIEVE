@@ -9,7 +9,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 19, status_counts: {DISCOVERED:17,LISTA_SIN_CLAVE:1},
+    total_sources: 20, status_counts: {DISCOVERED:18,LISTA_SIN_CLAVE:1,SCHEMA_VALIDATED:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
@@ -38,6 +38,16 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       station_name:"Anayet",elevation_m:2250,snow_depth_cm:405,observation_status:"MEASURED",basin:"Gállego"
     }]}],
     basin_summaries:[{measured_at:"2014-03-14",basin:"Gállego",vafn_hm3:264.6,snow_covered_area_km2:229.2,snow_covered_percent:77.3}]
+  }));
+  await page.route("**/api/v1/observations/erhin/national-vafn", fulfill({
+    status:"AVAILABLE",source_page:60,
+    spatial_support:"NATIONAL_TOTAL_FOUR_MOUNTAIN_SYSTEMS",
+    notice:"National total; not Pyrenees-only or piste-level.",
+    snapshots:[
+      {report_date:"2011-06-30",vafn_hm3:0.3,modelled_surface_km2:48386.9,contributions_hm3:24644.2},
+      {report_date:"2012-06-02",vafn_hm3:32.8,modelled_surface_km2:48386.9,contributions_hm3:12629.7},
+      {report_date:"2013-04-07",vafn_hm3:2654.3,modelled_surface_km2:48664.5,contributions_hm3:21281.2}
+    ]
   }));
   await page.route("**/api/v1/observations/aramon/public-history/2015-12-26", fulfill({
     status:"PARSED",report_at_local:"2015-12-26T07:13:00+01:00",
@@ -101,10 +111,13 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("19 fuentes en catálogo");
+  await expect(page.locator("#public-source-summary")).toContainText("20 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
+  await expect(page.locator("#public-data-cards")).toContainText("VAFN nacional histórico");
+  await expect(page.locator("#public-data-cards")).toContainText("2.654,3 hm³");
+  await expect(page.locator("#public-data-cards")).toContainText("cuatro sistemas montañosos");
   await expect(page.locator("#public-data-cards")).toContainText("Anayet");
   await expect(page.locator("#public-data-cards")).toContainText("VAFN modelado");
   await expect(page.locator("#public-data-cards")).toContainText("Aramón");

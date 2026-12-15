@@ -241,8 +241,8 @@
         ' hm³ · Área innivada: ' + fmt(item.snow_covered_area_km2,2) +
         ' km² · Cota inicio: ' + fmt(item.snowline_elevation_m,0) + ' m</li>'
       )).join("");
-      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Informes procesados: ' +
-        fmt(data.reports_processed,0) + ' · Parseados: ' + fmt(data.reports_parsed,0) + '.</p>' +
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Archivos procesados: ' +
+        fmt(data.archives_processed,0) + ' · Con resumen Ebro: ' + fmt(data.archives_parsed,0) + '.</p>' +
         (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron resúmenes de cuenca.</p>') +
         '<p class="public-data-note">' + esc(data.notice || "") + '</p>';
     } catch (error) {

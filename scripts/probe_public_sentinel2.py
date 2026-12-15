@@ -16,7 +16,7 @@ async def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="artifacts/sentinel2-live-probe.json")
     parser.add_argument("--start-date", default="2026-03-01T00:00:00Z")
-    parser.add_argument("--end-date", default="2026-05-30T23:59:59Z")
+    parser.add_argument("--end-date", default="2026-05-29T23:59:59Z")
     args = parser.parse_args()
     result = await fetch_public_sentinel2_snow_cover(
         -0.40, 42.74, -0.32, 42.80,

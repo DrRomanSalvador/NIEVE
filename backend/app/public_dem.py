@@ -46,6 +46,148 @@ def validate_utm30_bbox(xmin: float, ymin: float, xmax: float, ymax: float) -> t
     return values
 
 
+def derive_mdt05_terrain_features(
+    elevation_m: np.ndarray,
+    valid_mask: np.ndarray,
+    *,
+    pixel_size_m: float = PIXEL_SIZE_M,
+    elevation_band_width_m: int = 250,
+    flat_slope_epsilon_degrees: float = 0.01,
+) -> dict[str, Any]:
+    """Derive Horn 3x3 slope/aspect summaries without filling NoData.
+
+    Aspect is downslope azimuth clockwise from true grid north. Only cells whose
+    complete 3x3 neighbourhood is valid are scored; edge and NoData-adjacent
+    cells are excluded rather than interpolated.
+    """
+    z = np.asarray(elevation_m, dtype=np.float64)
+    valid_input = np.asarray(valid_mask, dtype=bool)
+    if z.ndim != 2 or valid_input.ndim != 2 or valid_input.shape != z.shape:
+        raise ValueError("terrain_array_and_valid_mask_must_be_matching_2d_arrays")
+    valid = valid_input & np.isfinite(z)
+    if (not math.isfinite(float(pixel_size_m)) or pixel_size_m <= 0
+            or isinstance(elevation_band_width_m, bool)
+            or not isinstance(elevation_band_width_m, int)
+            or elevation_band_width_m <= 0
+            or not math.isfinite(float(flat_slope_epsilon_degrees))
+            or flat_slope_epsilon_degrees < 0):
+        raise ValueError("terrain_derivative_parameters_invalid")
+    if min(z.shape) < 3:
+        return {
+            "status": "INSUFFICIENT_NEIGHBOURHOOD",
+            "algorithm": "HORN_3X3",
+            "algorithm_version": "1.0",
+            "aspect_convention": "downslope_azimuth_clockwise_from_grid_north_degrees",
+            "input_pixel_size_m": float(pixel_size_m),
+            "valid_derivative_cells": 0,
+            "excluded_edge_or_nodata_cells": int(z.size),
+            "slope_degrees": None,
+            "aspect_sectors": {},
+            "elevation_bands": [],
+        }
+
+    windows = np.lib.stride_tricks.sliding_window_view(z, (3, 3))
+    valid_windows = np.lib.stride_tricks.sliding_window_view(valid, (3, 3))
+    neighbourhood_valid = valid_windows.all(axis=(-2, -1))
+    w = windows
+    dzdx = ((w[..., 0, 2] + 2.0*w[..., 1, 2] + w[..., 2, 2])
+            - (w[..., 0, 0] + 2.0*w[..., 1, 0] + w[..., 2, 0])) / (8.0*pixel_size_m)
+    # Rows increase southward in a north-up raster. This is the southward
+    # derivative; its sign gives the northward component of the downslope vector.
+    dzdy_south = ((w[..., 2, 0] + 2.0*w[..., 2, 1] + w[..., 2, 2])
+                  - (w[..., 0, 0] + 2.0*w[..., 0, 1] + w[..., 0, 2])) / (8.0*pixel_size_m)
+    slope = np.degrees(np.arctan(np.hypot(dzdx, dzdy_south)))
+    aspect = np.mod(np.degrees(np.arctan2(-dzdx, dzdy_south)), 360.0)
+    centres = z[1:-1, 1:-1]
+    good = neighbourhood_valid & np.isfinite(slope) & np.isfinite(aspect)
+    if not np.any(good):
+        return {
+            "status": "NO_VALID_3X3_NEIGHBOURHOODS",
+            "algorithm": "HORN_3X3",
+            "algorithm_version": "1.0",
+            "aspect_convention": "downslope_azimuth_clockwise_from_grid_north_degrees",
+            "input_pixel_size_m": float(pixel_size_m),
+            "valid_derivative_cells": 0,
+            "excluded_edge_or_nodata_cells": int(z.size),
+            "slope_degrees": None,
+            "aspect_sectors": {},
+            "elevation_bands": [],
+        }
+
+    slope_values = slope[good]
+    aspect_values = aspect[good]
+    centre_values = centres[good]
+    sectors = {
+        "N": (337.5, 360.0, 0.0, 22.5),
+        "NE": (22.5, 67.5),
+        "E": (67.5, 112.5),
+        "SE": (112.5, 157.5),
+        "S": (157.5, 202.5),
+        "SW": (202.5, 247.5),
+        "W": (247.5, 292.5),
+        "NW": (292.5, 337.5),
+    }
+    flat = slope_values <= flat_slope_epsilon_degrees
+    sector_counts = {"FLAT": int(np.count_nonzero(flat))}
+    for name, bounds in sectors.items():
+        if len(bounds) == 4:
+            selected = ((aspect_values >= bounds[0]) | (aspect_values < bounds[3]))
+        else:
+            selected = (aspect_values >= bounds[0]) & (aspect_values < bounds[1])
+        sector_counts[name] = int(np.count_nonzero(selected & ~flat))
+
+    band_min = math.floor(float(np.min(centre_values)) / elevation_band_width_m) * elevation_band_width_m
+    band_max = math.floor(float(np.max(centre_values)) / elevation_band_width_m) * elevation_band_width_m
+    bands = []
+    for lower in range(band_min, band_max + elevation_band_width_m, elevation_band_width_m):
+        upper = lower + elevation_band_width_m
+        selected = good & (centres >= lower) & (centres < upper)
+        if not np.any(selected):
+            continue
+        band_slope = slope[selected]
+        band_aspect = aspect[selected]
+        band_flat = band_slope <= flat_slope_epsilon_degrees
+        counts = {"FLAT": int(np.count_nonzero(band_flat))}
+        for name, bounds in sectors.items():
+            if len(bounds) == 4:
+                sector_mask = ((band_aspect >= bounds[0]) | (band_aspect < bounds[3]))
+            else:
+                sector_mask = (band_aspect >= bounds[0]) & (band_aspect < bounds[1])
+            counts[name] = int(np.count_nonzero(sector_mask & ~band_flat))
+        bands.append({
+            "elevation_band_m": [lower, upper],
+            "n": int(band_slope.size),
+            "slope_degrees": {
+                "mean": float(np.mean(band_slope)),
+                "median": float(np.median(band_slope)),
+                "p90": float(np.percentile(band_slope, 90)),
+            },
+            "aspect_sector_counts": counts,
+        })
+
+    return {
+        "status": "AVAILABLE",
+        "algorithm": "HORN_3X3",
+        "algorithm_version": "1.0",
+        "aspect_convention": "downslope_azimuth_clockwise_from_grid_north_degrees",
+        "input_pixel_size_m": float(pixel_size_m),
+        "flat_slope_epsilon_degrees": float(flat_slope_epsilon_degrees),
+        "valid_derivative_cells": int(slope_values.size),
+        "excluded_edge_or_nodata_cells": int(z.size - slope_values.size),
+        "slope_degrees": {
+            "min": float(np.min(slope_values)),
+            "median": float(np.median(slope_values)),
+            "mean": float(np.mean(slope_values)),
+            "p90": float(np.percentile(slope_values, 90)),
+            "max": float(np.max(slope_values)),
+        },
+        "aspect_sectors": sector_counts,
+        "elevation_band_width_m": elevation_band_width_m,
+        "elevation_bands": bands,
+        "notice": "Terrain derivatives from the 5 m bare-earth DEM; not snow-surface, snow-depth, piste-condition or safety observations.",
+    }
+
+
 def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     if not content or len(content) > MAX_BYTES:
         raise ValueError("CNIG raster is empty or exceeds 50 MiB")
@@ -69,6 +211,10 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
                 if not (math.isclose(res_x, PIXEL_SIZE_M, abs_tol=0.1) and
                         math.isclose(res_y, PIXEL_SIZE_M, abs_tol=0.1)):
                     raise ValueError("CNIG MDT05 response must retain 5 m native resolution")
+                if (not math.isclose(float(dataset.transform.b), 0.0, abs_tol=1e-9)
+                        or not math.isclose(float(dataset.transform.d), 0.0, abs_tol=1e-9)
+                        or float(dataset.transform.a) <= 0 or float(dataset.transform.e) >= 0):
+                    raise ValueError("CNIG MDT05 terrain derivatives require an unrotated north-up grid")
                 band = dataset.read(1, masked=True).astype("float32")
                 values = np.asarray(band.filled(np.nan))
                 valid = (~np.ma.getmaskarray(band)) & np.isfinite(values)
@@ -76,6 +222,9 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
                 if samples.size == 0:
                     raise ValueError("CNIG MDT05 raster contains no valid terrain cells")
                 total = int(dataset.width * dataset.height)
+                terrain_features = derive_mdt05_terrain_features(
+                    values, valid, pixel_size_m=PIXEL_SIZE_M,
+                )
                 return {
                     "status": "AVAILABLE",
                     "source_id": "CNIG_MDT05",
@@ -101,6 +250,7 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
                         "p90": float(np.percentile(samples, 90)),
                         "max": float(np.max(samples)),
                     },
+                    "terrain_features": terrain_features,
                     "requested_bbox_utm30": list(bbox),
                     "raster_sha256": hashlib.sha256(content).hexdigest(),
                     "notice": "Terrain elevation only. It must not be interpreted as snow depth, snow surface elevation, piste condition or piste safety.",

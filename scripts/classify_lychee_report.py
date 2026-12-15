@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Classify Lychee HTTP 503 responses as unverified, never as valid."""
+"""Classify transient external-link failures as NO VERIFICADO, never as valid."""
 from __future__ import annotations
 
 import json
@@ -8,10 +8,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 ACCEPTED_RECHECK_STATUSES = {200, 206, 301, 302, 403, 429}
+TRANSIENT_HTTP_STATUSES = {500, 502, 503, 504}
 BACKOFF_SECONDS = (1, 2, 4)
 
 
@@ -20,7 +21,10 @@ def utc_now() -> str:
 
 
 def probe(url: str, timeout: int = 15) -> int | None:
-    request = Request(url, method="GET", headers={"User-Agent": "NivoFusion-Pyrenees-link-audit/1.0", "Range": "bytes=0-0"})
+    request = Request(url, method="GET", headers={
+        "User-Agent": "NivoFusion-Pyrenees-link-audit/1.0",
+        "Range": "bytes=0-0",
+    })
     try:
         with urlopen(request, timeout=timeout) as response:
             response.read(1)
@@ -31,15 +35,25 @@ def probe(url: str, timeout: int = 15) -> int | None:
         return None
 
 
-def retry_503(url: str, request=probe, sleep=time.sleep, clock=utc_now) -> list[dict]:
+def retry_transient(url: str, request=probe, sleep=time.sleep, clock=utc_now) -> list[dict]:
+    """Retry transient HTTP failures/timeouts; recovery never erases initial uncertainty."""
     attempts = []
     for attempt, delay in enumerate(BACKOFF_SECONDS, start=1):
         sleep(delay)
         status = request(url)
-        attempts.append({"attempt": attempt, "wait_seconds": delay, "http_status": status, "observed_at": clock()})
-        if status is not None and status != 503:
+        attempts.append({
+            "attempt": attempt,
+            "wait_seconds": delay,
+            "http_status": status,
+            "observed_at": clock(),
+        })
+        if status is not None and status not in TRANSIENT_HTTP_STATUSES:
             break
     return attempts
+
+
+# Compatibility for callers and reports that previously used the 503-specific name.
+retry_503 = retry_transient
 
 
 def status_code(item: dict) -> int | None:
@@ -68,6 +82,30 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
 
     unverified_by_url: dict[str, dict] = {}
     fatal: list[dict] = []
+
+    def add_unverified(url: str, path: str, item: dict, initial_status: int | None, reason: str) -> None:
+        record = unverified_by_url.setdefault(url, {
+            "classification": "AUSENTE / NO VERIFICADO",
+            "url": url,
+            "initial_http_status": initial_status,
+            "initial_reason": reason,
+            "observed_at": clock(),
+            "sources": [],
+            "occurrences": 0,
+            "retry_policy": {
+                "method": "GET",
+                "range": "bytes=0-0",
+                "max_retries": 3,
+                "backoff_seconds": list(BACKOFF_SECONDS),
+            },
+            "retry_results": [],
+            "note": "The initial failure is never counted as a valid link, even if a retry succeeds.",
+        })
+        record["occurrences"] += 1
+        location = source_location(path, item)
+        if location not in record["sources"]:
+            record["sources"].append(location)
+
     for path, items in error_map.items():
         if not isinstance(items, list):
             fatal.append({"source": path, "reason": "malformed_error_map"})
@@ -78,44 +116,51 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
                 continue
             url = str(item.get("url") or "")
             code = status_code(item)
-            location = source_location(path, item)
             parsed = urlparse(url)
-            if code == 503 and parsed.scheme in ("http", "https") and parsed.netloc:
-                record = unverified_by_url.setdefault(url, {
-                    "classification": "AUSENTE / NO VERIFICADO",
-                    "url": url,
-                    "initial_http_status": 503,
-                    "observed_at": clock(),
-                    "sources": [],
-                    "occurrences": 0,
-                    "retry_policy": {"method": "GET", "range": "bytes=0-0", "max_retries": 3, "backoff_seconds": list(BACKOFF_SECONDS)},
-                    "retry_results": [],
-                    "note": "The initial HTTP 503 is never counted as a valid link, even if a retry succeeds.",
-                })
-                record["occurrences"] += 1
-                if location not in record["sources"]:
-                    record["sources"].append(location)
+            if code in TRANSIENT_HTTP_STATUSES and parsed.scheme in ("http", "https") and parsed.netloc:
+                add_unverified(url, path, item, code, f"HTTP_{code}")
             else:
                 status = item.get("status")
                 description = status.get("text") if isinstance(status, dict) else status
-                fatal.append({"source": location, "url": url or None, "http_status": code, "reason": description or "link_check_failure"})
+                fatal.append({
+                    "source": source_location(path, item),
+                    "url": url or None,
+                    "http_status": code,
+                    "reason": description or "link_check_failure",
+                })
 
     for path, items in timeout_map.items():
         if not isinstance(items, list):
             fatal.append({"source": path, "reason": "malformed_timeout_map"})
             continue
         for item in items:
-            url = item.get("url") if isinstance(item, dict) else None
-            fatal.append({"source": source_location(path, item) if isinstance(item, dict) else path,
-                          "url": url, "http_status": None, "reason": "timeout"})
+            if not isinstance(item, dict):
+                fatal.append({"source": path, "reason": "malformed_timeout_record"})
+                continue
+            url = str(item.get("url") or "")
+            parsed = urlparse(url)
+            if parsed.scheme in ("http", "https") and parsed.netloc:
+                add_unverified(url, path, item, None, "NETWORK_TIMEOUT")
+            else:
+                fatal.append({
+                    "source": source_location(path, item),
+                    "url": url or None,
+                    "http_status": None,
+                    "reason": "timeout",
+                })
 
     unverified = []
     for url, record in unverified_by_url.items():
-        attempts = retry_503(url, request=request, sleep=sleep, clock=clock)
-        final_status = attempts[-1]["http_status"] if attempts else 503
-        if final_status is not None and final_status not in ACCEPTED_RECHECK_STATUSES and final_status != 503:
-            fatal.append({"url": url, "sources": record["sources"], "initial_http_status": 503,
-                          "retry_http_status": final_status, "reason": "retry_returned_a_non_accepted_http_status"})
+        attempts = retry_transient(url, request=request, sleep=sleep, clock=clock)
+        final_status = attempts[-1]["http_status"] if attempts else None
+        if final_status is not None and final_status not in ACCEPTED_RECHECK_STATUSES | TRANSIENT_HTTP_STATUSES:
+            fatal.append({
+                "url": url,
+                "sources": record["sources"],
+                "initial_http_status": record["initial_http_status"],
+                "retry_http_status": final_status,
+                "reason": "retry_returned_a_non_accepted_http_status",
+            })
             continue
         record["retry_results"] = attempts
         unverified.append(record)
@@ -129,24 +174,38 @@ def main() -> int:
     report = json.loads(report_path.read_text(encoding="utf-8"))
     unverified, fatal = classify(report)
     checked_at = utc_now()
-    lines = ["# Lychee — URLs externas NO_VERIFICADO", "", f"Fecha de comprobación UTC: {checked_at}",
-             f"Enlaces comprobados: {report['total']}",
-             "HTTP 503 inicial nunca se contabiliza como enlace válido. Se ejecutan hasta 3 reintentos GET con backoff 1/2/4 s.", ""]
+    lines = [
+        "# Lychee — URLs externas NO VERIFICADO",
+        "",
+        f"Fecha de comprobación UTC: {checked_at}",
+        f"Enlaces comprobados: {report['total']}",
+        "HTTP 5xx transitorio o timeout inicial nunca se contabiliza como enlace válido. "
+        "Se ejecutan hasta 3 reintentos GET con backoff 1/2/4 s.",
+        "",
+    ]
     if unverified:
         for item in unverified:
-            lines.extend([f"- NO_VERIFICADO — {item['url']}", f"  - Código inicial: HTTP {item['initial_http_status']}",
-                          f"  - Ocurrencias: {item['occurrences']}", f"  - Fuentes: {', '.join(item['sources'])}"])
+            initial = f"HTTP {item['initial_http_status']}" if item["initial_http_status"] is not None else "sin respuesta"
+            lines.extend([
+                f"- NO_VERIFICADO — {item['url']}",
+                f"  - Fallo inicial: {initial} ({item['initial_reason']})",
+                f"  - Ocurrencias: {item['occurrences']}",
+                f"  - Fuentes: {', '.join(item['sources'])}",
+            ])
             for attempt in item["retry_results"]:
                 code = attempt["http_status"] if attempt["http_status"] is not None else "sin respuesta"
-                lines.append(f"  - Reintento {attempt['attempt']} tras {attempt['wait_seconds']} s: HTTP {code} ({attempt['observed_at']})")
+                lines.append(
+                    f"  - Reintento {attempt['attempt']} tras {attempt['wait_seconds']} s: "
+                    f"HTTP {code} ({attempt['observed_at']})"
+                )
     else:
-        lines.append("No se detectaron respuestas HTTP 503 externas.")
+        lines.append("No se detectaron fallos transitorios externos.")
     if fatal:
         lines.extend(["", "## Errores que hacen fallar el job", ""])
         lines.extend(f"- {item}" for item in fatal)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"lychee_external_503_unverified={len(unverified)}")
+    print(f"lychee_external_unverified={len(unverified)}")
     print(f"lychee_broken_links={len(fatal)}")
     return 1 if fatal else 0
 

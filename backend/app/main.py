@@ -34,6 +34,7 @@ from .saih_telenivometers import fetch_saih_telenivometers
 from .public_dem import fetch_cnig_mdt05
 from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations, discover_icearagon_wfs_feature_types
+from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
@@ -478,6 +479,12 @@ async def aramon_public_historical_report_20151226():
 async def icearagon_wfs_feature_catalogue():
     """Discover official ICEARAGON WFS feature types without asserting their contents."""
     return await discover_icearagon_wfs_feature_types()
+
+
+@app.get("/api/v1/geospatial/icearagon/services")
+async def icearagon_official_raster_services():
+    """Read-only official ICEARAGON WCS terrain, WMS orthophoto and ATOM catalogue discovery."""
+    return await fetch_icearagon_official_services()
 
 
 @app.get("/api/v1/geospatial/icearagon/ski-stations")

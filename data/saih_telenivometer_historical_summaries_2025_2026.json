@@ -29,7 +29,7 @@
         "x_m": 727281.8,
         "y_m": 4741345,
         "elevation_m": 2220,
-        "datum_or_epsg": null
+        "datum_or_epsg": "ETRS89 / UTM zone 30N (EPSG:25830)"
       },
       "periods": [
         {
@@ -82,6 +82,12 @@
         "independent_ground_observation": true,
         "eligible_for_run_level_forecast_backtest": false,
         "reason": "Monthly/annual aggregates are not timestamped hourly or daily paired observations."
+      },
+      "coordinate_verification": {
+        "status": "CROSS_CHECKED_BY_PUBLISHED_PAPER",
+        "source": "Cancer-Pomar et al. (2023), Geosciences 13(2), 40, Table 1",
+        "doi": "10.3390/geosciences13020040",
+        "note": "Published ETRS89 H30 coordinates match the SAIH station-page UTM coordinates to the reported precision."
       }
     },
     {
@@ -96,7 +102,7 @@
         "x_m": 708659.6,
         "y_m": 4740540.9,
         "elevation_m": 1971,
-        "datum_or_epsg": null
+        "datum_or_epsg": "ETRS89 / UTM zone 30N (EPSG:25830)"
       },
       "periods": [
         {
@@ -151,6 +157,12 @@
         "independent_ground_observation": true,
         "eligible_for_run_level_forecast_backtest": false,
         "reason": "Monthly/annual aggregates are not timestamped hourly or daily paired observations."
+      },
+      "coordinate_verification": {
+        "status": "CROSS_CHECKED_BY_PUBLISHED_PAPER",
+        "source": "Cancer-Pomar et al. (2023), Geosciences 13(2), 40, Table 1",
+        "doi": "10.3390/geosciences13020040",
+        "note": "Published ETRS89 H30 coordinates match the SAIH station-page UTM coordinates to the reported precision."
       }
     }
   ],
@@ -196,6 +208,30 @@
       "match_status": "REJECTED_ELEVATION_MISMATCH",
       "eligible_for_backtest": false,
       "reason": "Elevation differs by 111 m; no spatial identity is established."
+    }
+  ],
+  "reference_aemet_stations": [
+    {
+      "station_name": "Bachimaña refuge",
+      "station_type": "AEMET weather station",
+      "x_utm_m": 726786,
+      "y_utm_m": 4740112,
+      "elevation_m": 2200,
+      "crs": "ETRS89 / UTM zone 30N (EPSG:25830)",
+      "snow_depth_series_period": "2015-09 to 2022-09",
+      "snow_depth_data_access": "Cited internal AEMET report; raw daily series not publicly attached to article",
+      "source_doi": "10.3390/geosciences13020040"
+    },
+    {
+      "station_name": "Panticosa-Petrosos",
+      "station_type": "AEMET weather station",
+      "x_utm_m": 723155,
+      "y_utm_m": 4744061,
+      "elevation_m": 1850,
+      "crs": "ETRS89 / UTM zone 30N (EPSG:25830)",
+      "snow_depth_series_period": null,
+      "snow_depth_data_access": "Station location published; no snow-depth time series established here",
+      "source_doi": "10.3390/geosciences13020040"
     }
   ]
 }

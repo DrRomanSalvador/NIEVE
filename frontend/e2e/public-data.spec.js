@@ -183,7 +183,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Gallego En Embalse De Bubal");
   await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Informe ERHIN 2013");
   await page.locator("#icearagon-services-discover").click();
-  await expect(page.locator("#icearagon-services-results")).toContainText("MDT 5 m");
+  await expect(page.locator("#icearagon-services-results")).toContainText("Modelo Digital del Terreno 5 m");
   await expect(page.locator("#icearagon-services-results")).toContainText("CATALOGUE_ONLY");
   await page.locator("#icearagon-wfs-catalogue").click();
   await expect(page.locator("#icearagon-wfs-catalogue-results")).toContainText("ski:Pistas_esqui");

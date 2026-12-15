@@ -64,9 +64,11 @@ async def _metadata_then_data(path: str, *, api_key: str, params: dict | None = 
     async with httpx.AsyncClient(
         timeout=TIMEOUT,
         follow_redirects=False,
-        headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (AEMET public OpenData)"},
+        headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (AEMET public OpenData)", "api_key": api_key},
     ) as client:
-        metadata = await _fetch_json(client, f"{BASE_URL}/{path}", params={"api_key": api_key, **(params or {})})
+        metadata = await _fetch_json(
+            client, f"{BASE_URL}/{path}", params=params,
+        )
         data_url = _metadata_url(metadata)
         data = await _fetch_json(client, data_url)
     if not isinstance(data, (list, dict)):

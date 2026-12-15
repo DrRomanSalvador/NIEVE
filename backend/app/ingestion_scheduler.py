@@ -1,8 +1,8 @@
 """Scheduled, provenance-first ingestion of official public providers.
 
-The scheduler is deliberately conservative: only Open-Meteo weather snapshots are
-persisted as model input; AEMET/SIAH/Copernicus are source-discovery or observation
-connectors and never manufacture missing measurements.
+The scheduler is deliberately conservative: Open-Meteo snapshots and ECMWF NWP
+forecasts are persisted in separate schemas. AEMET/SIAH/Copernicus remain observation
+or source-discovery connectors and never manufacture missing measurements.
 """
 from __future__ import annotations
 

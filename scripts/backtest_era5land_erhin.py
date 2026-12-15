@@ -159,6 +159,10 @@ def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
         "split": label,
         "training_cases": len(train),
         "test_cases": len(test),
+        "training_scope": {
+            "years": sorted({row["year"] for row in train}),
+            "station_ids": sorted({row["station_id"] for row in train}),
+        },
         "linear_bias_correction": {"intercept_cm": round(intercept, 4), "slope": round(slope, 6),
                                    "nonnegative_clipping": True},
         "raw_era5_land": {"metrics": score(raw), "cases": raw},

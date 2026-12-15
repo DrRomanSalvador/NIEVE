@@ -18,3 +18,14 @@
 ## Evidencia
 
 Las pruebas unitarias verifican cálculo, monotonicidad PAVA, separación de datasets y rechazo de leakage. Son pruebas del código con fixtures; no son calibración empírica del producto.
+
+## Calibración continua estratificada
+
+Se añade un calibrador de sesgo por estrato (por ejemplo, banda altitudinal × horizonte):
+- Temperatura y otras variables continuas: corrección aditiva por sesgo medio.
+- Precipitación no negativa: corrección multiplicativa por razón de sumas observadas/previstas.
+- Cada estrato exige el mínimo de muestras; los estratos insuficientes no se extrapolan.
+- Ajuste solo con entrenamiento; aplicación exige dataset de evaluación distinto y case IDs sin solapamiento.
+- Si no existe estrato coincidente, el valor calibrado queda ausente; no se sustituye por cero ni por un promedio global.
+
+Estos calibradores implementan métodos estadísticos sencillos y auditables. No han sido ajustados sobre observaciones reales de Formigal/Panticosa y no alteran el motor físico.

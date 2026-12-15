@@ -395,3 +395,10 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 #miteco-erhin-historical-archive { justify-self:start; min-height:36px; padding:6px 11px; border:1px solid #3b7086; border-radius:8px; background:#17384a; color:var(--white); font-weight:700; font-size:.72rem; }
 #miteco-erhin-historical-archive:disabled { opacity:.55; cursor:wait; }
+
+#icearagon-services-discover { justify-self:start; min-height:36px; padding:6px 11px; border:1px solid #3b7086; border-radius:8px; background:#17384a; color:var(--white); font-weight:700; font-size:.72rem; }
+#icearagon-services-discover:disabled { opacity:.55; cursor:wait; }
+#icearagon-services-results { color:var(--white); font-size:.72rem; overflow-wrap:anywhere; }
+#icearagon-services-results ul { margin:6px 0; padding-left:20px; }
+#icearagon-services-results li { margin:5px 0; }
+#icearagon-services-results a { color:var(--ice); }

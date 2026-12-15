@@ -25,5 +25,5 @@ jobs:
         if: always()
         with:
           name: nieve-sentinel2-live-probe
-          path: artifacts/sentinel2-live-probe.json
+          path: artifacts/sentinel2-live-probes.json
           if-no-files-found: warn

@@ -80,3 +80,12 @@ def test_copernicus_snow_products_have_verified_collection_ids_and_resolution_li
     assert products["SWS_EUROPE_HIGH_MOUNTAINS_60M_DAILY_V2"]["resolution_m"] == 60
     assert products["SWE_NORTHERN_HEMISPHERE_5KM_V2"]["resolution_m"] == 5000
     assert "must not be used for individual piste depth" in " ".join(source["limits"])
+
+
+def test_mapa_nieve_archive_is_registered_as_public_but_rights_gated():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "MAPA_NIEVE_ARCHIVE")
+    assert source["status"] == "DISCOVERED"
+    assert "REUSE_RIGHTS_TO_VALIDATE" in source["license_status"]

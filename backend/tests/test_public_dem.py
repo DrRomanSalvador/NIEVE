@@ -79,3 +79,62 @@ def test_cnig_mdt05_api_rejects_invalid_bbox():
         "/api/v1/geospatial/cnig-mdt05?xmin=700000&ymin=4700000&xmax=699000&ymax=4701000"
     )
     assert response.status_code == 422
+
+def test_horn_derivatives_report_west_aspect_for_elevation_rising_east():
+    from app.public_dem import derive_mdt05_terrain_features
+
+    rows, cols = np.indices((7, 7))
+    elevation = 1200.0 + cols * 0.5
+    result = derive_mdt05_terrain_features(elevation, np.ones_like(elevation, dtype=bool))
+    assert result["status"] == "AVAILABLE"
+    assert result["algorithm"] == "HORN_3X3"
+    assert result["valid_derivative_cells"] == 25
+    assert result["slope_degrees"]["mean"] == pytest.approx(np.degrees(np.arctan(0.1)))
+    assert result["aspect_sectors"]["W"] == 25
+    assert result["aspect_sectors"]["FLAT"] == 0
+
+
+def test_horn_derivatives_report_south_aspect_for_elevation_rising_north():
+    from app.public_dem import derive_mdt05_terrain_features
+
+    rows, cols = np.indices((7, 7))
+    elevation = 1200.0 - rows * 0.5
+    result = derive_mdt05_terrain_features(elevation, np.ones_like(elevation, dtype=bool))
+    assert result["slope_degrees"]["mean"] == pytest.approx(np.degrees(np.arctan(0.1)))
+    assert result["aspect_sectors"]["S"] == 25
+
+
+def test_horn_derivatives_exclude_nodata_neighbourhoods_without_imputation():
+    from app.public_dem import derive_mdt05_terrain_features
+
+    rows, cols = np.indices((7, 7))
+    elevation = 1200.0 + cols * 0.5
+    valid = np.ones_like(elevation, dtype=bool)
+    valid[3, 3] = False
+    result = derive_mdt05_terrain_features(elevation, valid)
+    assert result["valid_derivative_cells"] == 16
+    assert result["excluded_edge_or_nodata_cells"] == 33
+
+
+def test_horn_derivatives_are_stratified_by_elevation_band():
+    from app.public_dem import derive_mdt05_terrain_features
+
+    rows, cols = np.indices((7, 7))
+    elevation = 1000.0 + rows * 100.0 + cols * 0.5
+    result = derive_mdt05_terrain_features(
+        elevation, np.ones_like(elevation, dtype=bool), elevation_band_width_m=250,
+    )
+    assert result["elevation_bands"]
+    assert all(item["n"] > 0 for item in result["elevation_bands"])
+    assert all("slope_degrees" in item and "aspect_sector_counts" in item
+               for item in result["elevation_bands"])
+
+
+def test_horn_derivatives_reject_invalid_masks_and_parameters():
+    from app.public_dem import derive_mdt05_terrain_features
+
+    with pytest.raises(ValueError, match="matching_2d_arrays"):
+        derive_mdt05_terrain_features(np.ones((3, 3)), np.ones((2, 2), dtype=bool))
+    with pytest.raises(ValueError, match="parameters_invalid"):
+        derive_mdt05_terrain_features(np.ones((3, 3)), np.ones((3, 3), dtype=bool),
+                                      elevation_band_width_m=0)

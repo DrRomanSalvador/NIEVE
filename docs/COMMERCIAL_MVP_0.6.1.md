@@ -72,7 +72,7 @@ No hay tarifa publicada ni precio aprobado en el repositorio. La propuesta econ�
 
 [VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. El último deployment de NIEVE es SUCCESS, ID ccce1e16-d551-46c5-9f94-b4c7f1b1ae69, sobre SHA b5393e045d04d5d6d3b79437fa36fc49b0f18e9f.
 
-[AUSENTE / NO VERIFICADO] Las consultas HTTP posteriores al deployment a /ready, /api/health y /api/metadata no han podido completarse desde el transporte disponible. Los valores efectivos de DATA_MODE, INGESTION_SCHEDULER_ENABLED, PERSISTENCE_AUTO_INIT y la configuración meteorológica no se afirman a partir de defaults de código.
+[VERIFICADO] El job w42-audit de CI main #1543 ejecutó GET de solo lectura a /api/health, /ready y /api/metadata después del deployment y confirmó build_sha=b5393e045d04d5d6d3b79437fa36fc49b0f18e9f, /ready=ready, PERSISTENCE_AUTO_INIT=false, DATA_MODE=demo, INGESTION_SCHEDULER_ENABLED=false, ENABLE_GEOPROCESSING_API=false y commercial_forecast_configured=false. El job valida el SHA desplegado exacto; no ejecuta escrituras de prueba.
 
 ## Material de entrega
 

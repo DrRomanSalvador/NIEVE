@@ -69,7 +69,7 @@ def _number(text: str | None) -> float | None:
 
 def parse_miteco_erhin_ebro_text(text: str) -> dict:
     normalized = _normalise(text)
-    records = []
+    records_with_positions = []
     report_date = None
     date_match = re.search(r"fecha del informe\s*:\s*(\d{2}/\d{2}/\d{4})", normalized)
     if date_match:
@@ -102,13 +102,15 @@ def parse_miteco_erhin_ebro_text(text: str) -> dict:
                   for key,pattern in fields.items()}
         if not any(value is not None for value in values.values()):
             continue
-        records.append({
+        records_with_positions.append((position, {
             "basin": basin_name.title(),
             "report_date": local_date or report_date,
             **values,
             "support":"BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL",
             "measurement_scale":"BASIN",
-        })
+        }))
+    records = [item for _, item in sorted(records_with_positions, key=lambda pair: pair[0])]
+
     return {
         "status":"PARSED" if records else "REVIEW_REQUIRED",
         "report_date":report_date,

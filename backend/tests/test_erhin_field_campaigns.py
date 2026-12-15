@@ -24,7 +24,7 @@ def test_erhin_2014_field_campaigns_include_formigal_panticosa_region_measured_s
     assert feb["Quimboa"]["relative_density"] == 0.43
 
 
-def test_erhin_disappeared_stake_is_not_coerced_to_zero(monkeypatch, tmp_path):
+def test_erhin_unread_stake_is_not_coerced_to_zero(monkeypatch, tmp_path):
     import app.erhin_field_campaigns as module
 
     payload = load_erhin_field_campaigns()
@@ -67,3 +67,29 @@ def test_erhin_unfiltered_campaign_contains_all_22_target_basin_stations():
     summary = erhin_field_campaign_summary(payload)
     assert len(summary['campaigns'][0]['observations']) == 22
     assert len(summary['campaigns'][1]['observations']) == 22
+
+
+def test_erhin_negative_codes_are_not_treated_as_depth_values(monkeypatch, tmp_path):
+    import app.erhin_field_campaigns as module
+    payload = load_erhin_field_campaigns()
+    row = payload['campaigns'][0]['observations'][0]
+    row['snow_depth_cm'] = None
+    row['source_value_cm'] = -1
+    row['observation_status'] = 'NO_SNOW_WITH_SNOW_ABOVE'
+    path = tmp_path / 'erhin.json'
+    path.write_text(json.dumps(payload), encoding='utf-8')
+    monkeypatch.setattr(module, 'DATASET_PATH', path)
+    assert module.load_erhin_field_campaigns()['campaigns'][0]['observations'][0]['observation_status'] == 'NO_SNOW_WITH_SNOW_ABOVE'
+
+
+def test_erhin_zero_code_is_an_explicit_observation_not_missing(monkeypatch, tmp_path):
+    import app.erhin_field_campaigns as module
+    payload = load_erhin_field_campaigns()
+    row = payload['campaigns'][0]['observations'][0]
+    row['snow_depth_cm'] = 0
+    row['source_value_cm'] = 0
+    row['observation_status'] = 'NO_SNOW_AT_STAKE'
+    path = tmp_path / 'erhin.json'
+    path.write_text(json.dumps(payload), encoding='utf-8')
+    monkeypatch.setattr(module, 'DATASET_PATH', path)
+    assert module.load_erhin_field_campaigns()['campaigns'][0]['observations'][0]['snow_depth_cm'] == 0

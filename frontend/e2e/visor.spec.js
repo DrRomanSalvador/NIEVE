@@ -36,6 +36,15 @@ test("MVP horizons, provenance, Formigal schematic and API error state", async (
   await page.route("**/api/predictions/**", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(predictionPayload)
   }));
+  await page.route("**/api/v1/geospatial/erhin/layers", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({
+      status: "AVAILABLE", services: [
+        { service_id: "snow_stakes", status: "AVAILABLE", title: "ERHIN snow stakes", url: "https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms", layers: [{ name: "agua:Pertigas_Erhin", title: "Pértigas ERHIN", crs: ["EPSG:25830"] }] },
+        { service_id: "telenivometers", status: "AVAILABLE", title: "ERHIN telenivometers", url: "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms", layers: [{ name: "agua:Telenivometros_Erhin", title: "Telenivómetros ERHIN", crs: ["EPSG:25830"] }] },
+        { service_id: "snow_subbasins", status: "AVAILABLE", title: "ERHIN snow sub-basins", url: "https://gis.miteco.gob.es/geoserver/agua/Subcuencas_Nivales/wms", layers: [{ name: "agua:Subcuencas_Nivales", title: "Subcuencas nivales", crs: ["EPSG:25830"] }] }
+      ]
+    })
+  }));
   await page.route("**/api/alerts**", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ items: [], total_alert_records: 0,
@@ -50,6 +59,7 @@ test("MVP horizons, provenance, Formigal schematic and API error state", async (
   await expect(page.locator("#source")).toBeVisible();
   await expect(page.locator("#persistence-banner")).toBeHidden();
   await expect(page.locator("#pistes .piste").first()).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("#geo-source-status")).toContainText("MITECO ERHIN WMS: 3 capas disponibles", { timeout: 30000 });
 
   // Switch to the explicit synthetic demo mode for deterministic browser checks.
   await page.locator("#source").selectOption("demo");

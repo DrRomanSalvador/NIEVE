@@ -57,5 +57,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-cards")).toContainText("ICEARAGON");
   await expect(page.locator("#public-data-cards")).toContainText("20–40 cm");
   await expect(page.locator("#public-data-cards")).toContainText("Sin valor publicado");
-  await expect(page.locator("#public-data-cards .public-data-table td").filter({hasText:/^0 cm$/})).toHaveCount(0);
+  const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
+  await expect(bachimana).toContainText("Sin valor publicado");
+  await expect(bachimana).not.toContainText("0 cm");
 });

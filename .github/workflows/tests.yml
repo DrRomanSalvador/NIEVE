@@ -135,6 +135,13 @@ jobs:
         run: python scripts/validate_postgis_schema.py
       - name: Run P4 PostgreSQL integration and PostGIS readiness tests
         run: cd backend && pytest -q -m integration
+      - name: Rebuild NWP schema from standalone migration and verify idempotency
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP TABLE IF EXISTS nwp_forecast_value; DROP TABLE IF EXISTS nwp_forecast_run;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          python scripts/validate_postgis_schema.py
+          cd backend && pytest -q -m integration -k ecmwf_forecast_persistence
       - name: Simulate production migration against six pre-existing tables
         run: cd backend && pytest -q -m integration -k production_simulation_adds_weather_tables_without_changing_legacy_schema
       - name: Verify connection_error while the PostGIS database is stopped

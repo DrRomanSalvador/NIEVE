@@ -83,7 +83,7 @@ def parse_saih_telenivometer_page(html: str, station: dict, *, fetched_at: datet
         ("presión atmosférica", "atmospheric_pressure", "mbar"),
     )
     if header_index is not None:
-        for row in parser.rows[header_index + 1:]:
+        for row in parser.rows[header_index + 1:header_index + 5]:
             if len(row) < 3:
                 continue
             label = row[0].casefold()
@@ -115,6 +115,7 @@ def parse_saih_telenivometer_page(html: str, station: dict, *, fetched_at: datet
         "station_name": station["name"],
         "source_url": station["url"],
         "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
+        "timestamp_timezone_assumption": "Europe/Madrid local station time; source page does not explicitly state timezone",
         "status": "AVAILABLE" if any(item["value"] is not None for item in observations) else "NO_VALUES_REPORTED",
         "observations": observations,
         "limitations": [

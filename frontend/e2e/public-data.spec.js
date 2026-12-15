@@ -13,6 +13,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
+      {id:"EARTH_SEARCH_SENTINEL2_C1_L2A",status:"DISCOVERED",license_status:"OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED"},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
       {id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",protocol:["WCS 1.0.0","WMS","ATOM"]},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},

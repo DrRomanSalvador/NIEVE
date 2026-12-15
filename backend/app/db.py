@@ -822,16 +822,16 @@ async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
                         cursor = await _CONNECTION.execute(
                             """INSERT INTO nwp_forecast_run
                                (source_id, model_id, model_family, stream, product_type,
-                                dependence_group, run_issued_at, retrieved_at,
+                                dependence_group, transport_mirror, run_issued_at, retrieved_at,
                                 grid_resolution_degrees, source_url, raw_sha256,
                                 raw_bytes, license_status, attribution)
-                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                                ON CONFLICT (source_id, model_id, stream, product_type,
                                             run_issued_at, raw_sha256) DO NOTHING
                                RETURNING id""",
                             (run["source_id"], run["model_id"], run["model_family"],
                              run["stream"], run["product_type"], run.get("dependence_group"),
-                             issued, retrieved, float(run["grid_resolution_degrees"]),
+                             run["transport_mirror"], issued, retrieved, float(run["grid_resolution_degrees"]),
                              run["source_url"], run["raw_sha256"], int(run["raw_bytes"]),
                              run["license_status"], run["attribution"]),
                         )

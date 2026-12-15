@@ -49,8 +49,9 @@
       '<p>Archivo semanal MITECO / ERHIN: ' + esc(mitecoReports?.coverage || "resúmenes ASTER de varias temporadas") +
       '. Datos históricos modelados, no espesores por pista.</p>' +
       '<p>Serie histórica VAFN Pirineos 1987–2021: ' + esc(mitecoVafn?.coverage || "gráfico oficial agregado de campañas ERHIN") +
-      '. Solo gráfico PDF; no se han inventado ni digitalizado valores numéricos.</p>' +
-      '<p>Archivo semanal ERHIN 2011–2014: ' + esc(mitecoOldArchive?.access || "portal de publicaciones oficial; ficheros pendientes de resolución") + '.</p>' +
+      '. Solo gráfico PDF; no se han inventado ni digitalizado valores numéricos. <a href="https://www.miteco.gob.es/content/dam/miteco/es/agua/publicaciones/vafn-pirineos-serie-1987-2021_tcm30-540622.pdf" target="_blank" rel="noopener noreferrer">Abrir serie oficial</a>.</p>' +
+      '<p>Archivo semanal ERHIN 2011–2014: ' + esc(mitecoOldArchive?.access || "portal de publicaciones oficial; ficheros pendientes de resolución") +
+      '. <a href="https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html" target="_blank" rel="noopener noreferrer">Catálogo oficial de publicaciones</a>.</p>' +
       '<p>' + esc(data.notice || "") + '</p>';
     return card("Fuentes públicas registradas", "AVAILABLE", body,
       "El acceso público no acredita por sí solo licencia comercial, cobertura completa ni idoneidad científica.");

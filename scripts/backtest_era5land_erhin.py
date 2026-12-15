@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""ERA5-Land reanalysis-forced annual snowfall hindcast against published ERHIN totals.
+
+This is a reanalysis-driven process baseline, NOT a weather forecast or snowpack-model
+validation. It performs strict temporal, spatial and combined out-of-sample splits.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import certifi
+import httpx
+
+ROOT = Path(__file__).resolve().parents[1]
+OBS_PATH = ROOT / "data" / "erhin_published_annual_accumulation_2008_2013.json"
+OUTPUT = Path("artifacts/era5land-erhin-annual-hindcast.json")
+API = "https://archive-api.open-meteo.com/v1/archive"
+START = "2008-10-01"
+END = "2014-09-30"
+USER_AGENT = "NivoFusion-Pyrenees-public-reanalysis-audit/1.0"
+
+
+def expected_days(start: date, end: date) -> int:
+    return (end - start).days + 1
+
+
+def hydrological_year(day: date) -> int:
+    return day.year if day.month >= 10 else day.year - 1
+
+
+async def fetch_station(client: httpx.AsyncClient, station: dict, semaphore: asyncio.Semaphore) -> dict:
+    params = {
+        "latitude": str(station["lat"]),
+        "longitude": str(station["lon"]),
+        "start_date": START,
+        "end_date": END,
+        "daily": "snowfall_sum",
+        "models": "era5_land",
+        "timezone": "UTC",
+        "cell_selection": "land",
+    }
+    last_error = None
+    async with semaphore:
+        for attempt in range(1, 4):
+            try:
+                response = await client.get(API, params=params)
+                response.raise_for_status()
+                payload = response.json()
+                daily = payload.get("daily") or {}
+                times = daily.get("time")
+                snowfall = daily.get("snowfall_sum")
+                if not isinstance(times, list) or not isinstance(snowfall, list) or len(times) != len(snowfall):
+                    raise ValueError("invalid_daily_snowfall_arrays")
+                totals = {year: 0.0 for year in range(2008, 2014)}
+                valid_days = {year: 0 for year in range(2008, 2014)}
+                missing_days = {year: 0 for year in range(2008, 2014)}
+                for raw_day, raw_value in zip(times, snowfall):
+                    day = date.fromisoformat(raw_day)
+                    year = hydrological_year(day)
+                    if year not in totals:
+                        continue
+                    if raw_value is None or not isinstance(raw_value, (int, float)) or not math.isfinite(raw_value):
+                        missing_days[year] += 1
+                        continue
+                    totals[year] += float(raw_value)
+                    valid_days[year] += 1
+                seasons = {}
+                for year in range(2008, 2014):
+                    season_start = date(year, 10, 1)
+                    season_end = date(year + 1, 9, 30)
+                    expected = expected_days(season_start, season_end)
+                    seasons[str(year)] = {
+                        "reanalysis_snowfall_sum_cm": round(totals[year], 3),
+                        "valid_days": valid_days[year],
+                        "missing_days": missing_days[year],
+                        "expected_days": expected,
+                        "coverage_fraction": round(valid_days[year] / expected, 6),
+                        "eligible": valid_days[year] == expected and missing_days[year] == 0,
+                    }
+                return {
+                    "station_id": station["id"],
+                    "station_name": station["name"],
+                    "requested_coordinates": {"latitude": station["lat"], "longitude": station["lon"]},
+                    "station_elevation_m": station["elevation_m"],
+                    "model_grid": {
+                        "latitude": payload.get("latitude"),
+                        "longitude": payload.get("longitude"),
+                        "elevation_m": payload.get("elevation"),
+                        "elevation_bias_m": round(float(payload["elevation"]) - station["elevation_m"], 1)
+                        if isinstance(payload.get("elevation"), (int, float)) else None,
+                    },
+                    "model": "ERA5-Land",
+                    "model_resolution": "0.1 degree (~9-11 km)",
+                    "seasons": seasons,
+                    "http_status": response.status_code,
+                    "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+                }
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                last_error = exc
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500:
+                    break
+                if attempt < 3:
+                    await asyncio.sleep(attempt * 2)
+        return {
+            "station_id": station["id"],
+            "station_name": station["name"],
+            "status": "UNAVAILABLE",
+            "error_type": type(last_error).__name__ if last_error else "UnknownError",
+            "detail": str(last_error)[:300] if last_error else "no_response",
+        }
+
+
+def fit_linear(rows: list[dict]) -> tuple[float, float]:
+    xs = [row["reanalysis_snowfall_sum_cm"] for row in rows]
+    ys = [row["observed_accumulation_cm"] for row in rows]
+    if len(rows) < 3:
+        raise ValueError("insufficient_training_cases_for_linear_baseline")
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+    variance = sum((x - mean_x) ** 2 for x in xs)
+    if variance <= 1e-12:
+        return mean_y, 0.0
+    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / variance
+    intercept = mean_y - slope * mean_x
+    return intercept, slope
+
+
+def score(rows: list[dict]) -> dict:
+    if not rows:
+        return {"n": 0, "mae_cm": None, "rmse_cm": None, "bias_cm": None, "correlation": None}
+    errors = [row["prediction_cm"] - row["observed_accumulation_cm"] for row in rows]
+    xs = [row["prediction_cm"] for row in rows]
+    ys = [row["observed_accumulation_cm"] for row in rows]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    den = math.sqrt(sum((x-mx)**2 for x in xs) * sum((y-my)**2 for y in ys))
+    corr = sum((x-mx)*(y-my) for x,y in zip(xs,ys)) / den if den > 1e-12 else None
+    return {
+        "n": len(rows),
+        "mae_cm": round(sum(abs(e) for e in errors) / len(errors), 3),
+        "rmse_cm": round(math.sqrt(sum(e*e for e in errors) / len(errors)), 3),
+        "bias_cm": round(sum(errors) / len(errors), 3),
+        "correlation": round(corr, 4) if corr is not None else None,
+    }
+
+
+def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
+    intercept, slope = fit_linear(train)
+    raw = [{**row, "prediction_cm": row["reanalysis_snowfall_sum_cm"]} for row in test]
+    corrected = [{
+        **row,
+        "prediction_cm": max(0.0, intercept + slope * row["reanalysis_snowfall_sum_cm"]),
+    } for row in test]
+    return {
+        "split": label,
+        "training_cases": len(train),
+        "test_cases": len(test),
+        "linear_bias_correction": {"intercept_cm": round(intercept, 4), "slope": round(slope, 6),
+                                   "nonnegative_clipping": True},
+        "raw_era5_land": {"metrics": score(raw), "cases": raw},
+        "train_only_linear_correction": {"metrics": score(corrected), "cases": corrected},
+    }
+
+
+def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
+    by_station = {item["station_id"]: item for item in station_results if item.get("seasons")}
+    cases = []
+    for station in observations["stations"]:
+        result = by_station.get(station["id"])
+        if not result:
+            continue
+        for year in range(2008, 2014):
+            obs = observations["annual_accumulation_cm"][str(year)][station["id"]]
+            reanalysis = result["seasons"][str(year)]
+            cases.append({
+                "station_id": station["id"],
+                "station_name": station["name"],
+                "year": year,
+                "observed_accumulation_cm": float(obs),
+                "reanalysis_snowfall_sum_cm": reanalysis["reanalysis_snowfall_sum_cm"],
+                "coverage_fraction": reanalysis["coverage_fraction"],
+                "eligible": reanalysis["eligible"],
+            })
+    return cases
+
+
+def run_splits(cases: list[dict]) -> dict:
+    eligible = [row for row in cases if row["eligible"]]
+    if len(eligible) != 60:
+        return {
+            "status": "BLOCKED_INCOMPLETE_REANALYSIS_COVERAGE",
+            "eligible_cases": len(eligible),
+            "expected_cases": 60,
+            "missing_cases": [row for row in cases if not row["eligible"]],
+        }
+    temporal = []
+    for year in (2012, 2013):
+        train = [row for row in eligible if row["year"] < year]
+        test = [row for row in eligible if row["year"] == year]
+        temporal.append(predict_rows(train, test, f"temporal_forward_{year}"))
+    spatial = []
+    for station_id in sorted({row["station_id"] for row in eligible}):
+        train = [row for row in eligible if row["station_id"] != station_id]
+        test = [row for row in eligible if row["station_id"] == station_id]
+        spatial.append(predict_rows(train, test, f"spatial_leave_station_out_{station_id}"))
+    combined = []
+    for year in (2012, 2013):
+        for station_id in sorted({row["station_id"] for row in eligible}):
+            train = [row for row in eligible if row["year"] < year and row["station_id"] != station_id]
+            test = [row for row in eligible if row["year"] == year and row["station_id"] == station_id]
+            combined.append(predict_rows(train, test, f"combined_{year}_{station_id}"))
+    def aggregate(items: list[dict], model_key: str) -> dict:
+        flat = [case for item in items for case in item[model_key]["cases"]]
+        return score(flat)
+    return {
+        "status": "REANALYSIS_HINDCAST_OOS_COMPLETED",
+        "target": "published annual ERHIN snow-depth accumulation derived from telenivometer daily depth changes (cm)",
+        "forcing": "ERA5-Land daily snowfall_sum reanalysis (cm)",
+        "temporal_forward_oos": {
+            "test_years": [2012, 2013],
+            "raw_era5_land": aggregate(temporal, "raw_era5_land"),
+            "train_only_linear_correction": aggregate(temporal, "train_only_linear_correction"),
+            "folds": temporal,
+        },
+        "spatial_leave_one_station_out": {
+            "station_count": len(spatial),
+            "raw_era5_land": aggregate(spatial, "raw_era5_land"),
+            "train_only_linear_correction": aggregate(spatial, "train_only_linear_correction"),
+            "folds": spatial,
+        },
+        "combined_spatiotemporal_oos": {
+            "test_years": [2012, 2013],
+            "raw_era5_land": aggregate(combined, "raw_era5_land"),
+            "train_only_linear_correction": aggregate(combined, "train_only_linear_correction"),
+            "folds": combined,
+        },
+        "limitations": [
+            "ERA5-Land is a reanalysis, not a forecast; this is a forcing-driven hindcast, not operational forecast skill.",
+            "ERA5-Land snowfall_sum is not identical to the paper's accumulated daily snow-depth increments; no density conversion is applied.",
+            "The 0.1-degree grid is about 9-11 km and cannot resolve individual pistes or local wind redistribution.",
+            "The published ERHIN target has author-filled gaps (<5%) and is an annual aggregate, not a daily SWE/depth series.",
+            "This baseline does not validate melt, compaction, liquid water, rain-on-snow or snowpack evolution.",
+            "The linear correction is a separate baseline fitted only on each training split; it is not the production snowpack model.",
+        ],
+    }
+
+
+async def main() -> int:
+    observations = json.loads(OBS_PATH.read_text(encoding="utf-8"))
+    stations = observations["stations"]
+    semaphore = asyncio.Semaphore(2)
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(60.0, connect=12.0),
+        follow_redirects=True,
+        verify=certifi.where(),
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    ) as client:
+        results = await asyncio.gather(*(fetch_station(client, station, semaphore) for station in stations))
+    cases = build_cases(observations, results)
+    splits = run_splits(cases)
+    report = {
+        "source_id": "OPEN_METEO_ERA5_LAND_HISTORICAL_HINDCAST",
+        "api": API,
+        "license": "CC BY 4.0; attribution to Open-Meteo and underlying ERA5-Land/Copernicus",
+        "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "period": {"start": START, "end": END, "hydrological_years": "2008-2013, October-September"},
+        "stations_requested": len(stations),
+        "stations_available": sum(item.get("status") != "UNAVAILABLE" for item in results),
+        "station_results": results,
+        "paired_cases": len(cases),
+        "oos_backtest": splits,
+        "interpretation": "Reanalysis-driven annual accumulation hindcast only; not forecast skill and not snowpack model validation.",
+    }
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "stations_requested": report["stations_requested"],
+        "stations_available": report["stations_available"],
+        "paired_cases": report["paired_cases"],
+        "status": splits.get("status"),
+        "temporal_raw": splits.get("temporal_forward_oos", {}).get("raw_era5_land"),
+        "temporal_corrected": splits.get("temporal_forward_oos", {}).get("train_only_linear_correction"),
+        "spatial_raw": splits.get("spatial_leave_one_station_out", {}).get("raw_era5_land"),
+        "spatial_corrected": splits.get("spatial_leave_one_station_out", {}).get("train_only_linear_correction"),
+        "combined_raw": splits.get("combined_spatiotemporal_oos", {}).get("raw_era5_land"),
+        "combined_corrected": splits.get("combined_spatiotemporal_oos", {}).get("train_only_linear_correction"),
+        "artifact": str(OUTPUT),
+    }, ensure_ascii=False))
+    return 0 if splits.get("status") == "REANALYSIS_HINDCAST_OOS_COMPLETED" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))

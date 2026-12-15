@@ -45,7 +45,7 @@ test("MVP horizons, provenance, Formigal schematic and API error state", async (
   await expect(page.getByRole("heading", { level: 1, name: "NIEVE" })).toBeVisible();
   await expect(page.locator("#today")).toBeVisible();
   await expect(page.locator("#today-events")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Actualizar" })).toBeVisible();
+  await expect(page.locator("#refresh")).toBeVisible();
   await expect(page.getByLabel("Estación")).toBeVisible();
   await expect(page.locator("#source")).toBeVisible();
   await expect(page.locator("#persistence-banner")).toBeHidden();

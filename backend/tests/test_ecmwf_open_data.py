@@ -368,3 +368,63 @@ def test_retrieve_product_archives_raw_grib_with_matching_size_and_sha(tmp_path)
     assert run["raw_archive_file"] == archived.name
     assert run["raw_bytes"] == len(payload)
     assert run["raw_sha256"] == hashlib.sha256(payload).hexdigest()
+
+def test_cycle_lag_hours_selects_older_exact_common_cycle():
+    newest = datetime(2026, 12, 15, 0, tzinfo=timezone.utc)
+
+    class Client:
+        def __init__(self, model):
+            self.model = model
+
+        def latest(self, **request):
+            return newest.replace(hour=6) if self.model == "aifs-single" else newest
+
+        def retrieve(self, **request):
+            with open(request["target"], "wb") as stream:
+                stream.write(b"fixture-grib")
+
+    def decoder(path, *, latitude, longitude, run_issued_at, model_id,
+                model_family, stream, product_type):
+        if stream == "enfo":
+            return [
+                _value(member, parameter, ecmwf.ENSEMBLE_STEP_HOURS)
+                for parameter in ecmwf.ENSEMBLE_PARAMETERS
+                for member in ecmwf.ENSEMBLE_MEMBERS
+            ]
+        return [
+            _value("control", parameter, step)
+            for parameter in ecmwf.DETERMINISTIC_PARAMETERS
+            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+        ]
+
+    result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
+        42.77, -0.36, client_factory=Client, decoder=decoder,
+        now=newest.replace(hour=1), cycle_lag_hours=6, probe_only=True,
+    ))
+    expected = datetime(2026, 12, 14, 18, tzinfo=timezone.utc)
+    assert result["status"] == "AVAILABLE"
+    assert result["persistable"] is False
+    assert result["probe_only"] is True
+    assert result["run_issued_at_utc"] == expected.isoformat()
+    assert result["cycle_lag_hours"] == 6
+    assert result["cycle_selection_method"] == "OLDER_COMMON_CYCLE_PROBE"
+    assert all(run["run_issued_at_utc"] == expected.isoformat() for run in result["runs"])
+
+
+def test_older_ecmwf_cycle_requires_explicit_probe_only_mode():
+    with pytest.raises(ValueError, match="requires_probe_only"):
+        asyncio.run(ecmwf.fetch_ecmwf_open_data(
+            42.77, -0.36, cycle_lag_hours=6, probe_only=False,
+        ))
+
+
+def test_invalid_ecmwf_cycle_lag_is_rejected_before_provider_access():
+    class NeverClient:
+        def __init__(self, model):
+            raise AssertionError("provider_must_not_be_called_for_invalid_cycle_lag")
+
+    for lag in (-6, 3, True, ecmwf.MAX_RUN_AGE_HOURS + 6):
+        with pytest.raises(ValueError, match="cycle_lag_hours"):
+            asyncio.run(ecmwf.fetch_ecmwf_open_data(
+                42.77, -0.36, client_factory=NeverClient, cycle_lag_hours=lag,
+            ))

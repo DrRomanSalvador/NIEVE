@@ -134,6 +134,21 @@
     return card("ERHIN · mediciones históricas", "AVAILABLE", body,
       "Datos provisionales sujetos a revisión. -10 = no leído, no cero. VAFN es salida modelada ASTER, no medición directa de espesor ni SWE por pista.");
   }
+  function renderNationalVafn(data) {
+    if (!data) return card("ERHIN · VAFN nacional histórico", "UNAVAILABLE", "<p>Tabla histórica no disponible.</p>");
+    const snapshots = Array.isArray(data.snapshots) ? data.snapshots : [];
+    const rows = snapshots.map(item =>
+      '<tr><td>' + esc(item.report_date) + '</td><td>' + fmt(item.vafn_hm3,1) +
+      ' hm³</td><td>' + fmt(item.modelled_surface_km2,1) + ' km²</td><td>' +
+      fmt(item.contributions_hm3,1) + ' hm³</td></tr>').join("");
+    const body = '<p>Tabla histórica oficial: página ' + fmt(data.source_page,0) +
+      ' · ' + fmt(snapshots.length,0) + ' cortes temporales.</p>' +
+      '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Fecha</th><th>VAFN</th><th>Superficie modelizada</th><th>Aportaciones</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>' +
+      '<p>' + esc(data.notice || "") + '</p>';
+    return card("ERHIN · VAFN nacional histórico", data.status, body,
+      "Agregado nacional de cuatro sistemas montañosos; no es una serie exclusiva del Pirineo ni puede asignarse al Gállego o a pistas.");
+  }
   function renderAramon(data) {
     if (!data) return card("Aramón · parte histórico", "UNAVAILABLE", "<p>No se pudo descargar el PDF público.</p>");
     const rows = Array.isArray(data.sectors) ? data.sectors : [];
@@ -202,12 +217,13 @@
       "/api/v1/observations/aemet/mountain",
       "/api/v1/observations/saih/telenivometers",
       "/api/v1/observations/erhin/field-campaigns",
+      "/api/v1/observations/erhin/national-vafn",
       "/api/v1/observations/aramon/public-history/2015-12-26",
       "/api/v1/geospatial/icearagon/ski-stations"
     ];
     const results = await Promise.allSettled(urls.map(getJson));
     const values = results.map(item => item.status === "fulfilled" ? item.value : null);
-    const [catalog,aemet,saih,erhin,aramon,ice] = values;
+    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
       const catalogCount = Number(catalog?.total_sources);
@@ -219,7 +235,7 @@
     }
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
-      renderErhin(erhin), renderAramon(aramon), renderIcearagon(ice)
+      renderErhin(erhin), renderNationalVafn(nationalVafn), renderAramon(aramon), renderIcearagon(ice)
     ].join("");
     if (button) button.disabled = false;
   }

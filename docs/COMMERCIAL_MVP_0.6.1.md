@@ -34,7 +34,7 @@ Incluye escenarios hipotéticos, libro local de decisiones, exportación JSON/CS
 
 El modo por defecto del código es DEMO sintético. Las salidas del motor y sus indicadores de continuidad/ROS son modelados, no calibrados ni validados de forma independiente. La previsión Open-Meteo solo se puede utilizar con plan comercial, clave y endpoint comercial configurados; es una previsión meteorológica, no una observación de estación. El endpoint gratuito no se utilizará en un servicio de pago.
 
-La capa P1 de fuentes públicas no se conecta automáticamente al motor para producir predicciones por pista. No se vende como predicción validada de apertura, transitabilidad o estado del manto.
+La capa P1 de fuentes públicas no se conecta automáticamente al motor para producir predicciones por pista. El adaptador ECMWF IFS/AIFS está integrado en main como opt-in, pero solo existe evidencia de un ciclo distinto; la activación exige tres ciclos distintos, revisión de valores y esquema en staging. ECMWF_OPEN_DATA_ENABLED tiene default false, no aparece en el inventario de variables compartidas de Railway y la migración NWP no se ha aplicado en producción. No se ofrece como feed activo. No se vende como predicción de apertura, transitabilidad o estado del manto.
 
 ## Alcance geográfico y semántica
 
@@ -70,7 +70,7 @@ No hay tarifa publicada ni precio aprobado en el repositorio. La propuesta econ�
 
 ## Estado de producción observado — 15 diciembre 2026
 
-[VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. El último deployment de NIEVE es SUCCESS sobre SHA f3bfcd5eccb3199097e416ada95f28e8612ef0ca.
+[VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. El último deployment de NIEVE es SUCCESS, ID ccce1e16-d551-46c5-9f94-b4c7f1b1ae69, sobre SHA b5393e045d04d5d6d3b79437fa36fc49b0f18e9f.
 
 [AUSENTE / NO VERIFICADO] Las consultas HTTP posteriores al deployment a /ready, /api/health y /api/metadata no han podido completarse desde el transporte disponible. Los valores efectivos de DATA_MODE, INGESTION_SCHEDULER_ENABLED, PERSISTENCE_AUTO_INIT y la configuración meteorológica no se afirman a partir de defaults de código.
 

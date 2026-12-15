@@ -138,6 +138,25 @@
     return card("ICEARAGON · inventario oficial de estaciones", data.status, body,
       "Inventario de estaciones de esquí, no geometría individual de pistas/remontes. Reutilización comercial pendiente de confirmar.");
   }
+  function renderIcearagonServices(data) {
+    if (!data) return card("ICEARAGON · MDT, LiDAR y ortofoto", "UNAVAILABLE", "<p>No se pudo consultar el catálogo WCS/WMS/ATOM.</p>");
+    const services = data.services || {};
+    const wcs = services.wcs_terrain || {};
+    const current = services.wms_orthophoto_current || {};
+    const historical = services.wms_orthophoto_historical || {};
+    const atom = services.atom_download_catalogue || {};
+    const coverageNames = (wcs.coverages || []).map(item => item.label || item.name).filter(Boolean);
+    const atomTitles = (atom.entries || []).map(item => item.title).filter(Boolean);
+    const body = '<p>WCS: ' + fmt(wcs.count,0) + ' coberturas · WMS ortofoto actual: ' +
+      fmt(current.count,0) + ' capas · WMS histórico: ' + fmt(historical.count,0) +
+      ' capas · ATOM: ' + fmt(atom.count,0) + ' entradas.</p>' +
+      (coverageNames.length ? '<p>WCS: ' + esc(coverageNames.join(" · ")) + '.</p>' : '') +
+      (atomTitles.length ? '<p>Descargas catalogadas: ' + esc(atomTitles.slice(0,8).join(" · ")) + '.</p>' : '') +
+      '<p>' + esc(data.notice || "Descubrimiento de catálogo; no se ha descargado ningún ráster ni fichero LAS/LAZ.") + '</p>';
+    return card("ICEARAGON · MDT, LiDAR y ortofoto", data.status, body,
+      "Catálogo oficial WCS/WMS/ATOM. Los datos de terreno no representan la superficie de nieve.");
+  }
+
   async function load() {
     const button = $("#public-data-refresh");
     const summary = $("#public-source-summary");
@@ -151,11 +170,12 @@
       "/api/v1/observations/saih/telenivometers",
       "/api/v1/observations/erhin/field-campaigns",
       "/api/v1/observations/aramon/public-history/2015-12-26",
-      "/api/v1/geospatial/icearagon/ski-stations"
+      "/api/v1/geospatial/icearagon/ski-stations",
+      "/api/v1/geospatial/icearagon/services"
     ];
     const results = await Promise.allSettled(urls.map(getJson));
     const values = results.map(item => item.status === "fulfilled" ? item.value : null);
-    const [catalog,aemet,saih,erhin,aramon,ice] = values;
+    const [catalog,aemet,saih,erhin,aramon,ice,iceServices] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
       summary.textContent = "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
@@ -163,7 +183,7 @@
     }
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
-      renderErhin(erhin), renderAramon(aramon), renderIcearagon(ice)
+      renderErhin(erhin), renderAramon(aramon), renderIcearagon(ice), renderIcearagonServices(iceServices)
     ].join("");
     if (button) button.disabled = false;
   }

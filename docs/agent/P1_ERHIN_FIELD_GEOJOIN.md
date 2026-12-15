@@ -28,3 +28,11 @@
 ## Activación
 
 La fuente solo pasa a candidato de validación tras el sondeo live que confirme descarga GML, CRS, código exacto y al menos una fila medida elegible. Aun así no se marca como calibración empírica ni se conecta al motor productivo.
+
+## Sondeo real de acceso — 15/12/2026
+
+[VERIFICADO] CI #1577 consultó `https://gis.miteco.gob.es/robots.txt` y recibió un error de acceso; el adaptador devolvió `ROBOTS_UNVERIFIED`. No descargó ningún GML ni intentó otra ruta para eludir la política. Por tanto:
+- No hay coordenadas GIS descargadas en este sondeo.
+- No hay matches espaciales observados.
+- No hay puntos elegibles para validación independiente.
+- El join está implementado y probado con fixtures, pero su salida con datos oficiales reales permanece AUSENTE / NO VERIFICADA.

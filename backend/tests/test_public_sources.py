@@ -125,3 +125,17 @@ def test_clms_source_registry_distinguishes_public_csv_index_from_authenticated_
     assert source["csv_catalogue_status"] == "PUBLIC_METADATA_INDEX_NO_AUTHENTICATION_REQUIRED"
     assert source["raster_download_requires_auth"] is True
     assert source["raster_download_status"] == "LISTA_SIN_CLAVE"
+
+
+def test_official_miteco_erhin_sources_are_registered_with_distinct_support():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    gis = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_GIS")
+    weekly = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_EBRO_BHS_2025_2026")
+    assert gis["license_status"] == "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED"
+    assert "2022-03-02" in gis["cadence"]
+    assert "WMS" in gis["protocol"]
+    assert weekly["class"] == ["HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "WEEKLY_HYDROLOGICAL_REPORT"]
+    assert weekly["commercial_use"].startswith("No bulk redistribution")
+    assert "Gállego en embalse de Búbal" in weekly["coverage"]

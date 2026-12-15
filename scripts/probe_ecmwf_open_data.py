@@ -43,7 +43,7 @@ def summarize(bundle: dict) -> dict:
     expected_counts = {
         ("ifs", "oper", "fc"): 42,
         ("aifs-single", "oper", "fc"): 42,
-        ("ifs", "enfo", "ef"): 150,
+        ("ifs", "enfo", "pf"): 150,
     }
     for run in runs:
         key = (run["model_id"], run["stream"], run["product_type"])

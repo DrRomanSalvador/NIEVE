@@ -14,14 +14,16 @@ La oferta comercial es la **implantación y puesta en servicio de un MVP predict
 | Componente | Evidencia actual | Estado |
 |---|---|---|
 | Herramientas P0 | Escenarios editables, registro de decisión local y exportación JSON/CSV | Integrado; sin libro multiusuario servidor |
-| ECMWF IFS/AIFS/ENS | Adaptador integrado; probe descargó 9 GRIB2 de 3 ciclos distintos separados 6 h | Integración técnica verificada; habilidad local/activación productiva pendientes |
+| ECMWF IFS/AIFS/ENS | Probe CI descargó 9 GRIB2 de tres ciclos: 2026-12-14 18Z, 2026-12-15 00Z y 06Z, separados 6 h | Disponibilidad/ingesta técnica verificada; habilidad local no demostrada ni activación productiva autorizada |
 | Sentinel-2 L2A COG | Tres escenas reales de un tile, dos con nubosidad alta | Cadena de adquisición/lectura probada; licencia/metadata y validación pendientes |
 | CNIG MDT05 | Consulta WCS y derivados de elevación, pendiente y orientación | Integrado; terreno desnudo, no geometría oficial de pistas |
-| ERHIN 2013/14 | 44 registros, 22 sitios, 2 fechas; 38 MEASURED y 6 UNREAD | Dataset histórico real en repo; sin coordenadas; join GIS sin GML por robots.txt |
-| SAIH Ebro N003/N004 | Fichas públicas con coordenadas, altura de nieve y SWE | Fuente identificada; series completas y QC pendientes de ingesta |
-| MITECO ASTER/VAFN | Modelo distribuido y reportes semanales de SWE/VAFN | Referencia/modelo regional, no ground truth |
+| ERHIN 2013/14 | 44 registros, 22 sitios, 2 fechas; 38 MEASURED y 6 UNREAD | Dataset histórico real; el join GIS oficial sigue `ROBOTS_UNVERIFIED`, 0 puntos elegibles |
+| ERHIN publicado 2008–2013 | Acumulación anual de nieve publicada para 10 telenivómetros y 6 años | Baselines temporales/espaciales OOS reproducidos; no hay forecasts ECMWF emparejados ni validación del manto |
+| SAIH Ebro N003/N004 | Resúmenes históricos indexados; Bachimaña 2025 media 98 cm/máx. 187 cm y SWE media 173,56 mm/máx. 614,80 mm | Coordenadas ETRS89/UTM30 contrastadas con publicación; raw time series no ingested; live host timeout en CI |
+| MITECO ASTER/VAFN | Modelo distribuido y reportes semanales de SWE/VAFN; CHE 14/12/2026 publica Gállego-Búbal 22,5 hm³ y Gállego-Sabiñánigo 5,1 hm³ | Referencia/modelo regional, no ground truth ni medición en pista |
 | Copernicus CLMS | SWE V1/V2 5 km, FSC 20 m, GFSC/WDS/SWS/SAR Wet Snow 60 m | Productos identificados; ingesta ráster pendiente |
 | Aramón | Estado operativo individual de pistas y espesor agregado por sector | Etiquetas operativas; no espesor medido por pista |
+| Panticosa pilot UI | 46 pistas del catálogo público; selector de estación, ventana Sentinel-2 independiente y referencia N004 Bachimaña | Selección y cobertura de búsqueda separadas; OSM/GIS no certificado y sin geometría oficial de pistas |
 | Calibradores estadísticos | Métricas, PAVA isotónica y corrección residual estratificada | Código integrado; fixtures, no ajuste empírico |
 | Motor nivológico | Baseline experimental de una capa, no calibrado | Sustitución por motor multicapa pendiente (issue #109) |
 

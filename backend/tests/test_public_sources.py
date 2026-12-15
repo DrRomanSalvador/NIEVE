@@ -173,4 +173,4 @@ def test_miteco_historical_archive_and_vafn_graph_provenance_are_registered():
     assert "2025-2026" in archive["coverage"]
     assert "ZIP" in archive["protocol"] and "PDF" in archive["protocol"]
     assert chart["class"] == ["HISTORICAL_GRAPH_REFERENCE"]
-    assert "no numerical values have been digitized" in chart["limits"]
+    assert any("no numerical values have been digitized" in item for item in chart["limits"])

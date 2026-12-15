@@ -125,11 +125,12 @@ La asimilación de SWE CLMS y ASTER debe declarar dependencia de fuentes. Si se 
 
 ## 13. Observaciones de campo con coordenadas y etiquetas operativas
 
-- SAIH Ebro N003 Canal Roya: UTM 30 X=708659.6, Y=4740540.9, Z=1971 m; señales de altura de nieve y SWE, además de temperatura y presión.
-- SAIH Ebro N004 Bachimaña: UTM 30 X=727281.8, Y=4741345.0, Z=2220 m; señales de altura de nieve y SWE, además de temperatura y presión.
+- SAIH Ebro N003 Canal Roya: ETRS89 / UTM zone 30N (EPSG:25830), X=708659.6, Y=4740540.9, Z=1971 m; ficha pública con señales de altura de nieve y SWE, temperatura y presión.
+- SAIH Ebro N004 Bachimaña (Panticosa): ETRS89 / UTM zone 30N (EPSG:25830), X=727281.8, Y=4741345.0, Z=2220 m; ficha pública con señales de altura de nieve y SWE, temperatura y presión. CRS y coordenadas contrastados con Cancer-Pomar et al. (2023), Tabla 1, DOI 10.3390/geosciences13020040.
 - El portal SAIH ofrece estadísticas diarias/mensuales/anuales y datos quinceminutales de los últimos 365 días. El tiempo real es provisional hasta revisión; conservar el estado de validación y no mezclar con históricos aprobados sin QC.
 - ERHIN 2013/14 aporta 44 registros en 22 sitios y dos fechas; 38 MEASURED y 6 UNREAD. La tabla no contiene coordenadas. No se debe fabricar una georreferenciación a partir del topónimo.
 - El estado de apertura/cierre publicado por Aramón es un resultado operativo separado. No se asimila como espesor, SWE, estabilidad o seguridad. El espesor publicado es sectorial/agregado.
+- Cancer-Pomar et al. (2023), CC BY 4.0, publica además la ubicación de Bachimaña refuge AEMET (ETRS89 H30, 2.200 m), Casa de Piedra y Panticosa-Petrosos, y curvas diarias de espesor en Bachimaña refuge entre septiembre de 2015 y septiembre de 2022. El artículo atribuye los datos diarios brutos a un informe interno AEMET no adjunto; se conserva la referencia y la ubicación, pero no se digitaliza la curva ni se afirma disponer del fichero diario. Las series CHE-SAIH de volumen nival de cuenca son producto regional y se mantienen como modeladas.
 
 
 ## 14. P1 evidence gate — estado observado a 15-12-2026

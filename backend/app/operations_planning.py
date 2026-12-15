@@ -3,6 +3,7 @@
 The current estimator is a transparent historical weekday baseline. It is not a
 trained weather-sensitive demand model and must not be presented as one.
 """
+import bisect
 import csv
 import io
 from collections import defaultdict
@@ -82,7 +83,7 @@ def _history_index(rows: list[DemandObservation]):
     index = defaultdict(list)
     for row in rows:
         if not _is_censored(row):
-            index[(row.zone, row.activity, row.day.weekday())].append(float(row.visitors))
+            index[(row.zone, row.activity, row.day.weekday())].append((row.day, float(row.visitors)))
     return index
 
 
@@ -103,7 +104,10 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
             })
             continue
 
-        samples = history.get((period.zone, period.activity, period.day.weekday()), [])
+        samples = [
+            visitors for observed_day, visitors in history.get((period.zone, period.activity, period.day.weekday()), [])
+            if observed_day < period.day
+        ]
         if len(samples) < MIN_MATCHING_HISTORY:
             results.append({
                 "day": period.day.isoformat(), "zone": period.zone, "activity": period.activity,
@@ -274,38 +278,69 @@ def build_workforce_data_quality(rows: list[DemandObservation]) -> dict:
     }
 
 
+def _quantile_sorted(ordered: list[float], q: float) -> float:
+    position = (len(ordered) - 1) * q
+    lower = int(position)
+    upper = min(lower + 1, len(ordered) - 1)
+    fraction = position - lower
+    return ordered[lower] * (1.0 - fraction) + ordered[upper] * fraction
+
+
 def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
     """Expanding-window, strictly chronological backtest of the weekday baseline."""
-    ordered = sorted(rows, key=lambda row: (row.day, row.zone, row.activity))
+    if len(rows) > 5000:
+        return {
+            "status": "input_limit_exceeded",
+            "maximum_rows": 5000,
+            "prediction_count": 0,
+            "metrics": None,
+            "predictions": [],
+        }
+
+    grouped = defaultdict(list)
+    for row in rows:
+        grouped[(row.zone, row.activity, row.day.weekday())].append(row)
+
     predictions = []
     skipped_censored = 0
     skipped_history = 0
-    for target in ordered:
-        if _is_censored(target):
-            skipped_censored += 1
-            continue
-        prior = [
-            row for row in ordered
-            if row.day < target.day
-            and row.zone == target.zone
-            and row.activity == target.activity
-            and row.day.weekday() == target.day.weekday()
-            and not _is_censored(row)
-        ]
-        if len(prior) < MIN_MATCHING_HISTORY:
-            skipped_history += 1
-            continue
-        samples = [float(row.visitors) for row in prior]
-        p10, p50, p90 = (_quantile(samples, q) for q in (0.10, 0.50, 0.90))
-        actual = float(target.visitors)
-        predictions.append({
-            "day": target.day.isoformat(), "zone": target.zone, "activity": target.activity,
-            "actual": actual, "p10": p10, "p50": p50, "p90": p90,
-            "absolute_error": abs(actual - p50),
-            "signed_error": p50 - actual,
-            "covered_by_p10_p90": p10 <= actual <= p90,
-            "training_rows": len(prior),
-        })
+    for group_rows in grouped.values():
+        group_rows.sort(key=lambda row: row.day)
+        sorted_values = []
+        index = 0
+        while index < len(group_rows):
+            target_day = group_rows[index].day
+            end = index
+            while end < len(group_rows) and group_rows[end].day == target_day:
+                end += 1
+            same_day_rows = group_rows[index:end]
+
+            # All records for a date are evaluated before any record from that date
+            # enters the training history. Duplicate dates cannot leak into each other.
+            for target in same_day_rows:
+                if _is_censored(target):
+                    skipped_censored += 1
+                    continue
+                if len(sorted_values) < MIN_MATCHING_HISTORY:
+                    skipped_history += 1
+                    continue
+                p10, p50, p90 = (
+                    _quantile_sorted(sorted_values, q) for q in (0.10, 0.50, 0.90)
+                )
+                actual = float(target.visitors)
+                predictions.append({
+                    "day": target.day.isoformat(), "zone": target.zone, "activity": target.activity,
+                    "actual": actual, "p10": p10, "p50": p50, "p90": p90,
+                    "absolute_error": abs(actual - p50),
+                    "signed_error": p50 - actual,
+                    "covered_by_p10_p90": p10 <= actual <= p90,
+                    "training_rows": len(sorted_values),
+                })
+
+            for row in same_day_rows:
+                if not _is_censored(row):
+                    bisect.insort(sorted_values, float(row.visitors))
+            index = end
 
     if not predictions:
         return {

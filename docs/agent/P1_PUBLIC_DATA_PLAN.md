@@ -11,7 +11,7 @@ The initial public-source set is:
 - Aramón public historical snow-report PDFs: dated sector-level snow-depth ranges, snow quality, weather by elevation, piste/lift states and access status. A report dated 26-12-2015 is publicly indexed and demonstrates the archive's useful structure; archive completeness and reuse rights remain to be audited.
 - CHE/MITECO ERHIN: public Shapefile/GML and WMS for the national snow-stake and telenivometer networks plus snow-sub-basin boundaries. The GIS download is explicitly free to reuse with MITECO attribution; catalogue updated 02/03/2022. ERHIN has 113 snow stakes and 11 telenivometers in the Pyrenees (out of 281 stakes and 16 telenivometers across the national network), with field measurements since the late 1980s. Official material references the Izas experimental catchment and Canal Roya measurement campaigns. The Gállego sub-basin (Búbal/Sabiñánigo) is covered by weekly basin reports. ASTER/VAFN outputs remain modelled SWE, not direct piste snow depth.
 - Copernicus CLMS HR-WSI: fractional snow cover, wet/dry snow and SAR wet snow products; historical coverage from 2016. These are satellite classifications/cover fractions, not depth or SWE.
-- CNIG/IGN MDT05: official national 5 m terrain model with public WCS and downloadable ASCII tiles under CC BY 4.0; this is the initial terrain-elevation fallback. ICEARAGON/IGEAR additionally exposes official regional MDT 5 m, LiDAR, orthophoto and cartography through ATOM/WFS/WCS; product-specific commercial reuse terms, CRS and vertical datum still require verification.
+- CNIG/IGN: official MDT05 5 m first coverage (2008-2015) through public WCS coverage `Elevacion25830_5` in EPSG:25830; CC BY 4.0. Newer MDT02 2 m (2015-2021) and MDT50cm 0.5 m (2022-2025) COG products are also public, but tile coverage must be checked. Heights are orthometric; geoid model metadata must be confirmed. ICEARAGON/IGEAR additionally exposes official regional MDT 5 m, LiDAR, orthophoto and cartography through ATOM/WFS/WCS.
 - SAIH Ebro: public telenivometer pages for N003 Canal Roya and N004 Bachimaña expose snow depth, snow-water equivalent, temperature, pressure, station metadata and statistical summaries. Their reported coordinates are UTM zone 30, but the station pages do not state the datum/EPSG code; the implementation preserves raw coordinates and does not transform or map them until the CRS is verified. Historical raw time-series download remains unverified.
 - Aramón official resort map: public map and technical sheet as an inventory/reference source; public access does not prove a reusable georeferenced GIS licence.
 - Infonieve: secondary historical opening/report archive; snowfall totals may be forecast/model-derived and must not be stored as observed snowfall.
@@ -58,7 +58,7 @@ Rules:
 - Add source-level deduplication, units, temporal normalization and human-review queue for low-confidence PDF OCR.
 
 ### P1-C — Official terrain and map
-- Retrieve CNIG MDT05 WCS/tiles under CC BY 4.0; validate coverage, CRS, vertical datum, NoData and source epoch. In parallel discover ICEARAGON datasets covering Formigal/Panticosa and capture dataset-specific terms for LiDAR/orthophoto.
+- The API now provides on-demand CNIG MDT05 WCS retrieval and raster QA for caller-supplied EPSG:25830 UTM bounding boxes (max 5 km per side / 1,000,000 cells). Validate actual coverage, CRS, vertical datum, NoData and source epoch. Retrieve MDT02/MDT50cm COG tiles for the target sheets after tile coverage checks. In parallel discover ICEARAGON datasets covering Formigal/Panticosa and capture dataset-specific terms for LiDAR/orthophoto.
 - Validate horizontal CRS, vertical datum, NoData, acquisition epoch, resolution and checksums.
 - Capture the Aramón official piste map version and inspect whether it is georeferenced.
 - Keep OSM as community geometry; do not silently substitute it for official piste lines.
@@ -115,6 +115,7 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - SAIH Ebro N004 Bachimaña: https://www.saihebro.com/tiempo-real/estacion-telenivometros-N004-bachimana
 - Digitized ERHIN Ebro field reports (2013-2014): https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf and https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf
 - CNIG/IGN MDT05 5 m terrain model, WCS and CC BY 4.0: https://datos.gob.es/es/catalogo/e00125901-spaignmdt05
+- CNIG/IGN MDT02 2 m (2015-2021) and MDT50cm 0.5 m (2022-2025) products: https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones
 - IGEAR terrain product inventory (5 m MDT and LiDAR epochs): https://www.aragon.es/documents/d/guest/pigar_2025_2028
 - SAIH Ebro public and historical data service: https://saihebro.es/datos/
 - Aramón public piste map and technical sheet: https://www.aramon.com/formigal-panticosa/conoce-la-estacion-formigal-panticosa.html?cat=38

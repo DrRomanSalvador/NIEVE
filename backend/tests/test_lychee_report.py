@@ -97,3 +97,33 @@ def test_empty_lychee_report_fails_closed():
         assert "checked no links" in str(exc)
     else:
         raise AssertionError("empty link report must fail")
+
+
+def test_transient_502_and_504_are_unverified_not_valid():
+    report = {"total": 2, "error_map": {
+        "docs/x.md": [
+            {"url": "https://example.test/502", "status": {"code": 502, "text": "502"}},
+            {"url": "https://example.test/504", "status": {"code": 504, "text": "504"}},
+        ]
+    }, "timeout_map": {}}
+    responses = {
+        "https://example.test/502": iter([200]),
+        "https://example.test/504": iter([504, None, 504]),
+    }
+    unverified, fatal = MODULE.classify(
+        report, request=lambda url: next(responses[url]), sleep=lambda _: None,
+        clock=lambda: "2026-12-15T00:00:00Z",
+    )
+    assert fatal == []
+    assert {item["url"] for item in unverified} == {
+        "https://example.test/502", "https://example.test/504"
+    }
+
+
+def test_empty_lychee_report_fails_closed():
+    try:
+        MODULE.classify({"total": 0, "error_map": {}, "timeout_map": {}})
+    except ValueError as exc:
+        assert "checked no links" in str(exc)
+    else:
+        raise AssertionError("empty link report must fail")

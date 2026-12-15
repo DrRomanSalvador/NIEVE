@@ -392,3 +392,29 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 #clms-catalogue-discover { min-height:38px; padding:7px 12px; border:1px solid #3b7086; border-radius:8px; background:#17384a; color:#ffffff; font-weight:700; }
 #clms-catalogue-discover:disabled { opacity:.8; cursor:wait; }
+
+
+/* Public-data action controls: preserve WCAG AA contrast, including disabled states. */
+.public-data-archive-tool button,
+#public-data-refresh {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #3b7086;
+  border-radius: 9px;
+  background: #17384a;
+  color: #eff6fa;
+  font-weight: 700;
+}
+.public-data-archive-tool button:disabled,
+#public-data-refresh:disabled {
+  background: #334b5b;
+  color: #eff6fa;
+  border-color: #527083;
+  opacity: 1;
+  cursor: wait;
+}
+.public-data-archive-tool button:focus-visible,
+#public-data-refresh:focus-visible {
+  outline: 3px solid #9cdef0;
+  outline-offset: 2px;
+}

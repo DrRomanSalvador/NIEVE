@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -74,3 +75,16 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
     assert [item["run_id"] for item in first["model_runs"]] == [
         item["run_id"] for item in second["model_runs"]
     ]
+
+    # A repeated content key must not silently accept a changed decoded value.
+    changed = copy.deepcopy(bundle)
+    changed["runs"][0]["values"][0]["value"] = 274.15
+    rejected = asyncio.run(persist_nwp_forecast_bundle(changed))
+    assert rejected["persisted"] is False
+    assert rejected["status"] == "PERSISTENCE_FAILED"
+
+    # The failed conflicting transaction must leave the original immutable rows intact.
+    after_rejection = asyncio.run(persist_nwp_forecast_bundle(bundle))
+    assert after_rejection["persisted"] is True
+    assert after_rejection["runs"] == 3
+    assert after_rejection["values"] == 234

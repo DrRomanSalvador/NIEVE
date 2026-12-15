@@ -671,10 +671,15 @@
       "attribution": "MITECO / Programa ERHIN",
       "status": "DISCOVERED",
       "limits": [
-        "This is a technical compendium, not a normalized machine-readable time-series dataset",
-        "Tables and figures require structured extraction and source-page validation before numerical use",
-        "ASTER model outputs, direct field measurements and glacier observations must remain separate",
+        "The basin catalogue and the 23/04/2007 campaign table on printed page 58 are parsed from the PDF; this is a limited extraction, not a normalized full-book time series",
+        "Historical graphs for 1950/51-2005/06 and 2002/03-2006/07 are indexed but not digitized as exact numeric values",
+        "ASTER model outputs combined with satellite imagery and field measurements remain distinct from direct field observations",
+        "The relative-density value is preserved exactly as printed with its original source label; no unit conversion is inferred",
         "No values may be assigned to ski pistes without independent spatial and scientific validation"
+      ],
+      "parsed_components": [
+        "Pyrenees ASTER basin catalogue (10 basins, printed page 55)",
+        "23/04/2007 Ebro basin campaign summary table (printed page 58)"
       ]
     },
     {

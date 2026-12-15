@@ -61,4 +61,4 @@ def test_miteco_erhin_wms_catalogue_includes_glacier_service():
     from app.miteco_erhin_gis import SERVICES
 
     assert set(SERVICES) == {"snow_stakes", "telenivometers", "snow_subbasins", "glaciers"}
-    assert SERVICES["glaciers"]["fallback_url"].startswith("https://wms.mapama.gob.es/")
+    assert SERVICES["glaciers"]["url"].startswith("https://wms.mapama.gob.es/")

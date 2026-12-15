@@ -119,7 +119,7 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
             status = item.get("status")
             description = status.get("text") if isinstance(status, dict) else status
             description_text = str(description or "").lower()
-            transient_network = code is None and any(marker in description_text for marker in (
+            transient_network = code in (None, 0) and any(marker in description_text for marker in (
                 "network error", "connection reset", "connection aborted",
                 "temporary failure", "name or service not known", "timed out",
                 "connection refused",

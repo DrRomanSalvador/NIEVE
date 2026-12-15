@@ -166,3 +166,26 @@ def test_clms_search_follows_only_catalogue_pagination_and_reports_completeness(
     assert result["coverage_complete_for_query"] is True
     assert {item["product_type"] for item in result["products"]} == {"FSC", "GFSC"}
     assert result["download_status"] == "LISTA_SIN_CLAVE"
+
+
+
+def test_clms_csv_catalogue_endpoint_is_read_only_and_returns_catalogue_provenance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_catalogue(*, product_types):
+        return {
+            "status": "AVAILABLE",
+            "source_id": "COPERNICUS_CLMS_HR_WSI",
+            "catalogue_files": [{"product_type": "FSC", "url": "https://example.test/fsc.csv"}],
+            "download_status": "CATALOGUE_ONLY",
+        }
+
+    monkeypatch.setattr(main, "discover_clms_csv_catalogue_files", fake_catalogue)
+    response = TestClient(main.app).get(
+        "/api/v1/satellite/clms/hr-wsi/catalogue-files",
+        params={"product_types": "FSC"},
+    )
+    assert response.status_code == 200
+    assert response.json()["source_id"] == "COPERNICUS_CLMS_HR_WSI"
+    assert response.json()["download_status"] == "CATALOGUE_ONLY"

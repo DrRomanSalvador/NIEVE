@@ -30,7 +30,7 @@ El primer módulo vendible es **planificación semanal asistida en modo sombra**
 
 ## Evidencia y validación
 
-Ningún ahorro, precisión o recomendación de plantilla se declara demostrado sin dataset autorizado, backtest temporal/espacial, comparación con baseline, evaluación coste-servicio y shadow run. Los productos satelitales de cobertura no son mediciones directas de espesor/SWE. ERA5-Land es reanálisis de rejilla, no observación de pista.
+No se declara ahorro, rendimiento predictivo ni recomendación de plantilla demostrados sin dataset autorizado, backtest temporal/espacial, comparación con baseline, evaluación coste-servicio y shadow run. Los productos satelitales de cobertura no son mediciones directas de espesor/SWE. ERA5-Land es reanálisis de rejilla, no observación de pista.
 
 ## Ejecución local
 

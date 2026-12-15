@@ -148,3 +148,8 @@ All URLs above were discoverable on 2026-12-15. The presence of a URL is not pro
 - The official MITECO publications catalogue lists a Pirineos VAFN campaign chart covering 1987–2021. It is a regional aggregate in hm³, presented as a chart rather than a machine-readable table. The dashboard links the original PDF; no numerical series is digitized from visual bars.
 - The same catalogue lists weekly ERHIN reports for 2011–2014 through the legacy MITECO publication portal. The portal is registered as discovered, but its direct report files are not yet resolved and are not included in the parsed time series.
 - The public catalogue also lists snow-persistence maps and remote-sensing reports for 2018–2021, VAFN calculation methodology based on field-measured depth and density, and other historical ERHIN documentation. These remain source-linked references until each file is individually inventoried and its reuse terms reviewed.
+
+
+### Official MITECO ERHIN GIS downloads
+
+The MITECO cartography catalogue exposes eight public ZIP downloads: SHP and GML INSPIRE for snow stakes, telenivometers, snow sub-basins and Spanish Pyrenees glaciers. The WMS service catalogue now includes all four corresponding layers. MITECO states the cartography is free to use with attribution; the inventory scale is 1:25,000 and its last published update is 02/03/2022. These are static network geometries, not live snow measurements.

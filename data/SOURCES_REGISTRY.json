@@ -557,6 +557,31 @@
         "basin aggregates and elevation bands must not be presented as piste-level snow depth or SWE",
         "reports state provisional data subject to review"
       ]
+    },
+    {
+      "id": "ICEARAGON_WFS_CATALOGUE",
+      "name": "ICEARAGON public WFS feature catalogue",
+      "owner": "Gobierno de Aragón / Instituto Geográfico de Aragón",
+      "class": [
+        "OFFICIAL_GIS_CATALOGUE"
+      ],
+      "url": "https://icearagon.aragon.es/Visor2D?service=WFS&request=GetCapabilities",
+      "public_reference": "https://icearagon.aragon.es/portal/wfs.jsp",
+      "coverage": "Aragón; all feature types advertised by the public basic-cartography WFS",
+      "access": "Public OGC WFS GetCapabilities and read-only feature retrieval",
+      "protocol": [
+        "OGC WFS 2.0.0"
+      ],
+      "resolution": "Feature-type dependent; source CRS reported per feature type",
+      "cadence": "Catalogue and layer-specific publication cadence; not assumed",
+      "license_status": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET",
+      "commercial_use": "No commercial extraction until each layer's terms, metadata and attribution are verified",
+      "status": "DISCOVERED",
+      "limits": [
+        "Feature type names are discovery metadata only and do not prove a layer contains ski pistes or lifts",
+        "Every candidate requires DescribeFeatureType, feature retrieval, CRS/geometry validation and dataset-level licence review",
+        "The currently verified OMA_Estaciones_esqui layer is a resort inventory point layer, not individual piste/lift GIS"
+      ]
     }
   ]
 }

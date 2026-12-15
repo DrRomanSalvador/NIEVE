@@ -78,5 +78,9 @@ def erhin_field_campaign_summary(payload: dict[str, Any], *, basin: str | None =
         "spatial_support": payload["spatial_support"],
         "measurement_semantics": payload["source_measurement_semantics"],
         "campaigns": campaigns,
+        "basin_summaries": [
+            item for item in payload.get("basin_summaries", [])
+            if not basin or basin.casefold() in item["basin"].casefold()
+        ],
         "notice": "Historical field observations at named ERHIN sites. They are not measurements on individual ski pistes and are marked provisional in the original reports.",
     }

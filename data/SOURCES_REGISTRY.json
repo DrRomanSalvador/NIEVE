@@ -29,7 +29,8 @@
       "limits": [
         "station values are not piste-wide measurements",
         "mountain-area bulletin is not a per-piste observation",
-        "historical climate series are not a snow-depth series"
+        "historical climate series are not a snow-depth series",
+        "The mountain past bulletin's snow accumulation is the previous 24-hour fresh snowfall, not total snowpack depth"
       ]
     },
     {

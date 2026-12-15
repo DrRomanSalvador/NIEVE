@@ -273,6 +273,7 @@ def _retrieve_product(
         "source_id": SOURCE_ID,
         "source_url": SOURCE_URL,
         "run_issued_at_utc": cycle.isoformat(),
+        "latest_cycles_utc": [item.isoformat() for item in cycles],
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "grid_resolution_degrees": GRID_RESOLUTION_DEGREES,
         "raw_sha256": digest,
@@ -315,13 +316,16 @@ async def fetch_ecmwf_open_data(
     for client, request in zip(clients, latest_requests):
         latest = await asyncio.to_thread(client.latest, **request)
         cycles.append(_utc_datetime(latest, "latest_cycle"))
-    if len(set(cycles)) != 1:
+    if any(cycle.minute != 0 or cycle.hour not in {0, 6, 12, 18} for cycle in cycles):
         return {
-            "status": "CYCLE_MISMATCH", "source_id": SOURCE_ID,
+            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID,
             "cycles_utc": [cycle.isoformat() for cycle in cycles],
             "persistable": False, "runs": [],
         }
-    cycle = cycles[0]
+    # Select the newest cycle that every product reports as available or older.
+    # Exact same-cycle retrieval below remains mandatory; a missing older product
+    # fails the complete bundle instead of mixing runs.
+    cycle = min(cycles)
     fetched_at = _utc_datetime(now or datetime.now(timezone.utc), "now")
     run_age_hours = (fetched_at - cycle).total_seconds() / 3600
     if run_age_hours < -0.25:
@@ -351,10 +355,20 @@ async def fetch_ecmwf_open_data(
     )
     runs = []
     for client, model, request in zip(clients, models, requests):
-        run = await asyncio.to_thread(
-            _retrieve_product, client, request=request, model=model, cycle=cycle,
-            latitude=latitude, longitude=longitude, decoder=decoder,
-        )
+        try:
+            run = await asyncio.to_thread(
+                _retrieve_product, client, request=request, model=model, cycle=cycle,
+                latitude=latitude, longitude=longitude, decoder=decoder,
+            )
+        except Exception as exc:
+            return {
+                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID,
+                "selected_cycle_utc": cycle.isoformat(),
+                "latest_cycles_utc": [item.isoformat() for item in cycles],
+                "failed_product": model["model_id"],
+                "error_type": type(exc).__name__,
+                "persistable": False, "runs": [],
+            }
         runs.append(run)
 
     # Fail closed if deterministic products are incomplete or the 50-member

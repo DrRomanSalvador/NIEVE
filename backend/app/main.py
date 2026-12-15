@@ -556,7 +556,10 @@ async def clms_hr_wsi_catalogue(
 @app.get("/api/v1/satellite/clms/hr-wsi/catalogue-files")
 async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC"):
     """Discover public CLMS HR-WSI CSV catalogue files without downloading raster payloads."""
-    return await discover_clms_csv_catalogue_files(product_types=product_types)
+    try:
+        return await discover_clms_csv_catalogue_files(product_types=product_types)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/stations")

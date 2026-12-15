@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+import asyncio
 
 import pytest
 
@@ -34,8 +34,7 @@ async def test_aemet_inventory_is_explicitly_key_gated(monkeypatch):
     assert result["required_environment_variable"] == "AEMET_OPEN_DATA_API_KEY"
 
 
-@pytest.mark.asyncio
-async def test_aemet_daily_history_preserves_source_fields_and_does_not_claim_snow_depth(monkeypatch):
+def test_aemet_daily_history_preserves_source_fields_and_does_not_claim_snow_depth(monkeypatch):
     monkeypatch.setenv("AEMET_OPEN_DATA_API_KEY", "test-key")
 
     async def fake_metadata_then_data(path, *, api_key, params=None):
@@ -50,9 +49,9 @@ async def test_aemet_daily_history_preserves_source_fields_and_does_not_claim_sn
         }]
 
     monkeypatch.setattr(module, "_metadata_then_data", fake_metadata_then_data)
-    result = await module.fetch_aemet_daily_climatology(
+    result = asyncio.run(module.fetch_aemet_daily_climatology(
         "1234A", "2020-01-01", "2020-01-02", force_refresh=True
-    )
+    ))
     assert result["status"] == "AVAILABLE"
     assert result["observations_returned"] == 1
     assert result["observations"][0]["variables"] == {

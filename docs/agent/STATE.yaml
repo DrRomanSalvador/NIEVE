@@ -11,10 +11,10 @@ authorization:
 
 main:
   branch: "main"
-  current_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
+  current_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
   latest_merge:
-    pr: 86
-    merge_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
+    pr: 89
+    merge_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
   pr_82:
     url: "https://github.com/DrRomanSalvador/NIEVE/pull/82"
     merged: true
@@ -22,16 +22,16 @@ main:
     exact_head_ci_conclusion: "SUCCESS"
     exact_head_jobs: "7/7 SUCCESS"
   main_push_ci:
-    run_id: 49568028760
-    run_number: 1559
+    run_id: 49568351357
+    run_number: 1562
     status_at_checkpoint: "IN_PROGRESS"
     jobs:
       postgres_integration: "SUCCESS"
       w42_audit: "SUCCESS"
-      governance: "FAILURE; README claim-lint wording corrected in PR #88"
-      test: "IN_PROGRESS"
+      governance: "IN_PROGRESS; current main push workflow still running"
+      test: "SUCCESS"
       browser_e2e: "IN_PROGRESS"
-      postgis_schema_integration: "IN_PROGRESS"
+      postgis_schema_integration: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
     global_conclusion: "NOT_YET_AVAILABLE"
 
@@ -63,8 +63,8 @@ railway:
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   postgres_service_id: "0e6cd283-5c57-44aa-99f0-c62062826018"
   latest_deployment:
-    id: "32c5c8b9-c47a-485a-b780-e3b16b206c15"
-    commit_sha: "adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
+    id: "d3db6a71-d1ec-46c6-9d99-c83aaa59da37"
+    commit_sha: "5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
     status: "SUCCESS"
     region: "sfo"
     url_observed_in_http_logs: "nieve-production.up.railway.app"
@@ -79,9 +79,9 @@ railway:
     ready: "HTTP 200"
     api_metadata: "HTTP 200"
     evidence: "Railway deployment runtime and HTTP logs"
-    response_body_build_sha: "VERIFIED_BY_CI_MAIN_1559_W42_AUDIT; exact build SHA adb0d6bc1fb819ac6a91fb22822eadcdcad2220e"
+    response_body_build_sha: "VERIFIED_BY_CI_MAIN_1562_W42_AUDIT; exact build SHA 5c367b4451586dc7e8eb72b89c7d2cf71f4e5cad"
   variables:
-    values_readable: "NON_SECRET_RUNTIME_FLAGS_VERIFIED_BY_CI_MAIN_1559"
+    values_readable: "NON_SECRET_RUNTIME_FLAGS_VERIFIED_BY_CI_MAIN_1562"
     DATA_MODE: "demo"
     INGESTION_SCHEDULER_ENABLED: false
     ENABLE_GEOPROCESSING_API: false
@@ -130,7 +130,7 @@ layers:
   observations:
     status: "CONTRACTS_AND_SOURCE_INVENTORY; INDEPENDENT_FIELD_DATA_ABSENT"
   multimodel_forecasts:
-    status: "ECMWF_ADAPTER_INTEGRATED_DISABLED; OPEN_METEO_RUNTIME_CONFIG_NOT_VERIFIED"
+    status: "ECMWF_ADAPTER_INTEGRATED_DISABLED; OPEN_METEO_COMMERCIAL_FORECAST_NOT_CONFIGURED_IN_RUNTIME"
   satellite:
     status: "SOURCE_INVENTORY; OPERATIONAL_VALIDATED_PIPELINE_NOT_ESTABLISHED"
   official_topography:

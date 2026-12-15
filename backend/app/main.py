@@ -461,6 +461,12 @@ async def aemet_daily_climatology(station_id: str, start_date: str, end_date: st
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/observations/erhin/national-vafn")
+def miteco_erhin_national_vafn():
+    """Read-only national ERHIN VAFN snapshots; not Pyrenees-only or piste-level."""
+    return get_miteco_erhin_national_vafn_snapshots()
+
+
 @app.get("/api/v1/observations/erhin/field-campaigns")
 def erhin_field_campaigns(basin: str | None = None):
     """Read-only historical ERHIN field measurements with original provenance."""

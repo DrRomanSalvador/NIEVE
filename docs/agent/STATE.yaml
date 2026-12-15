@@ -14,15 +14,15 @@ authorization:
 main:
   branch: "main"
   sha_at_pr57_base: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-  current_main_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
+  current_main_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
   current_main_verified: true
   latest_merge:
-    pr: 56
-    merge_sha: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56]
-  open_prs_at_checkpoint: [57]
-  open_pr_inventory_verified_at: "2026-12-15T23:20Z"
-  open_pr_inventory_note: "GitHub API state=open returned only PR #57; PR #58 is closed unmerged."
+    pr: 57
+    merge_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56, 57]
+  open_prs_at_checkpoint: [59]
+  open_pr_inventory_verified_at: "2026-12-15T00:22Z"
+  open_pr_inventory_note: "PR #57 merged; PR #59 is the documentation-only final release checkpoint."
   closed_unmerged_prs: [23, 38, 39, 46, 47, 49, 51, 52, 58]
 
 ci:
@@ -244,9 +244,10 @@ executive_product_vision:
   status: "VISION_CAPTURED_IN_ISSUE; IMPLEMENTATION_REQUIRES_PHASED_BACKLOG"
 
 p0_delivery:
-  branch: "rc1/mvp-sellable-20261214"
-  head_before_state_checkpoint: "e71b5589e6f81212638ff25d3cbfef0eb3aec808"
-  status: "CODE_AND_PACKAGE_READY; DEPLOYMENT_PENDING"
+  branch: "main"
+  release_candidate_head: "1e7868cc42c55b624d7d165ded3dc7e8d19fd370"
+  merge_commit_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+  status: "P0_COMPLETE; SHADOW_PILOT_FORMIGAL_ONLY; DEPLOYED_AND_SMOKE_HTTP_200"
   implemented_in_branch:
     - "frontend/p0-executive.js: registro local de escenarios hipotéticos con inputs editables"
     - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC, actor declarado, snapshot_id/snapshot_sha256 cuando están disponibles y SHA-256 del registro"
@@ -259,24 +260,27 @@ p0_delivery:
     - "docs/P0_EXECUTIVE_TOOLS.md: guía y límites"
     - "docs/P0_SOURCE_REGISTER.md: matriz de fuentes, licencias y estados"
     - "README, ficha comercial y deck actualizados para describir capacidades y límites"
-  not_implemented_or_not_verified:
-    - "GIS oficial o geometría OSM enlazada al catálogo/modelo; RC1 muestra OpenSnowMap externo y un esquema sectorial sin posiciones internas"
-    - "Persistencia de decisiones en servidor, autenticación, roles, sincronización y auditoría inmutable"
-    - "Simulador nivológico editable con cálculo físico; P0 no calcula espesor, balance de masa/energía ni ventana de innivación"
-    - "Datos internos Aramón de nieve, GIS, SCADA, agua, energía, ventas y costes"
-    - "Asistente generativo/RAG sobre fuentes autorizadas"
-    - "Licencia comercial de redistribución del parte de nieve Aramón verificada"
-    - "Clave y plan comercial Open-Meteo configurados en Railway"
-    - "Merge, despliegue y smoke de runtime para la cabeza final"
+  remaining_p1_and_owner_dependencies:
+    - "GIS oficial de Aramón, integración de datos privados y cobertura Panticosa/Anayet: onboarding P1 sujeto a entrega y autorización del propietario"
+    - "Persistencia multiusuario, autenticación/roles y auditoría inmutable: P1; P0 usa localStorage y actor declarado"
+    - "Modelo nivológico calibrado, balance de masa/energía y validación OOS: P1"
+    - "Asistente generativo/RAG: P1; P0 usa consulta determinista con enlaces y abstención"
+    - "Clave comercial Open-Meteo y licencia de redistribución de partes Aramón: dependencia externa; no activadas"
   ci:
-    exact_head_sha: "e71b5589e6f81212638ff25d3cbfef0eb3aec808"
-    run_id: 49426335391
-    run_number: 1186
+    exact_head_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+    run_id: 49427879861
+    run_number: 1188
     jobs_success: "7/7"
     browser_e2e: "113 passed; 22 skipped; 0 failed"
-    commercial_package: "SUCCESS"
+    commercial_package: "SUCCESS; artifact 16826944375; 1,954,637 bytes"
+    governance: "SUCCESS; artifact 16826808528"
     status: "SUCCESS"
   production:
-    deployed_sha_last_known: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-    new_code_deployed: false
-    readiness_after_new_code: "NOT_VERIFIED"
+    deployment_id: "4199caf4-4064-4181-b8fe-3655926b19d1"
+    deployed_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+    deployment_status: "SUCCESS"
+    service_status: "ONLINE; 1/1 replica; 0 warnings; 0 criticals; 0 recent failures"
+    url: "https://nieve-production.up.railway.app"
+    smoke_http: "GET /api/health=200 at 2026-12-15T00:19:18.718Z; GET /ready=200 at 00:19:18.877Z; GET /api/metadata=200 at 00:19:19.061Z"
+    response_body_build_sha: "NOT_CAPTURED; deployment metadata SHA matches merge commit"
+    pending_unrelated_patch: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two staged Postgres changes; not applied by this mission"

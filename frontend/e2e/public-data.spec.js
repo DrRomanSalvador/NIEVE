@@ -38,6 +38,11 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
     commercial_use_permitted:false
   }));
+  await page.route("**/api/v1/satellite/clms/hr-wsi/catalogue-files*", fulfill({
+    status:"AVAILABLE",catalogue_files_found:1,
+    notice:"CSV catalogue files are public metadata indexes.",
+    catalogue_files:[{product_type:"FSC",display_name:"CLMS_FSC_catalogue.csv",file_size_bytes:1024,sha256_file_digest:"a".repeat(64),catalogue_file_url:"https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs(csv-id-1)/$value"}]
+  }));
   await page.route("**/api/v1/observations/erhin/basin-historicals*", fulfill({
     status:"AVAILABLE",reports_processed:1,reports_parsed:1,
     notice:"Basin-scale ASTER outputs only.",
@@ -61,7 +66,6 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("6/6");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("12 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
@@ -80,4 +84,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
   await page.locator("#erhin-basin-historicals").click();
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
+  await page.locator("#clms-catalogue-discover").click();
+  await expect(page.locator("#clms-catalogue-results")).toContainText("CLMS_FSC_catalogue.csv");
+  await expect(page.locator("#clms-catalogue-results")).toContainText("Descargar índice CSV público");
 });

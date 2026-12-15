@@ -62,3 +62,121 @@ def test_miteco_erhin_wms_catalogue_includes_glacier_service():
 
     assert set(SERVICES) == {"snow_stakes", "telenivometers", "snow_subbasins", "glaciers"}
     assert SERVICES["glaciers"]["url"].startswith("https://wms.mapama.gob.es/")
+
+def test_erhin_field_campaign_join_requires_exact_code_and_preserves_quality_flags():
+    from app.miteco_erhin_gis import join_erhin_field_campaigns_to_gis
+
+    field = {
+        "source_id":"MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014",
+        "source_status":"PROVISIONAL_SUBJECT_TO_REVIEW",
+        "source_urls":["https://example.test/erhin-report.pdf"],
+        "campaigns":[{
+            "campaign_id":"ERHIN_2014_02_22","measured_at":"2014-02-22",
+            "observations":[
+                {"station_code":"6001","station_name":"Anayet","elevation_m":2250,
+                 "snow_depth_cm":405,"observation_status":"MEASURED"},
+                {"station_code":"6002","station_name":"Espelunciecha","elevation_m":1790,
+                 "snow_depth_cm":None,"source_value_cm":-10,"observation_status":"UNREAD"},
+                {"station_code":"6004","station_name":"Gulillas","elevation_m":1700,
+                 "snow_depth_cm":300,"observation_status":"MEASURED",
+                 "name_conflict":True,"quality_flag":"VISIBILITY_QUALIFIER_REVIEW_REQUIRED"},
+            ],
+        }],
+    }
+    gis = {
+        "status":"AVAILABLE","source_id":"MITECO_ERHIN_GIS",
+        "retrieved_at_utc":"2026-12-15T00:00:00+00:00",
+        "datasets":[{
+            "dataset":"ERHIN snow stakes",
+            "features":[
+                {"feature_id":"p-6001","properties":{"CODIGO":"6001","NOMBRE":"Anayet"},
+                 "geometry":{"type":"Point","coordinates_native":[[700000,4700000]],
+                             "crs":"EPSG:25830"}},
+                {"feature_id":"p-6004","properties":{"CODIGO":"6004","NOMBRE":"Gulillas"},
+                 "geometry":{"type":"Point","coordinates_native":[[700100,4700100]],
+                             "crs":"EPSG:25830"}},
+            ],
+        }],
+    }
+    result = join_erhin_field_campaigns_to_gis(field, gis)
+    assert result["matched_point_count"] == 2
+    assert result["eligible_independent_point_validation_count"] == 1
+    anayet, espelunciecha, gulillas = result["observations"]
+    assert anayet["spatial_match_status"] == "MATCHED"
+    assert anayet["spatial_match_method"] == "EXACT_STATION_CODE"
+    assert -180 <= anayet["coordinates_wgs84"]["longitude"] <= 180
+    assert anayet["eligible_for_independent_point_validation"] is True
+    assert espelunciecha["spatial_match_status"] == "NO_EXACT_MATCH"
+    assert espelunciecha["eligible_for_independent_point_validation"] is False
+    assert gulillas["spatial_match_status"] == "MATCHED"
+    assert gulillas["eligible_for_independent_point_validation"] is False
+    assert gulillas["validation_exclusion_reason"] == "SOURCE_QUALITY_FLAG_REQUIRES_REVIEW"
+
+
+def test_erhin_name_fallback_requires_unique_non_conflicted_name():
+    from app.miteco_erhin_gis import join_erhin_field_campaigns_to_gis
+
+    field = {
+        "source_id":"ERHIN_TEST","source_status":"PROVISIONAL",
+        "campaigns":[{"campaign_id":"c","measured_at":"2014-02-22","observations":[{
+            "station_code":"6001","station_name":"Anayet","snow_depth_cm":100,
+            "observation_status":"MEASURED",
+        }]}],
+    }
+    feature = {"feature_id":"p1","properties":{"NOMBRE":"Anayet"},
+               "geometry":{"type":"Point","coordinates_native":[[700000,4700000]],
+                           "crs":"EPSG:25830"}}
+    gis = {"status":"AVAILABLE","datasets":[{"dataset":"ERHIN snow stakes","features":[feature]}]}
+    unique = join_erhin_field_campaigns_to_gis(field, gis)
+    assert unique["observations"][0]["spatial_match_method"] == "EXACT_NORMALISED_NAME"
+
+    duplicate = {**feature,"feature_id":"p2"}
+    gis["datasets"][0]["features"].append(duplicate)
+    ambiguous = join_erhin_field_campaigns_to_gis(field, gis)
+    assert ambiguous["observations"][0]["spatial_match_status"] == "AMBIGUOUS_MATCH"
+    assert ambiguous["observations"][0]["coordinates_wgs84"] is None
+
+
+def test_erhin_name_conflicts_are_never_joined_by_name_only():
+    from app.miteco_erhin_gis import join_erhin_field_campaigns_to_gis
+
+    field = {
+        "source_id":"ERHIN_TEST","campaigns":[{
+            "campaign_id":"c","measured_at":"2014-02-22","observations":[{
+                "station_code":"6004","station_name":"Gulillas","snow_depth_cm":300,
+                "observation_status":"MEASURED","name_conflict":True,
+            }],
+        }],
+    }
+    gis = {"status":"AVAILABLE","datasets":[{
+        "dataset":"ERHIN snow stakes",
+        "features":[{"feature_id":"p","properties":{"NOMBRE":"Gulillas"},
+                     "geometry":{"type":"Point","coordinates_native":[[700000,4700000]],
+                                 "crs":"EPSG:25830"}}],
+    }]}
+    result = join_erhin_field_campaigns_to_gis(field, gis)
+    assert result["observations"][0]["spatial_match_status"] == "NO_EXACT_MATCH"
+
+
+def test_erhin_georeferenced_field_api_uses_exact_join(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    monkeypatch.setattr(main, "load_erhin_field_campaigns", lambda: {
+        "source_id":"ERHIN_TEST","campaigns":[{"campaign_id":"c","measured_at":"2014-02-22",
+        "observations":[{"station_code":"6001","station_name":"Anayet","snow_depth_cm":100,
+                         "observation_status":"MEASURED"}]}],
+    })
+    async def fake_inventory():
+        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_GIS","datasets":[{
+            "dataset":"ERHIN snow stakes","features":[{
+                "feature_id":"p","properties":{"CODIGO":"6001"},
+                "geometry":{"type":"Point","coordinates_native":[[700000,4700000]],
+                            "crs":"EPSG:25830"},
+            }],
+        }]}
+    monkeypatch.setattr(main,"fetch_miteco_erhin_gis_inventory",fake_inventory)
+    response=TestClient(main.app).get("/api/v1/observations/erhin/field-campaigns/georeferenced")
+    assert response.status_code==200
+    assert response.json()["matched_point_count"]==1
+    assert response.json()["eligible_independent_point_validation_count"]==1

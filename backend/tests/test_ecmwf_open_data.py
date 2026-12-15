@@ -407,7 +407,7 @@ def test_cycle_lag_hours_selects_older_exact_common_cycle():
     assert result["probe_only"] is True
     assert result["run_issued_at_utc"] == expected.isoformat()
     assert result["cycle_lag_hours"] == 6
-    assert result["cycle_selection_method"] == "OLDER_COMMON_CYCLE"
+    assert result["cycle_selection_method"] == "OLDER_COMMON_CYCLE_PROBE"
     assert all(run["run_issued_at_utc"] == expected.isoformat() for run in result["runs"])
 
 

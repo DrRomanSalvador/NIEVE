@@ -136,8 +136,8 @@ def parse_aramon_report_text(text: str, *, retrieved_at: datetime | None = None)
                     "measurement_support": "OPERATOR_REPORTED_SECTOR_RANGE",
                 })
 
-    lifts = re.search(r"numero de remontes abiertos:\s*(\d+)\s*-\s*capacidad de remontes actual:\s*(\d+)", normalized)
-    pistes = re.search(
+    lifts_summary = re.search(r"numero de remontes abiertos:\s*(\d+)\s*-\s*capacidad de remontes actual:\s*(\d+)", normalized)
+    pistes_summary = re.search(
         r"numero de pistas principales abiertas:\s*(\d+)\s*-\s*km esquiables totales:\s*(\d+(?:[.,]\d+)?)\s*-\s*km esquiables formigal:\s*(\d+(?:[.,]\d+)?)\s*-\s*km esquiables panticosa:\s*(\d+(?:[.,]\d+)?)",
         normalized,
     )
@@ -171,12 +171,12 @@ def parse_aramon_report_text(text: str, *, retrieved_at: datetime | None = None)
         "lifts": lifts,
         "pistes": pistes,
         "operational_summary": {
-            "open_lifts": int(lifts.group(1)) if lifts else None,
-            "lift_capacity": int(lifts.group(2)) if lifts else None,
-            "open_main_pistes": int(pistes.group(1)) if pistes else None,
-            "skiable_km_total": float(pistes.group(2).replace(",", ".")) if pistes else None,
-            "skiable_km_formigal": float(pistes.group(3).replace(",", ".")) if pistes else None,
-            "skiable_km_panticosa": float(pistes.group(4).replace(",", ".")) if pistes else None,
+            "open_lifts": int(lifts_summary.group(1)) if lifts_summary else None,
+            "lift_capacity": int(lifts_summary.group(2)) if lifts_summary else None,
+            "open_main_pistes": int(pistes_summary.group(1)) if pistes_summary else None,
+            "skiable_km_total": float(pistes_summary.group(2).replace(",", ".")) if pistes_summary else None,
+            "skiable_km_formigal": float(pistes_summary.group(3).replace(",", ".")) if pistes_summary else None,
+            "skiable_km_panticosa": float(pistes_summary.group(4).replace(",", ".")) if pistes_summary else None,
             "avalanche_risk_level": int(avalanche.group(1)) if avalanche else None,
             "avalanche_risk_label": avalanche.group(2) if avalanche else None,
             "precipitation_reported": precipitation.group(1) if precipitation else None,

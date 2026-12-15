@@ -8,7 +8,7 @@
     ? new Intl.NumberFormat("es-ES", {maximumFractionDigits:digits}).format(Number(value))
     : "—";
   const labelStatus = value => ({
-    AVAILABLE:"Disponible", PARSED:"Procesado", UNAVAILABLE:"No disponible",
+    AVAILABLE:"Disponible", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
     NO_VALUES_REPORTED:"Sin valores publicados",
     NO_USABLE_STATION_OBSERVATIONS:"Sin observación utilizable",
     REVIEW_REQUIRED:"Revisión necesaria"
@@ -30,6 +30,7 @@
       '<span>' + esc(key) + ': <strong>' + fmt(value,0) + '</strong></span>').join(" · ");
     const clms = sources.find(item => item.id === "COPERNICUS_CLMS_HR_WSI");
     const cnig = sources.find(item => item.id === "CNIG_MDT05");
+    const sentinel2 = sources.find(item => item.id === "EARTH_SEARCH_SENTINEL2_C1_L2A");
     const mitecoErhin = sources.find(item => item.id === "MITECO_ERHIN_GIS");
     const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS");
     const mitecoVafn = sources.find(item => item.id === "MITECO_ERHIN_VAFN_PYRENEES_1987_2021");
@@ -42,7 +43,8 @@
       ' m</td><td>' + esc(item.temporal_extent) + '</td></tr>').join("");
     const body = '<p><strong>' + fmt(data.total_sources,0) +
       '</strong> fuentes en catálogo. Estados: ' + (counts || "sin recuento") + '.</p>' +
-      '<p>CLMS: ' + products.length + ' productos catalogados. La descarga ráster requiere credenciales; no se presenta como descarga ejecutada.</p>' +
+      '<p>CLMS: ' + products.length + ' productos catalogados. La descarga de sus productos HR-WSI requiere credenciales; no se presenta como descarga ejecutada.</p>' +
+      '<p>Sentinel-2 COG: ' + esc(sentinel2?.status || "no registrado") + '. Consulta puntual de escena pública disponible; licencia comercial aún en revisión por discrepancia en metadata STAC.</p>' +
       '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Producto CLMS</th><th>Resolución</th><th>Periodo</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
       '<p>CNIG MDT05: cobertura ' + esc(cnig?.wcs?.coverage_id || "no verificada") +
       ', 5 m, EPSG:25830. WCS bajo demanda; no se ha descargado ningún ráster en esta carga.</p>' +
@@ -363,6 +365,45 @@
     } catch (_) { return null; }
   }
 
+  async function loadSentinel2SnowCover() {
+    const button = $("#sentinel2-public-snow-cover");
+    const host = $("#sentinel2-public-snow-cover-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Buscando una escena Sentinel-2 pública y procesando B03/B11/SCL…";
+    try {
+      const end = new Date();
+      const start = new Date(end.getTime() - 90 * 86400000);
+      const params = new URLSearchParams({
+        west: "-0.40", south: "42.74", east: "-0.32", north: "42.80",
+        start_date: start.toISOString(), end_date: end.toISOString(),
+        cloud_cover_max: "80", ndsi_threshold: "0.4"
+      });
+      const data = await getJson("/api/v1/satellite/sentinel2/public-snow-cover?" + params.toString());
+      if (data.status !== "AVAILABLE") {
+        host.innerHTML = '<p>Estado: ' + esc(labelStatus(data.status)) +
+          '. Escenas candidatas: ' + fmt(data.candidate_count, 0) + '.</p>' +
+          '<p>' + esc(data.notice || "No hay una escena utilizable para el área y periodo consultados.") + '</p>';
+        return;
+      }
+      const ndsi = data.ndsi_screening || {};
+      const scl = data.scl_product_classification || {};
+      host.innerHTML = '<p><strong>Escena:</strong> ' + esc(data.item_id) +
+        ' · ' + esc(data.acquired_at_utc) + ' · nubosidad ' + fmt(data.cloud_cover_percent, 1) + '%.</p>' +
+        '<p><strong>Cribado NDSI:</strong> ' + fmt(Number(ndsi.fractional_snow_cover) * 100, 1) +
+        '% de píxeles terrestres válidos (umbral ' + fmt(Number(ndsi.threshold), 2) + ').</p>' +
+        '<p><strong>SCL clase 11:</strong> ' + fmt(Number(scl.snow_ice_fraction) * 100, 1) +
+        '% de píxeles terrestres válidos. Cobertura válida: ' +
+        fmt(Number(data.valid_land_fraction) * 100, 1) + '%.</p>' +
+        '<p><small>Ventana SHA-256: ' + esc(data.window_sha256 || "no disponible") + '</small></p>' +
+        '<p class="public-data-note">Clasificación satelital de cobertura, no espesor ni SWE. NDSI es cribado, no CLMS FSC validado; no informa apertura o seguridad de pistas.</p>';
+    } catch (error) {
+      host.textContent = "No se pudo procesar Sentinel-2: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function discoverClmsCsvCatalogue() {
     const button = $("#clms-catalogue-discover");
     const host = $("#clms-catalogue-results");
@@ -530,6 +571,8 @@
     if (mitecoGisButton) mitecoGisButton.addEventListener("click", loadMitecoErhinGisInventory);
     const legacyArchiveButton = $("#miteco-legacy-archive");
     if (legacyArchiveButton) legacyArchiveButton.addEventListener("click", loadMitecoLegacyArchive);
+    const sentinel2Button = $("#sentinel2-public-snow-cover");
+    if (sentinel2Button) sentinel2Button.addEventListener("click", loadSentinel2SnowCover);
     const clmsButton = $("#clms-catalogue-discover");
     if (clmsButton) clmsButton.addEventListener("click", discoverClmsCsvCatalogue);
     const iceServicesButton = $("#icearagon-services-discover");

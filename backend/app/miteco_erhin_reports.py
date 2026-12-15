@@ -144,6 +144,10 @@ def parse_miteco_erhin_ebro_pdf(pdf_bytes: bytes) -> dict:
     return result
 
 
+def _robots_allowed(robots: RobotFileParser, url: str) -> bool:
+    return robots.can_fetch(USER_AGENT, url)
+
+
 def discover_miteco_erhin_season_pages(html: str, *, root_url: str = ROOT_INDEX_URL) -> list[dict]:
     """Resolve only official MITECO ERHIN season pages from the public archive index."""
     parser = _PdfLinks()
@@ -251,7 +255,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 robots_response.raise_for_status()
                 robots = RobotFileParser()
                 robots.parse(robots_response.text.splitlines())
-                if not robots.can_fetch(USER_AGENT, ROOT_INDEX_URL):
+                if not _robots_allowed(robots, ROOT_INDEX_URL):
                     return {
                         "status": "ROBOTS_DISALLOW",
                         "source_id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
@@ -277,7 +281,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 robots_blocked_pages = 0
                 year_pages_unavailable = []
                 for season in season_pages:
-                    if not robots.can_fetch(USER_AGENT, season["url"]):
+                    if not _robots_allowed(robots, season["url"]):
                         robots_blocked_pages += 1
                         continue
                     try:
@@ -302,7 +306,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 candidate_archive_count = len(archive_items)
                 archive_items = [
                     item for item in archive_items
-                    if robots.can_fetch(USER_AGENT, item["archive_url"])
+                    if _robots_allowed(robots, item["archive_url"])
                 ]
                 robots_blocked_archives = candidate_archive_count - len(archive_items)
             except (httpx.HTTPError, ValueError):

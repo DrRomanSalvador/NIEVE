@@ -19,7 +19,7 @@ SOURCE_ID = "ECMWF_OPEN_DATA"
  SOURCE_URL = "https://registry.opendata.aws/ecmwf-forecasts/"
 PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
-LICENCE_STATUS = "CC_BY_4_0_TERMS_SNAPSHOT_PENDING_NOT_ACTIVATED"
+LICENCE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
 ATTRIBUTION = (
     "This service is based on data and products of the European Centre for "
     "Medium-Range Weather Forecasts (ECMWF). Copyright © 2026 European Centre "

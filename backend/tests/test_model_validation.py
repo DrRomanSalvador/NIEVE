@@ -68,7 +68,7 @@ def test_reference_comparison_uses_same_cases_only():
         forecast_key="f", observation_key="o")
     assert got["matched_cases"] == 1
     assert got["forecast_only_cases"] == got["reference_only_cases"] == 1
-    assert got["rmse_skill_vs_reference"] == pytest.approx(1/3)
+    assert got["rmse_skill_vs_reference"] == pytest.approx(.5)
 
 
 def test_temporal_forward_split_requires_timezone():

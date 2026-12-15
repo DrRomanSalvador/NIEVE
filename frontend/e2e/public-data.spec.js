@@ -9,11 +9,13 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 14, status_counts: {DISCOVERED:14},
+    total_sources: 14, status_counts: {DISCOVERED:13, LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
-      {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
-      {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}}
+      {id:"COPERNICUS_CLMS_HR_WSI",status:"LISTA_SIN_CLAVE",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
+      {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
+      {id:"MITECO_ERHIN_GIS",coverage:"Cartografía de pértigas, telenivómetros y subcuencas"},
+      {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Informes ASTER semanales de cuenca del Ebro 2025-2026"}
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({

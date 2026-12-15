@@ -10,6 +10,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from datetime import date
 from collections import OrderedDict
 
 from fastapi import FastAPI, HTTPException, Query
@@ -39,7 +40,7 @@ from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
-from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -514,6 +515,10 @@ async def clms_hr_wsi_catalogue(
 ):
     """Discover public CLMS HR-WSI product metadata; raster download needs CDSE auth."""
     try:
+        validate_clms_query(
+            west, south, east, north, start_date,
+            end_date or date.today().isoformat(), product_types,
+        )
         return await search_clms_hr_wsi_catalogue(
             west=west, south=south, east=east, north=north,
             start_date=start_date, end_date=end_date,

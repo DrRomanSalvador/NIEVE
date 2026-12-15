@@ -26,3 +26,19 @@ def test_miteco_erhin_wms_capabilities_reports_empty_layer_catalogue():
     result = parse_wms_capabilities(xml, service_id="snow_stakes", service_url="https://example.test/wms")
     assert result["status"] == "NO_LAYERS_DISCOVERED"
     assert result["layers"] == []
+
+
+def test_miteco_erhin_layers_api_exposes_official_wms_services(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_layers():
+        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_GIS",
+                "services":[{"service_id":"snow_stakes","status":"AVAILABLE",
+                             "url":"https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms",
+                             "layers":[{"name":"agua:Pertigas_Erhin","title":"Red de pértigas","crs":["EPSG:25830"]}]}]}
+
+    monkeypatch.setattr(main,"fetch_miteco_erhin_wms_layers",fake_layers)
+    response=TestClient(main.app).get("/api/v1/geospatial/erhin/layers")
+    assert response.status_code==200
+    assert response.json()["source_id"]=="MITECO_ERHIN_GIS"

@@ -111,8 +111,8 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - Copernicus CLMS snow products and archive: https://land.copernicus.eu/en/products/snow
 - ICEARAGON download portal (ATOM/WFS/WCS): https://icearagon.aragon.es/portal/descargas.jsp
 - MITECO ERHIN official GIS: snow-stake and telenivometer Shapefile/GML, WMS and free reuse with attribution: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
-- SAIH Ebro N003 Canal Roya: https://www.saihebro.com/tiempo-real/estacion-telenivometros-N003-canal-roya
-- SAIH Ebro N004 Bachimaña: https://www.saihebro.com/tiempo-real/estacion-telenivometros-N004-bachimana
+- SAIH Ebro N003 Canal Roya: https://www.saihebro.com/datos/graficas
+- SAIH Ebro N004 Bachimaña: https://www.saihebro.com/datos/graficas
 - Digitized ERHIN Ebro field reports (2013-2014): https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf and https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf
 - CNIG/IGN MDT05 5 m terrain model, WCS and CC BY 4.0: https://datos.gob.es/es/catalogo/e00125901-spaignmdt05
 - CNIG/IGN MDT02 2 m (2015-2021) and MDT50cm 0.5 m (2022-2025) products: https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones

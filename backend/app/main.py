@@ -41,7 +41,7 @@ from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
-from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -557,6 +557,7 @@ async def clms_hr_wsi_catalogue(
 async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC"):
     """Discover public CLMS HR-WSI CSV catalogue files without downloading raster payloads."""
     try:
+        validate_clms_product_types(product_types)
         return await discover_clms_csv_catalogue_files(product_types=product_types)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

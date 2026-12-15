@@ -268,7 +268,10 @@ def _default_client_factory(model_id: str):
         from ecmwf.opendata import Client
     except ImportError as exc:
         raise RuntimeError("ecmwf_opendata_dependency_unavailable") from exc
-    return Client(source="aws", model=model_id, resol="0p25")
+    return Client(
+        source="aws", model=model_id, resol="0p25",
+        maximum_retries=3, retry_after=(5, 30, 2), use_server_retry_after=True,
+    )
 
 
 def _retrieve_product(

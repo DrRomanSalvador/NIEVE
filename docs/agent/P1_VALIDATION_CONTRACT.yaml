@@ -42,4 +42,4 @@ evidence:
   current_predictive_validation: "ABSENT_NOT_VERIFIED"
   current_nwp_multimodel_integration: "ABSENT_NOT_VERIFIED"
   current_independent_field_dataset: "ABSENT_NOT_VERIFIED"
-  connector_presence_is_sufficient: false
+  connector_presence_is_sufficient: false\n  data_ready: "NOT_MET_2026-12-15"\n  precalibration_backtest: "NOT_MET_2026-12-15"\n  calibrated: "NOT_MET_2026-12-15"\n  sealed_oos: "NOT_MET_2026-12-15"\n  validated_for_scope: "NOT_MET_2026-12-15"

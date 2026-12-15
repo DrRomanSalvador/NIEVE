@@ -109,3 +109,13 @@ No saltar estados. Calibrar una variable no valida las demás; validar estacione
 ## 10. Artefactos reproducibles
 
 Guardar dataset manifest y hashes, registro de licencias, QC report, split manifest, priors, configuración/version solver, calibrator artifact, predicciones baseline, predicciones OOS, métricas por grupo, reliability/coverage plots, SHA del código, entorno y hash del informe.
+
+
+## 11. Referencias regionales públicas que deben entrar en el hindcast
+
+- **ERHIN campo:** 113 pértigas y 11 telenivómetros en Pirineos. Las pértigas aportan mediciones de espesor/densidad por campañas estacionales; los telenivómetros aportan temperatura, precipitación y densidad. Son puntos, no transectos completos de pista.
+- **ASTER/VAFN MITECO:** modelo hidrológico pluviométrico-nival distribuido por celdas que considera pendiente, orientación y cubierta vegetal; calcula evolución diaria de SWE y caudales de fusión. Debe utilizarse como benchmark regional y como referencia de consistencia, no como observación independiente del manto.
+- **Informes ERHIN:** series y comparativas semanales por cuenca/subcuenca, con teledetección de cobertura y cota de nieve desde temporada 2021–22. Las variables VAFN se estiman con campañas y modelización; no usarlas como verdad de campo.
+- **CLMS SWE V2:** SWE diario y varianza (VAR), 5 km, 2024–presente; producto gratuito para cualquier uso según documentación CDSE. Mantener VAR como incertidumbre del producto. V1 cubre 2006–2024 y no se debe concatenar sin análisis de homogeneidad entre versiones.
+
+La asimilación de SWE CLMS y ASTER debe declarar dependencia de fuentes. Si se usa uno de estos productos para inicializar/forzar el modelo, no puede reutilizarse como único ground truth para evaluar ese mismo pronóstico. Reservar observaciones de campo no asimiladas para la evaluación externa.

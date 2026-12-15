@@ -57,16 +57,16 @@ def test_miteco_erhin_weekly_api_returns_historical_basin_reports(monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
 
-    async def fake_reports(max_reports=21):
-        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_EBRO_BHS_2025_2026",
+    async def fake_reports(max_reports=300):
+        return {"status":"AVAILABLE","source_id":"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
                 "reports_parsed":1,"reports":[{"basin_summaries":[
                     {"basin":"Gallego En Embalse De Bubal","vafn_hm3":43.83}
                 ]}]}
 
     monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
-    response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=21")
+    response=TestClient(main.app).get("/api/v1/observations/erhin/ebro-weekly?max_reports=300")
     assert response.status_code==200
-    assert response.json()["source_id"]=="MITECO_ERHIN_EBRO_BHS_2025_2026"
+    assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
 
 
 
@@ -88,6 +88,24 @@ def test_miteco_archive_index_discovers_all_public_seasons_and_zip_reports():
     )
     assert len(urls) == 1
     assert urls[0].endswith("Informes%20nivales%2020260106.zip")
+    legacy = """
+    <a href="/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales_201906_tcm30-501928.zip">2018-19</a>
+    """
+    legacy_urls = discover_miteco_erhin_archive_urls(
+        legacy,
+        page_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2018-2019.html",
+    )
+    assert len(legacy_urls) == 1
+    assert legacy_urls[0].endswith("informesnivales_201906_tcm30-501928.zip")
+    legacy = """
+    <a href="/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales_201906_tcm30-501928.zip">2018-19</a>
+    """
+    legacy_urls = discover_miteco_erhin_archive_urls(
+        legacy,
+        page_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2018-2019.html",
+    )
+    assert len(legacy_urls) == 1
+    assert legacy_urls[0].endswith("informesnivales_201906_tcm30-501928.zip")
 
 
 def test_miteco_zip_parser_extracts_only_validated_ebro_pdf_summaries(monkeypatch):
@@ -115,3 +133,99 @@ def test_miteco_zip_parser_extracts_only_validated_ebro_pdf_summaries(monkeypatc
     assert result["pdf_reports_parsed"] == 2
     assert result["basin_summaries"][0]["basin"] == "Gallego En Embalse De Bubal"
     assert result["measurement_scale"] == "BASIN"
+
+
+def test_miteco_historical_archive_alias_uses_same_read_only_parser(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_reports(max_reports=300):
+        return {"status":"PARTIAL",
+                "source_id":"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                "seasons_discovered":["2025-2026","2024-2025"],
+                "reports_parsed":1,"reports":[]}
+
+    monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
+    response=TestClient(main.app).get("/api/v1/observations/erhin/historical-archive?max_reports=300")
+    assert response.status_code==200
+    assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
+    assert response.json()["seasons_discovered"]==["2025-2026","2024-2025"]
+
+
+def test_miteco_robots_policy_blocks_disallowed_archive_paths():
+    from urllib.robotparser import RobotFileParser
+    from app.miteco_erhin_reports import _robots_allowed
+
+    robots = RobotFileParser()
+    robots.parse(["User-agent: *", "Disallow: /content/dam/miteco/"])
+    assert not _robots_allowed(robots, "https://www.miteco.gob.es/content/dam/miteco/report.zip")
+    assert _robots_allowed(robots, "https://www.miteco.gob.es/es/agua/temas/erhin/datos-interes.html")
+
+
+def test_legacy_2011_2014_archive_discovery_is_robots_aware_and_host_restricted(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_reports as module
+
+    class FakeResponse:
+        status_code = 200
+        content = b"<html>legacy portal</html>"
+        text = (
+            '<a href="/app/publicaciones/rev_numero.asp?codrevista=ERNE&numrevista=2012">Informe 2012</a>'
+            '<a href="/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales/ERHIN_2012.pdf">PDF 2012</a>'
+            '<a href="https://example.com/other.pdf">External</a>'
+        )
+        url = module.LEGACY_PORTAL_URL
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.calls = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            self.calls += 1
+            if url == module.LEGACY_ROBOTS_URL:
+                return type("Robots", (), {
+                    "text": "User-agent: *\nAllow: /app/publicaciones/\nAllow: /content/dam/miteco/\n",
+                    "raise_for_status": lambda self: None,
+                })()
+            return FakeResponse()
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", FakeClient)
+    result = asyncio.run(module.discover_miteco_erhin_legacy_archive(force_refresh=True))
+    assert result["status"] == "AVAILABLE"
+    assert result["links_found"] == 2
+    assert result["direct_report_files_found"] == 1
+    assert all("example.com" not in item["url"] for item in result["links"])
+
+
+def test_legacy_2011_2014_archive_fails_closed_when_robots_disallows_portal(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_reports as module
+
+    class FakeResponse:
+        text = "User-agent: *\nDisallow: /app/publicaciones/\n"
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return None
+        async def get(self, url):
+            return FakeResponse()
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", FakeClient)
+    result = asyncio.run(module.discover_miteco_erhin_legacy_archive(force_refresh=True))
+    assert result["status"] == "ROBOTS_DISALLOW"
+    assert result["links"] == []

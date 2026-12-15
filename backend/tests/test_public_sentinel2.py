@@ -12,7 +12,7 @@ def test_validate_sentinel2_query_rejects_bad_bbox_dates_and_area():
     with pytest.raises(ValueError, match="area_limit"):
         validate_sentinel2_query(-2, 40, 0, 42, "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")
     with pytest.raises(ValueError, match="timezone"):
-        validate_sentinel2_query(-1, 42, 0, 43, "2026-01-01", "2026-01-02")
+        validate_sentinel2_query(-0.5, 42, -0.2, 42.5, "2026-01-01", "2026-01-02")
 
 
 def test_sentinel2_asset_hosts_are_allowlisted():

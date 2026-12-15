@@ -132,22 +132,15 @@ def test_miteco_historical_vafn_chart_and_2011_2014_archive_are_registered_witho
     payload = load_public_source_catalog()
     vafn = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_VAFN_PYRENEES_1987_2021")
     archive = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014")
+    national = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013")
     assert vafn["status"] == "DISCOVERED"
     assert "chart" in " ".join(vafn["limits"]).lower()
     assert "No exact annual values are digitized" in " ".join(vafn["limits"])
     assert archive["status"] == "DISCOVERED"
-    assert "not yet resolved" in archive["access"]
-
-
-def test_miteco_historical_vafn_chart_and_2011_2014_archive_are_registered_without_fabricated_values():
-    payload = load_public_source_catalog()
-    vafn = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_VAFN_PYRENEES_1987_2021")
-    archive = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014")
-    assert vafn["status"] == "DISCOVERED"
-    assert "chart" in " ".join(vafn["limits"]).lower()
-    assert "No exact annual values are digitized" in " ".join(vafn["limits"])
-    assert archive["status"] == "DISCOVERED"
-    assert "not yet resolved" in archive["access"]
+    assert "discovers official direct PDF/ZIP links" in archive["access"]
+    assert "No observations from this archive are included" in " ".join(archive["limits"])
+    assert national["status"] == "SCHEMA_VALIDATED"
+    assert national["resolution"].startswith("National aggregate")
 
 
 def test_miteco_four_decade_erhin_historical_documents_are_registered_as_unparsed_sources():

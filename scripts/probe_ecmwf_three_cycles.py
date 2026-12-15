@@ -24,9 +24,9 @@ async def run():
     bundles = []
     for lag in (0, 6, 12):
         bundle = await fetch_ecmwf_open_data(
-            42.77, -0.36, cycle_lag_hours=lag, raw_archive_dir=args.raw_dir,
+            42.77, -0.36, cycle_lag_hours=lag, probe_only=True, raw_archive_dir=args.raw_dir,
         )
-        if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
+        if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not False or bundle.get("probe_only") is not True:
             raise RuntimeError(f"ecmwf_three_cycle_bundle_failed:{lag}:{bundle.get('status')}")
         cycle = bundle["run_issued_at_utc"]
         if any(run.get("run_issued_at_utc") != cycle for run in bundle["runs"]):

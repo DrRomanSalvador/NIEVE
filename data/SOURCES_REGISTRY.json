@@ -557,6 +557,63 @@
         "basin aggregates and elevation bands must not be presented as piste-level snow depth or SWE",
         "reports state provisional data subject to review"
       ]
+    },
+    {
+      "id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+      "name": "MITECO ERHIN seasonal Ebro snow-resource report archive 2018-2026",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederaciones Hidrográficas",
+      "class": [
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "WEEKLY_HYDROLOGICAL_REPORT"
+      ],
+      "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
+      "access": "Public seasonal HTML indexes with PDF and ZIP report archives; on-demand extraction in memory after robots.txt verification",
+      "protocol": [
+        "HTML",
+        "ZIP",
+        "PDF",
+        "pypdf"
+      ],
+      "coverage": "Hydrological seasons 2018-2019 through 2025-2026; Ebro sub-basins including Aragón en Yesa, Gállego en Búbal, Gállego en Sabiñánigo and Ara en Boltaña",
+      "resolution": "Basin and elevation-band aggregates; not individual pistes",
+      "cadence": "Weekly or monthly reports depending on season; archive structure varies by year",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No bulk redistribution or commercial extraction until report-specific reuse terms are reviewed",
+      "attribution": "MITECO / Confederaciones Hidrográficas",
+      "status": "DISCOVERED",
+      "limits": [
+        "archive includes direct PDFs and ZIP bundles; each member is parsed separately",
+        "VAFN and snow-covered area are ASTER hydrological model outputs, provisional and subject to review",
+        "not direct snow-depth measurements and not piste-level observations",
+        "scanned or structurally different reports remain REVIEW_REQUIRED or UNPARSED; no OCR or zero imputation",
+        "overlaps the dedicated 2025-2026 source; deduplicate by report URL, member name and SHA-256"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH",
+      "name": "MITECO ERHIN historical Pyrenees VAFN series 1987-2021 (official chart)",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "HISTORICAL_GRAPH_REFERENCE"
+      ],
+      "url": "https://www.miteco.gob.es/content/dam/miteco/es/agua/publicaciones/vafn-pirineos-serie-1987-2021_tcm30-540622.pdf",
+      "access": "Public single-page PDF chart showing seasonal VAFN campaign measurements",
+      "protocol": [
+        "PDF"
+      ],
+      "coverage": "Pyrenees-wide VAFN history 1987-2021 with up to three campaign snapshots per season where available",
+      "resolution": "Annual chart; no machine-readable numeric table supplied",
+      "cadence": "Historical campaigns from 1987 through 2021",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE",
+      "commercial_use": "Do not digitize or redistribute numerical series without source data and reuse rights",
+      "attribution": "MITECO / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "PDF is a chart, not a tabular dataset",
+        "no numerical values have been digitized or inferred from bar heights",
+        "Pyrenees-wide aggregate, not a Gállego-only or piste-level series",
+        "cannot be used for model calibration without original campaign data"
+      ]
     }
   ]
 }

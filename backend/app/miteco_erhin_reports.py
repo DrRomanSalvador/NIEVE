@@ -307,6 +307,7 @@ async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -
                     parsed.path.startswith("/content/dam/miteco/")):
                 continue
             links.append({"title":item["text"],"url":url,"kind":"DIRECT_REPORT" if parsed.path.casefold().endswith((".pdf",".zip")) else "PORTAL_PAGE"})
+        links_discovered_total = len(links)
         links = links[:100]
         direct = [item for item in links if item["kind"] == "DIRECT_REPORT"]
         result = {
@@ -315,7 +316,9 @@ async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -
             "portal_url":LEGACY_PORTAL_URL,
             "links":links,
             "direct_report_files":direct,
-            "links_found":len(links),
+            "links_found":links_discovered_total,
+            "links_returned":len(links),
+            "links_truncated":links_discovered_total > len(links),
             "direct_report_files_found":len(direct),
             "notice":"Only links advertised by the official portal are returned. No login, cookie challenge, captcha or access restriction is bypassed; direct files are not treated as parsed observations.",
             "retrieved_at_utc":datetime.now(timezone.utc).isoformat(),
@@ -397,7 +400,16 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                             "error_code": type(exc).__name__,
                         })
                         continue
-                # Preserve archive order: newest hydrological seasons and newest listed weekly reports first.
+                # Deduplicate while preserving newest-season/listed-report order.
+                unique_archive_items = []
+                seen_archive_urls = set()
+                for item in archive_items:
+                    if item["archive_url"] not in seen_archive_urls:
+                        seen_archive_urls.add(item["archive_url"])
+                        unique_archive_items.append(item)
+                archive_items = unique_archive_items
+                archives_discovered_total = len(archive_items)
+                # Process at most max_reports; report the total discovered and the truncation explicitly.
                 archive_items = archive_items[:max_reports]
                 candidate_archive_count = len(archive_items)
                 archive_items = [
@@ -487,7 +499,9 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
             "seasons_discovered": seasons,
             "year_pages_unavailable": year_pages_unavailable,
             "robots_blocked_pages": robots_blocked_pages,
-            "archives_found": candidate_archive_count,
+            "archives_found": archives_discovered_total,
+            "archives_selected": candidate_archive_count,
+            "archives_not_selected_due_to_limit": max(0, archives_discovered_total - candidate_archive_count),
             "archives_processed": len(archives),
             "robots_blocked_archives": robots_blocked_archives,
             "archives_parsed": parsed_count,

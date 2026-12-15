@@ -44,6 +44,7 @@ from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers, fetch_miteco_erhin_
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive, fetch_miteco_erhin_legacy_historicals
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
+from .che_erhin_weekly import che_erhin_weekly_summary
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 from .public_sentinel2 import fetch_public_sentinel2_snow_cover
 
@@ -463,6 +464,12 @@ async def aemet_daily_climatology(station_id: str, start_date: str, end_date: st
         return await fetch_aemet_daily_climatology(station_id, start_date, end_date)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/che-weekly-latest")
+def che_erhin_weekly_latest():
+    """Read-only official CHE ERHIN basin report; model output, never piste ground truth."""
+    return che_erhin_weekly_summary()
 
 
 @app.get("/api/v1/observations/erhin/national-vafn")

@@ -14,7 +14,7 @@
 
 ## Configuración
 
-- INGESTION_SCHEDULER_ENABLED: el default del código es false. Solo true/1/yes/on inicia el worker. La variable existe en el inventario de Railway, pero el valor efectivo en production no está expuesto por la lectura disponible; no afirmar que el scheduler esté activo o inactivo en runtime sin consultar /api/health o /api/ingestion/status.
+- INGESTION_SCHEDULER_ENABLED: el default del código es false. Solo true/1/yes/on inicia el worker. [VERIFICADO] El job w42-audit de CI main #1543 leyó /api/metadata tras desplegar SHA b5393e045d04d5d6d3b79437fa36fc49b0f18e9f y confirmó ingestion_scheduler_enabled=false en production.
 - AEMET_API_KEY: opcional. Ausente se informa, sin simular datos.
 - SAIH_EBRO_FEED_URL: opcional y deliberadamente no preconfigurada hasta validar un feed público oficial concreto.
 - INGESTION_ADMIN_TOKEN: si no existe, el endpoint POST de disparo permanece cerrado (403). No se necesita para el worker programado.
@@ -50,4 +50,12 @@ Los tests de backend/tests/test_ingestion_scheduler.py cubren fingerprint canón
 - CNIG MDT05 WCS: https://servicios.idee.es/wcs-inspire/mdt
 - SAIH Ebro: endpoint y contrato oficial específico pendientes de verificación.
 
-**Estado:** el worker meteorológico y el descubrimiento STAC están implementados pero desactivados por defecto en el código; AEMET consulta payload bruto si hay clave; SAIH requiere feed configurado; CNIG MDT05 se consulta mediante un conector WCS puntual. No presentar el conjunto como ingesta multi-fuente plenamente normalizada ni como sistema nivológico validado.
+## Runtime de producción — 15 diciembre 2026
+
+[VERIFICADO] CI main #1543, job w42-audit, realizó GET de solo lectura a /api/health, /ready y /api/metadata. Build SHA b5393e045d04d5d6d3b79437fa36fc49b0f18e9f; readiness=ready; PERSISTENCE_AUTO_INIT=false; DATA_MODE=demo; INGESTION_SCHEDULER_ENABLED=false; ENABLE_GEOPROCESSING_API=false; commercial_forecast_configured=false. No se realizaron escrituras de prueba.
+
+## ECMWF Open Data — separado del worker
+
+[VERIFICADO] PR #81 integró un adaptador opt-in separado para IFS determinista, AIFS Single y ensemble IFS de 50 miembros. CI exact-head #1539 ejecutó una descarga completa de solo lectura del ciclo 2026-12-15 06:00 UTC: tres productos GRIB2, esquema y valores finitos. Esto acredita una sola fecha/ciclo distinto, no estabilidad temporal ni habilidad predictiva. La puerta requiere tres ciclos distintos; quedan dos. La bandera ECMWF_OPEN_DATA_ENABLED tiene default false. No hay migración NWP aplicada en producción, no se escribieron datos en producción y el adaptador no alimenta el motor de nieve.
+
+**Estado:** el worker meteorológico y el descubrimiento STAC están implementados pero desactivados por defecto; AEMET consulta payload bruto si hay clave; SAIH requiere feed configurado; CNIG MDT05 se consulta mediante un conector WCS puntual; ECMWF tiene una prueba live de un ciclo y sigue opt-in. No presentar el conjunto como ingesta multi-fuente plenamente normalizada ni como sistema nivológico validado.

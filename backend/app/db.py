@@ -838,8 +838,8 @@ async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
                         row = await cursor.fetchone()
                         if row is None:
                             cursor = await _CONNECTION.execute(
-                                """SELECT id, model_family, dependence_group, transport_mirror,
-                                          retrieved_at, grid_resolution_degrees, source_url,
+                                """SELECT id, model_family, dependence_group,
+                                          grid_resolution_degrees, source_url,
                                           raw_bytes, license_status, attribution
                                    FROM nwp_forecast_run
                                    WHERE source_id=%s AND model_id=%s AND stream=%s
@@ -848,9 +848,11 @@ async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
                                  run["product_type"], issued, run["raw_sha256"]),
                             )
                             row = await cursor.fetchone()
+                            # Retrieval time and transport mirror describe the first
+                            # successful capture; identical source bytes remain idempotent
+                            # when a later retry uses another mirror or timestamp.
                             expected_run_metadata = (
                                 run["model_family"], run.get("dependence_group"),
-                                run["transport_mirror"], retrieved,
                                 float(run["grid_resolution_degrees"]), run["source_url"],
                                 int(run["raw_bytes"]), run["license_status"], run["attribution"],
                             )

@@ -169,8 +169,8 @@ def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: b
                    if not (screenshots_dir / filename).is_file()]
         raise FileNotFoundError("Required Playwright screenshots missing: " + ", ".join(missing))
 
-    story = [Paragraph("NIEVE — Guía de usuario", title),
-             Paragraph("MVP de evaluación en modo sombra · Ámbito Formigal", body)]
+    story = [Paragraph("NIEVE — Guía de usuario P1", title),
+             Paragraph("P0 ejecutivo + P1 de consulta de fuentes públicas · Modo sombra", body)]
     for section_title, lines in parse_sections(GUIDE_MD):
         story.append(Paragraph(plain(section_title), heading))
         for line in lines:
@@ -192,13 +192,13 @@ def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: b
             story.append(ReportLabImage(str(path), width=width * scale, height=height * scale))
             story.append(Paragraph(plain(note), caption))
     doc = SimpleDocTemplate(str(output), pagesize=A4, leftMargin=18*mm, rightMargin=18*mm,
-                            topMargin=16*mm, bottomMargin=16*mm, title="NIEVE — Guía de usuario")
+                            topMargin=16*mm, bottomMargin=16*mm, title="NIEVE — Guía de usuario P1")
     doc.build(story)
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=ROOT / "release")
-    parser.add_argument("--screenshots-dir", type=Path, default=ROOT / "artifacts" / "s9j" / "chromium-mobile")
+    parser.add_argument("--screenshots-dir", type=Path, default=ROOT / "artifacts" / "p1")
     parser.add_argument("--require-screenshots", action="store_true")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)

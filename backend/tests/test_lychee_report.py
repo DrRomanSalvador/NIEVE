@@ -74,14 +74,20 @@ def test_non_503_error_is_fatal():
     assert fatal[0]["http_status"] == 404
 
 
-def test_timeout_is_fatal():
+def test_timeout_is_unverified_after_bounded_retries():
     report = {"total": 1, "error_map": {}, "timeout_map": {
         "docs/x.md": [{"url": "https://example.test/slow", "status": {"text": "timeout"}}]
     }}
-    unverified, fatal = MODULE.classify(report)
-    assert unverified == []
-    assert len(fatal) == 1
-    assert fatal[0]["reason"] == "timeout"
+    sleeps = []
+    unverified, fatal = MODULE.classify(
+        report, request=lambda _: None, sleep=sleeps.append,
+        clock=lambda: "2026-12-15T00:00:00Z",
+    )
+    assert fatal == []
+    assert len(unverified) == 1
+    assert unverified[0]["initial_reason"] == "NETWORK_TIMEOUT"
+    assert [attempt["http_status"] for attempt in unverified[0]["retry_results"]] == [None, None, None]
+    assert sleeps == [1, 2, 4]
 
 
 def test_empty_lychee_report_fails_closed():

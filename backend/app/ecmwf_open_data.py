@@ -337,12 +337,14 @@ async def fetch_ecmwf_open_data(
     decoder: Callable = decode_grib_nearest,
     now: datetime | None = None,
     raw_archive_dir: Path | None = None,
+    cycle_lag_hours: int = 0,
 ) -> dict:
     """Fetch same-cycle IFS control, AIFS Single and IFS 50-member ensemble.
 
     The three products remain distinct. IFS control and IFS ENS are one model
     family; IFS and AIFS share the ECMWF provider/dependence group and are not
-    assumed statistically independent.
+    assumed statistically independent. cycle_lag_hours selects an older
+    common six-hour cycle for repeatability probes; zero selects the newest common cycle.
     """
     if isinstance(latitude, bool) or isinstance(longitude, bool):
         raise ValueError("coordinates_must_be_finite_numbers")
@@ -369,10 +371,14 @@ async def fetch_ecmwf_open_data(
             "cycles_utc": [cycle.isoformat() for cycle in cycles],
             "persistable": False, "runs": [],
         }
-    # Select the newest cycle that every product reports as available or older.
-    # Exact same-cycle retrieval below remains mandatory; a missing older product
-    # fails the complete bundle instead of mixing runs.
-    cycle = min(cycles)
+    if (isinstance(cycle_lag_hours, bool) or not isinstance(cycle_lag_hours, int)
+            or cycle_lag_hours < 0 or cycle_lag_hours % 6 != 0
+            or cycle_lag_hours > MAX_RUN_AGE_HOURS):
+        raise ValueError("ecmwf_cycle_lag_hours_must_be_non_negative_six_hour_multiple_within_age_limit")
+    # Select the newest cycle common to all products, optionally shifted back by
+    # an explicit six-hour multiple. Exact same-cycle retrieval remains mandatory.
+    # A missing older product fails the full bundle rather than mixing cycles.
+    cycle = min(cycles) - timedelta(hours=cycle_lag_hours)
     fetched_at = _utc_datetime(now or datetime.now(timezone.utc), "now")
     run_age_hours = (fetched_at - cycle).total_seconds() / 3600
     if run_age_hours < -0.25:
@@ -453,6 +459,8 @@ async def fetch_ecmwf_open_data(
         "latest_cycles_utc": [item.isoformat() for item in cycles],
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "run_age_hours": run_age_hours, "grid_resolution_degrees": GRID_RESOLUTION_DEGREES,
+        "cycle_lag_hours": cycle_lag_hours,
+        "cycle_selection_method": "LATEST_COMMON_CYCLE" if cycle_lag_hours == 0 else "OLDER_COMMON_CYCLE_PROBE",
         "persistable": True, "runs": runs,
     }
     return validate_ecmwf_bundle(bundle)

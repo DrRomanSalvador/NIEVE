@@ -164,12 +164,12 @@ owner_actions_pending:
   - "Configurar DATABASE_URL_PROD y revisor de Environment únicamente si se aprueba una migración versionada con backup y runbook."
 
 active_technical_blockers:
-  - "P0: no GIS oficial ni geometría enlazada al catálogo interno; OpenSnowMap se embebe como visor comunitario externo OSM, sin integración con el modelo."
-  - "P0: escenarios solo registran entradas hipotéticas; no están conectados a un simulador nivológico ni a variables operativas."
-  - "P0: libro de decisiones y escenarios se almacenan solo en localStorage; sin identidad autenticada, persistencia servidor, sincronización multiusuario ni auditoría inmutable."
-  - "P0: consulta de evidencia es determinista y acotada; no es asistente RAG generativo."
-  - "PR #57 exact-head CI pendiente tras los commits P0; no se puede atribuir a la nueva cabeza el resultado del run #1149."
-  - "Railway production sigue en SHA ec1071f; health/readiness posteriores al siguiente despliegue no verificados."
+  - "P1: GIS oficial y geometría enlazada al catálogo/modelo; OpenSnowMap se presenta como referencia comunitaria externa, no oficial."
+  - "P1: modelo nivológico físico y variables operativas; P0 ofrece escenarios editables, cálculo psicrométrico Stull y aritmética transparente, sin estimar nieve ni producción."
+  - "P1: persistencia servidor, identidad autenticada, roles, sincronización multiusuario y auditoría inmutable; P0 usa almacenamiento local con exportación y actor declarado."
+  - "P1: asistente generativo/RAG; P0 incorpora consulta determinista de evidencia, enlaces y abstención."
+  - "P1: incorporación de datos internos Aramón y conexiones autorizadas (GIS, nieve, SCADA, agua, energía, ventas y costes). "
+  - "Despliegue de la nueva cabeza y smoke de runtime pendientes; Railway sigue en el último SHA conocido ec1071f."
 external_requirements_for_live_pilot:
   - "Clave y plan meteorológico comercial si se requiere Open-Meteo real."
   - "Revisión jurídica y acuerdo firmado."
@@ -245,13 +245,15 @@ executive_product_vision:
 
 p0_delivery:
   branch: "rc1/mvp-sellable-20261214"
-  head_before_state_checkpoint: "00969456acfe1dd83c56dee83d79ad063797feb8"
-  status: "INCOMPLETE"
+  head_before_state_checkpoint: "e71b5589e6f81212638ff25d3cbfef0eb3aec808"
+  status: "CODE_AND_PACKAGE_READY; DEPLOYMENT_PENDING"
   implemented_in_branch:
-    - "frontend/p0-executive.js: registro local de escenarios hipotéticos"
-    - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC y SHA-256 cuando Web Crypto está disponible"
+    - "frontend/p0-executive.js: registro local de escenarios hipotéticos con inputs editables"
+    - "frontend/p0-executive.js: libro local de decisiones con timestamp UTC, actor declarado, snapshot_id/snapshot_sha256 cuando están disponibles y SHA-256 del registro"
     - "frontend/p0-executive.js: exportación JSON y CSV"
-    - "frontend/p0-executive.js: diccionario de KPI con definiciones y límites"\n    - "frontend/p0-executive.js: mapa comunitario OpenSnowMap embebido con atribución ODbL/CC BY-SA y advertencia de no oficialidad"\n    - "frontend/p0-executive.js: parámetro de bulbo húmedo Stull 2011 con rango y presión asumida documentados; no calcula ventana de innivación"
+    - "frontend/p0-executive.js: diccionario de KPI con definiciones y límites"
+    - "frontend/p0-executive.js: mapa comunitario OpenSnowMap embebido con atribución ODbL/CC BY-SA y advertencia de no oficialidad"
+    - "frontend/p0-executive.js: parámetro de bulbo húmedo Stull 2011 con rango y presión asumida documentados; no calcula ventana de innivación"
     - "frontend/p0-executive.js: actor declarado, snapshot_id y snapshot_sha256 cuando están disponibles en el visor"
     - "frontend/p0-executive.js: consulta determinista de evidencia con enlaces y abstención"
     - "docs/P0_EXECUTIVE_TOOLS.md: guía y límites"
@@ -260,15 +262,20 @@ p0_delivery:
   not_implemented_or_not_verified:
     - "GIS oficial o geometría OSM enlazada al catálogo/modelo; RC1 muestra OpenSnowMap externo y un esquema sectorial sin posiciones internas"
     - "Persistencia de decisiones en servidor, autenticación, roles, sincronización y auditoría inmutable"
-    - "Simulador nivológico editable con cálculo físico; el formulario actual solo registra supuestos y calcula una resta aritmética de importes"
+    - "Simulador nivológico editable con cálculo físico; P0 no calcula espesor, balance de masa/energía ni ventana de innivación"
     - "Datos internos Aramón de nieve, GIS, SCADA, agua, energía, ventas y costes"
     - "Asistente generativo/RAG sobre fuentes autorizadas"
     - "Licencia comercial de redistribución del parte de nieve Aramón verificada"
     - "Clave y plan comercial Open-Meteo configurados en Railway"
-    - "CI exacta para la cabeza final, merge, despliegue y smoke de runtime"
+    - "Merge, despliegue y smoke de runtime para la cabeza final"
   ci:
-    exact_head_sha: "00969456acfe1dd83c56dee83d79ad063797feb8"
-    status: "NOT_YET_VERIFIED"
+    exact_head_sha: "e71b5589e6f81212638ff25d3cbfef0eb3aec808"
+    run_id: 49426335391
+    run_number: 1186
+    jobs_success: "7/7"
+    browser_e2e: "113 passed; 22 skipped; 0 failed"
+    commercial_package: "SUCCESS"
+    status: "SUCCESS"
   production:
     deployed_sha_last_known: "ec1071f5f60f813cca462bff706ba688295ae0c3"
     new_code_deployed: false

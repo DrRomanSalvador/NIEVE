@@ -33,10 +33,10 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | Sentinel-2 L2A COG | Reflectancia B03/B11 y SCL para cribado | Tres escenas reales procesadas en un tile; no validación espacial independiente. Discrepancia de licencia/metadata STAC por resolver. |
 | ERA5-Land | Profundidad/SWE y variables meteorológicas históricas modeladas | Rejilla aproximada 0,1° (~11 km); reanálisis, no observación de pista. |
 | ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador fusionado; probe descargó 9 GRIB2 en 3 ciclos distintos separados 6 h. La habilidad local sigue sin validación OOS. |
-| SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Canal Roya 1971 m y Bachimaña 2220 m, UTM publicados; históricos diarios/mensuales/anuales y 15-min últimos 365 días. Tiempo real provisional. |
+| SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Canal Roya 1971 m y Bachimaña 2220 m (Panticosa), coordenadas UTM publicadas sin datum/EPSG declarado. El portal ofrece estadísticas históricas diarias/mensuales/anuales y datos de 15 min de los últimos 365 días; los datos más antiguos requieren solicitud a CHE. El adaptador actual lee valores de ficha y resúmenes, no descarga la serie temporal bruta completa. Los valores en tiempo real son provisionales. |
+| CHE ERHIN semanal | Reserva nival ASTER y variación prevista a 7 días por cuenca | Parte oficial 14/12/2026: Gállego-Búbal 22,5 hm³ y Gállego-Sabiñánigo 5,1 hm³; modelo hidrológico regional, no observación independiente ni medición en Panticosa/pistas. |
 | CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
 | Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |
-| SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Canal Roya 1971 m y Bachimaña 2220 m, coordenadas UTM publicadas; históricos diarios/mensuales/anuales y 15-min últimos 365 días. Tiempo real provisional. No representan todas las pistas. |
 
 La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
 

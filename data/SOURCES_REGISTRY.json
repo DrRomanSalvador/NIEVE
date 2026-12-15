@@ -245,6 +245,34 @@
         "acquisition epoch and sheet metadata must be preserved",
         "vertical datum and NoData must be validated for each downloaded tile"
       ]
+    },
+    {
+      "id": "ICEARAGON_OMA_SKISTATIONS",
+      "name": "Observatorio de la Montaña de Aragón — Estaciones de esquí",
+      "owner": "Gobierno de Aragón / IGEAR / Observatorio de la Montaña de Aragón",
+      "class": [
+        "OFFICIAL_RESORT_GIS"
+      ],
+      "url": "https://icearagon.aragon.es/fichaDescarga/fichaDescarga_22204000201.html",
+      "public_reference": "https://icearagon.aragon.es/portal/wfs.jsp",
+      "access": "Public WFS Documentos Informativos Territoriales (DIT); dataset listed in Formigal locality geodata catalogue",
+      "protocol": [
+        "WFS",
+        "GML",
+        "GIS"
+      ],
+      "coverage": "Aragón ski resort inventory; dataset entry OMA_Estaciones_esqui, update 2025-01",
+      "resolution": "Resort-level feature; exact feature type and geometry must be discovered from WFS GetCapabilities",
+      "cadence": "Catalogue update 2025-01",
+      "license_status": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Dataset-level licence and attribution must be verified before commercial reuse",
+      "attribution": "IGEAR / Gobierno de Aragón / Observatorio de la Montaña de Aragón",
+      "status": "DISCOVERED",
+      "limits": [
+        "resort inventory is not an individual piste/lift GIS",
+        "WFS feature type and exact geometry have not yet been probed",
+        "public access does not prove commercial reuse rights"
+      ]
     }
   ]
 }

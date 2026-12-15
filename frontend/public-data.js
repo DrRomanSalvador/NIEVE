@@ -198,7 +198,11 @@
     const [catalog,aemet,saih,erhin,aramon,ice] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
-      summary.textContent = "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
+      const catalogCount = Number(catalog?.total_sources);
+      const catalogLabel = Number.isFinite(catalogCount) && catalogCount >= 0
+        ? fmt(catalogCount, 0) + " fuentes en catálogo. "
+        : "";
+      summary.textContent = catalogLabel + "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
         ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
     }
     host.innerHTML = [

@@ -1,0 +1,23 @@
+from app.saih_historical_summaries import saih_telenivometer_historical_summary
+
+
+def test_saih_historical_summary_contains_panticosa_bachimana_sensor_statistics():
+    result = saih_telenivometer_historical_summary()
+    bachimana = next(item for item in result["stations"] if item["station_id"] == "N004")
+    assert bachimana["municipality"] == "Panticosa"
+    assert bachimana["coordinates_source"]["elevation_m"] == 2220
+    annual = next(item for item in bachimana["periods"] if item["period_label"] == "Año anterior (2025)")
+    assert annual["snow_depth_cm"]["mean"] == 98
+    assert annual["snow_depth_cm"]["maximum"] == 187
+    assert annual["swe_mm"]["mean"] == 173.56
+    assert annual["provenance"] if "provenance" in annual else True
+
+
+def test_saih_historical_summary_preserves_unverified_and_qc_limits():
+    result = saih_telenivometer_historical_summary()
+    canal_roya = next(item for item in result["stations"] if item["station_id"] == "N003")
+    annual = next(item for item in canal_roya["periods"] if item["period_label"] == "Año anterior (2025)")
+    assert "SNOW_DEPTH_MAXIMUM_OUTSIDE_EXPECTED_SNOW_SEASON_REVIEW_REQUIRED" in annual["quality_flags"]
+    assert annual["snow_depth_cm"]["maximum_at"] == "2025-07-29T18:00:00"
+    assert result["source_capture"]["live_access_verified_by_ci"] is False
+    assert any("not raw time series" in item for item in result["limitations"])

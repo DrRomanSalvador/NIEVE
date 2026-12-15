@@ -431,17 +431,23 @@ def join_erhin_field_campaigns_to_gis(
                 else:
                     try:
                         from pyproj import CRS, Transformer
+                        from pyproj.exceptions import ProjError
+                    except ImportError as exc:
+                        raise RuntimeError("pyproj_required_for_erhin_georeferencing") from exc
+                    try:
                         source_crs = CRS.from_user_input(crs)
                         x, y = float(coordinates[0][0]), float(coordinates[0][1])
                         if not math.isfinite(x) or not math.isfinite(y):
                             raise ValueError("erhin_gis_coordinate_non_finite")
                         transformer = Transformer.from_crs(source_crs, "EPSG:4326", always_xy=True)
                         longitude, latitude = transformer.transform(x, y)
+                        if not math.isfinite(longitude) or not math.isfinite(latitude):
+                            raise ValueError("erhin_gis_coordinate_non_finite")
                         if not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
                             raise ValueError("erhin_gis_coordinate_out_of_range")
                         coordinates_wgs84 = {"longitude": float(longitude), "latitude": float(latitude)}
                         match_status = "MATCHED"
-                    except Exception:
+                    except (ProjError, ValueError, TypeError, OverflowError):
                         coordinates_wgs84 = None
                         match_status = "MATCHED_CRS_OR_COORDINATE_UNRESOLVED"
                 feature_id = selected.get("feature_id")

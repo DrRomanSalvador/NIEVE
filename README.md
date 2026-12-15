@@ -32,7 +32,7 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | Copernicus CLMS SWE V1 | SWE diario | Northern Hemisphere, 5 km, 2006–2024; versión histórica que debe mantenerse separada de V2. |
 | Sentinel-2 L2A COG | Reflectancia B03/B11 y SCL para cribado | Tres escenas reales procesadas en un tile; no validación espacial independiente. Discrepancia de licencia/metadata STAC por resolver. |
 | ERA5-Land | Profundidad/SWE y variables meteorológicas históricas modeladas | Rejilla aproximada 0,1° (~11 km); reanálisis, no observación de pista. |
-| ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador en desarrollo; ciclos distintos deben pasar sondeo reproducible. |
+| ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador fusionado; probe de tres ciclos distintos pasó. La habilidad local sigue sin validación OOS. |
 | CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
 | SAIH Ebro | Variables hidrometeorológicas en estaciones | Requiere endpoint, esquema y permisos concretos; no inferir SWE de caudal. |
 
@@ -47,12 +47,12 @@ La especificación reproducible está en [docs/PREDICTIVE_MODEL_CALIBRATION.md](
 - P0 ejecutivo: escenarios editables, registro de decisiones local y exportación JSON/CSV.
 - P1 fuentes: catálogo, procedencia y adaptadores en evolución; cobertura variable por producto.
 - Sentinel-2: adquisición/lectura COG real probada en tres escenas temporales del mismo tile; licencia y validación científica pendientes.
-- ERHIN: la red pública MITECO contiene 113 pértigas y 11 telenivómetros en Pirineos; join de campaña 2013/14 a GIS en PR #104, con probe de acceso real aún en curso. No hay matches GIS reales confirmados en este checkpoint.
+- ERHIN: la red pública MITECO contiene 113 pértigas y 11 telenivómetros en Pirineos; join de campaña 2013/14 a GIS en PR #104; el probe live terminó correctamente pero devolvió ROBOTS_UNVERIFIED, 0 matches y 0 puntos elegibles. No hubo descarga GML.
 - ECMWF: adaptador IFS/AIFS/ENS fusionado; probe de tres ciclos distintos completado con éxito en PR #93. La habilidad meteorológica local y la independencia de los modelos aún requieren evaluación.
 - Calibración: métricas, PAVA isotónica y corrección continua estratificada fusionadas en PR #95; todavía no ajustadas con observaciones reales independientes. El modelo físico multicapa y su protocolo se especifican en docs/PREDICTIVE_MODEL_CALIBRATION.md.
 - Producción: Railway en modo demo; INGESTION_SCHEDULER_ENABLED=false, commercial_forecast_configured=false y ENABLE_GEOPROCESSING_API=false en la última auditoría.
 
-PR #92 (Sentinel-2), PR #93 (ECMWF tres ciclos) y PR #95 (métricas/calibradores) están fusionadas. El probe técnico de tres ciclos ECMWF pasó en PR #93; esto valida disponibilidad repetida de productos, no habilidad predictiva ni calibración. La georreferenciación ERHIN continúa en PR #104 y su probe live está pendiente. Los issues #98–#100 desglosan la ingesta CLMS, ERHIN/ASTER y el histórico oficial de estado de pistas.
+PR #92 (Sentinel-2), PR #93 (ECMWF tres ciclos) y PR #95 (métricas/calibradores) están fusionadas. El probe técnico de tres ciclos ECMWF pasó en PR #93; esto valida disponibilidad repetida de productos, no habilidad predictiva ni calibración. La georreferenciación ERHIN continúa en PR #104; el probe live respetó robots.txt y no pudo descargar GML. Los issues #98–#100 desglosan la ingesta CLMS, ERHIN/ASTER y el histórico oficial de estado de pistas.
 
 ## Validación científica: definición de aceptación
 

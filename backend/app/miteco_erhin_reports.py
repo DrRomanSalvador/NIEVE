@@ -251,6 +251,21 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
             headers={"User-Agent": USER_AGENT},
         ) as client:
             try:
+                robots_response = await client.get(ROBOTS_URL)
+                robots_response.raise_for_status()
+                robots = RobotFileParser()
+                robots.parse(robots_response.text.splitlines())
+                if not _robots_allowed(robots, ROOT_INDEX_URL):
+                    return {
+                        "status": "ROBOTS_DISALLOW", "source_id": "MITECO_ERHIN_EBRO_BHS",
+                        "archives": [], "notice": "robots.txt disallows the MITECO ERHIN index; no content was fetched.",
+                    }
+            except httpx.HTTPError:
+                return {
+                    "status": "ROBOTS_UNVERIFIED", "source_id": "MITECO_ERHIN_EBRO_BHS",
+                    "archives": [], "notice": "MITECO robots.txt could not be verified; no archive content was fetched.",
+                }
+            try:
                 root = await client.get(ROOT_INDEX_URL)
                 root.raise_for_status()
                 if len(root.content) > MAX_INDEX_BYTES:
@@ -259,22 +274,36 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 if not season_pages:
                     season_pages = [{"hydrological_year": "2025-2026", "url": INDEX_URL}]
                 archive_items = []
+                robots_blocked_pages = 0
+                year_pages_unavailable = []
                 for season in season_pages:
+                    if not _robots_allowed(robots, season["url"]):
+                        robots_blocked_pages += 1
+                        continue
                     try:
                         page = await client.get(season["url"])
                         page.raise_for_status()
                         if len(page.content) > MAX_INDEX_BYTES:
-                            continue
+                            raise ValueError("miteco_erhin_season_page_oversized")
                         for url in discover_miteco_erhin_archive_urls(page.text, page_url=season["url"]):
                             archive_items.append({
                                 "hydrological_year": season["hydrological_year"],
                                 "archive_url": url,
                                 "index_url": season["url"],
                             })
-                    except httpx.HTTPError:
+                    except (httpx.HTTPError, ValueError) as exc:
+                        year_pages_unavailable.append({
+                            "hydrological_year": season["hydrological_year"],
+                            "error_code": type(exc).__name__,
+                        })
                         continue
-                # Preserve archive order: newest hydrological seasons and newest listed weekly reports first.
                 archive_items = archive_items[:max_reports]
+                candidate_archive_count = len(archive_items)
+                archive_items = [
+                    item for item in archive_items
+                    if _robots_allowed(robots, item["archive_url"])
+                ]
+                robots_blocked_archives = candidate_archive_count - len(archive_items)
             except (httpx.HTTPError, ValueError):
                 return {
                     "status": "UNAVAILABLE", "source_id": "MITECO_ERHIN_EBRO_BHS",
@@ -282,8 +311,13 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 }
             if not archive_items:
                 return {
-                    "status": "UNAVAILABLE", "source_id": "MITECO_ERHIN_EBRO_BHS",
-                    "archives": [], "notice": "No official MITECO ERHIN ZIP/PDF archives were found.",
+                    "status": "ROBOTS_DISALLOW" if robots_blocked_pages or robots_blocked_archives else "UNAVAILABLE",
+                    "source_id": "MITECO_ERHIN_EBRO_BHS",
+                    "archives": [],
+                    "robots_blocked_pages": robots_blocked_pages,
+                    "robots_blocked_archives": robots_blocked_archives,
+                    "year_pages_unavailable": year_pages_unavailable,
+                    "notice": "No permitted official MITECO ERHIN ZIP/PDF archives were found.",
                 }
             semaphore = asyncio.Semaphore(3)
 

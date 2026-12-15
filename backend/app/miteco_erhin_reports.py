@@ -67,60 +67,69 @@ def _number(text: str | None) -> float | None:
         return None
 
 
-def parse_miteco_erhin_ebro_pdf(pdf_bytes: bytes) -> dict:
-    if not pdf_bytes or len(pdf_bytes) > MAX_PDF_BYTES or not pdf_bytes.startswith(b"%PDF"):
-        raise ValueError("invalid_or_oversized_miteco_erhin_pdf")
-    reader = PdfReader(BytesIO(pdf_bytes), strict=True)
+def parse_miteco_erhin_ebro_text(text: str) -> dict:
+    normalized = _normalise(text)
     records = []
     report_date = None
-    for page in reader.pages:
-        raw_text = page.extract_text(extraction_mode="layout") or page.extract_text() or ""
-        text = _normalise(raw_text)
-        if not text:
+    date_match = re.search(r"fecha del informe\\s*:\\s*(\\d{2}/\\d{2}/\\d{4})", normalized)
+    if date_match:
+        try:
+            report_date = datetime.strptime(date_match.group(1), "%d/%m/%Y").date().isoformat()
+        except ValueError:
+            pass
+    fields = {
+        "snowline_elevation_m": r"cota de inicio de nieve\\s*\\(m\\)\\s*:\\s*([\\d.,]+|dato no disponible)",
+        "snow_covered_area_km2": r"superficie total innivada\\s*\\(km2\\)\\s*:\\s*([\\d.,]+)",
+        "mean_water_equivalent_mm": r"altura equivalente de agua media\\s*\\(mm\\)\\s*:\\s*([\\d.,]+)",
+        "vafn_hm3": r"volumen de agua en forma de nieve\\s*\\(hm3\\)\\s*:\\s*([\\d.,]+)",
+    }
+    for basin_name in BASINS:
+        marker = _normalise(basin_name)
+        position = normalized.find(marker)
+        if position < 0:
             continue
-        if report_date is None:
-            date_match = re.search(r"fecha del informe\s*:\s*(\d{2}/\d{2}/\d{4})", text)
-            if date_match:
-                try:
-                    report_date = datetime.strptime(date_match.group(1), "%d/%m/%Y").date().isoformat()
-                except ValueError:
-                    pass
-        basin = next((name for name in BASINS if _normalise(name) in text), None)
-        if not basin:
-            continue
-        date_match = re.search(r"fecha\s*:\s*(\d{2}/\d{2}/\d{4})", text)
+        next_positions = [normalized.find(_normalise(other), position + len(marker))
+                          for other in BASINS if other != basin_name]
+        next_positions = [item for item in next_positions if item >= 0]
+        block = normalized[position:min(next_positions)] if next_positions else normalized[position:]
+        local_date_match = re.search(r"fecha\\s*:\\s*(\\d{2}/\\d{2}/\\d{4})", block)
         local_date = None
-        if date_match:
+        if local_date_match:
             try:
-                local_date = datetime.strptime(date_match.group(1), "%d/%m/%Y").date().isoformat()
+                local_date = datetime.strptime(local_date_match.group(1), "%d/%m/%Y").date().isoformat()
             except ValueError:
                 pass
-        fields = {
-            "snowline_elevation_m": r"cota de inicio de nieve\s*\(m\)\s*:\s*([\d.,]+|dato no disponible)",
-            "snow_covered_area_km2": r"superficie total innivada\s*\(km2\)\s*:\s*([\d.,]+)",
-            "mean_water_equivalent_mm": r"altura equivalente de agua media\s*\(mm\)\s*:\s*([\d.,]+)",
-            "vafn_hm3": r"volumen de agua en forma de nieve\s*\(hm3\)\s*:\s*([\d.,]+)",
-        }
-        values = {key:_number(match.group(1)) if (match:=re.search(pattern,text)) else None
+        values = {key:_number(match.group(1)) if (match:=re.search(pattern,block)) else None
                   for key,pattern in fields.items()}
         if not any(value is not None for value in values.values()):
             continue
         records.append({
-            "basin": basin.title(),
+            "basin": basin_name.title(),
             "report_date": local_date or report_date,
             **values,
-            "support": "BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL",
-            "measurement_scale": "BASIN",
+            "support":"BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL",
+            "measurement_scale":"BASIN",
         })
     return {
         "status":"PARSED" if records else "REVIEW_REQUIRED",
-        "pdf_page_count":len(reader.pages),
-        "pdf_sha256":hashlib.sha256(pdf_bytes).hexdigest(),
         "report_date":report_date,
         "basin_summaries":records,
         "method":"ASTER hydrological model, as identified by the official MITECO report",
         "notice":"Provisional basin-scale model outputs. Not direct snow-depth measurements, not piste-level observations, and not a substitute for field measurements.",
     }
+
+
+def parse_miteco_erhin_ebro_pdf(pdf_bytes: bytes) -> dict:
+    if not pdf_bytes or len(pdf_bytes) > MAX_PDF_BYTES or not pdf_bytes.startswith(b"%PDF"):
+        raise ValueError("invalid_or_oversized_miteco_erhin_pdf")
+    reader = PdfReader(BytesIO(pdf_bytes), strict=True)
+    text = "\\n".join(page.extract_text(extraction_mode="layout") or page.extract_text() or "" for page in reader.pages)
+    if not text.strip():
+        raise ValueError("miteco_erhin_pdf_has_no_extractable_text_ocr_not_attempted")
+    result = parse_miteco_erhin_ebro_text(text)
+    result["pdf_page_count"] = len(reader.pages)
+    result["pdf_sha256"] = hashlib.sha256(pdf_bytes).hexdigest()
+    return result
 
 
 async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force_refresh: bool = False) -> dict:

@@ -1091,6 +1091,30 @@
         "A reanalysis-forced hindcast is not operational forecast skill or validation of the full snowpack evolution model",
         "CERRA historical coverage ends in June 2021"
       ]
+    },
+    {
+      "id": "OPEN_METEO_ERA5_LAND_SNOW_DEPTH",
+      "name": "Open-Meteo Historical Weather API — ERA5-Land snow depth",
+      "owner": "Open-Meteo / Copernicus Climate Change Service",
+      "class": [
+        "REANALYSIS_FORCING",
+        "SNOW_DEPTH_REANALYSIS"
+      ],
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "coverage": "Global; candidate point series at the 10 ERHIN telenivometer coordinates",
+      "access": "Public HTTPS API; no key for low-volume retrieval",
+      "resolution": "ERA5-Land 0.1 degree (~9-11 km); hourly snow_depth in metres",
+      "cadence": "Hourly; available from 1950 to present",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Permitted with Open-Meteo and Copernicus attribution; check API terms and usage limits before commercial scale",
+      "attribution": "Open-Meteo; ERA5-Land, Copernicus Climate Change Service (C3S).",
+      "status": "DISCOVERED",
+      "limits": [
+        "ERA5-Land snow_depth is a modelled grid-cell mean, not a point measurement",
+        "ERA5-Land Historical Weather API does not expose snowfall or precipitation variables; do not use it as snowfall forcing",
+        "Snow depth may be overestimated in complex terrain",
+        "Grid resolution cannot resolve pistes or local wind redistribution"
+      ]
     }
   ]
 }

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 _DEFAULT_DATASET = Path(__file__).resolve().parents[2] / "data" / "saih_telenivometer_stations.json"
-DATASET_PATH = Path(os.getenv("SAIH_SNOW_STATIONS_PATH", str(_DEFAULT_DATASET)))"
+DATASET_PATH = Path(os.getenv("SAIH_SNOW_STATIONS_PATH", str(_DEFAULT_DATASET)))
 
 
 def load_saih_snow_stations() -> dict[str, Any]:

@@ -1068,8 +1068,8 @@
       ]
     },
     {
-      "id": "OPEN_METEO_ERA5_LAND_HISTORICAL_HINDCAST",
-      "name": "Open-Meteo Historical Weather API — ERA5-Land",
+      "id": "OPEN_METEO_CERRA_HISTORICAL_HINDCAST",
+      "name": "Open-Meteo Historical Weather API — CERRA",
       "owner": "Open-Meteo / Copernicus Climate Change Service",
       "class": [
         "REANALYSIS_FORCING",
@@ -1078,17 +1078,18 @@
       "url": "https://archive-api.open-meteo.com/v1/archive",
       "coverage": "10 ERHIN telenivometer station coordinates in the Spanish Pyrenees",
       "access": "Public HTTPS API; no key for this low-volume research retrieval",
-      "resolution": "ERA5-Land 0.1 degree (~9-11 km) grid; daily snowfall_sum",
+      "resolution": "CERRA 5 km grid; daily snowfall_sum",
       "cadence": "Daily; retrieved for hydrological years 2008-2013",
       "license_status": "CC_BY_4_0",
       "commercial_use": "Permitted with Open-Meteo and underlying Copernicus/ERA5-Land attribution; check API terms and usage limits before commercial scale",
-      "attribution": "Open-Meteo; ERA5-Land, Copernicus Climate Change Service (C3S).",
+      "attribution": "Open-Meteo; CERRA, Copernicus Climate Change Service (C3S).",
       "status": "DISCOVERED",
       "limits": [
-        "ERA5-Land is a reanalysis, not a forecast",
-        "Daily snowfall_sum is not identical to accumulated daily snow-depth increments observed by telenivometers",
-        "Grid resolution cannot resolve pistes or local wind redistribution",
-        "A reanalysis-forced hindcast is not operational forecast skill or validation of the full snowpack evolution model"
+        "CERRA is a reanalysis, not a forecast",
+        "Daily snowfall_sum is not identical to the paper's accumulated daily snow-depth increments observed by telenivometers",
+        "The 5 km grid cannot resolve individual pistes or local wind redistribution",
+        "A reanalysis-forced hindcast is not operational forecast skill or validation of the full snowpack evolution model",
+        "CERRA historical coverage ends in June 2021"
       ]
     }
   ]

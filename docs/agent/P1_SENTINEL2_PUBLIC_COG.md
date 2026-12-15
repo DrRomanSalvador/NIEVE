@@ -29,3 +29,19 @@ Atribución para productos modificados: `Contains modified Copernicus Sentinel d
 ## Verificación
 
 Las pruebas sintéticas verifican escalado, alineación, NDSI, SCL, host allowlist y endpoint. Un job separado consulta STAC y procesa una ventana COG real en Formigal. Un sondeo real no constituye validación independiente ni calibración.
+
+## Sondeo real de tres escenas — 15/12/2026
+
+[VERIFICADO] El workflow de solo lectura completó tres ventanas temporales no solapadas, con tres IDs de escena distintos, descargó y procesó B03/B11/SCL desde COG:
+| Adquisición UTC | Escena | Nubosidad escena | Píxeles terrestres válidos | Fracción NDSI | SCL clase 11 |
+|---|---|---:|---:|---:|---:|
+| 30/03/2026 10:59 | S2C_T30TYN_20260330T105645_L2A | 71,597 % | 62.732 | 83,769 % | 95,109 % |
+| 27/04/2026 11:09 | S2B_T30TYN_20260427T110056_L2A | 64,484 % | 35.930 | 3,446 % | 4,470 % |
+| 29/05/2026 10:59 | S2C_T30TYN_20260529T105105_L2A | 2,428 % | 114.465 | 0,462 % | 0,963 % |
+
+Hashes SHA-256 de las ventanas procesadas:
+- 30/03: `c6e82f31787b76ebe6143fbcd4e87642af5424f956793caa80c5292381467e87`
+- 27/04: `93cc280b423449269bef40e09b3d44e155575ae17c9573d74afa1c6f14445c06`
+- 29/05: `7e1bdb17200d3725721bc1fc890a6b3cdf28a6766fd0cb45dcc22f7d995d47b0`
+
+Las tres escenas pertenecen al tile 30TYN; acreditan adquisición temporal y decodificación real, no validación espacial independiente. Las dos primeras escenas presentan nubosidad alta y el resultado debe interpretarse junto a la máscara de píxeles válidos. La discrepancia NDSI/SCL se conserva, no se promedia ni se oculta. La fuente sigue DISCOVERED hasta resolver la metadata de licencia y realizar validación independiente de cobertura.

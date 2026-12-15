@@ -82,6 +82,76 @@ def parse_icearagon_ski_station_geojson(payload_bytes: bytes, feature_type: dict
     }
 
 
+async def discover_icearagon_wfs_feature_types(*, force_refresh: bool = False) -> dict[str, Any]:
+    """Discover all public WFS layers and flag ski-related names for human verification."""
+    now = time.monotonic()
+    cached = _cache.get("feature_type_catalogue")
+    if not force_refresh and cached and now < cached[0]:
+        result = copy.deepcopy(cached[1])
+        result["served_from_cache"] = True
+        return result
+    async with _lock:
+        now = time.monotonic()
+        cached = _cache.get("feature_type_catalogue")
+        if not force_refresh and cached and now < cached[0]:
+            result = copy.deepcopy(cached[1])
+            result["served_from_cache"] = True
+            return result
+        try:
+            async with httpx.AsyncClient(
+                timeout=TIMEOUT,
+                follow_redirects=True,
+                headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (public ICEARAGON WFS catalogue)"},
+            ) as client:
+                response = await client.get(
+                    WFS_URL,
+                    params={"service": "WFS", "request": "GetCapabilities", "version": "2.0.0"},
+                )
+                response.raise_for_status()
+            feature_types = parse_icearagon_wfs_capabilities(response.content)
+            terms = ("pista", "remonte", "estacion de esqui", "estaciones de esqui",
+                     "esqui", "ski", "nieve", "telesilla", "telecabina", "teleferico")
+            candidates = []
+            for item in feature_types:
+                label = f"{item.get('name') or ''} {item.get('title') or ''}".casefold()
+                matched = [term for term in terms if term in label]
+                if matched:
+                    candidates.append({
+                        **item,
+                        "candidate_match_terms": matched,
+                        "classification": "CANDIDATE_REQUIRES_SCHEMA_AND_GEOMETRY_REVIEW",
+                    })
+            result = {
+                "status": "AVAILABLE",
+                "source_id": "ICEARAGON_WFS_CATALOGUE",
+                "source_owner": "Gobierno de Aragón / IGEAR",
+                "source_url": WFS_URL,
+                "feature_types_count": len(feature_types),
+                "ski_related_candidates_count": len(candidates),
+                "feature_types": feature_types,
+                "ski_related_candidates": candidates,
+                "notice": (
+                    "GetCapabilities names are discovery metadata only. A matching title does not prove "
+                    "that a layer contains ski pistes, lifts or operational data. Each candidate requires "
+                    "DescribeFeatureType, feature retrieval, CRS/geometry validation and dataset licence review."
+                ),
+                "retrieved_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "served_from_cache": False,
+            }
+            _cache["feature_type_catalogue"] = (time.monotonic() + CACHE_TTL_SECONDS, copy.deepcopy(result))
+            return result
+        except (httpx.HTTPError, ValueError, ET.ParseError) as exc:
+            return {
+                "status": "UNAVAILABLE",
+                "source_id": "ICEARAGON_WFS_CATALOGUE",
+                "source_url": WFS_URL,
+                "feature_types": [],
+                "ski_related_candidates": [],
+                "error_code": type(exc).__name__,
+                "notice": "WFS capabilities could not be verified; no feature types are inferred.",
+            }
+
+
 async def fetch_icearagon_ski_stations(*, force_refresh: bool = False) -> dict[str, Any]:
     now = time.monotonic()
     cached = _cache.get("ski_stations")

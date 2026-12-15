@@ -22,3 +22,14 @@ def test_saih_historical_summary_preserves_unverified_and_qc_limits():
     assert annual["snow_depth_cm"]["maximum_at"] == "2025-07-29T18:00:00"
     assert result["source_capture"]["live_access_verified_by_ci"] is False
     assert any("not raw time series" in item for item in result["limitations"])
+
+
+def test_erhin_to_saih_station_crosswalk_is_not_promoted_without_identity_proof():
+    result = saih_telenivometer_historical_summary()
+    candidates = result["station_crosswalk_candidates"]
+    bachimana = next(item for item in candidates if item["field_station_code"] == "6011")
+    canal_roya = next(item for item in candidates if item["field_station_code"] == "5003")
+    assert bachimana["match_status"] == "CANDIDATE_IDENTITY_UNVERIFIED"
+    assert bachimana["eligible_for_backtest"] is False
+    assert canal_roya["match_status"] == "REJECTED_ELEVATION_MISMATCH"
+    assert canal_roya["eligible_for_backtest"] is False

@@ -253,6 +253,36 @@
       return url.protocol === "https:" && ["www.mapa.gob.es","mapa.gob.es"].includes(url.hostname) ? url.href : null;
     } catch (_) { return null; }
   }
+  async function discoverAemetStations() {
+    const button = $("#aemet-open-data-discover");
+    const host = $("#aemet-open-data-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando inventario oficial AEMET…";
+    try {
+      const data = await getJson("/api/v1/observations/aemet/stations");
+      const stations = Array.isArray(data.stations) ? data.stations : [];
+      const matches = stations.filter(item => {
+        const name = String(item.name || "").toLowerCase();
+        return name.includes("formigal") || name.includes("sarrios") ||
+          name.includes("panticosa") || name.includes("petrosos");
+      });
+      const rows = matches.map(item =>
+        '<tr><td>' + esc(item.station_id || "ID no publicado") + '</td><td>' +
+        esc(item.name || "Nombre no publicado") + '</td><td>' +
+        fmt(item.elevation_m,0) + ' m</td><td>' + esc(item.province || "—") + '</td></tr>').join("");
+      host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Coincidencias exactas de nombre: ' +
+        fmt(matches.length,0) + '.</p>' +
+        (rows ? '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>ID AEMET</th><th>Estación</th><th>Cota</th><th>Provincia</th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+          '<p>' + esc(data.notice || "No hay coincidencia exacta con Formigal-Sarrios o Panticosa-Petrosos. No se infieren identificadores.") + '</p>') +
+        '<p class="public-data-note">El inventario identifica estaciones climatológicas. La serie diaria posterior es meteorología/climatología, no espesor de nieve.</p>';
+    } catch (error) {
+      host.textContent = "No se pudo consultar el inventario AEMET: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function discoverMapaArchive() {
     const button = $("#mapa-archive-discover");
     const host = $("#mapa-archive-results");
@@ -450,6 +480,8 @@
     });
   }
   document.addEventListener("DOMContentLoaded", () => {
+    const aemetInventoryButton = $("#aemet-open-data-discover");
+    if (aemetInventoryButton) aemetInventoryButton.addEventListener("click", discoverAemetStations);
     const archiveButton = $("#mapa-archive-discover");
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const erhinButton = $("#erhin-basin-historicals");

@@ -31,6 +31,7 @@ from .aemet_mountain import fetch_aemet_mountain_bulletin
 from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
 from .saih_telenivometers import fetch_saih_telenivometers
+from .public_dem import fetch_cnig_mdt05
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -449,6 +450,15 @@ def public_snow_stations():
 async def saih_telenivometer_observations():
     """Read-only current SAIH snow depth/SWE station observations."""
     return await fetch_saih_telenivometers()
+
+
+@app.get("/api/v1/geospatial/cnig-mdt05")
+async def cnig_mdt05_public_dem(xmin: float, ymin: float, xmax: float, ymax: float):
+    """Read-only official CNIG MDT05 terrain window in EPSG:25830."""
+    try:
+        return await fetch_cnig_mdt05(xmin, ymin, xmax, ymax)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/stations")

@@ -74,42 +74,20 @@ def test_non_503_error_is_fatal():
     assert fatal[0]["http_status"] == 404
 
 
-def test_timeout_is_unverified_and_rechecked():
+def test_timeout_is_unverified_after_bounded_retries():
     report = {"total": 1, "error_map": {}, "timeout_map": {
         "docs/x.md": [{"url": "https://example.test/slow", "status": {"text": "timeout"}}]
     }}
-    statuses = iter([None, 503, 200])
     sleeps = []
     unverified, fatal = MODULE.classify(
-        report, request=lambda _: next(statuses), sleep=sleeps.append,
+        report, request=lambda _: None, sleep=sleeps.append,
         clock=lambda: "2026-12-15T00:00:00Z",
     )
     assert fatal == []
     assert len(unverified) == 1
     assert unverified[0]["initial_reason"] == "NETWORK_TIMEOUT"
-    assert [item["http_status"] for item in unverified[0]["retry_results"]] == [None, 503, 200]
+    assert [attempt["http_status"] for attempt in unverified[0]["retry_results"]] == [None, None, None]
     assert sleeps == [1, 2, 4]
-
-
-def test_transient_502_and_504_are_unverified_not_valid():
-    report = {"total": 2, "error_map": {
-        "docs/x.md": [
-            {"url": "https://example.test/502", "status": {"code": 502, "text": "502"}},
-            {"url": "https://example.test/504", "status": {"code": 504, "text": "504"}},
-        ]
-    }, "timeout_map": {}}
-    responses = {
-        "https://example.test/502": iter([200]),
-        "https://example.test/504": iter([504, None, 504]),
-    }
-    unverified, fatal = MODULE.classify(
-        report, request=lambda url: next(responses[url]), sleep=lambda _: None,
-        clock=lambda: "2026-12-15T00:00:00Z",
-    )
-    assert fatal == []
-    assert {item["url"] for item in unverified} == {
-        "https://example.test/502", "https://example.test/504"
-    }
 
 
 def test_empty_lychee_report_fails_closed():

@@ -16,6 +16,8 @@ jobs:
   full-bundle-probe:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ECMWF_OPEN_DATA_SOURCE: google
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

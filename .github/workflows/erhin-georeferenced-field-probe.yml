@@ -19,11 +19,13 @@ jobs:
           python-version: '3.12'
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
+      - name: Run temporal and spatial OOS observational baselines (not forecast skill)
+        run: python scripts/backtest_erhin_annual_accumulation_baseline.py
       - name: Verify robots and download official ERHIN GML inventories
         run: python scripts/probe_erhin_georeferenced_field.py --output artifacts/erhin-georeferenced-field-probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: nieve-erhin-georeferenced-field-probe
-          path: artifacts/erhin-georeferenced-field-probe.json
+          path: artifacts/*.json
           if-no-files-found: warn

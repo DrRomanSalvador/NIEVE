@@ -1,6 +1,6 @@
 """ECMWF IFS/AIFS open-data adapter; forecasts remain separate from observations.
 
-Downloads bounded GRIB2 selections from the anonymous AWS mirror. No data are
+Downloads bounded GRIB2 selections from an anonymous ECMWF cloud mirror. No data are
 fed into the production snow engine by this module. Each run preserves cycle,
 model, stream, member, parameter, lead time, units and source-file checksum.
 """
@@ -16,8 +16,11 @@ from pathlib import Path
 from typing import Callable
 
 SOURCE_ID = "ECMWF_OPEN_DATA"
-SOURCE_URL = "https://registry.opendata.aws/ecmwf-forecasts/"
 PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
+SOURCE_URL = PRODUCER_URL
+MIRROR_SOURCE = os.getenv("ECMWF_OPEN_DATA_SOURCE", "google").strip().lower()
+if MIRROR_SOURCE not in {"aws", "google", "azure", "ecmwf"}:
+    raise RuntimeError("ecmwf_open_data_source_invalid")
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 LICENCE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
 ATTRIBUTION = (
@@ -190,7 +193,8 @@ def validate_ecmwf_bundle(bundle: dict) -> dict:
                     "license_status", "attribution", "values")
         if any(run.get(field) is None for field in required):
             raise ValueError("ecmwf_run_provenance_incomplete")
-        if run["source_id"] != SOURCE_ID or run["dependence_group"] != "ECMWF":
+        if (run["source_id"] != SOURCE_ID or run["dependence_group"] != "ECMWF"
+                or run["transport_mirror"] not in {"aws", "google", "azure", "ecmwf"}):
             raise ValueError("ecmwf_run_source_or_dependence_group_invalid")
         if run["license_status"] != LICENCE_STATUS or not run["attribution"]:
             raise ValueError("ecmwf_run_license_or_attribution_invalid")
@@ -269,7 +273,7 @@ def _default_client_factory(model_id: str):
     except ImportError as exc:
         raise RuntimeError("ecmwf_opendata_dependency_unavailable") from exc
     return Client(
-        source="aws", model=model_id, resol="0p25",
+        source=MIRROR_SOURCE, model=model_id, resol="0p25",
         maximum_retries=3, retry_after=(5, 30, 2), use_server_retry_after=True,
     )
 

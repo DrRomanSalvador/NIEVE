@@ -448,9 +448,15 @@ async def fetch_miteco_erhin_historical_archive(
                         payload = archive_response.content
                         if len(payload) > MAX_ARCHIVE_BYTES:
                             raise ValueError("miteco_erhin_archive_oversized")
+                        archive_sha256 = hashlib.sha256(payload).hexdigest()
                         if archive["archive_type"] == "ZIP":
-                            return parse_miteco_erhin_zip(payload, archive)
-                        return [_parse_miteco_pdf_member(payload, archive)]
+                            parsed_reports = parse_miteco_erhin_zip(payload, archive)
+                            for item in parsed_reports:
+                                item["archive_sha256"] = archive_sha256
+                            return parsed_reports
+                        parsed_report = _parse_miteco_pdf_member(payload, archive)
+                        parsed_report["archive_sha256"] = archive_sha256
+                        return [parsed_report]
                     except Exception as exc:
                         return [{
                             "status": "UNPARSED",
@@ -470,11 +476,14 @@ async def fetch_miteco_erhin_historical_archive(
         parsed_count = sum(report.get("status") == "PARSED" for report in reports)
         review_count = sum(report.get("status") == "REVIEW_REQUIRED" for report in reports)
         unparsed_count = sum(report.get("status") == "UNPARSED" for report in reports)
+        year_page_issues = sum(page.get("status") != "AVAILABLE" for page in page_results)
         status = (
             "AVAILABLE"
-            if parsed_count and not review_count and not unparsed_count and not robots_blocked
+            if parsed_count and not review_count and not unparsed_count and not robots_blocked and not year_page_issues
             else "PARTIAL"
             if parsed_count
+            else "ROBOTS_DISALLOW"
+            if robots_blocked or any(page.get("status") == "ROBOTS_DISALLOW" for page in page_results)
             else "UNAVAILABLE"
         )
         result = {
@@ -483,6 +492,8 @@ async def fetch_miteco_erhin_historical_archive(
             "source_owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederaciones Hidrográficas",
             "historical_index_url": HISTORICAL_INDEX_URL,
             "year_pages_scanned": len(page_results),
+            "year_pages_with_issues": year_page_issues,
+            "year_pages_robots_blocked": sum(page.get("status") == "ROBOTS_DISALLOW" for page in page_results),
             "years_discovered": [page["hydrological_year"] for page in year_pages],
             "year_pages_unavailable": [
                 {"year": page["hydrological_year"], "error_code": page.get("error_code")}

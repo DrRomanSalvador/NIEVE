@@ -191,4 +191,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator("#clms-catalogue-discover").click();
   await expect(page.locator("#clms-catalogue-results")).toContainText("FSC 20 m CSV catalogue");
   await expect(page.locator("#clms-catalogue-results")).toContainText("LISTA_SIN_CLAVE");
+  if (test.info().project.name === "chromium-mobile") {
+    await page.screenshot({ path: test.info().outputPath("public-data-panel.png"), fullPage: true });
+  }
 });

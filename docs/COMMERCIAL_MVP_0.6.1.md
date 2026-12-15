@@ -1,67 +1,44 @@
-# NIEVE — MVP comercial de evaluación en modo sombra
+# NIEVE — MVP P0 + P1 de datos públicos
 
-**Versión base:** 0.6.1.  
-**Ámbito incluido:** Formigal.  
-**Modalidad comercial admisible:** piloto técnico de evaluación en modo sombra, sujeto a acuerdo específico y revisión jurídica.
+**Versión:** P0 ejecutivo + P1 de consulta de fuentes públicas.  
+**Ámbito de datos:** Formigal, Panticosa y cuenca del Gállego, limitado por la cobertura declarada de cada fuente.  
+**Modalidad:** piloto técnico de evaluación en modo sombra, sujeto a licencias, acuerdos y revisión jurídica.
 
 ## Propuesta
+NIEVE reúne una capa ejecutiva P0 con una capa P1 de fuentes nivológicas públicas. P1 distingue observaciones de estación, mediciones de campo, partes sectoriales, productos modelados de cuenca, clasificaciones satelitales y GIS del terreno. Cada categoría conserva su escala, fecha, procedencia, estado de disponibilidad y restricciones.
 
-NIEVE reúne previsión meteorológica, parte sectorial de nieve, catálogo de Formigal, indicadores modelados y trazabilidad de capturas en una interfaz española. Su utilidad demostrable en esta fase es explorar escenarios y revisar la procedencia y disponibilidad de los datos.
+## Fuentes P1
+- AEMET: boletín de montaña con observaciones de Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). Histórico climatológico diario pendiente de clave.
+- SAIH Ebro: Canal Roya N003 y Bachimaña N004, valores actuales y resúmenes mensuales/anuales; exportación de 15 minutos requiere cuenta.
+- CHE/MITECO ERHIN: campañas de campo 2013–2014, informes semanales de cuenca accesibles en texto y GIS oficial de pértigas, telenivómetros, subcuencas y glaciares.
+- Aramón: parte público de Formigal de 26-12-2015, con información por sector. Los derechos de reutilización comercial del PDF requieren revisión.
+- Copernicus CLMS: catálogo de metadatos FSC/GFSC/SWS/WDS y fenología; el ráster no se descarga ni procesa en esta versión.
+- ICEARAGON/IGEAR: catálogo oficial WCS/WMS/ATOM de terreno, ortofoto y referencias LiDAR. No se han descargado payloads LiDAR/ortofoto desde el catálogo.
+- CNIG/IGN: consulta WCS del MDT05 de terreno desnudo, con QA de CRS, NoData, resolución, rango de elevación y hash.
 
-## Fuente meteorológica y licencia
+## Funciones
+- Panel de fuentes públicas con disponibilidad y procedencia.
+- Consulta de boletines, estaciones, campañas de campo, informes ERHIN, catálogos GIS y MDT05.
+- Registro de fecha de consulta, fuente, escala, estado y limitaciones.
+- Separación explícita de observaciones, productos modelados y catálogos sin descarga.
+- Herramientas ejecutivas P0: escenarios hipotéticos, libro local de decisiones, exportación JSON/CSV y consulta determinista de evidencia.
 
-El modo por defecto es demostración sintética. La previsión Open-Meteo solo se activa si se configura una clave de plan comercial y el endpoint `customer-api.open-meteo.com`. El endpoint gratuito queda bloqueado. Los datos se atribuyen bajo CC BY 4.0 junto a su presentación. La presencia efectiva de la clave en Railway no se afirma sin lectura de runtime. Referencias oficiales: https://open-meteo.com/en/pricing y https://open-meteo.com/en/terms. Para un piloto con previsión meteorológica real, el cliente debe aportar o contratar una fuente con derechos comerciales suficientes.
+## Límites científicos y operativos
+No hay espesor medido en cada pista ni calibración nivológica por pista. Los productos ASTER/VAFN son modelado de cuenca; CLMS clasifica cobertura/estado; MDT05 mide elevación del terreno. Ninguno se transforma en espesor de nieve, apertura o seguridad por pista. El GIS público no se presenta como trazado certificado de Aramón. No se predice apertura, no se evalúa seguridad ni peligro de aludes y no se toman decisiones operativas.
 
-## Incluido en esta entrega
+## Límites de integración
+No se integran SCADA, telemetría privada de pisanieves, producción de nieve, agua, energía, ventas, CRM, finanzas, turnos ni incidencias internas. No hay scheduler de ingesta ni persistencia multiusuario de la capa pública. Las consultas son de solo lectura.
 
-- Visor web en español con resumen de eventos, filtros y cinco horizontes discretos.
-- Adaptador Open-Meteo comercial, habilitado solo con plan, clave y endpoint autorizados; en caso contrario, demostración sintética identificada como tal.
-- Parte público de nieve Aramón cuando está disponible, con alcance sectorial.
-- Catálogo de Formigal con nombres y dificultad transcritos del parte público.
-- Indicadores modelados de continuidad física y cribado ROS.
-- Identidad de snapshot y captura, SHA-256 canónico y comparación cuando existe historial.
-- Readiness de persistencia y estado de conexión.
-- Esquema por sectores y mapa comunitario externo OpenSnowMap (OSM) con atribución; no es GIS oficial ni está vinculado a las alertas del modelo.
-
-## Fuera de alcance
-
-- Scheduler de ingesta automática desactivado y router geoespacial no montado por defecto.
-
-- Panticosa: no se incluye por falta de cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
-- GIS oficial de Aramón, cartografía offline propia y geometrías GPS verificadas. El mapa comunitario OpenSnowMap se muestra como fuente externa OSM y no acredita apertura.
-- DEM, Sentinel-1/2 y procesamiento de píxeles en la interfaz principal.
-- Carga de ficheros de estación/Fase 5.
-- Apertura/cierre, estado operativo, transitabilidad, seguridad, estabilidad del manto o peligro de aludes.
-- Validación científica independiente, calibración por pista o backtest externo.
-
-## Estado de evidencia
-
-Los registros del catálogo no certifican inventario oficial completo. Las cotas heredadas son proxies internos no verificados y no se presentan como mediciones. No hay geometría GPS individual validada ni longitudes verificadas por pista. El parte de nieve tiene alcance sectorial. Los cuantiles P10–P90 describen dispersión del ensemble y no son intervalos predictivos calibrados.
-
-Los datos sintéticos se reservan a fixtures de CI/demo y no se presentan como observaciones reales. La interfaz oculta magnitudes absolutas cuando el estado inicial es sintético.
+## Derechos y requisitos
+Acceso público no implica derecho comercial. AEMET histórico, SAIH de alta frecuencia y rásteres CLMS requieren clave/cuenta; el parte Aramón requiere revisión de derechos; los términos de cada producto CLMS se deben revisar por versión. No se crean cuentas ni se aceptan términos por el cliente. La activación comercial queda condicionada a la revisión de licencia, atribución, coste y estabilidad de cada fuente.
 
 ## Piloto propuesto
-
-Duración orientativa: 4–8 semanas, exclusivamente en modo sombra. La estación designa responsables y facilita únicamente datos autorizados, fechados y documentados. Los entregables propuestos son inventario de fuentes, informe de cobertura, registro de capturas, análisis de discrepancias y evaluación de funcionamiento técnico.
-
-Sin observaciones independientes comparables no se evalúa validez científica ni precisión. Los criterios cuantitativos se acuerdan antes del análisis y no se prometen resultados.
-
-## Condiciones comerciales
-
-Proveedor, entidad contratante, precio, impuestos, calendario, responsables, tratamiento de datos, licencias y responsabilidad deben cumplimentarse en el acuerdo específico. `docs/LEGAL_DISCLAIMER.md` y `docs/PILOT_AGREEMENT_DRAFT.md` son borradores para revisión jurídica; no están aprobados para firma.
+Evaluación técnica en modo sombra de 4–8 semanas. Se miden disponibilidad, frescura, cobertura espacial/temporal, discrepancias entre fuentes y calidad de procedencia. La validación por pista requiere observaciones independientes, fechadas y comparables. Sin ellas no se declara precisión científica ni se promete un resultado operativo.
 
 ## Material de entrega
-
 - `release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx`
 - `release/NivoFusion-Pyrenees_One_Pager.pdf`
 - `release/NivoFusion-Pyrenees_Guia_Usuario_ES.pdf`
 - `release/BUILD_MANIFEST.txt`
 
-Las capturas de la guía proceden de Playwright/CI y están identificadas como fixtures; no representan condiciones reales de estación.
-
-
-## Herramientas ejecutivas P0 añadidas
-
-La interfaz incorpora un registro editable de escenarios basados en entradas del usuario, un libro local de decisiones con timestamp UTC y hash SHA-256 del contenido, exportación JSON/CSV y una consulta determinista de evidencia del sistema con enlaces a endpoints y abstención cuando no hay respaldo. La exposición neta es una resta aritmética de importes introducidos por el usuario; no es una previsión financiera ni una estimación de pérdidas.
-
-**Límites:** escenarios y decisiones se almacenan solo en el navegador; no hay sincronización servidor, autenticación, firma electrónica ni ledger inmutable. La consulta de evidencia no es un asistente generativo/RAG. El esquema por sectores no es un mapa geográfico y no hay geometría GPS individual verificada. Detalle de uso: [P0_EXECUTIVE_TOOLS.md](P0_EXECUTIVE_TOOLS.md). Inventario de procedencia: [P0_SOURCE_REGISTER.md](P0_SOURCE_REGISTER.md).
+Las capturas de la guía son fixtures de CI y no evidencias de condiciones reales de estación. Los documentos comerciales son borradores y requieren completar precio, entidad, responsabilidades y acuerdo jurídico.

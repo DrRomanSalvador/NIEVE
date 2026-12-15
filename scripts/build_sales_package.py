@@ -92,7 +92,7 @@ def build_deck(output: Path) -> None:
             paragraph.space_after = Pt(10)
         footer = slide.shapes.add_textbox(Inches(0.75), Inches(7.05), Inches(11.8), Inches(0.2))
         footer_paragraph = footer.text_frame.paragraphs[0]
-        footer_paragraph.text = "NivoFusion-Pyrenees · Prototipo experimental · 13 diciembre 2026"
+        footer_paragraph.text = "NivoFusion-Pyrenees · Prototipo experimental · 15 diciembre 2026"
         footer_paragraph.alignment = PP_ALIGN.RIGHT
         footer_paragraph.font.size = Pt(8)
         footer_paragraph.font.color.rgb = RGBColor(153, 177, 190)
@@ -158,12 +158,8 @@ def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: b
     caption = ParagraphStyle("GuideCaption", parent=body, fontSize=8, leading=10,
                              textColor=colors.HexColor("#53636D"), spaceAfter=7)
     screenshots = [
-        ("Vista principal — revisión de hoy", "what-to-review-today-after.png",
-         "Captura Playwright de CI; fixture sintético para comprobar la interfaz, no datos reales de estación."),
-        ("Detalle de pista — factores y procedencia", "why-this-piste-after.png",
-         "Captura Playwright de CI; las cifras pertenecen al fixture de prueba."),
-        ("Sector en móvil", "sector-22-mobile-after.png",
-         "Captura Playwright de CI para comprobar el ajuste del catálogo en un viewport móvil.")
+        ("Panel P1 — datos públicos y procedencia", "public-data-panel.png",
+         "Captura Playwright de CI con fixtures deterministas. Verifica la interfaz y la separación de fuentes; no representa observaciones reales de estación.")
     ]
     available = [(label, screenshots_dir / filename, note)
                  for label, filename, note in screenshots
@@ -173,8 +169,8 @@ def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: b
                    if not (screenshots_dir / filename).is_file()]
         raise FileNotFoundError("Required Playwright screenshots missing: " + ", ".join(missing))
 
-    story = [Paragraph("NIEVE — Guía de usuario", title),
-             Paragraph("MVP de evaluación en modo sombra · Ámbito Formigal", body)]
+    story = [Paragraph("NIEVE — Guía de usuario P1", title),
+             Paragraph("P0 ejecutivo + P1 de consulta de fuentes públicas · Modo sombra", body)]
     for section_title, lines in parse_sections(GUIDE_MD):
         story.append(Paragraph(plain(section_title), heading))
         for line in lines:
@@ -196,13 +192,13 @@ def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: b
             story.append(ReportLabImage(str(path), width=width * scale, height=height * scale))
             story.append(Paragraph(plain(note), caption))
     doc = SimpleDocTemplate(str(output), pagesize=A4, leftMargin=18*mm, rightMargin=18*mm,
-                            topMargin=16*mm, bottomMargin=16*mm, title="NIEVE — Guía de usuario")
+                            topMargin=16*mm, bottomMargin=16*mm, title="NIEVE — Guía de usuario P1")
     doc.build(story)
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=ROOT / "release")
-    parser.add_argument("--screenshots-dir", type=Path, default=ROOT / "artifacts" / "s9j" / "chromium-mobile")
+    parser.add_argument("--screenshots-dir", type=Path, default=ROOT / "artifacts" / "p1")
     parser.add_argument("--require-screenshots", action="store_true")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)

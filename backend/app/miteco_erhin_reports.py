@@ -367,6 +367,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, forc
                 reports.extend({
                     "hydrological_year": archive_item.get("hydrological_year"),
                     "archive_url": archive_item.get("archive_url"),
+                    "pdf_member": report.get("member"),
                     **report,
                 } for report in nested_reports)
             elif archive_item.get("basin_summaries"):

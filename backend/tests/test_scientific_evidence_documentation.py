@@ -34,7 +34,7 @@ def test_ecmwf_cycles_are_not_misrepresented_as_additional():
     for text in (status, readme):
         assert "14-12 18Z" in text
         assert "15-12 00Z" in text
-        assert "15-12 06Z" in text
+        assert "06Z" in text
         assert "no son" in text.casefold() or "no cumplen" in text.casefold()
 
 

@@ -500,7 +500,7 @@ async def erhin_basin_historicals(max_reports: int = 50):
 
 
 @app.get("/api/v1/observations/erhin/ebro-weekly")
-async def miteco_erhin_ebro_weekly(max_reports: int = 21):
+async def miteco_erhin_ebro_weekly(max_reports: int = 300):
     """Read-only MITECO/ERHIN 2025-2026 weekly Ebro basin reports."""
     try:
         return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)

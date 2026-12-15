@@ -5,6 +5,7 @@ import asyncio
 import copy
 import json
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -114,6 +115,10 @@ async def discover_icearagon_wfs_feature_types(*, force_refresh: bool = False) -
             candidates = []
             for item in feature_types:
                 label = f"{item.get('name') or ''} {item.get('title') or ''}".casefold()
+                label = "".join(
+                    char for char in unicodedata.normalize("NFD", label)
+                    if unicodedata.category(char) != "Mn"
+                )
                 matched = [term for term in terms if term in label]
                 if matched:
                     candidates.append({

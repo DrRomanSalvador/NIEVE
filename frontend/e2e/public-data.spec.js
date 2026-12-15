@@ -9,13 +9,15 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 16, status_counts: {DISCOVERED:16},
+    total_sources: 16, status_counts: {DISCOVERED:15,LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
-      {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Resúmenes ASTER de cuenca del Ebro."}
+      {id:"MITECO_ERHIN_EBRO_BHS",coverage:"Publicly listed hydrological seasons 2018-2019 through 2025-2026."},
+      {id:"MITECO_ERHIN_VAFN_PYRENEES_1987_2021",coverage:"Pyrenees 1987-2021."},
+      {id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",access:"Historical 2011-2014 reports; direct files unresolved."}
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({
@@ -55,7 +57,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2012_1Ebro.pdf"}]
   }));
   await page.route("**/api/v1/observations/erhin/ebro-weekly*", fulfill({
-    status:"AVAILABLE",source_id:"MITECO_ERHIN_EBRO_BHS_2025_2026",
+    status:"AVAILABLE",source_id:"MITECO_ERHIN_EBRO_BHS",seasons_discovered:["2018-2019","2019-2020","2020-2021","2021-2022","2022-2023","2023-2024","2024-2025","2025-2026"],archives_processed:1,archives_parsed:1,
     reports_found:1,reports_processed:1,reports_parsed:1,
     notice:"Historical basin-scale ASTER model outputs only.",
     reports:[{report_date:"2026-05-25",status:"PARSED",basin_summaries:[{
@@ -72,7 +74,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("14 fuentes en catálogo");
+  await expect(page.locator("#public-source-summary")).toContainText("16 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");

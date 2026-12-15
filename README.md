@@ -52,9 +52,9 @@ Acceso público no equivale a derecho comercial. Cada fuente se habilita tras re
 
 [VERIFICADO] Railway informa NIEVE y PostgreSQL ONLINE, una réplica cada uno, sin fallos recientes ni avisos activos. Deployment NIEVE: SUCCESS, ID ccce1e16-d551-46c5-9f94-b4c7f1b1ae69, commit b5393e045d04d5d6d3b79437fa36fc49b0f18e9f, región SFO.
 
-[AUSENTE / NO VERIFICADO] Las consultas HTTP posteriores al deployment a /ready, /api/health y /api/metadata no han podido completarse desde el transporte disponible. Los valores efectivos de DATA_MODE, INGESTION_SCHEDULER_ENABLED, PERSISTENCE_AUTO_INIT y la configuración meteorológica no se afirman a partir de defaults de código.
+[VERIFICADO] El job w42-audit de CI main #1543 ejecutó GET de solo lectura a /api/health, /ready y /api/metadata después del deployment y confirmó build_sha=b5393e045d04d5d6d3b79437fa36fc49b0f18e9f, /ready=ready, PERSISTENCE_AUTO_INIT=false, DATA_MODE=demo, INGESTION_SCHEDULER_ENABLED=false, ENABLE_GEOPROCESSING_API=false y commercial_forecast_configured=false. El job valida el SHA desplegado exacto; no ejecuta escrituras de prueba.
 
-El scheduler existe, pero el valor por defecto del código para INGESTION_SCHEDULER_ENABLED es false. El inventario de Railway confirma que existe una variable con ese nombre, pero no expone su valor efectivo. PERSISTENCE_AUTO_INIT tiene default false en el código; el valor efectivo en producción tampoco está verificado.
+[VERIFICADO] El runtime productivo está en modo demo sintético, con persistencia preparada, scheduler y geoprocesamiento desactivados y sin previsión comercial configurada. La disponibilidad ONLINE de Railway no debe confundirse con un feed meteorológico comercial activo.
 
 ## Demo local desde clon limpio
 

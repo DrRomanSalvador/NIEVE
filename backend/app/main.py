@@ -41,6 +41,7 @@ from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query
+from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -553,6 +554,12 @@ async def miteco_erhin_ebro_weekly(max_reports: int = 300):
         return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/erhin/national-vafn")
+async def miteco_erhin_national_vafn():
+    """Exact national-scale VAFN snapshots from the official PAE 2012 table."""
+    return get_miteco_erhin_national_vafn_snapshots()
 
 
 @app.get("/api/v1/observations/erhin/historical-archive")

@@ -436,7 +436,8 @@
         "ND remains null and is never coerced to zero",
         "basin summaries must not be assigned to piste-level snow depth or SWE",
         "only reports with extractable text are parsed; scanned PDFs require separate OCR validation"
-      ]
+      ],
+      "cadence": "Historical archive; no publication cadence guaranteed"
     }
   ]
 }

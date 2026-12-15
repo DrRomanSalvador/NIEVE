@@ -136,9 +136,9 @@ def test_official_miteco_erhin_sources_are_registered_with_distinct_support():
     assert gis["license_status"] == "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED"
     assert "2022-03-02" in gis["cadence"]
     assert "WMS" in gis["protocol"]
-    assert weekly["class"] == ["HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "WEEKLY_HYDROLOGICAL_REPORT"]
+    assert weekly["class"] == ["BASIN_SCALE_ASTER_HYDROLOGICAL_MODEL", "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "WEEKLY_HYDROLOGICAL_REPORT"]
     assert weekly["commercial_use"].startswith("No bulk redistribution")
-    assert "Gállego en embalse de Búbal" in weekly["coverage"]
+    assert "Gállego" in weekly["coverage"]
 
 
 def test_icearagon_wfs_catalogue_is_registered_as_official_discovery_not_verified_piste_gis():

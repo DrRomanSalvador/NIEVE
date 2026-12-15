@@ -14,6 +14,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",status:"LISTA_SIN_CLAVE",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
+      {id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",coverage:"WCS MDT, WMS ortofoto y ATOM"},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía de pértigas, telenivómetros y subcuencas"},
       {id:"MITECO_ERHIN_EBRO_BHS_2025_2026",coverage:"Informes ASTER semanales de cuenca del Ebro 2025-2026"},
       {id:"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",coverage:"Informes estacionales 2018-2026 en PDF y ZIP"},
@@ -58,13 +59,6 @@ test("P1 public data panel separates live stations, ERHIN history and official G
         snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01}]}]
   }));
 
-    status:"AVAILABLE",reports_found:1,reports_processed:1,reports_parsed:1,
-    notice:"Historical basin-scale ASTER outputs only.",
-    reports:[{report_date:"2026-05-25",status:"PARSED",basin_summaries:[{
-      basin:"Gallego En Embalse De Bubal",report_date:"2026-05-25",vafn_hm3:43.83,
-      snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01
-    }]}]
-  }));
   await page.route("**/api/v1/observations/erhin/basin-historicals*", fulfill({
     status:"AVAILABLE",reports_processed:1,reports_parsed:1,
     notice:"Basin-scale ASTER outputs only.",
@@ -78,6 +72,21 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       title:"Hipsometría mediciones nivales Ebro : 12/03/2012",
       article_url:"https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp?articuloid=7&codrevista=IMC",
       pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2012_1Ebro.pdf"}]
+  }));
+  await page.route("**/api/v1/geospatial/icearagon/services*", fulfill({
+    status:"PARTIAL",source_id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",
+    download_status:"CATALOGUE_ONLY",
+    services:{
+      wcs_terrain:{status:"AVAILABLE",count:4,coverages:[
+        {name:"MDT_5m",label:"Modelo Digital del Terreno 5 m"},
+        {name:"MDT_20m",label:"Modelo Digital del Terreno 20 m"},
+        {name:"Orientacion_20m",label:"Orientaciones 20 m"},
+        {name:"Pendiente_20m",label:"Pendientes 20 m"}]},
+      wms_orthophoto_current:{status:"AVAILABLE",count:1,layers:[{name:"ortofoto_2025",title:"Ortofoto reciente"}]},
+      wms_orthophoto_historical:{status:"AVAILABLE",count:1,layers:[{name:"ortofoto_2018",title:"Ortofoto histórica"}]},
+      atom_download_catalogue:{status:"AVAILABLE",count:1,entries:[{title:"LiDAR Aragón",updated:"2025-01-01",link:"https://icearagon.aragon.es/downloads/lidar.zip"}]}
+    },
+    notice:"Catalogue metadata only; no raster or LiDAR payloads downloaded."
   }));
   await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
     status:"AVAILABLE",features_count:1,features:[],
@@ -110,6 +119,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator("#miteco-erhin-historical-archive").click();
   await expect(page.locator("#miteco-erhin-historical-archive-results")).toContainText("2024-2025");
   await expect(page.locator("#miteco-erhin-historical-archive-results")).toContainText("VAFN ASTER: 43,83 hm³");
+  await page.locator("#icearagon-services-discover").click();
+  await expect(page.locator("#icearagon-services-results")).toContainText("Modelo Digital del Terreno 5 m");
+  await expect(page.locator("#icearagon-services-results")).toContainText("Ortofoto reciente");
+  await expect(page.locator("#icearagon-services-results")).toContainText("LiDAR Aragón");
   await page.locator("#clms-catalogue-discover").click();
   await expect(page.locator("#clms-catalogue-results")).toContainText("CLMS_FSC_catalogue.csv");
   await expect(page.locator("#clms-catalogue-results")).toContainText("Descargar índice CSV público");

@@ -24,12 +24,16 @@ class _Rows(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.rows: list[list[str]] = []
+        self.tables: list[list[list[str]]] = []
+        self.table: list[list[str]] | None = None
         self.row: list[str] | None = None
         self.cell: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
-        if tag == "tr":
+        if tag == "table":
+            self.table = []
+        elif tag == "tr":
             self.row = []
         elif tag in {"td", "th"} and self.row is not None:
             self.cell = []
@@ -46,8 +50,14 @@ class _Rows(HTMLParser):
         elif tag == "tr" and self.row is not None:
             if self.row:
                 self.rows.append(self.row)
+                if self.table is not None:
+                    self.table.append(self.row)
             self.row = None
             self.cell = None
+        elif tag == "table" and self.table is not None:
+            if self.table:
+                self.tables.append(self.table)
+            self.table = None
 
 
 def _parse_timestamp(value: str) -> tuple[str | None, str | None]:
@@ -59,6 +69,57 @@ def _parse_timestamp(value: str) -> tuple[str | None, str | None]:
     except ValueError:
         return None, None
     return local.isoformat(), local.astimezone(timezone.utc).isoformat()
+
+
+def _historical_statistics(parser: _Rows) -> list[dict]:
+    variable_rules = (
+        ("altura de nieve", "snow_depth", "cm"),
+        ("equivalente en agua", "snow_water_equivalent", "mm"),
+        ("temperatura ambiente", "air_temperature", "C"),
+        ("presion atmosferica", "atmospheric_pressure", "mbar"),
+        ("presión atmosférica", "atmospheric_pressure", "mbar"),
+    )
+    periods = ("CURRENT_MONTH", "PREVIOUS_MONTH", "PREVIOUS_YEAR")
+    results = []
+    for table_index, table in enumerate(parser.tables[1:4]):
+        period = periods[table_index]
+        header = next((i for i,row in enumerate(table) if len(row) >= 5
+                       and row[0].casefold() == "señal"
+                       and "mín" in row[2].casefold()
+                       and ("med" in row[3].casefold() or "media" in row[3].casefold())), None)
+        if header is None:
+            continue
+        for row in table[header+1:]:
+            if len(row) < 5:
+                continue
+            label = row[0].casefold()
+            matched = next((rule for rule in variable_rules if rule[0] in label), None)
+            if not matched:
+                continue
+            _, variable, unit = matched
+            cells = row[1:6]
+            values = []
+            for cell in cells:
+                if not cell.strip() or cell.strip() in {"-", "—", "ND", "N/D"}:
+                    values.append(None)
+                    continue
+                number = NUMBER.search(cell)
+                values.append(float(number.group(1).replace(",", ".")) if number else None)
+            values += [None] * (5-len(values))
+            results.append({
+                "period":period,
+                "variable":variable,
+                "unit":unit,
+                "day_1":values[0],
+                "minimum":values[1],
+                "mean":values[2],
+                "maximum":values[3],
+                "accumulated":values[4],
+                "source_table_index":table_index+1,
+                "measurement_support":"SAIH_TELENIVOMETER_HISTORICAL_STATISTIC",
+                "status":"SOURCE_REPORTED" if any(value is not None for value in values) else "UNAVAILABLE",
+            })
+    return results
 
 
 def parse_saih_telenivometer_page(html: str, station: dict, *, fetched_at: datetime | None = None) -> dict:
@@ -75,6 +136,7 @@ def parse_saih_telenivometer_page(html: str, station: dict, *, fetched_at: datet
         None,
     )
     observations = []
+    historical_statistics = _historical_statistics(parser)
     variable_rules = (
         ("altura de nieve", "snow_depth", "cm"),
         ("equivalente en agua", "snow_water_equivalent", "mm"),
@@ -116,8 +178,10 @@ def parse_saih_telenivometer_page(html: str, station: dict, *, fetched_at: datet
         "source_url": station["url"],
         "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
         "timestamp_timezone_assumption": "Europe/Madrid local station time; source page does not explicitly state timezone",
-        "status": "AVAILABLE" if any(item["value"] is not None for item in observations) else "NO_VALUES_REPORTED",
+        "status": "AVAILABLE" if any(item["value"] is not None for item in observations) else "HISTORICAL_ONLY" if historical_statistics else "NO_VALUES_REPORTED",
         "observations": observations,
+        "historical_statistics": historical_statistics,
+        "historical_access_url": "https://www.saihebro.com/datos/graficas",
         "limitations": [
             "station observations represent the telenivometer point, not individual pistes",
             "empty source cells remain unavailable and are never coerced to zero",
@@ -154,7 +218,7 @@ async def fetch_saih_telenivometer(station: dict, *, force_refresh: bool = False
             payload = parse_saih_telenivometer_page(response.text, station)
             payload["http_status"] = response.status_code
             payload["served_from_cache"] = False
-            if payload["status"] == "AVAILABLE":
+            if payload["status"] in {"AVAILABLE", "HISTORICAL_ONLY"}:
                 _cache[station_id] = {"expires": time.monotonic() + CACHE_TTL_SECONDS, "payload": copy.deepcopy(payload)}
             return payload
         except httpx.HTTPError:

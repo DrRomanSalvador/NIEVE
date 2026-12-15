@@ -505,11 +505,13 @@
       ],
       "url": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
       "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
-      "access": "Public WMS services and downloadable SHP/GML datasets; live WMS capabilities are queried on demand",
+      "access": "Public WMS services plus downloadable SHP/GML INSPIRE datasets. WMS capabilities are queried on demand; the GML inventory endpoint checks robots.txt, downloads the four official GML ZIPs and parses feature geometry/properties in native CRS with checksums.",
       "protocol": [
         "WMS",
         "SHP",
-        "GML"
+        "GML_INSPIRE",
+        "ZIP",
+        "ROBOTS_TXT"
       ],
       "coverage": "National ERHIN network: snow stakes, telenivometers, snow sub-basins and Spanish Pyrenees glaciers",
       "resolution": "Vector point networks and snow sub-basin polygons; published scale 1:25,000",
@@ -519,10 +521,12 @@
       "attribution": "© Ministerio para la Transición Ecológica y el Reto Demográfico",
       "status": "DISCOVERED",
       "limits": [
-        "network inventory locations are not current snow-depth measurements",
-        "the telenivometer network has live measurements only where a separate operational feed is available",
-        "national cartography includes multiple mountain ranges; resort proximity must be spatially checked",
-        "no network station is assigned to an individual piste without spatial and scientific validation"
+        "Network inventory locations are not current snow-depth measurements",
+        "GML coordinates are returned in the source-declared native CRS; no reprojection is silently applied",
+        "The telenivometer network has live measurements only where a separate operational feed is available",
+        "National cartography includes multiple mountain ranges; resort proximity must be spatially checked",
+        "No network station is assigned to an individual piste without spatial and scientific validation",
+        "Live GML download success and feature counts remain unverified until the endpoint is run against the public service"
       ],
       "downloads": [
         {

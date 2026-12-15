@@ -399,14 +399,23 @@ def test_cycle_lag_hours_selects_older_exact_common_cycle():
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
         42.77, -0.36, client_factory=Client, decoder=decoder,
-        now=newest.replace(hour=1), cycle_lag_hours=6,
+        now=newest.replace(hour=1), cycle_lag_hours=6, probe_only=True,
     ))
     expected = datetime(2026, 12, 14, 18, tzinfo=timezone.utc)
     assert result["status"] == "AVAILABLE"
+    assert result["persistable"] is False
+    assert result["probe_only"] is True
     assert result["run_issued_at_utc"] == expected.isoformat()
     assert result["cycle_lag_hours"] == 6
     assert result["cycle_selection_method"] == "OLDER_COMMON_CYCLE"
     assert all(run["run_issued_at_utc"] == expected.isoformat() for run in result["runs"])
+
+
+def test_older_ecmwf_cycle_requires_explicit_probe_only_mode():
+    with pytest.raises(ValueError, match="requires_probe_only"):
+        asyncio.run(ecmwf.fetch_ecmwf_open_data(
+            42.77, -0.36, cycle_lag_hours=6, probe_only=False,
+        ))
 
 
 def test_invalid_ecmwf_cycle_lag_is_rejected_before_provider_access():

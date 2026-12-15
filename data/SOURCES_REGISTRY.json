@@ -123,17 +123,143 @@
       "url": "https://land.copernicus.eu/en/products/snow",
       "public_reference": "https://documentation.dataspace.copernicus.eu/Data/CopernicusServices/CLMS.html",
       "coverage": "Pan-European; historical archive from 2016",
-      "access": "Public catalogue; registration required for some download paths",
+      "access": "Public CDSE OData catalogue metadata search via https://catalogue.dataspace.copernicus.eu/odata/v1/Products; product raster downloads require a Copernicus Data Space Ecosystem account and access token.",
       "resolution": "20 m fractional snow cover; 60 m gap-filled cover and SAR wet snow products",
       "cadence": "Satellite revisit and product release; not continuous",
       "license_status": "COPERNICUS_OPEN_DATA_POLICY_TERMS_SNAPSHOT_REQUIRED",
-      "commercial_use": "Open reuse subject to Copernicus attribution and product policy",
-      "status": "DISCOVERED",
+      "commercial_use": "CLMS products are free of charge and may be used for any purpose, with Copernicus attribution",
+      "status": "LISTA_SIN_CLAVE",
       "limits": [
         "cover fraction and wet/dry class are not depth or SWE",
         "cloud, terrain shadow, revisit and processing latency apply",
-        "methodology changed in 2024-2025; archive reprocessing affects homogeneity"
-      ]
+        "methodology changed in 2024-2025; archive reprocessing affects homogeneity",
+        "Collection IDs are verified from official product documentation; no authenticated BYOC raster download has been executed in this PR",
+        "SWE 5 km products are only regional context and must not be used for individual piste depth or snow-water equivalent",
+        "OData catalogue search returns product metadata only; raster payloads are not downloaded without an owner-provided CDSE account/token",
+        "Historical CLMS archive is available from 2016; methodology and reprocessing status differ by product family and date",
+        "CLMS CSV catalogue files are publicly discoverable/downloadable without authentication; raster payload access through CDSE OData/S3 still requires registered account credentials"
+      ],
+      "products": [
+        {
+          "id": "FSC_EUROPE_20M_DAILY_V2",
+          "collection_id": "2bb9974a-0eb8-484d-adf1-20cc307021b6",
+          "resolution_m": 20,
+          "temporal_extent": "2016-present",
+          "variable": "fractional_snow_cover_on_ground_and_top_of_canopy_percent",
+          "quality": "FSCOG_QA and FSCTOC_QA; cloud/shadow codes 205, inland water 210",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/clms_wsi_fractional-snow-cover_europe_utm_20m_daily_v2.html",
+          "odata_dataset_id": "clms_wsi_fractional-snow-cover_europe_utm_20m_daily_v2"
+        },
+        {
+          "id": "GFSC_EUROPE_60M_DAILY_V1",
+          "collection_id": "0b5265f5-3664-44c2-96ab-e91aba67b0c3",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "gap_filled_fractional_snow_cover_percent",
+          "quality": "merges available Sentinel-1/2 observations over previous 7 days; QA band",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/clms_wsi_gap-filled-fractional-snow-cover_europe_utm_60m_daily_v1.html",
+          "odata_dataset_id": "clms_wsi_gap-filled-fractional-snow-cover_europe_utm_60m_daily_v1"
+        },
+        {
+          "id": "SCE_EUROPE_500M_DAILY_V1",
+          "collection_id": "4b3fe9bb-77d8-4699-b50c-02136939ed0c",
+          "resolution_m": 500,
+          "temporal_extent": "2017-present",
+          "variable": "snow_cover_extent_percent",
+          "quality": "regional coverage fraction; too coarse for piste-level inference",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-cover-extent/sce_europe_500m_daily_v1.html"
+        },
+        {
+          "id": "SWS_EUROPE_HIGH_MOUNTAINS_60M_DAILY_V2",
+          "collection_id": "41fc21f0-b657-4346-a4ab-aafc8cc636f2",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "SAR_wet_snow_extent_class",
+          "quality": "WSM 110 wet snow; 125 dry snow/no snow/patchy; radar shadow and layover masks",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-state/clms_wsi_sar-wet-snow_europe_utm_60m_daily_v2.html",
+          "odata_dataset_id": "clms_wsi_sar-wet-snow_europe_utm_60m_daily_v2"
+        },
+        {
+          "id": "WDS_EUROPE_60M_DAILY_V2",
+          "collection_id": "e52773f2-d35d-492d-8144-371a9e741212",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "wet_dry_snow_state_classification",
+          "quality": "only where Sentinel-1/2 tracks overlap; cloud and quality masks",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-state/clms_wsi_wet-dry-snow_europe_utm_60m_daily_v2.html",
+          "odata_dataset_id": "clms_wsi_wet-dry-snow_europe_utm_60m_daily_v2"
+        },
+        {
+          "id": "SWE_NORTHERN_HEMISPHERE_5KM_V1",
+          "collection_id": "662b538b-8de9-43dc-85fd-3859b42f7482",
+          "resolution_m": 5000,
+          "temporal_extent": "2006-2024",
+          "variable": "snow_water_equivalent_mm",
+          "quality": "coarse regional context only; not resort/piste resolution",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v1.html"
+        },
+        {
+          "id": "SWE_NORTHERN_HEMISPHERE_5KM_V2",
+          "collection_id": "f38bc9f2-5a14-448f-8265-b8070fe288bb",
+          "resolution_m": 5000,
+          "temporal_extent": "2024-present",
+          "variable": "snow_water_equivalent_mm",
+          "quality": "coarse regional context only; not resort/piste resolution",
+          "product_url": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html"
+        },
+        {
+          "id": "SPS2_EUROPE_20M_YEARLY_V1",
+          "odata_dataset_id": "clms_wsi_snow-phenology-s2_europe_utm_20m_yearly_v1",
+          "resolution_m": 20,
+          "temporal_extent": "2016-present",
+          "variable": "annual_snow_phenology_from_Sentinel_2",
+          "quality": "annual product; not daily snow depth"
+        },
+        {
+          "id": "SPS1S2_EUROPE_HIGH_MOUNTAINS_60M_YEARLY_V1",
+          "odata_dataset_id": "clms_wsi_snow-phenology-s1-s2_europe_utm_60m_yearly_v1",
+          "resolution_m": 60,
+          "temporal_extent": "2016-present",
+          "variable": "annual_snow_phenology_from_Sentinel_1_and_2",
+          "quality": "annual high-mountain product; not daily snow depth"
+        },
+        {
+          "id": "CC_EUROPE_20M_DAILY_V1",
+          "odata_dataset_id": "clms_wsi_cloud-classification_europe_utm_20m_daily_v1",
+          "resolution_m": 20,
+          "temporal_extent": "2016-present",
+          "variable": "Sentinel_2_cloud_and_quality_classification",
+          "quality": "quality mask; not a snow observation"
+        }
+      ],
+      "gates": [
+        "SENTINEL_HUB_CREDENTIALS",
+        "EVALSCRIPT_VERSION_PINNING",
+        "RASTER_DOWNLOAD_QA",
+        "CDSE_ACCOUNT_AND_ACCESS_TOKEN_FOR_RASTER_DOWNLOAD",
+        "PRODUCT_TERMS_SNAPSHOT"
+      ],
+      "protocol": [
+        "OData",
+        "STAC",
+        "Sentinel Hub"
+      ],
+      "catalogue_endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+      "catalogue_api_status": "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED",
+      "download_status": "LISTA_SIN_CLAVE",
+      "csv_catalogue_endpoint": "https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs",
+      "csv_catalogue_status": "PUBLIC_METADATA_INDEX_NO_AUTHENTICATION_REQUIRED",
+      "csv_catalogue_contents": [
+        "product UUID",
+        "product name",
+        "content dates",
+        "product size",
+        "checksum",
+        "S3 object path",
+        "product footprint WKT"
+      ],
+      "raster_download_requires_auth": true,
+      "raster_download_status": "LISTA_SIN_CLAVE"
     },
     {
       "id": "ICEARAGON_IGEAR",
@@ -164,18 +290,21 @@
       "class": [
         "WEATHER_OBSERVATION"
       ],
-      "url": "https://saihebro.es/datos/",
+      "url": "https://www.saihebro.com/datos/graficas",
       "coverage": "Ebro basin stations; relevant station inventory to be selected by catchment",
-      "access": "Public near-real-time portal and historical data-on-request",
-      "resolution": "Station-specific; portal reports approximately 15-minute publication",
-      "cadence": "Near-real-time provisional; historical data request",
+      "access": "Public telenivometer station pages expose current readings and summary statistics for current month, previous month and prior year. Historical charts provide 15-minute data for the latest 365 days and daily/monthly/annual statistics; free user registration is required for custom graphs/data downloads. Older raw data can be requested from CHE.",
+      "resolution": "Point station; 15-minute current data where published; station-level monthly/annual summary statistics; 15-minute archive window up to 365 days",
+      "cadence": "Current values published every 15 minutes; public station-page summary statistics; historical data access is account-gated",
       "license_status": "REUSE_WITH_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED",
       "commercial_use": "Confirm current CHE conditions and station-level access",
       "status": "DISCOVERED",
       "limits": [
         "provisional values may be revised",
         "station variables differ",
-        "not a direct snow-depth network"
+        "not a direct piste-wide observation network",
+        "the current integration parses live station rows and summary statistics exposed on the public station pages; it does not download the full 365-day 15-minute archive",
+        "historical chart exports require a free SAIH account; no account or credentials are created or assumed",
+        "raw historical data older than the 365-day public chart window may require a separate request to CHE"
       ]
     },
     {
@@ -232,9 +361,9 @@
       "downloads": [
         "https://centrodedescargas.cnig.es/CentroDescargas/busquedaSerie.do?codSerie=MDT05"
       ],
-      "coverage": "Spain; includes Formigal and Panticosa coverage by national 5 m grid sheets",
-      "access": "Public ASCII downloads and WCS",
-      "resolution": "5 m grid; derived from PNOA LiDAR terrain class, except documented exceptions",
+      "coverage": "Spain; includes Formigal and Panticosa in mainland UTM zone 30",
+      "access": "Public WCS GetCoverage service and downloadable COG/ASCII tiles",
+      "resolution": "5 m; WCS coverage Elevacion25830_5 in EPSG:25830",
       "cadence": "Dataset acquisition/edition-specific; catalogue metadata last updated 2017-09-01",
       "license_status": "CC_BY_4_0_CONFIRMED",
       "commercial_use": "Reusable under CC BY 4.0 with attribution",
@@ -243,7 +372,43 @@
       "limits": [
         "terrain elevation is not snow surface elevation",
         "acquisition epoch and sheet metadata must be preserved",
-        "vertical datum and NoData must be validated for each downloaded tile"
+        "vertical datum and NoData must be validated for each downloaded tile",
+        "MDT05 WCS endpoint serves the first 5 m coverage (2008-2015); newer MDT02 2 m and MDT50cm 0.5 m products are separately distributed by CNIG and require tile-level coverage checks"
+      ],
+      "vertical_datum": "Orthometric heights; geoid model not specified in catalogue metadata",
+      "wcs": {
+        "url": "https://servicios.idee.es/wcs-inspire/mdt",
+        "version": "2.0.1",
+        "coverage_id": "Elevacion25830_5",
+        "crs": "EPSG:25830",
+        "format": "image/tiff",
+        "attribution": "MDT05-cob1 2008-2015 CC-BY 4.0 scne.es"
+      },
+      "products": [
+        {
+          "id": "MDT05_COB1",
+          "resolution_m": 5,
+          "epoch": "2008-2015",
+          "format": "COG/GeoTIFF",
+          "access": "WCS and CNIG download",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "id": "MDT02_COB2",
+          "resolution_m": 2,
+          "epoch": "2015-2021",
+          "format": "COG/GeoTIFF",
+          "access": "CNIG tile download; coverage is still incomplete",
+          "license": "CC-BY-4.0"
+        },
+        {
+          "id": "MDT50CM_COB3",
+          "resolution_m": 0.5,
+          "epoch": "2022-2025",
+          "format": "COG/GeoTIFF",
+          "access": "CNIG tile download; coverage must be verified by tile",
+          "license": "CC-BY-4.0"
+        }
       ]
     },
     {
@@ -272,6 +437,125 @@
         "resort inventory is not an individual piste/lift GIS",
         "WFS feature type and exact geometry have not yet been probed",
         "public access does not prove commercial reuse rights"
+      ]
+    },
+    {
+      "id": "MAPA_NIEVE_ARCHIVE",
+      "name": "MAPA — bibliografía pública de nieve y Programa ERHIN",
+      "owner": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "class": [
+        "PUBLIC_HISTORICAL_FIELD_MEASUREMENTS",
+        "PUBLIC_REMOTE_SENSING_REPORTS"
+      ],
+      "url": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=1&tipo=materia",
+      "access": "Public bibliography; crawler checks robots.txt before indexing and resolves article PDF links without downloading PDFs",
+      "protocol": [
+        "HTML",
+        "PDF"
+      ],
+      "coverage": "Public search index reports 594 snow-related articles across 60 pages; filtered to Ebro basin field-measurement and remote-sensing reports",
+      "cadence": "Historical archive; no publication cadence guaranteed",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE_PER_DOCUMENT",
+      "commercial_use": "Do not redistribute full reports or activate extracted datasets commercially until document-level reuse terms are checked",
+      "attribution": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "the 594 entries include multiple basins and report types; only Ebro reports are selected",
+        "bibliography discovery does not mean every PDF has been downloaded, parsed or validated",
+        "robots.txt is checked and crawling stops if the path is disallowed or robots cannot be verified",
+        "document-level rights and scientific status must be retained for every report"
+      ],
+      "resolution": "Bibliographic metadata and report PDF links; no spatial resolution"
+    },
+    {
+      "id": "MAPA_ERHIN_BASIN_HISTORICALS",
+      "name": "MAPA/ERHIN basin-scale ASTER snow-resource historicals",
+      "owner": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "class": [
+        "BASIN_SCALE_MODEL_OUTPUT",
+        "HISTORICAL_SNOW_COVER",
+        "FIELD_MEASUREMENT_REPORTS"
+      ],
+      "url": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=56&tipo=materia",
+      "coverage": "Ebro basin sub-basins and elevation bands; historic report dates depend on public archive",
+      "access": "Public Ebro reports discovered through MAPA bibliography; PDF text extracted on demand after robots check",
+      "protocol": [
+        "HTML",
+        "PDF",
+        "pypdf"
+      ],
+      "resolution": "Basin and elevation-band aggregates; not individual pistes",
+      "cadence": "Historical archive; no publication cadence guaranteed",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE_PER_DOCUMENT",
+      "commercial_use": "Do not activate commercially until each report's reuse rights are confirmed",
+      "attribution": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "VAFN and snow-covered area are ASTER model outputs combined with field measurements and satellite imagery",
+        "ND remains null and is never coerced to zero",
+        "basin summaries must not be assigned to piste-level snow depth or SWE",
+        "only reports with extractable text are parsed; scanned PDFs require separate OCR validation",
+        "field-measurement PDFs may contain station tables requiring a separate parser"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_GIS",
+      "name": "MITECO ERHIN official snow network and sub-basin cartography",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "OFFICIAL_SNOW_STAKE_GIS",
+        "OFFICIAL_TELENIVOMETER_GIS",
+        "SNOW_SUBBASIN_GIS"
+      ],
+      "url": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
+      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
+      "access": "Public WMS services and downloadable SHP/GML datasets; live WMS capabilities are queried on demand",
+      "protocol": [
+        "WMS",
+        "SHP",
+        "GML"
+      ],
+      "coverage": "National network including Pyrenees; 113 snow stakes and 11 telenivometers reported in the Pyrenees; snow sub-basins include the Gállego",
+      "resolution": "Vector point networks and snow sub-basin polygons; published scale 1:25,000",
+      "cadence": "Cartographic inventory updated 2022-03-02; not a live observation feed",
+      "license_status": "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED",
+      "commercial_use": "MITECO states the cartography may be used freely and free of charge with attribution: © Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "attribution": "© Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "status": "DISCOVERED",
+      "limits": [
+        "network inventory locations are not current snow-depth measurements",
+        "the telenivometer network has live measurements only where a separate operational feed is available",
+        "national cartography includes multiple mountain ranges; resort proximity must be spatially checked",
+        "no network station is assigned to an individual piste without spatial and scientific validation"
+      ]
+    },
+    {
+      "id": "MITECO_ERHIN_EBRO_BHS_2025_2026",
+      "name": "MITECO ERHIN Ebro weekly snow-resource reports 2025-2026",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
+      "class": [
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "WEEKLY_HYDROLOGICAL_REPORT"
+      ],
+      "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html",
+      "public_reference": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html",
+      "access": "Public weekly PDF reports linked from the official MITECO archive",
+      "protocol": [
+        "HTML",
+        "PDF"
+      ],
+      "coverage": "Ebro basin control sub-basins including Aragón en embalse de Yesa, Gállego en embalse de Búbal and Gállego en Sabiñánigo",
+      "resolution": "Basin summaries and elevation-band aggregates; not individual pistes",
+      "cadence": "Weekly reports during the 2025-2026 hydrological year; archive page lists 21 reports",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "No bulk redistribution or commercial extraction until report-specific reuse terms are reviewed",
+      "attribution": "MITECO / Confederación Hidrográfica del Ebro",
+      "status": "DISCOVERED",
+      "limits": [
+        "VAFN and snow-covered area are ASTER hydrological model outputs, not direct measurements",
+        "report values are historical for 2025-2026 and are not current-season observations",
+        "basin aggregates and elevation bands must not be presented as piste-level snow depth or SWE",
+        "reports state provisional data subject to review"
       ]
     }
   ]

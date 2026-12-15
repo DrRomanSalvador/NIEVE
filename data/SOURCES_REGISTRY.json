@@ -548,7 +548,7 @@
         "pypdf",
         "zipfile"
       ],
-      "coverage": "Publicly listed hydrological seasons 2018-2019 through 2025-2026; each weekly archive may contain basin-specific PDFs including the Ebro",
+      "coverage": "Publicly listed hydrological seasons 2018-2019 through 2025-2026; Ebro sub-basins include Gállego en embalse de Búbal and Gállego en Sabiñánigo",
       "resolution": "Basin summaries and elevation-band aggregates; not individual pistes",
       "cadence": "Weekly during snow season; report availability varies by hydrological year",
       "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",

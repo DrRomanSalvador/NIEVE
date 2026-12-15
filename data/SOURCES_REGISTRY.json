@@ -76,7 +76,8 @@
         "basin values cannot be assigned to piste locations",
         "field measurements retain campaign sampling support",
         "ERHIN network has broad Pyrenean coverage; exact station coordinates and series for Izas/Canal Roya must be extracted from official viewer/catalogue before spatial matching",
-        "ERHIN GIS network inventory was updated 02/03/2022; current operational status and actual time-series availability must be checked separately"
+        "ERHIN GIS network inventory was updated 02/03/2022; current operational status and actual time-series availability must be checked separately",
+        "The digitized 2013-2014 Ebro field campaigns are explicitly marked provisional subject to review in the original PDFs"
       ],
       "public_reference": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
       "use": [
@@ -93,6 +94,22 @@
       "wms_services": [
         "https://wms.mapama.gob.es/sig/Agua/ERHIN/Pertigas/wms.aspx?",
         "https://wms.mapama.gob.es/sig/Agua/Telenivometros/wms.aspx?"
+      ],
+      "field_campaign_archives": [
+        {
+          "id": "ERHIN_EBRO_2014_1",
+          "url": "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_1Ebro.pdf",
+          "measured_at": "2014-02-22",
+          "data": "snow-stake depth and relative density",
+          "status": "DIGITIZED_IN_REPOSITORY"
+        },
+        {
+          "id": "ERHIN_EBRO_2014_2",
+          "url": "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2014_2Ebro.pdf",
+          "measured_at": "2014-03-14",
+          "data": "snow-stake depth and relative density",
+          "status": "DIGITIZED_IN_REPOSITORY"
+        }
       ]
     },
     {

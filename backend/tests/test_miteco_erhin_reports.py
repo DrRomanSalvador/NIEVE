@@ -97,6 +97,15 @@ def test_miteco_archive_index_discovers_all_public_seasons_and_zip_reports():
     )
     assert len(legacy_urls) == 1
     assert legacy_urls[0].endswith("informesnivales_201906_tcm30-501928.zip")
+    legacy = """
+    <a href="/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales_201906_tcm30-501928.zip">2018-19</a>
+    """
+    legacy_urls = discover_miteco_erhin_archive_urls(
+        legacy,
+        page_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2018-2019.html",
+    )
+    assert len(legacy_urls) == 1
+    assert legacy_urls[0].endswith("informesnivales_201906_tcm30-501928.zip")
 
 
 def test_miteco_zip_parser_extracts_only_validated_ebro_pdf_summaries(monkeypatch):
@@ -141,3 +150,30 @@ def test_miteco_historical_archive_alias_uses_same_read_only_parser(monkeypatch)
     assert response.status_code==200
     assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
     assert response.json()["seasons_discovered"]==["2025-2026","2024-2025"]
+
+
+def test_miteco_historical_archive_alias_uses_same_read_only_parser(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_reports(max_reports=300):
+        return {"status":"PARTIAL",
+                "source_id":"MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                "seasons_discovered":["2025-2026","2024-2025"],
+                "reports_parsed":1,"reports":[]}
+
+    monkeypatch.setattr(main,"fetch_miteco_erhin_ebro_weekly_reports",fake_reports)
+    response=TestClient(main.app).get("/api/v1/observations/erhin/historical-archive?max_reports=300")
+    assert response.status_code==200
+    assert response.json()["source_id"]=="MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026"
+    assert response.json()["seasons_discovered"]==["2025-2026","2024-2025"]
+
+
+def test_miteco_robots_policy_blocks_disallowed_archive_paths():
+    from urllib.robotparser import RobotFileParser
+    from app.miteco_erhin_reports import _robots_allowed
+
+    robots = RobotFileParser()
+    robots.parse(["User-agent: *", "Disallow: /content/dam/miteco/"])
+    assert not _robots_allowed(robots, "https://www.miteco.gob.es/content/dam/miteco/report.zip")
+    assert _robots_allowed(robots, "https://www.miteco.gob.es/es/agua/temas/erhin/datos-interes.html")

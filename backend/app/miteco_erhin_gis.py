@@ -133,6 +133,9 @@ def parse_erhin_gml_zip(payload: bytes, *, source_url: str, dataset: str) -> dic
             for child in list(feature):
                 if id(child) in geometry_ids or _local_name(child.tag) in {"boundedBy"}:
                     continue
+                if any(_local_name(item.tag) in {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"}
+                       for item in child.iter()):
+                    continue
                 value = " ".join(" ".join(child.itertext()).split())
                 if value:
                     properties[_local_name(child.tag)] = value[:512]
@@ -185,8 +188,10 @@ async def fetch_miteco_erhin_gis_inventory(*, force_refresh: bool = False) -> di
         follow_redirects=True,
         headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (MITECO public ERHIN GIS)"},
     ) as client:
-        robots_response = await client.get("https://gis.miteco.gob.es/robots.txt")
-        if robots_response.status_code >= 400:
+        try:
+            robots_response = await client.get("https://gis.miteco.gob.es/robots.txt")
+            robots_response.raise_for_status()
+        except httpx.HTTPError:
             return {
                 "status": "ROBOTS_UNVERIFIED",
                 "datasets": [],

@@ -109,6 +109,9 @@ def test_miteco_sources_keep_distinct_cartography_and_modelled_report_semantics(
     gis = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_GIS")
     reports = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_EBRO_BHS")
     assert gis["status"] == "DISCOVERED"
+    assert "OFFICIAL_GLACIER_GIS" in gis["class"]
+    assert len(gis["downloads"]) == 8
+    assert {item["format"] for item in gis["downloads"]} == {"SHP", "GML INSPIRE"}
     assert "not current snow-depth measurements" in " ".join(gis["limits"])
     assert reports["status"] == "DISCOVERED"
     assert reports["commercial_use"].startswith("No bulk redistribution")

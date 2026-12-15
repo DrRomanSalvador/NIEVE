@@ -378,6 +378,7 @@
         panticosa: [-0.34, 42.64, -0.20, 42.76]
       };
       const [west, south, east, north] = windows[resort];
+      const windowNotice = "Ventana geográfica aproximada para descubrir escenas; no es el límite oficial del dominio ni una geometría de pistas.";
       const end = new Date();
       const start = new Date(end.getTime() - 90 * 86400000);
       const params = new URLSearchParams({
@@ -389,7 +390,8 @@
       if (data.status !== "AVAILABLE") {
         host.innerHTML = '<p>Estado: ' + esc(labelStatus(data.status)) +
           '. Escenas candidatas: ' + fmt(data.candidate_count, 0) + '.</p>' +
-          '<p>' + esc(data.notice || "No hay una escena utilizable para el área y periodo consultados.") + '</p>';
+          '<p>' + esc(data.notice || "No hay una escena utilizable para el área y periodo consultados.") + '</p>' +
+          '<p class="public-data-note">' + esc(windowNotice) + '</p>';
         return;
       }
       const ndsi = data.ndsi_screening || {};
@@ -402,7 +404,8 @@
         '% de píxeles terrestres válidos. Cobertura válida: ' +
         fmt(Number(data.valid_land_fraction) * 100, 1) + '%.</p>' +
         '<p><small>Ventana SHA-256: ' + esc(data.window_sha256 || "no disponible") + '</small></p>' +
-        '<p class="public-data-note">Clasificación satelital de cobertura, no espesor ni SWE. NDSI es cribado, no CLMS FSC validado; no informa apertura o seguridad de pistas.</p>';
+        '<p class="public-data-note">Clasificación satelital de cobertura, no espesor ni SWE. NDSI es cribado, no CLMS FSC validado; no informa apertura o seguridad de pistas.</p>' +
+        '<p class="public-data-note">' + esc(windowNotice) + '</p>';
     } catch (error) {
       host.textContent = "No se pudo procesar Sentinel-2: " + String(error.message || error);
     } finally {

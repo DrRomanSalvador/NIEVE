@@ -1018,6 +1018,29 @@
         "The SAIH host and documented mirrors timed out from CI; live status unavailable",
         "No run-level forecast backtest can be scored from summaries alone"
       ]
+    },
+    {
+      "id": "ERHIN_PUBLISHED_2008_2013_TNMS",
+      "name": "Published ERHIN telenivometer annual snow-accumulation observations (2008-2013)",
+      "owner": "ERHIN programme / Confederación Hidrográfica del Ebro; published by Universidad de La Rioja researchers",
+      "class": [
+        "PUBLISHED_FIELD_OBSERVATION_AGGREGATE"
+      ],
+      "url": "https://publicaciones.unirioja.es/ojs/index.php/cig/en/article/download/3042/2892/6088",
+      "coverage": "10 ERHIN telenivometers across the Spanish Pyrenees, including N003 Canal Roya and N004 Bachimaña",
+      "access": "Open-access scientific article with published annual totals and event-depth quantiles",
+      "resolution": "Annual accumulated snowfall by station (cm), plus event percentiles; raw 15-minute data not included",
+      "cadence": "Annual hydrological aggregates for 2008-2013",
+      "license_status": "OPEN_ACCESS_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not redistribute commercially until article/data reuse terms are verified",
+      "attribution": "Navarro-Serrano, F.; López-Moreno, J.I. (2017). Spatio-temporal analysis of snowfall events in the Spanish Pyrenees and their relationship to atmospheric circulation. Cuadernos de Investigación Geográfica 43(1), 233-254. DOI:10.18172/cig.3042.",
+      "status": "DISCOVERED",
+      "limits": [
+        "Published annual snowfall accumulation is not daily snow depth or SWE",
+        "The paper filled <5% data gaps using nearby correlated telenivometers for retained series",
+        "The benchmark is not paired with archived ECMWF forecast runs for 2008-2013",
+        "Not piste-level measurements and not suitable alone for snowpack evolution calibration"
+      ]
     }
   ]
 }

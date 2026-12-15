@@ -458,7 +458,8 @@
       )).join("");
       host.innerHTML = '<p><strong>' + esc(labelStatus(data.status)) + '</strong> · Temporadas: ' +
         esc((data.seasons_discovered || []).join(", ") || "no identificadas") +
-        ' · Archivos procesados: ' + fmt(data.archives_processed,0) +
+        ' · Archivos procesados: ' + fmt(data.archives_processed,0) + '/' + fmt(data.archives_found,0) +
+        ' · No seleccionados por límite: ' + fmt(data.archives_not_selected_due_to_limit,0) +
         ' · Con resumen Ebro: ' + fmt(data.archives_parsed,0) + '.</p>' +
         (rows ? '<ul>' + rows + '</ul>' : '<p>No se extrajeron resúmenes de cuenca.</p>') +
         '<p class="public-data-note">' + esc(data.notice || "") + '</p>';

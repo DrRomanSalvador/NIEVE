@@ -40,7 +40,7 @@ No se declara predictor validado hasta disponer de observaciones independientes 
 ## Límites actuales
 - Railway está en DATA_MODE=demo; scheduler desactivado y previsión comercial no configurada. No hay forecast de nieve activo en producción.
 - El motor actual es experimental y no calibrado; la arquitectura multicapa está diseñada, no implementada.
-- No hay profundidad medida en cada pista. SAIH/ERHIN son puntos/campañas; Aramón publica estado por pista y espesor agregado por sector.
+- No hay espesor medido en cada pista. Acceso público no implica derecho comercial; cada proveedor y producto requiere revisión de licencia y atribución antes de activación comercial. No se declara precisión científica sin backtest independiente; no se toman decisiones operativas de apertura ni seguridad. SAIH/ERHIN son puntos/campañas; Aramón publica estado por pista y espesor agregado por sector.
 - No hay backtest OOS ni calibración empírica independiente completados.
 - No se ofrece decisión automática de apertura/cierre, seguridad, estabilidad ni peligro de aludes.
 - Los cuantiles del ensemble no son intervalos calibrados hasta superar validación.

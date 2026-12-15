@@ -95,8 +95,8 @@ def validate_clms_query(
         raise ValueError("clms_hr_wsi_archive_starts_2016_09_01")
     if end < start:
         raise ValueError("end_date_must_not_precede_start_date")
-    if (end - start).days > 3660:
-        raise ValueError("date_range_exceeds_ten_year_archive_window")
+    if (end - start).days > 4000:
+        raise ValueError("date_range_exceeds_supported_clms_archive_window")
     selected = [value.strip().upper() for value in product_types.split(",") if value.strip()]
     if not selected or len(selected) != len(set(selected)):
         raise ValueError("product_types_must_be_nonempty_and_unique")

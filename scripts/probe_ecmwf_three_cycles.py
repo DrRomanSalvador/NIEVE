@@ -47,7 +47,11 @@ async def run():
                 raise RuntimeError("ecmwf_three_cycle_raw_archive_missing")
             if raw_path.stat().st_size != run["raw_bytes"]:
                 raise RuntimeError("ecmwf_three_cycle_raw_archive_size_mismatch")
-            digest = hashlib.sha256(raw_path.read_bytes()).hexdigest()
+            hasher = hashlib.sha256()
+            with raw_path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    hasher.update(chunk)
+            digest = hasher.hexdigest()
             if digest != run["raw_sha256"]:
                 raise RuntimeError("ecmwf_three_cycle_raw_archive_sha_mismatch")
             summaries.append({

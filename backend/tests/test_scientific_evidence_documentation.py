@@ -41,7 +41,7 @@ def test_ecmwf_cycles_are_not_misrepresented_as_additional():
 def test_official_inventory_and_sensor_existence_are_not_claimed_as_ingested_series():
     status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
     guide = read("docs/GUIA_USUARIO_ES.md")
-    assert "no descargó ningún GML" in status
+    assert "0 GML" in status
     assert "no está ingerido en la aplicación" in guide
     assert "no que la serie histórica esté abierta, descargada o validada" in guide
 

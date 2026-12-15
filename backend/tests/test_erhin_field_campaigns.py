@@ -41,3 +41,15 @@ def test_erhin_campaign_filter_preserves_source_provenance():
     assert "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014" == summary["source_id"]
     assert summary["source_status"] == "PROVISIONAL_SUBJECT_TO_REVIEW"
     assert "individual ski pistes" in summary["notice"]
+
+
+def test_erhin_api_endpoint_exposes_gallego_historical_campaigns():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get("/api/v1/observations/erhin/field-campaigns?basin=G%C3%A1llego")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["source_id"] == "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014"
+    assert len(payload["campaigns"]) == 2
+    assert any(row["station_name"] == "Anayet" for row in payload["campaigns"][0]["observations"])

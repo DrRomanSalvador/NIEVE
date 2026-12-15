@@ -41,5 +41,3 @@ CREATE INDEX IF NOT EXISTS nwp_forecast_value_valid_idx
     ON nwp_forecast_value (parameter, valid_at);
 CREATE INDEX IF NOT EXISTS nwp_forecast_value_run_idx
     ON nwp_forecast_value (run_id, parameter, step_end_hours);
-
-ALTER TABLE nwp_forecast_run ADD COLUMN IF NOT EXISTS transport_mirror text NOT NULL DEFAULT 'google' CHECK (transport_mirror IN ('aws', 'google', 'azure', 'ecmwf'));

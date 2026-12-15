@@ -75,3 +75,23 @@ def test_saih_telenivometer_api_exposes_live_station_measurements(monkeypatch):
     response = TestClient(main.app).get("/api/v1/observations/saih/telenivometers")
     assert response.status_code == 200
     assert response.json()["stations"][0]["observations"][0]["value"] == 54.0
+
+
+def test_saih_history_is_available_when_current_values_are_missing():
+    html = """
+    <table>
+      <tr><th>Señal</th><th>Valor</th><th>Fecha</th><th>Gráfica</th></tr>
+      <tr><td>Altura de Nieve en Canal Roya (cm)</td><td></td><td>25/06/2026 10:45</td><td>-</td></tr>
+    </table>
+    <h3>Mes anterior (Mayo 2026)</h3>
+    <table>
+      <tr><th>Señal</th><th>Día 1</th><th>Mínimo</th><th>Media</th><th>Máximo</th><th>Acum.</th></tr>
+      <tr><td>Altura de Nieve en Canal Roya (cm)</td><td>-</td><td>-</td><td>54</td><td>79</td><td>-</td></tr>
+    </table>
+    """
+    station = {"station_id":"N003","name":"Canal Roya","url":"https://www.saihebro.com/example"}
+    result = parse_saih_telenivometer_page(html,station)
+    assert result["status"] == "HISTORICAL_ONLY"
+    assert result["observations"][0]["value"] is None
+    assert result["historical_statistics"][0]["period"] == "CURRENT_MONTH"
+    assert result["historical_statistics"][0]["mean"] == 54.0

@@ -41,3 +41,25 @@ def test_aemet_bulletin_rejects_mismatched_station_elevation_and_missing_timesta
     result = parse_aemet_mountain_bulletin(html)
     assert result["status"] == "NO_USABLE_STATION_OBSERVATIONS"
     assert result["observations"] == []
+
+
+def test_aemet_mountain_endpoint_exposes_public_station_provenance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_bulletin():
+        return {
+            "source": "AEMET_MOUNTAIN_BULLETIN",
+            "status": "AVAILABLE",
+            "observations": [{
+                "station_id": "formigal_sarrios",
+                "resort": "formigal",
+                "value_cm": 14.0,
+                "measurement_support": "AEMET_NAMED_STATION",
+            }],
+        }
+
+    monkeypatch.setattr(main, "fetch_aemet_mountain_bulletin", fake_bulletin)
+    response = TestClient(main.app).get("/api/v1/observations/aemet/mountain")
+    assert response.status_code == 200
+    assert response.json()["observations"][0]["value_cm"] == 14.0

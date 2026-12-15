@@ -38,6 +38,63 @@ def _normalise(text: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
+def _parse_operator_statuses(text: str, *, start_marker: str, end_marker: str, item_type: str) -> list[dict]:
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if start_marker in _normalise(line)), None)
+    if start is None:
+        return []
+    end = next((i for i in range(start + 1, len(lines)) if end_marker in _normalise(lines[i])), len(lines))
+    result = []
+    status_pattern = re.compile(r"\b(PA|EP|A|C)\b", re.IGNORECASE)
+    for line_number, line in enumerate(lines[start + 1:end], start=start + 2):
+        normalized = _normalise(line).upper()
+        if not normalized or ("ESTADO" in normalized and (item_type.upper() in normalized or normalized.count("ESTADO") > 1)):
+            continue
+        cursor = 0
+        for match in status_pattern.finditer(normalized):
+            name = normalized[cursor:match.start()].strip(" \t|:-")
+            cursor = match.end()
+            if len(name) < 2 or name in {"REMONT", "PISTA", "PARKING", "ACCESO", "ESTADO"}:
+                continue
+            code = match.group(1).upper()
+            result.append({
+                "item_type": item_type,
+                "name": name,
+                "status_code": code,
+                "status": {"A": "OPEN", "C": "CLOSED", "PA": "PARTIALLY_OPEN", "EP": "IN_PROGRESS"}[code],
+                "source_line": line_number,
+                "source_semantics": "HISTORICAL_OPERATOR_REPORTED_STATUS",
+            })
+    return result
+
+
+def _parse_weather_by_elevation(normalized: str) -> list[dict]:
+    temperatures = {
+        int(elevation): float(value.replace(",", "."))
+        for elevation, value in re.findall(
+            r"cota\s+(\d{3,4})\s*mts?\.?\s*\(f\)\s*:?\s*(-?\d+(?:[.,]\d+)?)\s*º?c",
+            normalized,
+        )
+    }
+    winds = {
+        int(elevation): float(value.replace(",", "."))
+        for elevation, value in re.findall(
+            r"viento\s+(\d{3,4})\s*\(f\)\s*:?\s*(\d+(?:[.,]\d+)?)\s*km/h",
+            normalized,
+        )
+    }
+    elevations = sorted(set(temperatures) | set(winds))
+    return [
+        {
+            "elevation_m": elevation,
+            "temperature_c": temperatures.get(elevation),
+            "wind_speed_kmh": winds.get(elevation),
+            "source_semantics": "HISTORICAL_OPERATOR_REPORTED_WEATHER_BY_ELEVATION",
+        }
+        for elevation in elevations
+    ]
+
+
 def parse_aramon_report_text(text: str, *, retrieved_at: datetime | None = None) -> dict:
     retrieved_at = retrieved_at or datetime.now().astimezone()
     if retrieved_at.tzinfo is None or retrieved_at.utcoffset() is None:
@@ -86,6 +143,16 @@ def parse_aramon_report_text(text: str, *, retrieved_at: datetime | None = None)
     )
     avalanche = re.search(r"riesgo de aludes:\s*(\d+)\s+([a-z]+)", normalized)
     precipitation = re.search(r"precipitaciones:\s*(si|no)", normalized)
+    weather_by_elevation = _parse_weather_by_elevation(normalized)
+    lifts = _parse_operator_statuses(
+        text, start_marker="numero de remontes abiertos", end_marker="numero de pistas principales abiertas",
+        item_type="LIFT",
+    )
+    pistes = _parse_operator_statuses(
+        text, start_marker="numero de pistas principales abiertas", end_marker="parkings",
+        item_type="PISTE",
+    )
+    visibility = re.search(r"visibilidad:\s*([a-z ]+?)(?=\s+(?:riesgo de aludes|precipitaciones|espesor y calidad))", normalized)
 
     parsed = bool(report_at and len(sectors) == 6)
     return {
@@ -99,6 +166,10 @@ def parse_aramon_report_text(text: str, *, retrieved_at: datetime | None = None)
         "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
         "commercial_use_permitted": False,
         "sectors": sectors,
+        "weather_by_elevation": weather_by_elevation,
+        "visibility_reported": visibility.group(1).strip() if visibility else None,
+        "lifts": lifts,
+        "pistes": pistes,
         "operational_summary": {
             "open_lifts": int(lifts.group(1)) if lifts else None,
             "lift_capacity": int(lifts.group(2)) if lifts else None,

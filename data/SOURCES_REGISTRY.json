@@ -885,6 +885,75 @@
         "assigning nearest grid value as piste measurement",
         "feeding unvalidated output into production snow model"
       ]
+    },
+    {
+      "id": "EARTH_SEARCH_SENTINEL2_C1_L2A",
+      "name": "Sentinel-2 Collection 1 Level-2A Cloud Optimized GeoTIFFs",
+      "owner": "Copernicus Sentinel-2 via Element 84 Earth Search and AWS Open Data",
+      "class": [
+        "SATELLITE_OBSERVATION",
+        "SNOW_COVER_CLASSIFICATION",
+        "OPTICAL_IMAGERY"
+      ],
+      "url": "https://earth-search.aws.element84.com/v1/search",
+      "public_reference": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+      "license_reference": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+      "coverage": "Global Sentinel-2 L2A; Formigal/Panticosa scene availability depends on acquisition and cloud",
+      "access": "Anonymous STAC catalogue and public AWS COG range reads; no account or token",
+      "resolution": "B03 10 m; B11 and SCL 20 m; processed to common 20 m window",
+      "cadence": "Sentinel-2 revisit and cloud-dependent scene availability; not continuous",
+      "license_status": "OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED",
+      "commercial_use": "Copernicus Sentinel legal notice permits reuse and modification, and AWS Open Data Registry describes Sentinel-2 as free/full/open; Earth Search STAC collection currently reports license=proprietary while linking the Sentinel legal notice. Resolve and archive exact applicable terms before commercial activation.",
+      "attribution": "Contains modified Copernicus Sentinel data [acquisition year].",
+      "status": "DISCOVERED",
+      "limits": [
+        "NDSI >= 0.4 is a screening threshold, not a validated CLMS FSC product",
+        "SCL class 11 is a product classification, not a field snow-depth measurement",
+        "Cloud, shadow, water, vegetation, acquisition geometry and revisit affect valid coverage",
+        "No snow depth, SWE, density, stability, piste continuity or opening is inferred",
+        "Window SHA-256 covers derived pixel arrays, not complete source COG files",
+        "A single scene is selected only when its item bbox fully covers the requested bbox"
+      ],
+      "formats": [
+        "STAC Item JSON",
+        "COG GeoTIFF"
+      ],
+      "gates": [
+        "TERMS_SNAPSHOT_AND_CONFLICT_RESOLUTION",
+        "THREE_LIVE_SCENE_PROBES",
+        "ASSET_HOST_AND_RANGE_READ_QA",
+        "SCL_AND_NDSI_SCHEMA_REVIEW",
+        "CLOUD_AND_COVERAGE_QA",
+        "INDEPENDENT_FSC_VALIDATION"
+      ],
+      "use": [
+        "satellite snow-cover screening",
+        "historical scene context",
+        "independent cover comparison after quality control"
+      ],
+      "prohibit": [
+        "equating NDSI threshold with validated fractional snow cover",
+        "treating SCL class 11 as snow depth or SWE",
+        "using cloud-obscured or partial scenes as full-area observations",
+        "feeding unvalidated satellite classifications into production snow model"
+      ],
+      "protocol": [
+        "STAC API",
+        "Cloud Optimized GeoTIFF",
+        "HTTPS range reads"
+      ],
+      "collection_id": "sentinel-2-c1-l2a",
+      "assets": [
+        "green",
+        "swir16",
+        "scl"
+      ],
+      "ndsi_threshold_default": 0.4,
+      "pixel_size_m": 20,
+      "asset_hosts": [
+        "sentinel-cogs.s3.us-west-2.amazonaws.com",
+        "e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com"
+      ]
     }
   ]
 }

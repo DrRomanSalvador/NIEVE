@@ -43,6 +43,9 @@ async def run():
         "unmatched_or_excluded_count": joined.get("unmatched_or_excluded_count"),
         "output": str(args.output),
     }, ensure_ascii=False))
+    if gis.get("status") == "ROBOTS_UNVERIFIED":
+        print("BLOCKED_ROBOTS_UNVERIFIED: no GML download was attempted.")
+        return
     if joined.get("matched_point_count", 0) < 1:
         raise SystemExit(2)
     if joined.get("eligible_independent_point_validation_count", 0) < 1:

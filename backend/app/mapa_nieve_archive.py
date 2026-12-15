@@ -10,7 +10,6 @@ import copy
 import re
 import time
 import unicodedata
-import xml.etree.ElementTree as ET
 from datetime import date
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urljoin, urlparse
@@ -64,7 +63,7 @@ def parse_mapa_archive_page(html: str, page_number: int) -> list[dict]:
     parser.feed(html)
     articles = []
     for href, title in parser.items:
-        absolute = urljoin(BASE, href)
+        absolute = urljoin(LIST_URL, href)
         parsed = urlparse(absolute)
         query = parse_qs(parsed.query)
         if parsed.netloc.casefold() not in {"www.mapa.gob.es", "mapa.gob.es"}:
@@ -154,7 +153,7 @@ async def discover_mapa_nieve_archive(*, max_pages: int = MAX_PAGES, resolve_pdf
             if not _robots_allowed(robots_text, first_url):
                 return {"status":"ROBOTS_DISALLOW","source_id":"MAPA_NIEVE_ARCHIVE","articles":[],"notice":"MAPA robots.txt disallows the bibliography path for this user agent."}
 
-            semaphore = asyncio.Semaphore(2)
+            semaphore = asyncio.Semaphore(4)
             errors = []
             async def fetch_page(page: int):
                 url = LIST_URL + f"?materia=Nieve&page={page}&tipo=materia"

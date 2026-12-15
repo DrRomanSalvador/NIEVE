@@ -994,6 +994,30 @@
         "do not spatially downscale to piste level",
         "public access does not establish commercial reuse rights"
       ]
+    },
+    {
+      "id": "SAIH_EBRO_TELENIVOMETER_HISTORICAL_SUMMARIES",
+      "name": "SAIH Ebro historical telenivometer station summaries",
+      "owner": "Confederación Hidrográfica del Ebro",
+      "class": [
+        "MEASURED_SENSOR_STATISTICAL_SUMMARY"
+      ],
+      "url": "https://www.saihebro.com/datos/graficas",
+      "coverage": "N003 Canal Roya (Canfranc) and N004 Bachimaña (Panticosa)",
+      "access": "Public station pages indexed by web search; direct anonymous HTTP access timed out in CI on 2026-12-15",
+      "resolution": "Monthly and annual station summary statistics; raw series not ingested",
+      "cadence": "Monthly/annual summaries; raw 15-minute data advertised for the latest 365 days",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not redistribute commercially until CHE terms are confirmed",
+      "attribution": "Confederación Hidrográfica del Ebro. Sistema Automático de Información Hidrológica del Ebro (SAIH Ebro).",
+      "status": "DISCOVERED",
+      "limits": [
+        "Historical values are aggregates, not timestamped hourly/daily series",
+        "The N003 2025 snow-depth maximum on 29 July is flagged for QC and excluded from calibration",
+        "UTM coordinates are preserved; source datum/EPSG not declared",
+        "The SAIH host and documented mirrors timed out from CI; live status unavailable",
+        "No run-level forecast backtest can be scored from summaries alone"
+      ]
     }
   ]
 }

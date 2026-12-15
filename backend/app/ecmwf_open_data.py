@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 SOURCE_ID = "ECMWF_OPEN_DATA"
- SOURCE_URL = "https://registry.opendata.aws/ecmwf-forecasts/"
+SOURCE_URL = "https://registry.opendata.aws/ecmwf-forecasts/"
 PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 LICENCE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"

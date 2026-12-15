@@ -161,5 +161,41 @@
     "UTM coordinates are preserved exactly as reported; datum/EPSG is unspecified and no WGS84 conversion is performed.",
     "No run-level forecast backtest can be scored from these summaries alone.",
     "Commercial redistribution/reuse terms for SAIH data remain to be confirmed."
+  ],
+  "station_crosswalk_candidates": [
+    {
+      "field_source_id": "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014",
+      "field_station_code": "6011",
+      "field_station_name": "BACHIMAÑA",
+      "field_elevation_m": 2220,
+      "field_instrument": "Telenivómetro",
+      "saih_station_id": "N004",
+      "saih_station_name": "Bachimaña",
+      "saih_elevation_m": 2220,
+      "match_basis": [
+        "exact_normalized_name",
+        "exact_elevation",
+        "same_reported_basin"
+      ],
+      "match_status": "CANDIDATE_IDENTITY_UNVERIFIED",
+      "eligible_for_backtest": false,
+      "reason": "No authoritative cross-network station identifier or GIS feature join was retrieved; exact name and elevation alone do not prove sensor identity."
+    },
+    {
+      "field_source_id": "MITECO_ERHIN_FIELD_CAMPAIGN_2013_2014",
+      "field_station_code": "5003",
+      "field_station_name": "Canal Roya",
+      "field_elevation_m": 1860,
+      "field_instrument": "Telenivómetro",
+      "saih_station_id": "N003",
+      "saih_station_name": "Canal Roya",
+      "saih_elevation_m": 1971,
+      "match_basis": [
+        "exact_normalized_name"
+      ],
+      "match_status": "REJECTED_ELEVATION_MISMATCH",
+      "eligible_for_backtest": false,
+      "reason": "Elevation differs by 111 m; no spatial identity is established."
+    }
   ]
 }

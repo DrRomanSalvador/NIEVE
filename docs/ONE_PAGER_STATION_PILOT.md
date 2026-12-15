@@ -1,7 +1,7 @@
 # NIEVE — ficha del piloto P1 de datos públicos
 
 **Posicionamiento:** piloto técnico de consulta, procedencia y evaluación de fuentes nivológicas públicas.  
-**Ámbito:** Formigal, Panticosa y cuenca del Gállego, según cobertura de cada fuente.  
+**Ámbito:** motor P0 de Formigal; panel P1 de fuentes con cobertura variable que puede incluir Formigal, Panticosa y cuenca del Gállego.  
 **Uso:** modo sombra; no interviene en la operación de la estación.
 
 ## Qué incorpora
@@ -25,6 +25,6 @@ No hay espesor medido en cada pista, calibración nivológica por pista, predicc
 Acceso público no equivale a derecho comercial. AEMET histórico, SAIH de alta frecuencia y rásteres CLMS tienen requisitos de clave/cuenta. El parte Aramón necesita revisión de reutilización. No se crean cuentas ni se aceptan términos por el cliente.
 
 ## Piloto propuesto
-Evaluación técnica en modo sombra de 4–8 semanas: disponibilidad, frescura, cobertura, discrepancias y calidad de procedencia. La validación por pista requiere mediciones independientes, fechadas y comparables. Sin ellas no se afirma precisión científica ni se recomienda una decisión operativa.
+Evaluación técnica en modo sombra de 4–8 semanas: disponibilidad, frescura, cobertura, discrepancias y calidad de procedencia. La validación por pista requiere mediciones independientes, fechadas y comparables. Sin ellas no se afirma precisión científica ni se recomienda una decisión operativa. Precio por presupuesto individual tras delimitar el alcance; no existe tarifa aprobada en el repositorio. El acuerdo y los datos de las partes requieren cumplimentación y revisión jurídica antes de firma o cobro.
 
-**BORRADOR COMERCIAL:** precio, entidad, impuestos, responsabilidades, licencias y acuerdo quedan sujetos a cumplimentación y revisión jurídica.
+**Condición comercial:** presupuesto individual; contrato no firmable hasta completar partes, precio, impuestos, responsabilidades y revisión jurídica.

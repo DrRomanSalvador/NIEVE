@@ -172,5 +172,27 @@ def test_miteco_historical_archive_and_vafn_graph_provenance_are_registered():
     assert "2018-2019" in archive["coverage"]
     assert "2025-2026" in archive["coverage"]
     assert "ZIP" in archive["protocol"] and "PDF" in archive["protocol"]
-    assert chart["class"] == ["HISTORICAL_GRAPH_REFERENCE"]
+    assert chart["class"] == ["HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "FIELD_MEASUREMENT_DERIVED_SERIES"]
     assert any("no numerical values have been digitized" in item for item in chart["limits"])
+
+
+def test_miteco_legacy_compendium_and_2010_aster_report_are_registered_as_references():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    sources = {item["id"]: item for item in payload["sources"]}
+    assert "1984-2008" in sources["MITECO_ERHIN_BOOK_1984_2008"]["coverage"]
+    assert "31 March 2010" in sources["MITECO_ERHIN_REPORT_2010_03_31"]["coverage"]
+    legacy = sources["MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014"]
+    assert legacy["status"] == "DISCOVERED"
+    assert "not yet resolved" in " ".join(legacy["limits"]) or "not been resolved" in " ".join(legacy["limits"])
+
+
+def test_miteco_official_gis_registry_includes_glaciers_and_eight_download_links():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_GIS")
+    assert len(source["official_downloads"]) == 8
+    assert "OFFICIAL_GLACIER_GIS" in source["class"]
+    assert "Spanish Pyrenees glaciers" in source["coverage"]

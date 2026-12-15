@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS nwp_forecast_run (
     retrieved_at timestamptz NOT NULL,
     grid_resolution_degrees double precision NOT NULL CHECK (grid_resolution_degrees > 0),
     source_url text NOT NULL,
-    transport_mirror text NOT NULL CHECK (transport_mirror IN ('aws', 'google', 'azure', 'ecmwf')),
+    transport_mirror text NOT NULL DEFAULT 'google' CHECK (transport_mirror IN ('aws', 'google', 'azure', 'ecmwf')),
     raw_sha256 char(64) NOT NULL CHECK (raw_sha256 ~ '^[0-9a-f]{64}$'),
     raw_bytes bigint NOT NULL CHECK (raw_bytes > 0),
     license_status text NOT NULL,

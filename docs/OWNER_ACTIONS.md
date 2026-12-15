@@ -1,22 +1,12 @@
-# Acciones del propietario — cierre comercial
+# Acciones del propietario — contratación del primer piloto
 
-Máximo de seis acciones fuera del trabajo autónomo del repositorio:
+El repositorio y el despliegue no pueden inventar los datos contractuales, aceptar licencias en nombre del titular ni sustituir una revisión jurídica. Para firmar y cobrar un primer piloto quedan estas decisiones:
 
-1. **Fuente meteorológica comercial:** contratar o confirmar un plan Open-Meteo comercial. En una terminal local ya autenticada con Railway, configurar la clave sin escribirla en el historial:
-   ```bash
-   read -s OPEN_METEO_API_KEY
-   printf '%s' "$OPEN_METEO_API_KEY" | railway variable set OPEN_METEO_API_KEY --stdin --service NIEVE --environment production
-   unset OPEN_METEO_API_KEY
-   railway variable set OPEN_METEO_BASE_URL=https://customer-api.open-meteo.com/v1/forecast --service NIEVE --environment production
-   ```
-   Sin plan y clave, la aplicación permanece en modo sintético. No compartir la clave por chat.
-2. **Revisión jurídica:** revisar y aprobar `docs/LEGAL_DISCLAIMER.md` y `docs/PILOT_AGREEMENT_DRAFT.md` antes de firmar o cobrar un piloto.
-3. **Datos de estación:** designar responsable y facilitar observaciones fechadas, unidades, método, ámbito sectorial, cotas y geometrías cuya cesión esté autorizada. No enviar datos personales innecesarios.
-4. **Condiciones comerciales:** fijar entidad contratante, precio, impuestos, calendario, hitos y forma de pago en el acuerdo; no hay precio publicado en este release candidate.
-5. **Aceptación de alcance:** confirmar por escrito que el piloto es solo Formigal y en modo sombra, sin mapa geográfico, Panticosa ni uso operativo.
-6. **Control de producción:** solo si se aprueba una migración versionada con backup y runbook, configurar el secreto localmente:
-   ```bash
-   gh secret set DATABASE_URL_PROD --env production < /ruta/segura/database_url.txt
-   ```
+1. **Oferta económica:** fijar presupuesto, impuestos, calendario de pagos y entregables para el cliente concreto. El repositorio no contiene una tarifa aprobada.
+2. **Entidad y representación:** completar proveedor, entidad cliente, representantes, facultades, domicilio y datos de facturación en el acuerdo.
+3. **Revisión jurídica:** revisar el aviso funcional y el acuerdo, incluidos protección de datos, confidencialidad, responsabilidad, propiedad intelectual, retención y terminación.
+4. **Licencias de fuentes:** aprobar la matriz de fuentes del piloto. No reutilizar comercialmente el parte de Aramón hasta aclarar sus derechos. No activar Open-Meteo en una prestación de pago sin plan comercial, clave y endpoint autorizados.
+5. **Datos del cliente:** nombrar responsables y documentar autorización, unidades, fechas, método, ámbito y retención de cualquier dato facilitado. Excluir datos personales innecesarios.
+6. **Aceptación de alcance:** confirmar por escrito que es un piloto en modo sombra; el motor P0 es Formigal, la cobertura P1 depende de cada fuente y no hay uso operativo ni promesa de precisión.
 
-No se necesita que el propietario comparta claves, contraseñas ni URLs de base de datos en esta conversación.
+No compartir claves, contraseñas, secretos o URLs de bases de datos por chat. Las credenciales, si se necesitan, se configuran directamente en el gestor de secretos correspondiente.

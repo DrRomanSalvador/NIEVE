@@ -21,7 +21,9 @@ def test_erhin_2014_field_campaigns_include_formigal_panticosa_region_measured_s
     assert feb["Espelunciecha"]["observation_status"] == "UNREAD"
     assert feb["Espelunciecha"]["source_value_cm"] == -10
     assert len(summary["campaigns"][0]["observations"]) == 11
-    assert feb["Quimboa"]["relative_density"] == 0.43
+    all_summary = erhin_field_campaign_summary(payload)
+    all_feb = {row["station_name"]: row for row in all_summary["campaigns"][0]["observations"]}
+    assert all_feb["Quimboa"]["relative_density"] == 0.43
 
 
 def test_erhin_unread_stake_is_not_coerced_to_zero(monkeypatch, tmp_path):

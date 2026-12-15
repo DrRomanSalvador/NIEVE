@@ -43,7 +43,7 @@ def _bundle():
         runs.append({
             "source_id": ecmwf.SOURCE_ID, "model_id": model,
             "model_family": family, "stream": stream, "product_type": product_type,
-            "dependence_group": "ECMWF", "run_issued_at_utc": cycle,
+            "dependence_group": "ECMWF", "transport_mirror": ecmwf.MIRROR_SOURCE, "run_issued_at_utc": cycle,
             "retrieved_at_utc": "2026-12-15T01:00:00+00:00",
             "grid_resolution_degrees": 0.25,
             "source_url": ecmwf.SOURCE_URL, "raw_sha256": "a" * 64,
@@ -52,7 +52,7 @@ def _bundle():
         })
     return {
         "status": "AVAILABLE", "persistable": True, "source_id": ecmwf.SOURCE_ID,
-        "coordinates": {"latitude": 42.77, "longitude": -0.36},
+        "coordinates": {"latitude": 42.77, "longitude": -0.36}, "transport_mirror": ecmwf.MIRROR_SOURCE,
         "run_issued_at_utc": cycle, "runs": runs,
     }
 
@@ -165,7 +165,7 @@ def test_default_client_uses_bounded_retry_policy_and_public_aws():
         sys.modules.pop("ecmwf", None)
 
     assert captured == {
-        "source": "aws", "model": "ifs", "resol": "0p25",
+        "source": "google", "model": "ifs", "resol": "0p25",
         "maximum_retries": 3, "retry_after": (5, 30, 2),
         "use_server_retry_after": True,
     }

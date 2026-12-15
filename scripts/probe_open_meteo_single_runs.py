@@ -50,7 +50,7 @@ def main() -> None:
             "first_valid_time_utc": times[0],
             "last_valid_time_utc": times[-1],
             "hour_count": len(times),
-            "model": payload.get("generationtime_ms") and "ecmwf_ifs" or "ecmwf_ifs",
+            "model": "ecmwf_ifs",
             "elevation_m": payload.get("elevation"),
             "timezone": payload.get("timezone"),
             "variables": variables,

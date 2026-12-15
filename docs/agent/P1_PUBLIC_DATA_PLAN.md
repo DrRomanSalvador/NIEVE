@@ -124,3 +124,7 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - Infonieve secondary archive: https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/
 
 All URLs above were discoverable on 2026-12-15. The presence of a URL is not proof of licence clearance, full historical coverage or successful automated ingestion.
+
+- MITECO ERHIN official GIS: snow-stake and telenivometer vector networks plus snow-subbasin polygons through WMS and SHP/GML; MITECO states free reuse with attribution. Cartographic inventory updated 02/03/2022; it is not a live snow-depth feed: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
+- MITECO ERHIN field-network description: 281 snow stakes total (113 in the Pyrenees) and 16 telenivometers total (11 in the Pyrenees); network inventory and operational measurements are distinct: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html
+- MITECO / CHE Ebro weekly ERHIN archive 2025–2026: 21 reports with basin VAFN, snow-covered area and elevation-band summaries. ASTER hydrological-model outputs, provisional, not piste-level measurements: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html

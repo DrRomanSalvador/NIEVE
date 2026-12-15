@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
+    build_workforce_data_quality, build_rolling_backtest,
 )
 
 
@@ -76,8 +77,6 @@ def test_scenario_multiplier_is_explicit_and_bounded():
 
 def test_missing_staffing_standard_does_not_invent_staffing():
     payload = _payload()
-    payload.staffing_standards = []
-    # model schema rejects empty standards, so a valid but unrelated standard is supplied.
     payload.staffing_standards = [StaffingStandard(
         zone="Portalet", activity="restaurant",
         visitors_per_worker_per_shift=20, minimum_workers=1,
@@ -86,3 +85,57 @@ def test_missing_staffing_standard_does_not_invent_staffing():
     result = build_workforce_plan(payload)
     assert result["periods"][0]["status"] == "missing_staffing_standard"
     assert result["periods"][0]["staffing_recommendation"] is None
+
+
+def test_data_quality_reports_duplicates_and_censored_rows_without_deduping():
+    rows = [
+        DemandObservation(day=date(2026, 12, 7), zone="Anayet", activity="rental", visitors=100),
+        DemandObservation(day=date(2026, 12, 7), zone="Anayet", activity="rental", visitors=105),
+        DemandObservation(day=date(2026, 12, 14), zone="Anayet", activity="rental",
+                          visitors=500, capacity=500),
+        DemandObservation(day=date(2026, 12, 21), zone="Anayet", activity="rental",
+                          visitors=0, open=False),
+    ]
+    result = build_workforce_data_quality(rows)
+    assert result["row_count"] == 4
+    assert result["duplicate_key_count"] == 1
+    assert result["capacity_censored_row_count"] == 1
+    assert result["closed_row_count"] == 1
+    assert result["usable_row_count"] == 2
+    assert result["status"] == "review_required"
+
+
+def test_rolling_backtest_is_chronological_and_skips_first_three_matching_days():
+    mondays = [date(2026, 12, 7) + timedelta(days=7 * i) for i in range(5)]
+    rows = [
+        DemandObservation(day=day, zone="Anayet", activity="rental", visitors=value)
+        for day, value in zip(mondays, [100, 120, 140, 160, 180])
+    ]
+    result = build_rolling_backtest(rows)
+    assert result["status"] == "backtest_completed_descriptive_only"
+    assert result["prediction_count"] == 2
+    assert result["skipped_insufficient_history"] == 3
+    assert result["predictions"][0]["day"] == mondays[3].isoformat()
+    assert result["predictions"][0]["training_rows"] == 3
+    assert result["predictions"][1]["training_rows"] == 4
+    assert result["metrics"]["mae_visitors"] >= 0
+    assert "not evidence" in result["interpretation"]
+
+
+def test_rolling_backtest_never_uses_same_day_or_future_observations():
+    target = date(2027, 1, 4)
+    rows = [
+        DemandObservation(day=target - timedelta(days=21), zone="Anayet",
+                          activity="rental", visitors=100),
+        DemandObservation(day=target - timedelta(days=14), zone="Anayet",
+                          activity="rental", visitors=100),
+        DemandObservation(day=target - timedelta(days=7), zone="Anayet",
+                          activity="rental", visitors=100),
+        DemandObservation(day=target, zone="Anayet", activity="rental", visitors=200),
+        DemandObservation(day=target + timedelta(days=7), zone="Anayet",
+                          activity="rental", visitors=10000),
+    ]
+    result = build_rolling_backtest(rows)
+    target_prediction = next(p for p in result["predictions"] if p["day"] == target.isoformat())
+    assert target_prediction["p50"] == 100
+    assert target_prediction["training_rows"] == 3

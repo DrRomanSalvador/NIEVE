@@ -57,3 +57,21 @@ def test_saih_parser_does_not_mix_monthly_or_annual_statistics_with_current_valu
     result = parse_saih_telenivometer_page(html, station)
     assert len(result["observations"]) == 4
     assert all(row["status"] == "SOURCE_REPORTED" for row in result["observations"])
+
+
+def test_saih_telenivometer_api_exposes_live_station_measurements(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_observations():
+        return {
+            "source": "SAIH_EBRO_TELENIVOMETER_NETWORK",
+            "station_count": 1,
+            "stations": [{"station_id": "N004", "status": "AVAILABLE",
+                          "observations": [{"variable": "snow_depth", "value": 54.0, "unit": "cm"}]}],
+        }
+
+    monkeypatch.setattr(main, "fetch_saih_telenivometers", fake_observations)
+    response = TestClient(main.app).get("/api/v1/observations/saih/telenivometers")
+    assert response.status_code == 200
+    assert response.json()["stations"][0]["observations"][0]["value"] == 54.0

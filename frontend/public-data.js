@@ -57,8 +57,8 @@
       '<li><strong>' + esc(item.station_name) + '</strong> (' + fmt(item.elevation_m,0) +
       ' m): ' + fmt(item.value_cm,1) + ' cm · ' + esc(item.valid_at || "fecha no indicada") + '</li>'
     ).join("") + '</ul>' : "<p>No hay valores utilizables para Sarrios o Petrosos. La ausencia no se convierte en 0 cm.</p>";
-    return card("AEMET · espesor en estaciones", data.status, body,
-      'Soporte puntual de estación. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2" target="_blank" rel="noopener noreferrer">Boletín oficial AEMET</a>.');
+    return card("AEMET · nieve acumulada en 24 h", data.status, body,
+      'Acumulación de nieve fresca en las 24 h previas; no equivale al espesor total del manto. Soporte puntual de estación. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2" target="_blank" rel="noopener noreferrer">Boletín oficial AEMET</a>.');
   }
   function renderSaih(data) {
     if (!data) return card("SAIH Ebro · telenivómetros", "UNAVAILABLE", "<p>No se pudo consultar la red.</p>");

@@ -639,7 +639,7 @@
       ],
       "url": "https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE",
       "public_reference": "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html",
-      "access": "Public MITECO publication portal; the adapter checks robots.txt and discovers official direct PDF/ZIP links on demand. Discovery does not imply that the files have been parsed.",
+      "access": "Public MITECO publication portal; robots.txt is checked; direct PDF/ZIP links are discovered on demand. The legacy-historicals endpoint fetches and parses up to 100 direct files per request, returning only validated basin summaries.",
       "protocol": [
         "HTML",
         "PUBLICATION_PORTAL",
@@ -656,8 +656,9 @@
       "status": "DISCOVERED",
       "limits": [
         "The portal adapter returns official links only; archive completeness is not guaranteed until all links are inventoried",
-        "Direct PDF/ZIP files are not automatically parsed by the legacy discovery endpoint",
-        "No observations from this archive are included in time series until each file is retrieved, parsed and validated",
+        "The legacy parser processes at most 100 direct files per request and reports unselected files explicitly",
+        "Only extractable basin summaries are included; non-Ebro or unextractable files remain unparsed",
+        "Basin summaries are not piste-level measurements and must not be assigned to individual pistes",
         "Public access does not establish commercial reuse rights for each publication"
       ]
     },

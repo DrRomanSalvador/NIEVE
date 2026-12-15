@@ -43,7 +43,7 @@ The migration is not automatically applied to production. Production has `PERSIS
 
 ## Licence
 
-ECMWF Open Data is published under CC BY 4.0 with ECMWF Terms of Use. Commercial reuse is permitted with the required attribution and disclaimer. The source remains `DISCOVERED` until the exact terms snapshot is archived, three stable technical probes pass, the GRIB schema and member completeness are verified, and model dependence/value gates are reviewed.
+ECMWF Open Data real-time IFS/AIFS products are published under CC BY 4.0 together with ECMWF Terms of Use. The licence permits commercial reuse with the required attribution, licence link, modification notice and disclaimer. The exact Terms of Use page must still be archived and hashed before activation. The adapter records the licence as `CC_BY_4_0_TERMS_SNAPSHOT_PENDING_NOT_ACTIVATED`; public access and a general licence statement do not bypass the product-specific activation gate. See the [official ECMWF Open Data page](https://www.ecmwf.int/en/forecasts/datasets/open-data) and [ECMWF data-use terms](https://apps.ecmwf.int/datasets/licences/general/).
 
 Required attribution is carried in each run record and must also be shown in any user-facing product output.
 

@@ -24,7 +24,7 @@ ALLOWED_ASSET_HOSTS = {
 SOURCE_ID = "EARTH_SEARCH_SENTINEL2_C1_L2A"
 SOURCE_URL = "https://registry.opendata.aws/sentinel-2-l2a-cogs/"
 LICENSE_URL = "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice"
-LICENSE_STATUS = "COPERNICUS_SENTINEL_DATA_FREE_FULL_OPEN_WITH_ATTRIBUTION"
+LICENSE_STATUS = "OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED"
 ATTRIBUTION = "Contains modified Copernicus Sentinel data [acquisition year]."
 TIMEOUT = httpx.Timeout(25.0, connect=8.0)
 MAX_STAC_RESPONSE_BYTES = 5 * 1024 * 1024

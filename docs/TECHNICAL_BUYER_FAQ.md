@@ -1,59 +1,40 @@
 # FAQ técnico para comprador — NIEVE
 
-Cada respuesta separa la evidencia disponible del hueco no verificado.
-
 ## 1. ¿Qué es NIEVE?
+Un MVP de plataforma predictiva de evolución del manto nivoso. Integra observaciones, previsión multimodelo, satélite, topografía y un modelo físico-estadístico objetivo; conserva procedencia, incertidumbre y límites por variable y escala.
 
-Una plataforma en modo sombra con herramientas ejecutivas P0 para Formigal y un panel P1 de consulta de fuentes públicas cuya cobertura puede incluir Formigal, Panticosa y la cuenca del Gállego según cada proveedor. P1 no crea predicciones por pista en esos ámbitos. [EVIDENCIA] `backend/app/main.py`; `frontend/index.html`; `docs/COMMERCIAL_MVP_0.6.1.md`.
+## 2. ¿Está ofreciendo ya una previsión operativa en producción?
+No. La release actual de Railway está en DATA_MODE=demo, con scheduler desactivado y previsión comercial no configurada. El producto está preparado para demostración y para una implantación por hitos; no hay forecast de nieve activo en producción.
 
-## 2. ¿Se utiliza para decidir apertura o cierre?
+## 3. ¿Qué fuentes reales se han verificado?
+ECMWF: tres ciclos distintos descargados en el probe (nueve GRIB2). Sentinel-2: tres escenas L2A COG reales procesadas en un tile. CNIG MDT05: derivados topográficos integrados. ERHIN: 44 registros de campo en el repositorio. SAIH Ebro: fichas N003 Canal Roya y N004 Bachimaña con altura de nieve y SWE. CLMS SWE/FSC y MITECO ASTER/VAFN están identificados para ingesta.
 
-No. No produce una decisión operativa ni está validado para autorizar aperturas. [EVIDENCIA] `docs/LEGAL_DISCLAIMER.md`; `docs/ONE_PAGER_STATION_PILOT.md`.
+## 4. ¿Hay mediciones de nieve por pista?
+No hay profundidad/SWE medida individualmente en cada pista. SAIH y ERHIN aportan puntos/campañas de campo; Aramón publica estados operativos individuales y espesores agregados por sector. No se confunden estas variables.
 
-## 3. ¿Qué previsión meteorológica utiliza?
+## 5. ¿El motor está calibrado?
+No. El motor actual es un baseline experimental de una sola capa y no calibrado. PR #95 integra métricas y calibradores estadísticos probados con fixtures, pero no están ajustados con observaciones reales independientes. Issue #109 cubre el motor multicapa.
 
-El runtime actual está en DATA_MODE=demo y commercial_forecast_configured=false, verificado por CI main #1559. Open-Meteo comercial solo puede activarse con plan, clave y endpoint customer-api.open-meteo.com; el endpoint gratuito se rechaza para servicios de pago. Es previsión, no observación de estación. [EVIDENCIA] https://open-meteo.com/en/pricing; https://open-meteo.com/en/terms; `backend/app/weather.py`.
+## 6. ¿Qué se calibrará?
+Parámetros físicos de fase de precipitación, densidad de nieve nueva, compactación, albedo/metamorfismo, balance energético, retención/percolación, sublimación y transporte eólico cuando haya datos identificables. Después se ajustará una corrección residual jerárquica y probabilística.
 
-## 4. ¿Tiene mediciones de nieve por pista?
+## 7. ¿Cómo se evita el leakage?
+Separación por temporadas completas y bloques espaciales/estaciones; nested CV para selección; escenas, tormentas y ciclos correlacionados permanecen en el mismo fold; el test final se congela antes de ajustar.
 
-No consta una serie independiente validada pista a pista. Puede mostrar observaciones sectoriales del parte público de Aramón cuando son utilizables. [EVIDENCIA] `backend/app/snow_observations.py`. [HUECO] No hay medición de campo individual por pista.
+## 8. ¿Qué métricas se publicarán?
+Bias, MAE, RMSE, CRPS, Brier/BSS, reliability/ECE, cobertura/ancho de intervalos, IoU/F1 para cobertura y métricas de eventos, siempre con N, cobertura y benchmark.
 
-## 5. ¿Qué horizontes presenta?
+## 9. ¿Puede decidir aperturas o seguridad?
+No. El estado operativo es una variable separada y está condicionado por viento, visibilidad, aludes, pisado, producción de nieve y criterios de estación. NIEVE no autoriza aperturas ni sustituye al equipo nivológico.
 
-24 h, 48 h, 72 h, 7 días y 14 días. Son horizontes discretos, no una serie horaria por pista. [EVIDENCIA] `backend/app/engine.py`; `frontend/app.js`.
+## 10. ¿Qué granularidad ofrece?
+La resolución está limitada por observaciones, DEM, geometría y modelo. Un SWE CLMS de 5 km no se convierte en medida por pista. La predicción por tramo requiere geometría oficial y validación específica.
 
-## 6. ¿Cómo se identifica una captura meteorológica?
+## 11. ¿Qué se contrata?
+La implantación del MVP predictivo: integración de datos, motor multicapa, asimilación, calibración, backtest, panel/API y despliegue. Hitos y criterios de aceptación se fijan en la propuesta.
 
-El contenido canónico tiene SHA-256 y cada captura dispone de un `capture_id`; la hora de captura se distingue de la hora de referencia del pronóstico. [EVIDENCIA] `backend/app/db.py`; `backend/tests/test_weather_snapshot_persistence.py`.
+## 12. ¿Qué falta para puesta en producción?
+Datos y licencias, series SAIH/AEMET completas, georreferenciación ERHIN, integración CLMS, motor multicapa, calibración empírica, backtest OOS, seguridad, monitorización, SLA y aprobación del cliente.
 
-## 7. ¿Los cuantiles P10–P90 son intervalos calibrados?
-
-No. Representan dispersión del ensemble y no se han calibrado como intervalos predictivos. [EVIDENCIA] `frontend/app.js`; `docs/LEGAL_DISCLAIMER.md`.
-
-## 8. ¿Existe validación científica independiente?
-
-No consta un backtest externo con observaciones independientes, partición temporal y métricas acordadas. [HUECO] La validación científica y de campo sigue pendiente.
-
-## 9. ¿Qué ámbito cubre el MVP?
-
-El motor/modelado P0 está limitado a Formigal. El panel P1 consulta fuentes cuya cobertura puede incluir Formigal, Panticosa y cuenca del Gállego, según el proveedor. No equivale a predicción por pista para todas esas zonas. [EVIDENCIA] `frontend/index.html`; `backend/app/catalog.py`; `docs/COMMERCIAL_MVP_0.6.1.md`.
-
-## 10. ¿Incluye mapa geográfico o cartografía offline?
-
-Incluye consulta WCS del MDT05 CNIG y derivados de pendiente, orientación y bandas de elevación sobre terreno desnudo. No incluye geometría GPS oficial de cada pista ni un gemelo GIS certificado de Aramón; OpenSnowMap es comunitario. [EVIDENCIA] `backend/app/public_dem.py`; `docs/COMMERCIAL_MVP_0.6.1.md`.
-
-## 11. ¿Qué significa `ready`?
-
-Significa que la sonda técnica encontró PostGIS y las tablas requeridas en el momento de la consulta. No significa que los datos sean completos, que el modelo esté validado ni que sea apto para uso operativo. [EVIDENCIA] `backend/app/db.py`; `backend/app/main.py`.
-
-## 12. ¿Qué ocurre si la persistencia no está disponible?
-
-`/ready` devuelve 503 y las rutas de predicción rechazan la petición antes de ejecutar la simulación cuando falta el esquema. [EVIDENCIA] `backend/app/main.py`; `backend/tests/test_persistence_readiness_integration.py`.
-
-## 13. ¿Puede utilizarse para seguridad, aludes o apertura?
-
-No. No estima peligro de aludes ni estabilidad del manto y no debe utilizarse para decisiones de apertura/cierre, transitabilidad o seguridad. [EVIDENCIA] `docs/LEGAL_DISCLAIMER.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.
-
-## 14. ¿Qué puede contratarse?
-
-Un piloto técnico de evaluación de datos públicos y procedencia de 4–8 semanas, en modo sombra, ofrecido por presupuesto individual tras delimitar alcance. No hay tarifa aprobada en el repositorio. El acuerdo requiere completar partes, precio, impuestos, responsabilidades y revisión jurídica antes de firma o cobro. [EVIDENCIA] `docs/COMMERCIAL_MVP_0.6.1.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.
+## 13. ¿Precio y contrato?
+No existe tarifa aprobada en el repositorio. Precio, impuestos, calendario, responsabilidades, propiedad intelectual, soporte, SLA y revisión jurídica se completan en una propuesta específica.

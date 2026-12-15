@@ -158,12 +158,8 @@ def build_user_guide(output: Path, screenshots_dir: Path, require_screenshots: b
     caption = ParagraphStyle("GuideCaption", parent=body, fontSize=8, leading=10,
                              textColor=colors.HexColor("#53636D"), spaceAfter=7)
     screenshots = [
-        ("Vista principal — revisión de hoy", "what-to-review-today-after.png",
-         "Captura Playwright de CI; fixture sintético para comprobar la interfaz, no datos reales de estación."),
-        ("Detalle de pista — factores y procedencia", "why-this-piste-after.png",
-         "Captura Playwright de CI; las cifras pertenecen al fixture de prueba."),
-        ("Sector en móvil", "sector-22-mobile-after.png",
-         "Captura Playwright de CI para comprobar el ajuste del catálogo en un viewport móvil.")
+        ("Panel P1 — datos públicos y procedencia", "public-data-panel.png",
+         "Captura Playwright de CI con fixtures deterministas. Verifica la interfaz y la separación de fuentes; no representa observaciones reales de estación.")
     ]
     available = [(label, screenshots_dir / filename, note)
                  for label, filename, note in screenshots

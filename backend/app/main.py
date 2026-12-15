@@ -38,6 +38,7 @@ from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -510,6 +511,25 @@ async def miteco_erhin_ebro_weekly(max_reports: int = 21):
 async def miteco_erhin_layers():
     """Read-only official MITECO ERHIN WMS layer catalogue."""
     return await fetch_miteco_erhin_wms_layers()
+
+
+@app.get("/api/v1/satellite/clms/hr-wsi/catalogue")
+async def clms_hr_wsi_catalogue(
+    west: float, south: float, east: float, north: float,
+    start_date: str = "2016-09-01",
+    end_date: str | None = None,
+    product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC",
+    max_results: int = 500,
+):
+    """Discover public CLMS HR-WSI product metadata; raster download needs CDSE auth."""
+    try:
+        return await search_clms_hr_wsi_catalogue(
+            west=west, south=south, east=east, north=north,
+            start_date=start_date, end_date=end_date,
+            product_types=product_types, max_results=max_results,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/stations")

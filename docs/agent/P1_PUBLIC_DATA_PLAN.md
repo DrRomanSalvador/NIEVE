@@ -108,7 +108,7 @@ Public sources do not establish Aramón's internal SCADA telemetry, snowmaking p
 - AEMET mountain past bulletin and observed snow depths at Formigal Sarrios / Panticosa Petrosos: https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2
 - Public Aramón historic report PDF, dated 26-12-2015, with sector thickness ranges and piste/lift states: https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/23108/20151226071450527.pdf
 - CHE/MITECO ERHIN field campaigns and snow-resource data: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/medicion-seguimiento-manto-nival.html and https://spesaingenieria.com/wp-content/uploads/2023/05/MODELO_ASTER_Manual_Usuario_2023.pdf and https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
-- Copernicus CLMS snow products and archive: https://land.copernicus.eu/en/products/snow
+- Copernicus CLMS snow products and archive: https://documentation.dataspace.copernicus.eu/Data/CopernicusServices/CLMS.html
 - ICEARAGON download portal (ATOM/WFS/WCS): https://icearagon.aragon.es/portal/descargas.jsp
 - MITECO ERHIN official GIS: snow-stake and telenivometer Shapefile/GML, WMS and free reuse with attribution: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
 - SAIH Ebro N003 Canal Roya: https://www.saihebro.com/datos/graficas

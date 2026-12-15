@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from io import BytesIO
 from urllib.parse import urljoin, urlparse
+from urllib.robotparser import RobotFileParser
 from zipfile import BadZipFile, ZipFile
 
 import httpx
@@ -19,12 +20,15 @@ from pypdf import PdfReader
 ROOT_INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html"
 INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
 ARCHIVE_PATH_PREFIX = "/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/"
+LEGACY_ARCHIVE_PATH_PREFIX = "/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/informesnivales"
+ROBOTS_URL = "https://www.miteco.gob.es/robots.txt"
+USER_AGENT = "NivoFusion-Pyrenees/0.6.1 (public MITECO ERHIN reports)"
 ARCHIVE_PAGE_PATH_PREFIX = "/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/"
 ARCHIVE_PAGE_PATTERN = re.compile(r"erhin-informes-evolucion-recursos-nivales-(\d{4}-\d{4})\.html$", re.I)
 TIMEOUT = httpx.Timeout(18.0, connect=6.0)
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 MAX_PDF_BYTES = 18 * 1024 * 1024
-MAX_ARCHIVE_BYTES = 40 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 100
 MAX_ARCHIVE_UNCOMPRESSED_BYTES = 120 * 1024 * 1024
 MAX_REPORTS = 300
@@ -140,6 +144,10 @@ def parse_miteco_erhin_ebro_pdf(pdf_bytes: bytes) -> dict:
     return result
 
 
+def _robots_allowed(robots: RobotFileParser, url: str) -> bool:
+    return robots.can_fetch(USER_AGENT, url)
+
+
 def discover_miteco_erhin_season_pages(html: str, *, root_url: str = ROOT_INDEX_URL) -> list[dict]:
     """Resolve only official MITECO ERHIN season pages from the public archive index."""
     parser = _PdfLinks()
@@ -165,7 +173,7 @@ def discover_miteco_erhin_archive_urls(html: str, *, page_url: str) -> list[str]
         url = urljoin(page_url, href)
         parsed = urlparse(url)
         if (parsed.scheme == "https" and parsed.hostname == "www.miteco.gob.es"
-            and parsed.path.startswith(ARCHIVE_PATH_PREFIX)
+            and parsed.path.startswith((ARCHIVE_PATH_PREFIX, LEGACY_ARCHIVE_PATH_PREFIX))
             and parsed.path.casefold().endswith((".zip", ".pdf"))):
             urls.append(url)
     return list(dict.fromkeys(urls))
@@ -221,7 +229,7 @@ def parse_miteco_erhin_ebro_zip(zip_bytes: bytes) -> dict:
     }
 
 
-async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force_refresh: bool = False) -> dict:
+async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, force_refresh: bool = False) -> dict:
     """Discover and parse official weekly ZIP/PDF archives across all public MITECO seasons."""
     if not isinstance(max_reports, int) or max_reports < 1 or max_reports > MAX_REPORTS:
         raise ValueError("max_reports must be between 1 and 300")
@@ -240,7 +248,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
             return result
         async with httpx.AsyncClient(
             timeout=TIMEOUT, follow_redirects=True,
-            headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (public MITECO ERHIN reports)"},
+            headers={"User-Agent": USER_AGENT},
         ) as client:
             try:
                 root = await client.get(ROOT_INDEX_URL)

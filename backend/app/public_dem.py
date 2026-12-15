@@ -55,9 +55,6 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
     except ImportError as exc:
         raise RuntimeError("rasterio_required_for_cnig_mdt05") from exc
     try:
-        import rasterio
-        from rasterio.io import MemoryFile
-    try:
         with MemoryFile(content) as mem:
             with mem.open() as dataset:
                 if dataset.count != 1:

@@ -337,3 +337,34 @@ def test_lychee_confirmed_http_404_remains_fatal():
     assert unverified == []
     assert len(fatal) == 1
     assert fatal[0]["http_status"] == 404
+
+
+def test_retrieve_product_archives_raw_grib_with_matching_size_and_sha(tmp_path):
+    import hashlib
+
+    cycle = datetime(2026, 12, 15, 6, tzinfo=timezone.utc)
+    payload = b"actual-grib-payload-for-archive-integrity"
+
+    class Client:
+        def retrieve(self, **request):
+            Path(request["target"]).write_bytes(payload)
+
+    def decoder(path, **kwargs):
+        assert Path(path).read_bytes() == payload
+        return [_value("control", "2t", 24)]
+
+    model = {
+        "model_id": "ifs", "model_family": "IFS",
+        "stream": "oper", "product_type": "fc",
+    }
+    run = ecmwf._retrieve_product(
+        Client(), request={"param": "2t"}, model=model, cycle=cycle,
+        latitude=42.77, longitude=-0.36, decoder=decoder,
+        raw_archive_dir=tmp_path / "raw",
+    )
+    archived = tmp_path / "raw" / "ifs-oper-fc-2026121506.grib2"
+    assert archived.is_file()
+    assert archived.read_bytes() == payload
+    assert run["raw_archive_file"] == archived.name
+    assert run["raw_bytes"] == len(payload)
+    assert run["raw_sha256"] == hashlib.sha256(payload).hexdigest()

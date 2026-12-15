@@ -392,3 +392,6 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 #miteco-erhin-historical-archive { justify-self:start; min-height:36px; padding:6px 11px; border:1px solid #3b7086; border-radius:8px; background:#17384a; color:var(--white); font-weight:700; font-size:.72rem; }
 #miteco-erhin-historical-archive:disabled { opacity:.55; cursor:wait; }
+
+#miteco-erhin-historical-archive { justify-self:start; min-height:36px; padding:6px 11px; border:1px solid #3b7086; border-radius:8px; background:#17384a; color:var(--white); font-weight:700; font-size:.72rem; }
+#miteco-erhin-historical-archive:disabled { opacity:.55; cursor:wait; }

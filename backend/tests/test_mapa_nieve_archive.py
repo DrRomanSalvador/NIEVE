@@ -27,3 +27,9 @@ def test_mapa_article_page_resolves_only_mapa_pdf_links():
 def test_mapa_robots_parser_honors_disallow():
     robots = "User-agent: *\nDisallow: /biblioteca/articulos/"
     assert _robots_allowed(robots, "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp") is False
+
+
+def test_mapa_archive_parser_resolves_relative_article_links_to_library_path():
+    html = '<a href="art_datos.asp?articuloid=7&amp;codrevista=IMC">Hipsometría mediciones nivales Ebro : 12/03/2012</a>'
+    result = parse_mapa_archive_page(html, 56)
+    assert result[0]["article_url"].startswith("https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp")

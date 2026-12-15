@@ -189,6 +189,7 @@ async def search_clms_hr_wsi_catalogue(
 ) -> dict:
     if not isinstance(max_results, int) or max_results < 1 or max_results > MAX_RESULTS:
         raise ValueError(f"max_results_must_be_between_1_and_{MAX_RESULTS}")
+    end_date = end_date or date.today().isoformat()
     start, end, selected = validate_clms_query(
         west, south, east, north, start_date, end_date, product_types
     )

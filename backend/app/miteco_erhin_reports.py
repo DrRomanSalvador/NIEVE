@@ -83,15 +83,14 @@ def parse_miteco_erhin_ebro_text(text: str) -> dict:
         "mean_water_equivalent_mm": r"altura equivalente de agua media\s*\(mm\)\s*:\s*([\d.,]+)",
         "vafn_hm3": r"volumen de agua en forma de nieve\s*\(hm3\)\s*:\s*([\d.,]+)",
     }
-    for basin_name in BASINS:
-        marker = _normalise(basin_name)
-        position = normalized.find(marker)
-        if position < 0:
-            continue
-        next_positions = [normalized.find(_normalise(other), position + len(marker))
-                          for other in BASINS if other != basin_name]
-        next_positions = [item for item in next_positions if item >= 0]
-        block = normalized[position:min(next_positions)] if next_positions else normalized[position:]
+    basin_positions = sorted(
+        (position, basin_name)
+        for basin_name in BASINS
+        if (position := normalized.find(_normalise(basin_name))) >= 0
+    )
+    for index, (position, basin_name) in enumerate(basin_positions):
+        next_position = basin_positions[index + 1][0] if index + 1 < len(basin_positions) else len(normalized)
+        block = normalized[position:next_position]
         local_date_match = re.search(r"fecha\s*:\s*(\d{2}/\d{2}/\d{4})", block)
         local_date = None
         if local_date_match:

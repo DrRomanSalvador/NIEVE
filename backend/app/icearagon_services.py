@@ -47,6 +47,8 @@ def _parse_xml(payload: bytes, *, source: str) -> ET.Element:
 
 def parse_icearagon_wcs_capabilities(payload: bytes) -> list[dict[str, str | None]]:
     root = _parse_xml(payload, source="icearagon_wcs_capabilities")
+    if _local(root.tag) != "WCS_Capabilities":
+        raise ValueError("icearagon_wcs_capabilities_root_invalid")
     coverages = []
     for element in root.iter():
         if _local(element.tag) not in {"CoverageOfferingBrief", "CoverageSummary"}:
@@ -61,6 +63,8 @@ def parse_icearagon_wcs_capabilities(payload: bytes) -> list[dict[str, str | Non
 
 def parse_icearagon_wms_capabilities(payload: bytes) -> list[dict[str, str | None]]:
     root = _parse_xml(payload, source="icearagon_wms_capabilities")
+    if _local(root.tag) not in {"WMS_Capabilities", "WMT_MS_Capabilities"}:
+        raise ValueError("icearagon_wms_capabilities_root_invalid")
     layers = []
     for element in root.iter():
         if _local(element.tag) != "Layer":
@@ -75,6 +79,8 @@ def parse_icearagon_wms_capabilities(payload: bytes) -> list[dict[str, str | Non
 
 def parse_icearagon_atom_feed(payload: bytes) -> list[dict[str, str | None]]:
     root = _parse_xml(payload, source="icearagon_atom_feed")
+    if _local(root.tag) != "feed":
+        raise ValueError("icearagon_atom_feed_root_invalid")
     entries = []
     for element in root.iter():
         if _local(element.tag) != "entry":
@@ -100,6 +106,8 @@ def parse_icearagon_atom_feed(payload: bytes) -> list[dict[str, str | None]]:
 async def _get_xml(client: httpx.AsyncClient, url: str, params: dict[str, str] | None = None) -> bytes:
     response = await client.get(url, params=params)
     response.raise_for_status()
+    if response.url.host != ALLOWED_HOST:
+        raise ValueError("icearagon_service_redirect_host_rejected")
     if len(response.content) > MAX_XML_BYTES:
         raise ValueError("icearagon_service_response_oversized")
     return response.content

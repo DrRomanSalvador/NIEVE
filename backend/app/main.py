@@ -35,6 +35,7 @@ from .saih_telenivometers import fetch_saih_telenivometers
 from .public_dem import fetch_cnig_mdt05
 from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations
+from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
@@ -474,6 +475,12 @@ async def cnig_mdt05_public_dem(xmin: float, ymin: float, xmax: float, ymax: flo
 async def aramon_public_historical_report_20151226():
     """Read-only parse of a dated public Aramón report; reuse rights remain unverified."""
     return await fetch_aramon_public_historical_report()
+
+
+@app.get("/api/v1/geospatial/icearagon/services")
+async def icearagon_official_services():
+    """Read-only WCS/WMS/ATOM capabilities and metadata discovery."""
+    return await fetch_icearagon_official_services()
 
 
 @app.get("/api/v1/geospatial/icearagon/ski-stations")

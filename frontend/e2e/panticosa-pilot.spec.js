@@ -70,7 +70,7 @@ test("Panticosa Sentinel-2 query uses its own geographic discovery window", asyn
   await page.locator("#resort").selectOption("panticosa");
   await page.locator('a[href="#data-tab"]').click();
   await page.locator("#sentinel2-public-snow-cover").click();
-  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("NO_SCENES");
+  await expect(page.locator("#sentinel2-public-snow-cover-results")).toContainText("No public scene in the requested window.");
   expect(requested).not.toBeUndefined();
   expect(requested.searchParams.get("west")).toBe("-0.34");
   expect(requested.searchParams.get("south")).toBe("42.64");

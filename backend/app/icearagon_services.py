@@ -5,6 +5,7 @@ import asyncio
 import copy
 import time
 import xml.etree.ElementTree as ET
+from urllib.parse import urlparse
 from typing import Any
 
 import httpx
@@ -88,7 +89,7 @@ def parse_icearagon_atom_feed(payload: bytes) -> list[dict[str, str | None]]:
         for child in list(element):
             if _local(child.tag) == "link":
                 href = child.attrib.get("href")
-                if href and href.startswith("https://") and ALLOWED_HOST in href:
+                if href and urlparse(href).scheme == "https" and urlparse(href).hostname == ALLOWED_HOST:
                     item["link"] = href
                     break
         if item["id"] or item["title"]:

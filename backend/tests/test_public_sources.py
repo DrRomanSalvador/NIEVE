@@ -9,7 +9,8 @@ def test_public_source_catalog_loads_unique_sources_with_provenance_limits():
     payload = load_public_source_catalog()
     summary = public_source_summary(payload)
     assert summary["total_sources"] >= 10
-    assert summary["status_counts"] == {"DISCOVERED": summary["total_sources"]}
+    assert summary["status_counts"]["LISTA_SIN_CLAVE"] == 1
+    assert summary["status_counts"]["DISCOVERED"] == summary["total_sources"] - 1
     assert all(item["owner"] and item["url"] and item["limits"] for item in summary["sources"])
 
 

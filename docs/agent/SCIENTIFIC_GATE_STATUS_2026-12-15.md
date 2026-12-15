@@ -8,9 +8,9 @@
 
 - Repositorio: `DrRomanSalvador/NIEVE`.
 - `main` observado: `aea74a44f9477cecf1332110381b774ca6f44d93`.
-- PR #114: fusionada; CI de su head completó siete trabajos obligatorios con éxito.
+- PR #114: fusionada; CI de su head run `49598899797` completó los siete trabajos obligatorios; ECMWF live probe skipped. Main-push CI run `49600895787`: siete jobs SUCCESS y ECMWF live probe SKIPPED.
 - Railway: deployment `e5b27b73-9f66-4981-80d7-57e300b521f6`, asociado al SHA anterior, estado `SUCCESS`; estado de entorno consultado: servicio NIEVE `online`, 1/1 réplicas.
-- La comprobación de estado Railway no sustituye un smoke HTTP de `/ready`, `/health` y `/api/health`. No afirmar esos GET en este checkpoint.
+- [VERIFICADO] CI main-push run `49600895787`, job `w42-audit` SUCCESS, ejecutó GET de `/api/health`, `/ready` y `/api/metadata`; confirmó `build_sha=aea74a44f9477cecf1332110381b774ca6f44d93`, `ready.status=ready`, `persistence.auto_init=false`, `forecast_mode=demo`, `ingestion_scheduler_enabled=false`, `geoprocessing_api_enabled=false` y `commercial_forecast_configured=false`. Logs del job `152743591545`.
 
 ## Matriz de gates científicos
 

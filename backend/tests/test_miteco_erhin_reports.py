@@ -229,3 +229,30 @@ def test_legacy_2011_2014_archive_fails_closed_when_robots_disallows_portal(monk
     result = asyncio.run(module.discover_miteco_erhin_legacy_archive(force_refresh=True))
     assert result["status"] == "ROBOTS_DISALLOW"
     assert result["links"] == []
+
+
+def test_legacy_archive_api_exposes_robots_gated_discovery(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_discover():
+        return {
+            "status": "AVAILABLE",
+            "source_id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+            "links_found": 1,
+            "direct_report_files_found": 1,
+            "links": [{"title": "ERHIN report", "url": "https://origin.miteco.gob.es/app/publicaciones/report.pdf", "kind": "DIRECT_REPORT"}],
+        }
+
+    monkeypatch.setattr(main, "discover_miteco_erhin_legacy_archive", fake_discover)
+    response = TestClient(main.app).get("/api/v1/observations/erhin/legacy-archive")
+    assert response.status_code == 200
+    assert response.json()["links"][0]["kind"] == "DIRECT_REPORT"
+
+
+def test_historical_archive_api_rejects_more_than_three_hundred_reports():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get("/api/v1/observations/erhin/historical-archive?max_reports=301")
+    assert response.status_code == 422

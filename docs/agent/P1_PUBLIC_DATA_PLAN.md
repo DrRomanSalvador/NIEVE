@@ -62,6 +62,8 @@ Rules:
 - Validate horizontal CRS, vertical datum, NoData, acquisition epoch, resolution and checksums.
 - Capture the Aramón official piste map version and inspect whether it is georeferenced.
 - Keep OSM as community geometry; do not silently substitute it for official piste lines.
+- ICEARAGON official raster-service discovery is exposed at `GET /api/v1/geospatial/icearagon/services`. It reads WCS GetCapabilities for MDT 5 m/20 m, aspect/slope 20 m; WMS current/historical orthophoto layers; and the official ATOM download catalogue for terrain/LiDAR/orthophoto datasets. It is catalogue discovery only: no LAS/LAZ, DEM or orthophoto payload is downloaded by this endpoint.
+- Official service references: WCS `https://icearagon.aragon.es/arcgis/services/AragonReferencia/mde/MapServer/WCSServer`; ATOM `https://icearagon.aragon.es/atom/ICEARAGON.aragon.es.xml`; current orthophoto WMS `https://icearagon.aragon.es/AragonFoto`; historical orthophoto WMS `https://icearagon.aragon.es/AragonFotos`. The WCS service description confirms 5 m/20 m terrain and 20 m aspect/slope layers.
 - ICEARAGON WFS GetCapabilities discovery is exposed at `GET /api/v1/geospatial/icearagon/wfs/catalogue`. It lists public feature types and flags ski-related names only as candidates; no layer is called official piste GIS until its schema, geometries, CRS and licence are verified.
 - No individual piste geometry is labelled official until source identity and georeferencing are independently checked.
 

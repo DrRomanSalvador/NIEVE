@@ -7,6 +7,8 @@ import hashlib
 import re
 import time
 import unicodedata
+import zipfile
+from pathlib import PurePosixPath
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from io import BytesIO
@@ -16,6 +18,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from pypdf import PdfReader
 
+HISTORICAL_INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html"
 INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
 PDF_PREFIX = "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/"
 ROBOTS_URL = "https://www.miteco.gob.es/robots.txt"
@@ -23,9 +26,13 @@ USER_AGENT = "NivoFusion-Pyrenees/0.6.1 (public MITECO ERHIN reports)"
 TIMEOUT = httpx.Timeout(18.0, connect=6.0)
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 MAX_PDF_BYTES = 18 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
+MAX_ZIP_ENTRIES = 300
+MAX_ARCHIVE_COUNT = 80
 MAX_REPORTS = 30
 CACHE_TTL = 86400
 _cache: dict[int, tuple[float, dict]] = {}
+_history_cache: dict[tuple[int, int], tuple[float, dict]] = {}
 _lock = asyncio.Lock()
 
 BASINS = (
@@ -219,4 +226,284 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
         }
         if parsed_count:
             _cache[max_reports] = (time.monotonic()+CACHE_TTL,copy.deepcopy(result))
+        return result
+
+
+def _miteco_year_pages(html: str, page_url: str) -> list[dict]:
+    parser = _PdfLinks()
+    parser.feed(html)
+    pages = []
+    for href in parser.hrefs:
+        url = urljoin(page_url, href)
+        parsed = urlparse(url)
+        match = re.search(
+            r"erhin-informes-evolucion-recursos-nivales-(\d{4})-(\d{4})\.html$",
+            parsed.path,
+            re.IGNORECASE,
+        )
+        if parsed.scheme == "https" and parsed.netloc.casefold() == "www.miteco.gob.es" and match:
+            pages.append({
+                "url": url,
+                "hydrological_year": f"{match.group(1)}-{match.group(2)}",
+                "start_year": int(match.group(1)),
+            })
+    unique = {item["url"]: item for item in pages}
+    return sorted(unique.values(), key=lambda item: item["start_year"], reverse=True)
+
+
+def _miteco_archive_links(html: str, page_url: str, hydrological_year: str) -> list[dict]:
+    parser = _PdfLinks()
+    parser.feed(html)
+    archives = []
+    for href in parser.hrefs:
+        url = urljoin(page_url, href)
+        parsed = urlparse(url)
+        path = parsed.path.casefold()
+        suffix = ".zip" if path.endswith(".zip") else ".pdf" if path.endswith(".pdf") else None
+        if (
+            parsed.scheme == "https"
+            and parsed.netloc.casefold() == "www.miteco.gob.es"
+            and suffix
+            and ("/content/dam/miteco/" in path or "informesnivales" in path)
+        ):
+            archives.append({
+                "archive_url": url,
+                "archive_type": suffix[1:].upper(),
+                "hydrological_year": hydrological_year,
+                "year_page_url": page_url,
+                "file_name": PurePosixPath(parsed.path).name,
+            })
+    unique = {item["archive_url"]: item for item in archives}
+    return list(unique.values())
+
+
+def _parse_miteco_pdf_member(pdf_bytes: bytes, archive: dict, member_name: str | None = None) -> dict:
+    parsed = parse_miteco_erhin_ebro_pdf(pdf_bytes)
+    parsed.update({
+        "hydrological_year": archive["hydrological_year"],
+        "year_page_url": archive["year_page_url"],
+        "archive_url": archive["archive_url"],
+        "archive_file_name": archive["file_name"],
+    })
+    if member_name:
+        parsed["pdf_member"] = member_name
+    else:
+        parsed["pdf_url"] = archive["archive_url"]
+    return parsed
+
+
+def parse_miteco_erhin_zip(zip_bytes: bytes, archive: dict) -> list[dict]:
+    if not zip_bytes or len(zip_bytes) > MAX_ARCHIVE_BYTES:
+        raise ValueError("invalid_or_oversized_miteco_erhin_zip")
+    reports = []
+    with zipfile.ZipFile(BytesIO(zip_bytes)) as zipped:
+        entries = zipped.infolist()
+        if len(entries) > MAX_ZIP_ENTRIES:
+            raise ValueError("miteco_erhin_zip_entry_limit_exceeded")
+        pdf_entries = [
+            entry for entry in entries
+            if not entry.is_dir()
+            and entry.filename.casefold().endswith(".pdf")
+            and entry.file_size > 0
+            and entry.file_size <= MAX_PDF_BYTES
+            and not PurePosixPath(entry.filename).is_absolute()
+            and ".." not in PurePosixPath(entry.filename).parts
+            and (entry.compress_size == 0 or entry.file_size / entry.compress_size <= 200)
+        ]
+        for entry in pdf_entries:
+            try:
+                payload = zipped.read(entry)
+                reports.append(_parse_miteco_pdf_member(payload, archive, entry.filename))
+            except Exception as exc:
+                reports.append({
+                    "status": "UNPARSED",
+                    "hydrological_year": archive["hydrological_year"],
+                    "year_page_url": archive["year_page_url"],
+                    "archive_url": archive["archive_url"],
+                    "archive_file_name": archive["file_name"],
+                    "pdf_member": entry.filename,
+                    "basin_summaries": [],
+                    "error_code": type(exc).__name__,
+                })
+    if not reports:
+        reports.append({
+            "status": "UNPARSED",
+            "hydrological_year": archive["hydrological_year"],
+            "year_page_url": archive["year_page_url"],
+            "archive_url": archive["archive_url"],
+            "archive_file_name": archive["file_name"],
+            "basin_summaries": [],
+            "error_code": "NO_SAFE_PDF_MEMBERS",
+        })
+    return reports
+
+
+async def fetch_miteco_erhin_historical_archive(
+    *, max_year_pages: int = 8, max_archives: int = 60, force_refresh: bool = False
+) -> dict:
+    """Discover and parse all public MITECO/ERHIN seasonal archives from 2018-19 onward."""
+    if not isinstance(max_year_pages, int) or not 1 <= max_year_pages <= 10:
+        raise ValueError("max_year_pages must be between 1 and 10")
+    if not isinstance(max_archives, int) or not 1 <= max_archives <= MAX_ARCHIVE_COUNT:
+        raise ValueError("max_archives must be between 1 and 80")
+    cache_key = (max_year_pages, max_archives)
+    now = time.monotonic()
+    cached = _history_cache.get(cache_key)
+    if not force_refresh and cached and now < cached[0]:
+        result = copy.deepcopy(cached[1])
+        result["served_from_cache"] = True
+        return result
+
+    async with _lock:
+        now = time.monotonic()
+        cached = _history_cache.get(cache_key)
+        if not force_refresh and cached and now < cached[0]:
+            result = copy.deepcopy(cached[1])
+            result["served_from_cache"] = True
+            return result
+
+        async with httpx.AsyncClient(
+            timeout=TIMEOUT, follow_redirects=True, headers={"User-Agent": USER_AGENT}
+        ) as client:
+            try:
+                robots_response = await client.get(ROBOTS_URL)
+                robots_response.raise_for_status()
+                robots = RobotFileParser()
+                robots.parse(robots_response.text.splitlines())
+                if not robots.can_fetch(USER_AGENT, HISTORICAL_INDEX_URL):
+                    return {
+                        "status": "ROBOTS_DISALLOW",
+                        "source_id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                        "reports": [],
+                        "notice": "robots.txt disallows the MITECO historical index; no content was fetched.",
+                    }
+            except httpx.HTTPError:
+                return {
+                    "status": "ROBOTS_UNVERIFIED",
+                    "source_id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                    "reports": [],
+                    "notice": "MITECO robots.txt could not be verified; no archive content was fetched.",
+                }
+
+            try:
+                response = await client.get(HISTORICAL_INDEX_URL)
+                response.raise_for_status()
+                if len(response.content) > MAX_INDEX_BYTES:
+                    raise ValueError("miteco_erhin_historical_index_oversized")
+            except (httpx.HTTPError, ValueError):
+                return {
+                    "status": "UNAVAILABLE",
+                    "source_id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                    "reports": [],
+                    "notice": "The official MITECO historical archive index could not be retrieved.",
+                }
+
+            year_pages = _miteco_year_pages(response.text, HISTORICAL_INDEX_URL)[:max_year_pages]
+            if not year_pages:
+                return {
+                    "status": "UNAVAILABLE",
+                    "source_id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+                    "reports": [],
+                    "notice": "No seasonal ERHIN report pages were discovered in the official index.",
+                }
+
+            semaphore = asyncio.Semaphore(2)
+
+            async def fetch_year_page(page: dict) -> dict:
+                if not robots.can_fetch(USER_AGENT, page["url"]):
+                    return {**page, "status": "ROBOTS_DISALLOW", "archives": []}
+                async with semaphore:
+                    try:
+                        page_response = await client.get(page["url"])
+                        page_response.raise_for_status()
+                        if len(page_response.content) > MAX_INDEX_BYTES:
+                            raise ValueError("miteco_erhin_year_page_oversized")
+                        return {
+                            **page,
+                            "status": "AVAILABLE",
+                            "archives": _miteco_archive_links(
+                                page_response.text, page["url"], page["hydrological_year"]
+                            ),
+                        }
+                    except Exception as exc:
+                        return {**page, "status": "UNAVAILABLE", "archives": [], "error_code": type(exc).__name__}
+
+            page_results = await asyncio.gather(*(fetch_year_page(page) for page in year_pages))
+            archives = []
+            for page in page_results:
+                archives.extend(page.get("archives", []))
+            unique_archives = {item["archive_url"]: item for item in archives}
+            archive_candidates = list(unique_archives.values())[:max_archives]
+            permitted_archives = [
+                item for item in archive_candidates
+                if robots.can_fetch(USER_AGENT, item["archive_url"])
+            ]
+            robots_blocked = len(archive_candidates) - len(permitted_archives)
+
+            async def process_archive(archive: dict) -> list[dict]:
+                async with semaphore:
+                    try:
+                        archive_response = await client.get(archive["archive_url"])
+                        archive_response.raise_for_status()
+                        payload = archive_response.content
+                        if len(payload) > MAX_ARCHIVE_BYTES:
+                            raise ValueError("miteco_erhin_archive_oversized")
+                        if archive["archive_type"] == "ZIP":
+                            return parse_miteco_erhin_zip(payload, archive)
+                        return [_parse_miteco_pdf_member(payload, archive)]
+                    except Exception as exc:
+                        return [{
+                            "status": "UNPARSED",
+                            "hydrological_year": archive["hydrological_year"],
+                            "year_page_url": archive["year_page_url"],
+                            "archive_url": archive["archive_url"],
+                            "archive_file_name": archive["file_name"],
+                            "basin_summaries": [],
+                            "error_code": type(exc).__name__,
+                        }]
+
+            nested_reports = await asyncio.gather(
+                *(process_archive(archive) for archive in permitted_archives)
+            )
+            reports = [report for group in nested_reports for report in group]
+
+        parsed_count = sum(report.get("status") == "PARSED" for report in reports)
+        review_count = sum(report.get("status") == "REVIEW_REQUIRED" for report in reports)
+        unparsed_count = sum(report.get("status") == "UNPARSED" for report in reports)
+        status = (
+            "AVAILABLE"
+            if parsed_count and not review_count and not unparsed_count and not robots_blocked
+            else "PARTIAL"
+            if parsed_count
+            else "UNAVAILABLE"
+        )
+        result = {
+            "status": status,
+            "source_id": "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026",
+            "source_owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederaciones Hidrográficas",
+            "historical_index_url": HISTORICAL_INDEX_URL,
+            "year_pages_scanned": len(page_results),
+            "years_discovered": [page["hydrological_year"] for page in year_pages],
+            "year_pages_unavailable": [
+                {"year": page["hydrological_year"], "error_code": page.get("error_code")}
+                for page in page_results if page.get("status") == "UNAVAILABLE"
+            ],
+            "archives_found": len(unique_archives),
+            "archives_processed": len(permitted_archives),
+            "robots_blocked_archives": robots_blocked,
+            "reports_parsed": parsed_count,
+            "reports_review_required": review_count,
+            "reports_unparsed": unparsed_count,
+            "reports": reports,
+            "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+            "commercial_use_permitted": False,
+            "notice": (
+                "Public seasonal ERHIN archive, 2018-19 onward. Extracted VAFN and snow-covered area "
+                "remain provisional basin-scale ASTER model outputs; they are not piste-level measurements. "
+                "Scanned or structurally different reports remain REVIEW_REQUIRED/UNPARSED and are not imputed."
+            ),
+            "served_from_cache": False,
+        }
+        if reports:
+            _history_cache[cache_key] = (time.monotonic() + CACHE_TTL, copy.deepcopy(result))
         return result

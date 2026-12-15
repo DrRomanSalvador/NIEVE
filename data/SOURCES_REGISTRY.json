@@ -1041,6 +1041,31 @@
         "The benchmark is not paired with archived ECMWF forecast runs for 2008-2013",
         "Not piste-level measurements and not suitable alone for snowpack evolution calibration"
       ]
+    },
+    {
+      "id": "CANCER_POMAR_2023_UPPER_GALLEGO_STATIONS",
+      "name": "Upper Gállego snow and station reference dataset published in Geosciences",
+      "owner": "Cancer-Pomar et al. / MDPI Geosciences",
+      "class": [
+        "GEOSPATIAL_STATION_REFERENCE",
+        "PUBLISHED_SNOWPACK_SERIES_VISUALIZATION",
+        "HYDROLOGICAL_MODEL_OUTPUT"
+      ],
+      "url": "https://doi.org/10.3390/geosciences13020040",
+      "coverage": "Upper Gállego basin: AEMET Bachimaña refuge, Casa de Piedra, Panticosa-Petrosos, Formigal-Sarrios; CHE-SAIH snow sensors Bachimaña N004, Formigal Sarrios and Canal Roya N003",
+      "access": "Open-access scientific article; station coordinates and basin snow-volume figures available; AEMET raw daily snow-depth data are cited as an internal report and are not attached",
+      "resolution": "Station coordinates in ETRS89 UTM zone 30; charted daily snow-depth curves for Bachimaña and Casa de Piedra (2015-09 to 2022-09); daily basin SWE-equivalent snow volume from CHE-SAIH",
+      "cadence": "Published daily series visualizations and basin summaries for 2015-2016 through 2021-2022",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Article figures, coordinates and published aggregates may be reused with attribution under CC BY 4.0; raw AEMET internal-report data are not included and must not be reconstructed or claimed as raw observations",
+      "attribution": "Cancer-Pomar, L.; Fernández-Jarne, G.; Cuchí, J.A.; del Valle-Melendo, J. (2023). The Infierno Glacier (Pyrenees, Aragon, Spain): Evolution 2016–2022. Geosciences 13(2), 40. https://doi.org/10.3390/geosciences13020040",
+      "status": "DISCOVERED",
+      "limits": [
+        "AEMET daily snow-depth time series are plotted but raw daily values are sourced to an internal report not attached to the article",
+        "CHE-SAIH daily basin snow volume is a regional hydrological product, not an independent point measurement",
+        "Station locations are not ski-piste geometry",
+        "The published data do not provide a complete operational forecast verification dataset"
+      ]
     }
   ]
 }

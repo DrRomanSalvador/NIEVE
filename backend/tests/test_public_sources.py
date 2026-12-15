@@ -139,3 +139,16 @@ def test_official_miteco_erhin_sources_are_registered_with_distinct_support():
     assert weekly["class"] == ["HISTORICAL_BASIN_SNOW_MODEL_OUTPUT", "WEEKLY_HYDROLOGICAL_REPORT"]
     assert weekly["commercial_use"].startswith("No bulk redistribution")
     assert "Gállego en embalse de Búbal" in weekly["coverage"]
+
+
+def test_miteco_erhin_full_archive_and_historical_vafn_chart_are_registered():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    archive = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026")
+    chart = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH")
+    assert "2018-2019" in archive["coverage"]
+    assert "2025-2026" in archive["coverage"]
+    assert "ZIP" in archive["protocol"] and "PDF" in archive["protocol"]
+    assert chart["class"] == ["HISTORICAL_GRAPH_REFERENCE"]
+    assert "no numerical values have been digitized" in chart["limits"]

@@ -1,8 +1,8 @@
 """Scheduled, provenance-first ingestion of official public providers.
 
-The scheduler is deliberately conservative: only Open-Meteo weather snapshots are
-persisted as model input; AEMET/SIAH/Copernicus are source-discovery or observation
-connectors and never manufacture missing measurements.
+The scheduler is deliberately conservative: Open-Meteo snapshots and ECMWF NWP
+forecasts are persisted in separate schemas. AEMET/SIAH/Copernicus remain observation
+or source-discovery connectors and never manufacture missing measurements.
 """
 from __future__ import annotations
 
@@ -19,8 +19,9 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 
 from .weather import forecast_bundle
-from .db import persist_weather_snapshot, persist_normalized_observations
+from .db import persist_weather_snapshot, persist_normalized_observations, persist_nwp_forecast_bundle
 from .ingestion import build_normalized_observations
+from .ecmwf_open_data import fetch_ecmwf_open_data
 
 logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
@@ -122,6 +123,51 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
                     source_url="https://api.open-meteo.com/v1/forecast", error=type(exc).__name__)
         logger.warning("ingestion_open_meteo_failed resort=%s error=%s", resort, type(exc).__name__)
         return {"status": _state[f"open_meteo_{resort}"]["status"], "persisted": False, "error_type": type(exc).__name__}
+
+
+async def ingest_ecmwf() -> dict:
+    """Fetch same-cycle IFS/AIFS and persist the separate 50-member IFS ensemble."""
+    if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        _set_status("ecmwf_open_data", status="DISABLED",
+                    source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                    detail="Explicit feature flag is false; no external request or persistence attempted.")
+        return {"status": "DISABLED", "persisted": False}
+    try:
+        bundle = await fetch_ecmwf_open_data(*RESORTS["formigal"])
+        if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
+            status = bundle.get("status", "UNAVAILABLE")
+            _set_status("ecmwf_open_data", status="DEGRADED" if status in {"STALE", "CYCLE_MISMATCH"} else "UNAVAILABLE",
+                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                        observed_at=bundle.get("run_issued_at_utc"),
+                        fetched_at=_now().isoformat(),
+                        detail=f"no persistence; provider_status={status}")
+            return {"status": status, "persisted": False, "detail": "bundle_not_persistable"}
+        digest = _fingerprint([run["raw_sha256"] for run in bundle["runs"]])
+        persistence = await persist_nwp_forecast_bundle(bundle)
+        if not persistence.get("persisted"):
+            status = persistence.get("status", "PERSISTENCE_FAILED")
+            _set_status("ecmwf_open_data", status="DEGRADED",
+                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                        observed_at=bundle.get("run_issued_at_utc"),
+                        fetched_at=_now().isoformat(), digest=digest,
+                        detail=f"provider_downloaded=true; persistence={status}")
+            return {"status": "DEGRADED", "persisted": False,
+                    "provider_status": "AVAILABLE", "persistence": persistence}
+        _set_status("ecmwf_open_data", status="ONLINE",
+                    source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                    observed_at=bundle["run_issued_at_utc"],
+                    fetched_at=bundle["retrieved_at_utc"], digest=digest,
+                    detail=f"models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50")
+        return {"status": "ONLINE", "persisted": True,
+                "run_issued_at_utc": bundle["run_issued_at_utc"],
+                "persistence": persistence}
+    except Exception as exc:
+        previous = _state.get("ecmwf_open_data", {})
+        _set_status("ecmwf_open_data", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
+                    source_url="https://registry.opendata.aws/ecmwf-forecasts/", error=type(exc).__name__)
+        logger.warning("ingestion_ecmwf_failed error=%s", type(exc).__name__)
+        return {"status": _state["ecmwf_open_data"]["status"],
+                "persisted": False, "error_type": type(exc).__name__}
 
 
 async def _aemet_get_json(client: httpx.AsyncClient, path: str, api_key: str) -> Any:
@@ -230,6 +276,8 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
         tasks = [
             ingest_open_meteo("formigal"), ingest_aemet(), ingest_saih(),
         ]
+        if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            tasks.append(ingest_ecmwf())
         if include_satellite:
             tasks.extend([discover_copernicus("sentinel-2-l2a"), discover_copernicus("sentinel-1-grd")])
         _set_status("cnig_mdt", status="UNCONFIGURED",
@@ -301,7 +349,8 @@ async def ingestion_status():
             "interval_seconds": {"weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
             "sources": _snapshot_status(),
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),
-            "saih_feed_configured": bool(SAIH_URL)}
+            "saih_feed_configured": bool(SAIH_URL),
+            "ecmwf_open_data_enabled": os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}}
 
 
 @router.post("/run")

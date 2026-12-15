@@ -125,3 +125,7 @@ CREATE TABLE IF NOT EXISTS weather_snapshot_capture (
 );
 CREATE INDEX IF NOT EXISTS weather_snapshot_capture_snapshot_idx
     ON weather_snapshot_capture (snapshot_sha256, ingested_at DESC);
+
+
+-- Append-only ECMWF IFS/AIFS NWP forecast storage; not auto-applied in production.
+

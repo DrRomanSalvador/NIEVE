@@ -116,12 +116,19 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
                 continue
             url = str(item.get("url") or "")
             code = status_code(item)
+            status = item.get("status")
+            description = status.get("text") if isinstance(status, dict) else status
+            description_text = str(description or "").lower()
+            transient_network = code is None and any(marker in description_text for marker in (
+                "network error", "connection reset", "connection aborted",
+                "temporary failure", "name or service not known", "timed out",
+                "connection refused",
+            ))
             parsed = urlparse(url)
-            if code in TRANSIENT_HTTP_STATUSES and parsed.scheme in ("http", "https") and parsed.netloc:
-                add_unverified(url, path, item, code, f"HTTP_{code}")
+            if (code in TRANSIENT_HTTP_STATUSES or transient_network) and parsed.scheme in ("http", "https") and parsed.netloc:
+                reason = f"HTTP_{code}" if code in TRANSIENT_HTTP_STATUSES else "NETWORK_ERROR"
+                add_unverified(url, path, item, code, reason)
             else:
-                status = item.get("status")
-                description = status.get("text") if isinstance(status, dict) else status
                 fatal.append({
                     "source": source_location(path, item),
                     "url": url or None,

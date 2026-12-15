@@ -14,12 +14,12 @@ authorization:
 main:
   branch: "main"
   sha_at_pr57_base: "ec1071f5f60f813cca462bff706ba688295ae0c3"
-  current_main_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
+  current_main_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
   current_main_verified: true
   latest_merge:
-    pr: 57
-    merge_sha: "3d8a7a3dbb78a1eda6acbb921edfdca81275aee3"
-  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56, 57]
+    pr: 80
+    merge_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
+  merged_prs: [16, 18, 20, 21, 24, 26, 36, 42, 43, 44, 45, 48, 50, 53, 54, 55, 56, 57, 79, 80]
   open_prs_at_checkpoint: [59]
   open_pr_inventory_verified_at: "2026-12-15T00:22Z"
   open_pr_inventory_note: "PR #57 merged; PR #59 is the documentation-only final release checkpoint."
@@ -284,3 +284,62 @@ p0_delivery:
     smoke_http: "GET /api/health=200 at 2026-12-15T00:19:18.718Z; GET /ready=200 at 00:19:18.877Z; GET /api/metadata=200 at 00:19:19.061Z"
     response_body_build_sha: "NOT_CAPTURED; deployment metadata SHA matches merge commit"
     pending_unrelated_patch: "a7d5d092-cf0f-4fcc-80a8-898f4bc18daa; two staged Postgres changes; not applied by this mission"
+
+p1_predictive_architecture:
+  checkpoint_date_utc: "2026-12-15"
+  issue: 78
+  issue_state: "OPEN"
+  current_main_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
+  prs:
+    architecture_specification:
+      pr: 79
+      merged: true
+      merge_sha: "96ca2d95a144d8f7b809532f09a0f9909901e56b"
+    validation_evaluator:
+      pr: 80
+      merged: true
+      merge_sha: "f3bfcd5eccb3199097e416ada95f28e8612ef0ca"
+    ecmwf_ingestion:
+      pr: 81
+      state: "OPEN"
+      head_sha_at_ci_1534: "ff630329e9c87708a6979f3ee439926d5b56e893"
+      url: "https://github.com/DrRomanSalvador/NIEVE/pull/81"
+  ci:
+    latest_run_id: 49563475112
+    latest_run_number: 1534
+    conclusion: "SUCCESS"
+    jobs_success: "8/8"
+    pytest: "358 passed; 12 skipped"
+    postgis_standalone_migration: "SUCCESS; migration applied twice; NWP schema objects and persistence/idempotency test passed"
+    live_probe: "SUCCESS"
+  ecmwf:
+    source_id: "ECMWF_OPEN_DATA"
+    status: "DISCOVERED"
+    feature_flag_default: false
+    production_migration_applied: false
+    production_writes: false
+    successful_probe_artifacts:
+      - id: 16888892673
+        run_id: 49561688568
+        cycle_utc: "2026-12-15T06:00:00Z"
+        raw_grib_files_verified: 3
+      - id: 16890943107
+        run_id: 49563475112
+        cycle_utc: "2026-12-15T06:00:00Z"
+        raw_grib_files_verified: 3
+    distinct_successful_cycles: 1
+    activation_gate:
+      required_distinct_cycles: 3
+      remaining_distinct_cycles: 2
+  validation:
+    independent_field_dataset: "NOT_AVAILABLE"
+    independent_oos_backtest: "NOT_AVAILABLE"
+    calibrated_skill_metrics: "NOT_AVAILABLE"
+    integrated_into_snow_engine: false
+  release_status: "P1_INCOMPLETE; NOT_YET_SELLABLE_AS_A_VALIDATED_PREDICTIVE_SYSTEM"
+  next_gates:
+    - "Two further complete probes on distinct ECMWF cycles"
+    - "Non-production deployment/staging migration and runtime verification"
+    - "Independent field observations and temporal/spatial OOS backtesting"
+    - "Calibration and benchmark comparison before any snow-engine integration"
+  evidence_note: "Two successful CI probes selected the same 2026-12-15 06:00 UTC cycle; they count as one distinct cycle. Both ZIP artifacts contain three GRIB2 files and manifest; file sizes and SHA-256 values were independently recomputed."

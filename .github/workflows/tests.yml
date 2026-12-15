@@ -48,6 +48,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
+      - name: Apply standalone NWP migration to isolated PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
       - name: Run real PostgreSQL integration tests
         run: cd backend && pytest -q -m integration
 
@@ -113,6 +115,25 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Apply standalone NWP migration twice (isolated CI only)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF to_regclass('public.nwp_forecast_run') IS NULL OR to_regclass('public.nwp_forecast_value') IS NULL THEN
+              RAISE EXCEPTION 'NWP tables missing after standalone migration';
+            END IF;
+            IF to_regclass('public.nwp_forecast_run_cycle_idx') IS NULL
+               OR to_regclass('public.nwp_forecast_value_valid_idx') IS NULL
+               OR to_regclass('public.nwp_forecast_value_run_idx') IS NULL THEN
+              RAISE EXCEPTION 'NWP indexes missing after standalone migration';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_fkey')
+               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_run_source_id_model_id_stream_product_type_run_key')
+               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_member_id_parameter_step_start_ho_key') THEN
+              RAISE EXCEPTION 'NWP constraints missing after standalone migration';
+            END IF;
+          END \$\$;"
       - name: Verify auto-init disabled persists against an existing schema
         env:
           PERSISTENCE_AUTO_INIT: "false"
@@ -342,3 +363,27 @@ jobs:
           echo "ingestion_scheduler_enabled=${scheduler_enabled:-missing}" >&2
           echo "geoprocessing_api_enabled=${geospatial_enabled:-missing}" >&2
           exit 1
+
+  ecmwf-live-probe:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/ecmwf-open-data-nwp-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ECMWF_OPEN_DATA_SOURCE: google
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned ECMWF and backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run one complete live ECMWF same-cycle bundle (read-only, no persistence)
+        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json --raw-dir artifacts/raw-grib
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nieve-ecmwf-live-probe
+          path: artifacts/
+          if-no-files-found: warn

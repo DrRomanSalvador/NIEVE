@@ -793,3 +793,132 @@ async def latest_weather_capture_comparison(latitude: float | None = None, longi
     except Exception as exc:
         logger.warning("capture_comparison_read_failed error=%s", type(exc).__name__)
         return {"status": "unavailable", "reason": type(exc).__name__}
+
+
+async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
+    """Append an immutable, idempotent ECMWF NWP run and its gridpoint values."""
+    from .ecmwf_open_data import validate_ecmwf_bundle
+
+    validate_ecmwf_bundle(bundle)
+    if not _DATABASE_URL:
+        return {"persisted": False, "status": "DATABASE_DISABLED", "runs": 0, "values": 0}
+    try:
+        async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS * 3):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    return {"persisted": False, "status": "DATABASE_NOT_READY", "runs": 0, "values": 0}
+                cursor = await _CONNECTION.execute(
+                    "SELECT to_regclass('public.nwp_forecast_run'), to_regclass('public.nwp_forecast_value')"
+                )
+                run_table, value_table = await cursor.fetchone()
+                if run_table is None or value_table is None:
+                    return {"persisted": False, "status": "NWP_SCHEMA_MISSING", "runs": 0, "values": 0}
+                persisted_runs = []
+                total_values = 0
+                async with _CONNECTION.transaction():
+                    for run in bundle["runs"]:
+                        issued = _parse_snapshot_timestamp(run["run_issued_at_utc"], "run_issued_at_utc")
+                        retrieved = _parse_snapshot_timestamp(run["retrieved_at_utc"], "retrieved_at_utc")
+                        cursor = await _CONNECTION.execute(
+                            """INSERT INTO nwp_forecast_run
+                               (source_id, model_id, model_family, stream, product_type,
+                                dependence_group, transport_mirror, run_issued_at, retrieved_at,
+                                grid_resolution_degrees, source_url, raw_sha256,
+                                raw_bytes, license_status, attribution)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                               ON CONFLICT (source_id, model_id, stream, product_type,
+                                            run_issued_at, raw_sha256) DO NOTHING
+                               RETURNING id""",
+                            (run["source_id"], run["model_id"], run["model_family"],
+                             run["stream"], run["product_type"], run.get("dependence_group"),
+                             run["transport_mirror"], issued, retrieved, float(run["grid_resolution_degrees"]),
+                             run["source_url"], run["raw_sha256"], int(run["raw_bytes"]),
+                             run["license_status"], run["attribution"]),
+                        )
+                        row = await cursor.fetchone()
+                        if row is None:
+                            cursor = await _CONNECTION.execute(
+                                """SELECT id, model_family, dependence_group,
+                                          grid_resolution_degrees, source_url,
+                                          raw_bytes, license_status, attribution
+                                   FROM nwp_forecast_run
+                                   WHERE source_id=%s AND model_id=%s AND stream=%s
+                                     AND product_type=%s AND run_issued_at=%s AND raw_sha256=%s""",
+                                (run["source_id"], run["model_id"], run["stream"],
+                                 run["product_type"], issued, run["raw_sha256"]),
+                            )
+                            row = await cursor.fetchone()
+                            # Retrieval time and transport mirror describe the first
+                            # successful capture; identical source bytes remain idempotent
+                            # when a later retry uses another mirror or timestamp.
+                            expected_run_metadata = (
+                                run["model_family"], run.get("dependence_group"),
+                                float(run["grid_resolution_degrees"]), run["source_url"],
+                                int(run["raw_bytes"]), run["license_status"], run["attribution"],
+                            )
+                            if row is not None and tuple(row[1:]) != expected_run_metadata:
+                                raise RuntimeError("nwp_forecast_run_immutable_metadata_mismatch")
+                        if row is None:
+                            raise RuntimeError("nwp_forecast_run_idempotency_lookup_failed")
+                        run_id = int(row[0])
+                        values = run["values"]
+                        async with _CONNECTION.cursor() as cursor:
+                            await cursor.executemany(
+                                """INSERT INTO nwp_forecast_value
+                                   (run_id, member_id, parameter, step_start_hours,
+                                    step_end_hours, step_range, valid_at, value, units,
+                                    grid_latitude, grid_longitude, grid_distance_km,
+                                    spatial_support, level_type)
+                                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   ON CONFLICT (run_id, member_id, parameter,
+                                                step_start_hours, step_end_hours) DO NOTHING""",
+                                [(run_id, item["member_id"], item["parameter"],
+                                  int(item["step_start_hours"]), int(item["step_end_hours"]),
+                                  item.get("step_range"),
+                                  _parse_snapshot_timestamp(item["valid_at_utc"], "valid_at_utc"),
+                                  float(item["value"]), item["units"],
+                                  float(item["grid_latitude"]), float(item["grid_longitude"]),
+                                  float(item["grid_distance_km"]), item["spatial_support"],
+                                  item.get("level_type", "unknown")) for item in values],
+                            )
+                        cursor = await _CONNECTION.execute(
+                            """SELECT member_id, parameter, step_start_hours, step_end_hours,
+                                      step_range, valid_at, value, units, grid_latitude,
+                                      grid_longitude, grid_distance_km, spatial_support, level_type
+                               FROM nwp_forecast_value
+                               WHERE run_id=%s
+                               ORDER BY member_id, parameter, step_start_hours, step_end_hours""",
+                            (run_id,),
+                        )
+                        stored_rows = await cursor.fetchall()
+                        expected_rows = sorted(
+                            [(
+                                str(item["member_id"]), str(item["parameter"]),
+                                int(item["step_start_hours"]), int(item["step_end_hours"]),
+                                item.get("step_range"),
+                                _parse_snapshot_timestamp(item["valid_at_utc"], "valid_at_utc"),
+                                float(item["value"]), str(item["units"]),
+                                float(item["grid_latitude"]), float(item["grid_longitude"]),
+                                float(item["grid_distance_km"]), str(item["spatial_support"]),
+                                item.get("level_type", "unknown"),
+                            ) for item in values],
+                            key=lambda item: (item[0], item[1], item[2], item[3]),
+                        )
+                        if len(stored_rows) != len(expected_rows) or any(
+                            tuple(stored) != expected
+                            for stored, expected in zip(stored_rows, expected_rows)
+                        ):
+                            raise RuntimeError("nwp_forecast_value_immutable_content_mismatch")
+                        stored_count = len(stored_rows)
+                        persisted_runs.append({"run_id": run_id, "model_id": run["model_id"],
+                                               "stream": run["stream"], "values": stored_count})
+                        total_values += stored_count
+        _record_success()
+        return {"persisted": True, "status": "PERSISTED",
+                "runs": len(persisted_runs), "values": total_values,
+                "model_runs": persisted_runs}
+    except Exception as exc:
+        _record_failure(exc, phase="nwp_forecast_write")
+        await _close_connection()
+        return {"persisted": False, "status": "PERSISTENCE_FAILED",
+                "error_type": type(exc).__name__, "runs": 0, "values": 0}

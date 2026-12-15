@@ -57,7 +57,8 @@ Cada fuente pasa por licencias, pruebas técnicas y evidencia de valor antes de 
 - [VERIFICADO] P1 incorpora adaptadores y consultas de fuentes públicas AEMET, Aramón histórico, SAIH, CHE/MITECO ERHIN, Copernicus CLMS, ICEARAGON/IGEAR y CNIG/IGN.
 - [VERIFICADO] Se preservan límites de soporte: observación puntual, campaña, parte sectorial, producto modelado de cuenca, clasificación satelital y topografía.
 - [AUSENTE / NO VERIFICADO] Descarga/validación de todos los rásteres CLMS y DEM por cada zona de interés; algunas rutas requieren credenciales.
-- [AUSENTE / NO VERIFICADO] Ensemble NWP multimodelo integrado en NIEVE con verificación de habilidad por familia.
+- [VERIFICADO] Existe un adaptador L2 aislado para ECMWF IFS control, AIFS Single y ensemble IFS de 50 miembros, con descarga GRIB2, ciclo común obligatorio, extracción al nodo de rejilla más cercano, checksum y persistencia append-only separada. El flag ECMWF_OPEN_DATA_ENABLED permanece false por defecto.
+- [AUSENTE / NO VERIFICADO] Tres descargas completas reales en tres ciclos distintos. El workflow de PR comprueba un bundle completo; el workflow programado `ecmwf-open-data-probe.yml` archiva una comprobación completa por ciclo para acreditar estabilidad sin contar reintentos del mismo ciclo. La fuente permanece DISCOVERED y no se activa comercialmente todavía.
 - [AUSENTE / NO VERIFICADO] Dataset independiente suficiente para calibrar y validar por cota y área.
 - [AUSENTE / NO VERIFICADO] Backtest OOS con métricas de temperatura, precipitación, cobertura, acumulación, fusión y pérdida de nieve.
 - [MODELADO] El motor actual sigue siendo un modelo experimental de cribado, no un predictor nivológico calibrado.

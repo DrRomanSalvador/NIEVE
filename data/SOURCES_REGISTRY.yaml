@@ -205,3 +205,33 @@ sources:
     gates: ["TERMS_REVIEW", "ARCHIVE_COVERAGE_AUDIT", "CROSS_SOURCE_RECONCILIATION"]
     use: ["secondary opening-history cross-check", "historical report discovery"]
     prohibit: ["using model-derived snowfall totals as measurements", "treating archive as authoritative operator record"]
+
+  - id: "ECMWF_OPEN_DATA"
+    name: "ECMWF IFS and AIFS real-time Open Data"
+    provider: "European Centre for Medium-Range Weather Forecasts (ECMWF)"
+    category: ["numerical_weather_forecast", "deterministic_forecast", "ensemble_forecast"]
+    endpoints:
+      - "https://registry.opendata.aws/ecmwf-forecasts/"
+      - "https://data.ecmwf.int/forecasts/"
+      - "https://www.ecmwf.int/en/forecasts/datasets/open-data"
+    access: "Anonymous public access through ECMWF Open Data AWS mirror using ecmwf-opendata; no API key"
+    protocol: ["GRIB2", "HTTPS", "ECMWF cloud mirrors (AWS, Google Cloud, Azure)", "ecmwf-opendata"]
+    coverage: "Global 0.25 degree grid; current adapter samples the nearest grid node to Formigal only"
+    resolution: "0.25 degree for IFS and AIFS; product-specific forecast steps"
+    cadence: "Four cycles daily at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days"
+    license_status: "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
+    commercial_use: "The public IFS/AIFS Open Data subset is licensed CC BY 4.0 and permits commercial reuse with required ECMWF attribution and disclaimer. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. The source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review."
+    attribution: "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data."
+    limits:
+      - "IFS and AIFS share the ECMWF provider; statistical independence must not be assumed"
+      - "IFS deterministic and IFS ensemble are one model family"
+      - "0.25 degree nearest grid node is not a piste observation; no interpolation is performed"
+      - "Total precipitation, snowfall water equivalent and accumulated radiation retain native step-range semantics"
+      - "Open-data rolling retention is short and is not a historical reforecast archive"
+      - "Successful metadata discovery does not establish successful GRIB download or schema validation"
+      - "No output is fed into the production snow engine before independent verification and calibration"
+    formats: ["GRIB2"]
+    status: "DISCOVERED"
+    gates: ["TERMS_SNAPSHOT", "THREE_DISTINCT_CYCLE_FULL_BUNDLE_PROBES", "GRIB_SCHEMA_VALIDATION", "CYCLE_ALIGNMENT", "MEMBER_COMPLETENESS", "VALUE_REVIEW", "DEPENDENCE_ANALYSIS"]
+    use: ["multimodel weather forcing candidate", "temperature and precipitation comparison", "snowfall water-equivalent forcing candidate", "ensemble spread evaluation"]
+    prohibit: ["mixing forecast cycles", "treating model output as observation", "assuming IFS and AIFS independence", "assigning grid value as piste measurement", "feeding unvalidated output into production snow model"]

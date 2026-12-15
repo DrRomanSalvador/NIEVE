@@ -784,6 +784,107 @@
         "No graph digitization or spatial disaggregation was performed",
         "Exact values are transcribed from the official table"
       ]
+    },
+    {
+      "id": "ECMWF_OPEN_DATA",
+      "name": "ECMWF IFS and AIFS real-time Open Data",
+      "owner": "European Centre for Medium-Range Weather Forecasts (ECMWF)",
+      "class": [
+        "NUMERICAL_WEATHER_FORECAST",
+        "DETERMINISTIC_FORECAST",
+        "ENSEMBLE_FORECAST"
+      ],
+      "url": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
+      "public_reference": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
+      "coverage": "Global 0.25 degree GRIB2 grid; Formigal coordinate sampled only at the nearest grid node; no piste-scale claim",
+      "access": "Anonymous public access through ECMWF cloud mirrors (Google Cloud default; AWS, Azure and ECMWF portal supported); ecmwf-opendata client; no API key",
+      "resolution": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
+      "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
+      "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
+      "commercial_use": "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with the required ECMWF attribution and terms-of-use disclaimer. Preserve product/cycle and source-file checksum. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. Source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review.",
+      "status": "DISCOVERED",
+      "limits": [
+        "IFS and AIFS are from the same provider; statistical independence must not be assumed.",
+        "IFS deterministic and IFS ensemble are one model family, not two independent models.",
+        "The 0.25 degree nearest grid node is not a piste observation and no spatial interpolation is performed.",
+        "Total precipitation, snowfall water equivalent and accumulated radiation retain native step-range semantics; do not treat cumulative values as interval increments.",
+        "Open-data rolling retention is short; it is not a historical reforecast archive.",
+        "A successful metadata request does not establish a successful GRIB download or schema validation.",
+        "No model output is assimilated into the production snow engine until independent verification and calibration gates pass."
+      ],
+      "attribution": "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data.",
+      "protocol": [
+        "GRIB2",
+        "HTTPS",
+        "AWS S3-compatible mirror",
+        "ecmwf-opendata"
+      ],
+      "formats": [
+        "GRIB2"
+      ],
+      "products": [
+        {
+          "model": "ifs",
+          "stream": "oper",
+          "type": "fc",
+          "role": "deterministic control forecast",
+          "parameters": [
+            "2t",
+            "tp",
+            "sf",
+            "ssrd",
+            "10u",
+            "10v"
+          ]
+        },
+        {
+          "model": "aifs-single",
+          "stream": "oper",
+          "type": "fc",
+          "role": "deterministic AI forecast",
+          "parameters": [
+            "2t",
+            "tp",
+            "sf",
+            "ssrd",
+            "10u",
+            "10v"
+          ]
+        },
+        {
+          "model": "ifs",
+          "stream": "enfo",
+          "type": "pf",
+          "role": "50-member perturbed ensemble",
+          "parameters": [
+            "2t",
+            "tp",
+            "sf"
+          ]
+        }
+      ],
+      "gates": [
+        "TERMS_SNAPSHOT",
+        "THREE_DISTINCT_CYCLE_FULL_BUNDLE_PROBES",
+        "GRIB_SCHEMA_VALIDATION",
+        "CYCLE_ALIGNMENT",
+        "MEMBER_COMPLETENESS",
+        "VALUE_REVIEW",
+        "DEPENDENCE_ANALYSIS"
+      ],
+      "use": [
+        "multimodel weather forcing candidate",
+        "temperature and precipitation forecast comparison",
+        "snowfall water-equivalent forcing candidate",
+        "ensemble spread and uncertainty evaluation"
+      ],
+      "prohibit": [
+        "mixing different forecast cycles",
+        "treating model output as observation",
+        "assuming IFS and AIFS independence",
+        "assigning nearest grid value as piste measurement",
+        "feeding unvalidated output into production snow model"
+      ]
     }
   ]
 }

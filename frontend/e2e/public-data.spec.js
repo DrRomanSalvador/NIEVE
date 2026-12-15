@@ -1,0 +1,63 @@
+const { test, expect } = require("@playwright/test");
+
+test("P1 public data panel separates live stations, ERHIN history and official GIS", async ({ page }) => {
+  await page.route("https://**/*", route => route.abort());
+  await page.route("**/api/**", route => route.fulfill({
+    status: 503, contentType: "application/json", body: JSON.stringify({detail:"CI fixture"})
+  }));
+  const fulfill = body => route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(body)
+  });
+  await page.route("**/api/v1/sources/public", fulfill({
+    total_sources: 10, status_counts: {DISCOVERED:10},
+    notice: "Public availability does not itself establish commercial reuse rights.",
+    sources: [
+      {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
+      {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}}
+    ]
+  }));
+  await page.route("**/api/v1/observations/aemet/mountain", fulfill({
+    status:"NO_USABLE_STATION_OBSERVATIONS",observations:[],
+    source_url:"https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
+  }));
+  await page.route("**/api/v1/observations/saih/telenivometers", fulfill({
+    status:"AVAILABLE",stations:[{
+      station_id:"N004",station_name:"Bachimaña",status:"NO_VALUES_REPORTED",
+      observations:[{variable:"snow_depth",value:null,unit:"cm",status:"UNAVAILABLE"}]
+    }]
+  }));
+  await page.route("**/api/v1/observations/erhin/field-campaigns", fulfill({
+    campaigns:[{measured_at:"2014-03-14",observations:[{
+      station_name:"Anayet",elevation_m:2250,snow_depth_cm:405,observation_status:"MEASURED",basin:"Gállego"
+    }]}],
+    basin_summaries:[{measured_at:"2014-03-14",basin:"Gállego",vafn_hm3:264.6,snow_covered_area_km2:229.2,snow_covered_percent:77.3}]
+  }));
+  await page.route("**/api/v1/observations/aramon/public-history/2015-12-26", fulfill({
+    status:"PARSED",report_at_local:"2015-12-26T07:13:00+01:00",
+    sectors:[{sector:"Anayet",snow_depth_min_cm:20,snow_depth_max_cm:40,snow_quality:"polvo-dura"}],
+    operational_summary:{open_lifts:20,open_main_pistes:37,avalanche_risk_level:1},
+    commercial_use_permitted:false
+  }));
+  await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
+    status:"AVAILABLE",features_count:1,features:[],
+    feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
+    notice:"Official ski-resort inventory only. It is not an individual piste/lift GIS."
+  }));
+
+  await page.goto("/");
+  await page.locator('a[href="#data-tab"]').click();
+  await expect(page.locator("#public-data-refresh")).toBeVisible();
+  await expect(page.locator("#public-source-summary")).toContainText("6/6");
+  await expect(page.locator("#public-data-cards")).toContainText("AEMET");
+  await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
+  await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
+  await expect(page.locator("#public-data-cards")).toContainText("Anayet");
+  await expect(page.locator("#public-data-cards")).toContainText("VAFN modelado");
+  await expect(page.locator("#public-data-cards")).toContainText("Aramón");
+  await expect(page.locator("#public-data-cards")).toContainText("ICEARAGON");
+  await expect(page.locator("#public-data-cards")).toContainText("20–40 cm");
+  await expect(page.locator("#public-data-cards")).toContainText("Sin valor publicado");
+  const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
+  await expect(bachimana).toContainText("Sin valor publicado");
+  await expect(bachimana).not.toContainText("0 cm");
+});

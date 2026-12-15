@@ -1,0 +1,177 @@
+(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[ch]);
+  const fmt = (value, digits = 1) => Number.isFinite(Number(value))
+    ? new Intl.NumberFormat("es-ES", {maximumFractionDigits:digits}).format(Number(value))
+    : "—";
+  const labelStatus = value => ({
+    AVAILABLE:"Disponible", PARSED:"Procesado", UNAVAILABLE:"No disponible",
+    NO_VALUES_REPORTED:"Sin valores publicados",
+    NO_USABLE_STATION_OBSERVATIONS:"Sin observación utilizable",
+    REVIEW_REQUIRED:"Revisión necesaria"
+  }[value] || value || "Sin estado");
+  const card = (title, status, body, extra) =>
+    '<section class="public-data-card"><div class="public-data-card-head"><h3>' +
+    esc(title) + '</h3><span class="public-data-status">' + esc(labelStatus(status)) +
+    '</span></div><div class="public-data-card-body">' + body +
+    '</div>' + (extra ? '<p class="public-data-note">' + extra + '</p>' : '') + '</section>';
+  async function getJson(url) {
+    const response = await fetch(url, {cache:"no-store", headers:{"Accept":"application/json"}});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }
+  function renderCatalog(data) {
+    if (!data) return card("Fuentes públicas registradas", "UNAVAILABLE", "<p>El registro de fuentes no está disponible.</p>");
+    const sources = Array.isArray(data.sources) ? data.sources : [];
+    const counts = Object.entries(data.status_counts || {}).map(([key,value]) =>
+      '<span>' + esc(key) + ': <strong>' + fmt(value,0) + '</strong></span>').join(" · ");
+    const clms = sources.find(item => item.id === "COPERNICUS_CLMS_HR_WSI");
+    const cnig = sources.find(item => item.id === "CNIG_MDT05");
+    const products = Array.isArray(clms?.products) ? clms.products : [];
+    const productRows = products.map(item =>
+      '<tr><td>' + esc(item.id) + '</td><td>' + fmt(item.resolution_m,0) +
+      ' m</td><td>' + esc(item.temporal_extent) + '</td></tr>').join("");
+    const body = '<p><strong>' + fmt(data.total_sources,0) +
+      '</strong> fuentes en catálogo. Estados: ' + (counts || "sin recuento") + '.</p>' +
+      '<p>CLMS: ' + products.length + ' productos catalogados. La descarga ráster requiere credenciales; no se presenta como descarga ejecutada.</p>' +
+      '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Producto CLMS</th><th>Resolución</th><th>Periodo</th></tr></thead><tbody>' + productRows + '</tbody></table></div>' +
+      '<p>CNIG MDT05: cobertura ' + esc(cnig?.wcs?.coverage_id || "no verificada") +
+      ', 5 m, EPSG:25830. WCS bajo demanda; no se ha descargado ningún ráster en esta carga.</p>' +
+      '<p>' + esc(data.notice || "") + '</p>';
+    return card("Fuentes públicas registradas", "AVAILABLE", body,
+      "El acceso público no acredita por sí solo licencia comercial, cobertura completa ni idoneidad científica.");
+  }
+  function renderAemet(data) {
+    if (!data) return card("AEMET · estaciones nivológicas", "UNAVAILABLE", "<p>No se pudo consultar el boletín público.</p>");
+    const rows = Array.isArray(data.observations) ? data.observations : [];
+    const body = rows.length ? '<ul>' + rows.map(item =>
+      '<li><strong>' + esc(item.station_name) + '</strong> (' + fmt(item.elevation_m,0) +
+      ' m): ' + fmt(item.value_cm,1) + ' cm · ' + esc(item.valid_at || "fecha no indicada") + '</li>'
+    ).join("") + '</ul>' : "<p>No hay valores utilizables para Sarrios o Petrosos. La ausencia no se convierte en 0 cm.</p>";
+    return card("AEMET · espesor en estaciones", data.status, body,
+      'Soporte puntual de estación. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2" target="_blank" rel="noopener noreferrer">Boletín oficial AEMET</a>.');
+  }
+  function renderSaih(data) {
+    if (!data) return card("SAIH Ebro · telenivómetros", "UNAVAILABLE", "<p>No se pudo consultar la red.</p>");
+    const stations = Array.isArray(data.stations) ? data.stations : [];
+    const names = {snow_depth:"Espesor",snow_water_equivalent:"Equivalente en agua",air_temperature:"Temperatura",atmospheric_pressure:"Presión"};
+    const body = stations.map(station => {
+      const observations = Array.isArray(station.observations) ? station.observations : [];
+      const rows = observations.map(item =>
+        '<li>' + esc(names[item.variable] || item.variable) + ': ' +
+        (item.value === null || item.value === undefined ? "Sin valor publicado" : fmt(item.value,2) + " " + esc(item.unit)) +
+        ' · ' + esc(item.valid_at_local || "fecha no indicada") + '</li>').join("");
+      return '<div class="public-data-station"><strong>' + esc(station.station_name) +
+        '</strong> <span class="public-data-status">' + esc(labelStatus(station.status)) +
+        '</span><ul>' + (rows || "<li>Sin variables disponibles</li>") + '</ul></div>';
+    }).join("");
+    return card("SAIH Ebro · Canal Roya y Bachimaña", data.status, body || "<p>Sin estaciones disponibles.</p>",
+      'Observaciones puntuales, no valores por pista. <a href="https://saihebro.es/datos/" target="_blank" rel="noopener noreferrer">Portal SAIH Ebro</a>. Las coordenadas conservan el CRS publicado sin transformación.');
+  }
+  function renderErhin(data) {
+    if (!data) return card("ERHIN · campañas de campo", "UNAVAILABLE", "<p>Dataset histórico no disponible.</p>");
+    const campaigns = Array.isArray(data.campaigns) ? data.campaigns : [];
+    const latest = campaigns[campaigns.length - 1];
+    const rows = Array.isArray(latest?.observations) ? latest.observations : [];
+    const tableRows = rows.map(item => {
+      const depth = item.snow_depth_cm === null || item.snow_depth_cm === undefined
+        ? "Sin lectura (" + esc(item.observation_status) + ")"
+        : fmt(item.snow_depth_cm,0) + " cm";
+      const flags = [item.source_note, item.quality_flag, item.source_conflict ? "conflicto entre informes" : ""].filter(Boolean).join(" · ");
+      return '<tr><td>' + esc(item.station_name) + '</td><td>' + fmt(item.elevation_m,0) +
+        ' m</td><td>' + esc(depth) + '</td><td>' + esc(flags || item.basin) + '</td></tr>';
+    }).join("");
+    const summaries = (data.basin_summaries || []).map(item =>
+      '<li>' + esc(item.measured_at) + ' · ' + esc(item.basin) + ': VAFN modelado ' +
+      fmt(item.vafn_hm3,1) + ' hm³; nieve ' + fmt(item.snow_covered_area_km2,1) +
+      ' km² (' + fmt(item.snow_covered_percent,1) + '%).</li>').join("");
+    const body = '<p>Campañas: ' + campaigns.map(item=>esc(item.measured_at)).join(" y ") +
+      ' · 22 puntos de los subámbitos Aragón en Yesa y Gállego en Búbal.</p>' +
+      '<p><strong>Última campaña del archivo:</strong> ' + esc(latest?.measured_at || "—") + '</p>' +
+      '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Estación de campo</th><th>Cota</th><th>Espesor</th><th>Nota / procedencia</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
+      '<p><strong>Resumen de cuenca (modelado):</strong></p><ul>' + summaries + '</ul>';
+    return card("ERHIN · mediciones históricas", "AVAILABLE", body,
+      "Datos provisionales sujetos a revisión. -10 = no leído, no cero. VAFN es salida modelada ASTER, no medición directa de espesor ni SWE por pista.");
+  }
+  function renderAramon(data) {
+    if (!data) return card("Aramón · parte histórico", "UNAVAILABLE", "<p>No se pudo descargar el PDF público.</p>");
+    const rows = Array.isArray(data.sectors) ? data.sectors : [];
+    const tableRows = rows.map(item =>
+      '<tr><td>' + esc(item.sector) + '</td><td>' + fmt(item.snow_depth_min_cm,0) +
+      '–' + fmt(item.snow_depth_max_cm,0) + ' cm</td><td>' + esc(item.snow_quality) + '</td></tr>').join("");
+    const body = data.status === "PARSED"
+      ? '<p>Parte del ' + esc(data.report_at_local || "fecha no indicada") + '.</p>' +
+        '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Sector</th><th>Espesor</th><th>Calidad</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
+        '<p>Remontes abiertos: ' + fmt(data.operational_summary?.open_lifts,0) +
+        ' · Pistas principales: ' + fmt(data.operational_summary?.open_main_pistes,0) +
+        ' · Riesgo de aludes reportado: ' + fmt(data.operational_summary?.avalanche_risk_level,0) + '.</p>'
+      : "<p>El PDF no pudo descargarse o la extracción no superó los controles. No se muestran valores inferidos.</p>";
+    return card("Aramón · parte histórico Formigal-Panticosa", data.status, body,
+      "Un único parte histórico fechado 26-12-2015; el propio PDF se identifica como interno. Derechos de reutilización comercial no establecidos. No representa estado actual.");
+  }
+  function renderIcearagon(data) {
+    if (!data) return card("ICEARAGON · GIS oficial", "UNAVAILABLE", "<p>No se pudo consultar el WFS.</p>");
+    const features = Array.isArray(data.features) ? data.features : [];
+    const body = '<p>Elementos recibidos: <strong>' + fmt(data.features_count ?? features.length,0) + '</strong>.</p>' +
+      '<p>Tipo: ' + esc(data.feature_type || "no descubierto") + ' · CRS: ' + esc(data.source_crs || "no declarado") + '.</p>' +
+      '<p>' + esc(data.notice || "No se ha verificado el contenido del servicio.") + '</p>';
+    return card("ICEARAGON · inventario oficial de estaciones", data.status, body,
+      "Inventario de estaciones de esquí, no geometría individual de pistas/remontes. Reutilización comercial pendiente de confirmar.");
+  }
+  async function load() {
+    const button = $("#public-data-refresh");
+    const summary = $("#public-source-summary");
+    const host = $("#public-data-cards");
+    if (!host) return;
+    if (button) button.disabled = true;
+    if (summary) summary.textContent = "Consultando fuentes públicas…";
+    const urls = [
+      "/api/v1/sources/public",
+      "/api/v1/observations/aemet/mountain",
+      "/api/v1/observations/saih/telenivometers",
+      "/api/v1/observations/erhin/field-campaigns",
+      "/api/v1/observations/aramon/public-history/2015-12-26",
+      "/api/v1/geospatial/icearagon/ski-stations"
+    ];
+    const results = await Promise.allSettled(urls.map(getJson));
+    const values = results.map(item => item.status === "fulfilled" ? item.value : null);
+    const [catalog,aemet,saih,erhin,aramon,ice] = values;
+    if (summary) {
+      const failed = results.filter(item => item.status === "rejected").length;
+      summary.textContent = "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
+        ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
+    }
+    host.innerHTML = [
+      renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
+      renderErhin(erhin), renderAramon(aramon), renderIcearagon(ice)
+    ].join("");
+    if (button) button.disabled = false;
+  }
+  let requested = false;
+  function startOnce() {
+    if (requested) return;
+    requested = true;
+    load().catch(() => {
+      const summary = $("#public-source-summary");
+      if (summary) summary.textContent = "No se pudo completar la consulta de fuentes públicas.";
+      const button = $("#public-data-refresh");
+      if (button) button.disabled = false;
+    });
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    const button = $("#public-data-refresh");
+    if (button) button.addEventListener("click", () => {
+      requested = true;
+      load().catch(() => {
+        const summary = $("#public-source-summary");
+        if (summary) summary.textContent = "No se pudo completar la consulta de fuentes públicas.";
+        button.disabled = false;
+      });
+    });
+    document.querySelectorAll('a[href="#data-tab"]').forEach(link => link.addEventListener("click", startOnce));
+    if (window.location.hash === "#data-tab") startOnce();
+  });
+})();

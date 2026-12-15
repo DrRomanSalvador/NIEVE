@@ -52,6 +52,14 @@ test("P1 public data panel separates live stations, ERHIN history and official G
       article_url:"https://www.mapa.gob.es/biblioteca/articulos/art_datos.asp?articuloid=7&codrevista=IMC",
       pdf_url:"https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_IMC/IMCG_2012_1Ebro.pdf"}]
   }));
+  await page.route("**/api/v1/observations/erhin/ebro-weekly*", fulfill({
+    status:"AVAILABLE",reports_found:1,reports_processed:1,reports_parsed:1,
+    notice:"Historical basin-scale ASTER outputs only.",
+    reports:[{report_date:"2026-05-25",status:"PARSED",basin_summaries:[{
+      basin:"Gallego En Embalse De Bubal",report_date:"2026-05-25",vafn_hm3:43.83,
+      snow_covered_area_km2:86.11,snowline_elevation_m:2174,mean_water_equivalent_mm:509.01
+    }]}]
+  }));
   await page.route("**/api/v1/geospatial/icearagon/ski-stations", fulfill({
     status:"AVAILABLE",features_count:1,features:[],
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
@@ -71,10 +79,14 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-cards")).toContainText("ICEARAGON");
   await expect(page.locator("#public-data-cards")).toContainText("20–40 cm");
   await expect(page.locator("#public-data-cards")).toContainText("Sin valor publicado");
-  await expect(page.locator("#public-data-cards .public-data-table td").filter({hasText:/^0 cm$/})).toHaveCount(0);
+  const bachimana = page.locator(".public-data-station").filter({hasText:"Bachimaña"});
+  await expect(bachimana).toContainText("Sin valor publicado");
+  await expect(bachimana).not.toContainText("0 cm");
   await page.locator("#mapa-archive-discover").click();
   await expect(page.locator("#mapa-archive-results")).toContainText("Hipsometría mediciones nivales Ebro");
   await expect(page.locator("#mapa-archive-results")).toContainText("PDFs descargados: 0");
   await page.locator("#erhin-basin-historicals").click();
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
+  await page.locator("#miteco-erhin-weekly").click();
+  await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
 });

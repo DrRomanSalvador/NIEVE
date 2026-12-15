@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   sentinel2-live-probe:
-    if: github.head_ref == 'p1/sentinel2-public-cog-v3-20261215'
+    if: contains(fromJSON('["p1/sentinel2-public-cog-v3-20261215", "p1/aramon-science-probes-20261215"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

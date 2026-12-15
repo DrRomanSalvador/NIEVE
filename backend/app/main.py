@@ -45,6 +45,7 @@ from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discov
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
 from .che_erhin_weekly import che_erhin_weekly_summary
+from .saih_historical_summaries import saih_telenivometer_historical_summary
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 from .public_sentinel2 import fetch_public_sentinel2_snow_cover
 
@@ -464,6 +465,12 @@ async def aemet_daily_climatology(station_id: str, start_date: str, end_date: st
         return await fetch_aemet_daily_climatology(station_id, start_date, end_date)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/saih/telenivometer-historical-summaries")
+def saih_telenivometer_historical_summaries():
+    """Historical station aggregates; not live data or run-level validation rows."""
+    return saih_telenivometer_historical_summary()
 
 
 @app.get("/api/v1/observations/erhin/che-weekly-latest")

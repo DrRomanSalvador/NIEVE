@@ -264,7 +264,7 @@ def test_miteco_archive_cap_is_reported_and_never_claimed_complete(monkeypatch):
     import asyncio
     import app.miteco_erhin_reports as module
 
-    season_url = module.ROOT_INDEX_URL.rsplit("/", 1)[0] + "/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
+    season_url = module.INDEX_URL
     archive_base = "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/"
     archive_urls = [archive_base + "report-1.zip", archive_base + "report-2.zip"]
 

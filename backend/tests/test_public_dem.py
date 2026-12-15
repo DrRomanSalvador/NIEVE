@@ -51,3 +51,31 @@ def test_cnig_mdt05_summary_rejects_missing_nodata():
         content = mem.read()
     with pytest.raises(ValueError, match="NoData"):
         summarize_cnig_mdt05_bytes(content, (700000, 4700000, 700010, 4700010))
+
+
+def test_cnig_mdt05_api_returns_official_terrain_metadata(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_dem(xmin, ymin, xmax, ymax):
+        return {"status": "AVAILABLE", "source_id": "CNIG_MDT05",
+                "crs": "EPSG:25830", "pixel_size_m": [5.0, 5.0],
+                "measurement_semantics": "bare_earth_terrain_elevation_not_snow_surface"}
+
+    monkeypatch.setattr(main, "fetch_cnig_mdt05", fake_dem)
+    response = TestClient(main.app).get(
+        "/api/v1/geospatial/cnig-mdt05?xmin=700000&ymin=4700000&xmax=701000&ymax=4701000"
+    )
+    assert response.status_code == 200
+    assert response.json()["source_id"] == "CNIG_MDT05"
+    assert response.json()["crs"] == "EPSG:25830"
+
+
+def test_cnig_mdt05_api_rejects_invalid_bbox():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    response = TestClient(app).get(
+        "/api/v1/geospatial/cnig-mdt05?xmin=700000&ymin=4700000&xmax=699000&ymax=4701000"
+    )
+    assert response.status_code == 422

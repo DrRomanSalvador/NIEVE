@@ -222,6 +222,7 @@ async def search_clms_hr_wsi_catalogue(
                 page_count += 1
                 if total_count is None:
                     total_count = page_count_value
+            catalogue_truncated = bool(next_link) or len(products) > max_results
             products = products[:max_results]
         result = {
             "status": "AVAILABLE" if products else "NO_PRODUCTS_IN_QUERY",
@@ -234,6 +235,8 @@ async def search_clms_hr_wsi_catalogue(
             "catalogue_total_count": total_count,
             "products_returned": len(products),
             "pages_read": page_count,
+            "catalogue_truncated": catalogue_truncated,
+            "coverage_complete_for_query": not catalogue_truncated,
             "products": products,
             "download_status": "LISTA_SIN_CLAVE",
             "download_requirement": "A Copernicus Data Space Ecosystem account and access token are required for product downloads.",

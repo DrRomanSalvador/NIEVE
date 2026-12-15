@@ -19,16 +19,16 @@ main:
     conclusion: "SUCCESS"
   main_push_ci:
     run_id: 49578366602
-    status_at_checkpoint: "IN_PROGRESS"
+    status_at_checkpoint: "SUCCESS"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
       test: "SUCCESS"
       postgis_schema_integration: "SUCCESS"
       governance: "SUCCESS"
-      browser_e2e: "IN_PROGRESS"
+      browser_e2e: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
-    global_conclusion: "NOT_YET_AVAILABLE"
+    global_conclusion: "SUCCESS"
 railway:
   project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"

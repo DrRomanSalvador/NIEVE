@@ -9,11 +9,12 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     status: 200, contentType: "application/json", body: JSON.stringify(body)
   });
   await page.route("**/api/v1/sources/public", fulfill({
-    total_sources: 18, status_counts: {DISCOVERED:17,LISTA_SIN_CLAVE:1},
+    total_sources: 19, status_counts: {DISCOVERED:17,LISTA_SIN_CLAVE:1},
     notice: "Public availability does not itself establish commercial reuse rights.",
     sources: [
       {id:"COPERNICUS_CLMS_HR_WSI",products:[{id:"FSC_EUROPE_20M_DAILY_V2",resolution_m:20,temporal_extent:"2016-present"}]},
       {id:"CNIG_MDT05",wcs:{coverage_id:"Elevacion25830_5"}},
+      {id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",protocol:["WCS 1.0.0","WMS","ATOM"]},
       {id:"MITECO_ERHIN_GIS",coverage:"Cartografía oficial de pértigas, telenivómetros y subcuencas."},
       {id:"MITECO_ERHIN_EBRO_BHS",coverage:"Publicly listed hydrological seasons 2018-2019 through 2025-2026."},
       {id:"MITECO_ERHIN_VAFN_PYRENEES_1987_2021",coverage:"Pyrenees 1987-2021."},
@@ -72,11 +73,31 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
     notice:"Official ski-resort inventory only. It is not an individual piste/lift GIS."
   }));
+  await page.route("**/api/v1/geospatial/icearagon/services", fulfill({
+    status:"AVAILABLE",source_id:"ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",
+    download_status:"CATALOGUE_ONLY",
+    services:{
+      wcs_terrain:{status:"AVAILABLE",count:2,coverages:[{name:"MDT_5m",label:"Modelo Digital del Terreno 5 m"}]},
+      wms_orthophoto_current:{status:"AVAILABLE",count:2},
+      wms_orthophoto_historical:{status:"AVAILABLE",count:4},
+      atom_download_catalogue:{status:"AVAILABLE",count:12,entries:[{title:"LiDAR 2016 Aragón"}]}
+    },
+    notice:"Catalogue only. No raster or LAS/LAZ payload has been downloaded."
+  }));
+  await page.route("**/api/v1/satellite/clms/hr-wsi/catalogue-files*", fulfill({
+    status:"AVAILABLE",source_id:"COPERNICUS_CLMS_HR_WSI",
+    catalogue_files_found:1,csv_catalogue_download_requires_auth:false,
+    raster_download_status:"LISTA_SIN_CLAVE",
+    catalogue_files:[{product_type:"FSC",product_name:"Fractional Snow Cover 20 m",display_name:"FSC 20 m CSV catalogue",
+      file_size_bytes:1024,sha256_file_digest:"a".repeat(64),
+      catalogue_file_url:"https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs(1)/$value"}],
+    notice:"CSV is metadata index; raster download requires CDSE credentials."
+  }));
 
   await page.goto("/");
   await page.locator('a[href="#data-tab"]').click();
   await expect(page.locator("#public-data-refresh")).toBeVisible();
-  await expect(page.locator("#public-source-summary")).toContainText("18 fuentes en catálogo");
+  await expect(page.locator("#public-source-summary")).toContainText("19 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
@@ -101,4 +122,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
   await page.locator("#miteco-erhin-weekly").click();
   await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
+  await page.locator("#icearagon-services-discover").click();
+  await expect(page.locator("#icearagon-services-results")).toContainText("MDT 5 m");
+  await expect(page.locator("#icearagon-services-results")).toContainText("CATALOGUE_ONLY");
+  await page.locator("#clms-catalogue-discover").click();
+  await expect(page.locator("#clms-catalogue-results")).toContainText("FSC 20 m CSV catalogue");
+  await expect(page.locator("#clms-catalogue-results")).toContainText("LISTA_SIN_CLAVE");
 });

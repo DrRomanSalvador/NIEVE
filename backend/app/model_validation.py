@@ -485,3 +485,127 @@ def probability_calibration_metrics(
                                        if climatology_brier > 0 else None),
         "ece": weighted_gap, "reliability_bins": reliability, "status": "SCORED",
     }
+
+
+def _calibration_stratum_key(row, stratum_keys):
+    values = {}
+    for key in stratum_keys:
+        if key not in row or row.get(key) is None:
+            return None
+        value = row.get(key)
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        if not isinstance(value, (str, int, float, bool)):
+            raise ValueError("calibration_stratum_values_must_be_scalar")
+        values[key] = value
+    return json.dumps(values, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def fit_stratified_bias_calibrator(
+    training_rows, *, dataset_id,
+    forecast_key, observation_key,
+    stratum_keys=("elevation_band", "lead_time_bucket"),
+    method="additive", case_key="case_id", min_samples=30,
+):
+    """Fit a train-only, stratified additive or multiplicative bias correction."""
+    if not isinstance(dataset_id, str) or not dataset_id.strip():
+        raise ValueError("calibration_training_dataset_id_required")
+    if not isinstance(forecast_key, str) or not forecast_key or not isinstance(observation_key, str) or not observation_key:
+        raise ValueError("calibration_value_keys_required")
+    if method not in ("additive", "multiplicative"):
+        raise ValueError("calibration_continuous_method_invalid")
+    if (not isinstance(stratum_keys, (tuple, list)) or not stratum_keys
+            or any(not isinstance(key, str) or not key for key in stratum_keys)):
+        raise ValueError("calibration_stratum_keys_required")
+    if isinstance(min_samples, bool) or not isinstance(min_samples, int) or min_samples < 2:
+        raise ValueError("calibration_min_samples_invalid")
+    groups, training_ids, missing = {}, set(), 0
+    for row in _rows(training_rows):
+        case_id = row.get(case_key)
+        if case_id is None or str(case_id) in training_ids:
+            raise ValueError("calibration_training_case_ids_must_be_present_and_unique")
+        training_ids.add(str(case_id))
+        stratum = _calibration_stratum_key(row, stratum_keys)
+        forecast = _number(row.get(forecast_key), forecast_key)
+        observed = _number(row.get(observation_key), observation_key)
+        if stratum is None or forecast is None or observed is None:
+            missing += 1
+            continue
+        if method == "multiplicative" and (forecast < 0 or observed < 0):
+            raise ValueError("multiplicative_calibration_values_must_be_non_negative")
+        groups.setdefault(stratum, []).append((forecast, observed))
+    fitted = []
+    for stratum, pairs in sorted(groups.items()):
+        if len(pairs) < min_samples:
+            continue
+        forecast_sum = sum(pair[0] for pair in pairs)
+        observed_sum = sum(pair[1] for pair in pairs)
+        correction = (
+            sum(observed-forecast for forecast, observed in pairs)/len(pairs)
+            if method == "additive"
+            else observed_sum/forecast_sum if forecast_sum > 0 else None
+        )
+        if correction is None or not math.isfinite(correction):
+            continue
+        fitted.append({
+            "stratum": json.loads(stratum),
+            "n": len(pairs),
+            "correction": float(correction),
+        })
+    if not fitted:
+        raise ValueError("calibration_no_stratum_meets_minimum_sample_or_has_valid_correction")
+    return {
+        "status": "CONTINUOUS_CALIBRATOR_FIT",
+        "algorithm": "STRATIFIED_MEAN_BIAS_V1" if method == "additive" else "STRATIFIED_RATIO_BIAS_V1",
+        "method": method,
+        "training_dataset_id": dataset_id,
+        "training_case_ids": sorted(training_ids),
+        "training_missing_or_unstratified_pairs": missing,
+        "forecast_key": forecast_key,
+        "observation_key": observation_key,
+        "stratum_keys": list(stratum_keys),
+        "min_samples_per_stratum": min_samples,
+        "strata": fitted,
+    }
+
+
+def apply_stratified_bias_calibrator(
+    rows, calibrator, *, evaluation_dataset_id,
+    case_key="case_id", output_key="calibrated_forecast",
+):
+    """Apply frozen continuous corrections to a disjoint evaluation dataset."""
+    if not isinstance(calibrator, Mapping) or calibrator.get("status") != "CONTINUOUS_CALIBRATOR_FIT":
+        raise ValueError("continuous_calibrator_not_fitted")
+    if (not isinstance(evaluation_dataset_id, str) or not evaluation_dataset_id.strip()
+            or evaluation_dataset_id == calibrator.get("training_dataset_id")):
+        raise ValueError("calibration_evaluation_dataset_must_be_distinct")
+    method = calibrator.get("method")
+    if method not in ("additive", "multiplicative"):
+        raise ValueError("continuous_calibrator_schema_invalid")
+    stratum_keys = calibrator.get("stratum_keys")
+    strata = calibrator.get("strata")
+    if not isinstance(stratum_keys, list) or not stratum_keys or not isinstance(strata, list):
+        raise ValueError("continuous_calibrator_schema_invalid")
+    lookup = {
+        json.dumps(item["stratum"], sort_keys=True, separators=(",", ":"), ensure_ascii=False): float(item["correction"])
+        for item in strata
+    }
+    training_ids = set(calibrator.get("training_case_ids", []))
+    result = []
+    for row in _rows(rows):
+        case_id = row.get(case_key)
+        if case_id is None or str(case_id) in training_ids:
+            raise ValueError("calibration_training_evaluation_case_overlap")
+        forecast = _number(row.get(calibrator["forecast_key"]), calibrator["forecast_key"])
+        stratum = _calibration_stratum_key(row, stratum_keys)
+        if forecast is None or stratum is None or stratum not in lookup:
+            result.append({**row, output_key: None, "calibration_status": "NO_MATCHING_STRATUM"})
+            continue
+        correction = lookup[stratum]
+        corrected = forecast + correction if method == "additive" else forecast * correction
+        result.append({
+            **row, output_key: float(corrected),
+            "calibration_status": "CALIBRATED",
+            "calibration_method": calibrator["algorithm"],
+        })
+    return result

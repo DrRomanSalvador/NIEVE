@@ -27,7 +27,7 @@
   function safeMitecoUrl(value) {
     try {
       const url = new URL(value);
-      return url.protocol === "https:" && ["www.miteco.gob.es","miteco.gob.es"].includes(url.hostname) ? url.href : null;
+      return url.protocol === "https:" && ["www.miteco.gob.es","miteco.gob.es","gis.miteco.gob.es"].includes(url.hostname) ? url.href : null;
     } catch (_) { return null; }
   }
   function safeIcearagonUrl(value) {
@@ -48,6 +48,15 @@
     const mitecoReports = sources.find(item => item.id === "MITECO_ERHIN_EBRO_BHS_2025_2026");
     const mitecoArchive = sources.find(item => item.id === "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026");
     const vafnHistory = sources.find(item => item.id === "MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH");
+    const mitecoCompendium = sources.find(item => item.id === "MITECO_ERHIN_BOOK_1984_2008");
+    const mitecoAster2010 = sources.find(item => item.id === "MITECO_ERHIN_REPORT_2010_03_31");
+    const mitecoLegacy = sources.find(item => item.id === "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014");
+    const mitecoDownloads = Array.isArray(mitecoErhin?.official_downloads) ? mitecoErhin.official_downloads : [];
+    const mitecoDownloadLinks = mitecoDownloads.map(item => {
+      const url = safeMitecoUrl(item.url);
+      return url ? '<li>' + esc(item.dataset) + ' · ' + esc(item.format) +
+        ' · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Descarga oficial</a></li>' : "";
+    }).join("");
     const products = Array.isArray(clms?.products) ? clms.products : [];
     const productRows = products.map(item =>
       '<tr><td>' + esc(item.id) + '</td><td>' + fmt(item.resolution_m,0) +
@@ -62,6 +71,10 @@
       '. El catálogo de servicios se consulta bajo demanda; no se descargan rásteres, LAS/LAZ ni ortofotos.</p>' +
       '<p>MITECO ERHIN: ' + esc(mitecoErhin?.coverage || "cartografía oficial de pértigas, telenivómetros y subcuencas") +
       '. Actualización cartográfica: 02/03/2022; WMS consultable desde el mapa. No es una medición en tiempo real.</p>' +
+      (mitecoDownloadLinks ? '<p>Descargas oficiales SHP/GML INSPIRE:</p><ul>' + mitecoDownloadLinks + '</ul>' : '') +
+      '<p>ERHIN 1984–2008: ' + esc(mitecoCompendium?.coverage || "compendio técnico histórico") + ' · <a href="' + esc(safeMitecoUrl(mitecoCompendium?.url) || "#") + '" target="_blank" rel="noopener noreferrer">Abrir compendio</a>.</p>' +
+      '<p>ASTER 31/03/2010: ' + esc(mitecoAster2010?.coverage || "informe de recursos nivales totales") + ' · <a href="' + esc(safeMitecoUrl(mitecoAster2010?.url) || "#") + '" target="_blank" rel="noopener noreferrer">Abrir informe</a>.</p>' +
+      '<p>Archivo semanal 2011–2014: ' + esc(mitecoLegacy?.coverage || "portal histórico pendiente de resolver por informe") + ' · <a href="' + esc(safeMitecoUrl(mitecoLegacy?.url) || "#") + '" target="_blank" rel="noopener noreferrer">Portal oficial</a>. Los PDF individuales aún no están inventariados.</p>' +
       '<p>Archivo semanal MITECO / ERHIN 2025–26: ' + esc(mitecoReports?.coverage || "resúmenes ASTER de cuenca del Ebro") +
       '. Datos históricos modelados, no espesores por pista.</p>' +
       '<p>Archivo histórico MITECO / ERHIN 2018–2026: ' + esc(mitecoArchive?.coverage || "informes estacionales en PDF y ZIP") +

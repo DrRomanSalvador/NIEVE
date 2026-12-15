@@ -1,0 +1,66 @@
+"""Regression tests for the public scientific-evidence and release claims.
+
+These tests protect documentation semantics only. They do not establish DATA_READY,
+forecast skill, calibration, or scientific validation.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(relative_path: str) -> str:
+    return (ROOT / relative_path).read_text(encoding="utf-8")
+
+
+def test_scientific_gate_checkpoint_keeps_unmet_gates_explicit():
+    status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
+    for marker in (
+        "PREDICTIVE_MVP_NOT_VALIDATED",
+        "DATA_READY",
+        "PRECALIBRATION_BACKTESTED",
+        "CALIBRATED",
+        "SEALED_OOS_EVALUATED",
+        "VALIDATED_FOR_SCOPE",
+        "NOT EVALUABLE",
+        "Panticosa",
+        "No se ha demostrado",
+    ):
+        assert marker.casefold() in status.casefold()
+
+
+def test_ecmwf_cycles_are_not_misrepresented_as_additional():
+    status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
+    readme = read("README.md")
+    for text in (status, readme):
+        assert "14-12 18Z" in text
+        assert "15-12 00Z" in text
+        assert "15-12 06Z" in text
+        assert "no son" in text.casefold() or "no cumplen" in text.casefold()
+
+
+def test_official_inventory_and_sensor_existence_are_not_claimed_as_ingested_series():
+    status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
+    guide = read("docs/GUIA_USUARIO_ES.md")
+    assert "no descargó los GML" in status
+    assert "no se ha ingerido en la aplicación" in guide
+    assert "no que la serie histórica esté abierta, descargada o validada" in guide
+
+
+def test_sales_assets_separate_nieveops_from_snow_predictor_validation():
+    sales = read("docs/SALES_DECK_8_SLIDES.md")
+    one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
+    commercial = read("docs/COMMERCIAL_MVP_0.6.1.md")
+    for text in (sales, one_pager, commercial):
+        assert "no está calibrado" in text.casefold() or "no calibrado" in text.casefold()
+        assert "backtest" in text.casefold()
+        assert "Panticosa" in text
+    assert "NieveOps está desplegado" in sales or "NieveOps" in commercial
+
+
+def test_validation_contract_separates_depth_swe_and_fractional_cover():
+    contract = read("docs/agent/P1_VALIDATION_CONTRACT.yaml")
+    assert "snow_depth" in contract
+    assert "snow_water_equivalent" in contract
+    assert "fractional_snow_cover" in contract
+    assert "no_reanalysis_as_archived_forecast: true" in contract
+    assert "no_synthetic_observation_as_validation: true" in contract

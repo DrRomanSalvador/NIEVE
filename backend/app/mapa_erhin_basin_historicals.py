@@ -133,9 +133,13 @@ async def fetch_erhin_basin_historical_series(*, max_reports: int = 50, force_re
         if archive.get("status") in {"ROBOTS_UNVERIFIED", "ROBOTS_DISALLOW", "UNAVAILABLE"}:
             return {"status": archive["status"], "source_id":"MAPA_ERHIN_BASIN_HISTORICALS",
                     "reports": [], "notice": archive.get("notice")}
-        candidates = [item for item in archive.get("articles", [])
-                      if item.get("report_type") == "REMOTE_SENSING" and item.get("pdf_url")]
-        candidates = candidates[:max_reports]
+        remote_articles = [item for item in archive.get("articles", [])
+                           if item.get("report_type") == "REMOTE_SENSING"]
+        candidates = [item for item in remote_articles if item.get("pdf_url")][:max_reports]
+        if not candidates:
+            return {"status":"UNAVAILABLE","source_id":"MAPA_ERHIN_BASIN_HISTORICALS",
+                    "reports":[],"remote_sensing_reports_found":len(remote_articles),
+                    "notice":"No Ebro remote-sensing PDFs were resolved from the public bibliography."}
         semaphore = asyncio.Semaphore(2)
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                      headers={"User-Agent": USER_AGENT}) as client:
@@ -171,14 +175,18 @@ async def fetch_erhin_basin_historical_series(*, max_reports: int = 50, force_re
 
             reports = await asyncio.gather(*(process(article) for article in candidates))
         parsed_count = sum(1 for report in reports if report.get("status") == "PARSED")
-        status = "AVAILABLE" if parsed_count == len(reports) and len(candidates) == len(archive.get("articles", [])) else "PARTIAL"
+        status = "AVAILABLE" if (
+            parsed_count == len(reports)
+            and len(candidates) == len(remote_articles)
+            and archive.get("status") == "COMPLETE_CATALOG_SCAN"
+        ) else "PARTIAL"
         result = {
             "status": status,
             "source_id": "MAPA_ERHIN_BASIN_HISTORICALS",
             "source_owner": "Ministerio de Agricultura, Pesca y Alimentación / Programa ERHIN",
             "archive_pages_scanned": archive.get("pages_scanned"),
             "archive_articles_found": archive.get("articles_found"),
-            "remote_sensing_reports_found": len(archive.get("articles", [])),
+            "remote_sensing_reports_found": len(remote_articles),
             "reports_processed": len(reports),
             "reports_parsed": parsed_count,
             "reports": reports,

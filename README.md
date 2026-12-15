@@ -23,9 +23,9 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | Fuente | Variable útil | Resolución/soporte y límite |
 |---|---|---|
 | AEMET OpenData — Formigal-Sarrios | Observaciones de estación, incluida nieve cuando el parte/campo la informa | Punto de estación; no representa todas las pistas. Histórico sujeto a endpoint, clave y términos. |
-| MITECO/CHE ERHIN 2013/14 | Campaña histórica de profundidad/densidad | Medición puntual; no serie continua ni medida por pista. Georreferenciación GIS real pendiente de acceso verificable. |
+| MITECO/CHE ERHIN | 113 pértigas y 11 telenivómetros en Pirineos; campañas de espesor/densidad y series de temperatura/precipitación/densidad | Puntos de campo/estación, al menos una campaña estacional; no medición en cada pista. |\n| MITECO ASTER / VAFN | Evolución diaria modelada de SWE y caudales de fusión | Modelo hidrológico distribuido por celdas según pendiente, orientación y vegetación; referencia regional, no ground truth. |\n| MITECO informes nivales | VAFN estimado, cobertura, cota de inicio y superficie innivada por cota | Informes semanales noviembre–mayo; desde 2021–22 incluyen teledetección; escala cuenca/subcuenca. |
 | Copernicus CLMS Fractional Snow Cover | Fracción de cobertura Sentinel-2 | 20 m desde 2016; nubes/sombras producen faltantes. |
-| Copernicus CLMS GFSC / Wet-Dry Snow / SAR Wet Snow | Cobertura y estado superficial | Productos de 60 m; frecuencia condicionada por adquisición. No mide espesor local. |
+| Copernicus CLMS GFSC / Wet-Dry Snow / SAR Wet Snow | Cobertura y estado superficial | Productos de 60 m; frecuencia condicionada por adquisición. No mide espesor local. |\n| Copernicus CLMS SWE V2 | SWE diario y banda de varianza | Northern Hemisphere, 5 km, 2024–presente; retrieval satelital/modelado regional, no medición por pista. |\n| Copernicus CLMS SWE V1 | SWE diario | Northern Hemisphere, 5 km, 2006–2024; versión histórica que debe mantenerse separada de V2. |
 | Sentinel-2 L2A COG | Reflectancia B03/B11 y SCL para cribado | Tres escenas reales procesadas en un tile; no validación espacial independiente. Discrepancia de licencia/metadata STAC por resolver. |
 | ERA5-Land | Profundidad/SWE y variables meteorológicas históricas modeladas | Rejilla aproximada 0,1° (~11 km); reanálisis, no observación de pista. |
 | ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador en desarrollo; ciclos distintos deben pasar sondeo reproducible. |
@@ -48,7 +48,7 @@ La especificación reproducible está en [docs/PREDICTIVE_MODEL_CALIBRATION.md](
 - Calibración: métricas, PAVA isotónica y corrección continua estratificada en PR #95; todavía no ajustadas con observaciones reales independientes.
 - Producción: Railway en modo demo; INGESTION_SCHEDULER_ENABLED=false, commercial_forecast_configured=false y ENABLE_GEOPROCESSING_API=false en la última auditoría.
 
-Las PR #92–#95 contienen líneas P1 de Sentinel-2, ECMWF, ERHIN y calibración. No se consideran integradas en main hasta merge y CI verde sobre el SHA exacto.
+PR #92 (Sentinel-2) y PR #95 (métricas/calibradores) están fusionadas; PR #93 (ECMWF) y PR #94 (georreferenciación ERHIN) requieren reconciliación con main y gates pendientes. Los issues #98–#100 desglosan la ingesta CLMS, ERHIN/ASTER y el histórico oficial de estado de pistas.
 
 ## Validación científica: definición de aceptación
 

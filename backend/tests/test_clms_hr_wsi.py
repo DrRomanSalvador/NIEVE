@@ -7,6 +7,7 @@ from app.clms_hr_wsi import (
     build_clms_odata_params,
     parse_clms_catalogue_page,
     validate_clms_query,
+    discover_clms_csv_catalogue_files,
 )
 
 
@@ -166,3 +167,71 @@ def test_clms_search_follows_only_catalogue_pagination_and_reports_completeness(
     assert result["coverage_complete_for_query"] is True
     assert {item["product_type"] for item in result["products"]} == {"FSC", "GFSC"}
     assert result["download_status"] == "LISTA_SIN_CLAVE"
+
+
+def test_clms_public_csv_catalogue_index_is_discovered_without_raster_credentials(monkeypatch):
+    import asyncio
+    import app.clms_hr_wsi as module
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "@odata.count": 1,
+                "value": [{
+                    "id": "csv-id-1",
+                    "display_name": "CLMS_FSC_catalogue.csv",
+                    "file_size": 1024,
+                    "sha256_hash": "a" * 64,
+                    "collection": {"display_name": "CLMS"},
+                    "attributes": {
+                        "dataset_id": PRODUCTS["FSC"]["dataset_id"],
+                        "fileformat": "csv",
+                    },
+                }],
+            }
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, params=None):
+            assert url == module.CSV_CATALOGUE_URL
+            assert params["$filter"].startswith("Collection/Name eq 'CLMS'")
+            return FakeResponse()
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", FakeClient)
+    result = asyncio.run(discover_clms_csv_catalogue_files(
+        product_types="FSC", force_refresh=True
+    ))
+    assert result["catalogue_files_found"] == 1
+    assert result["catalogue_files"][0]["product_type"] == "FSC"
+    assert result["csv_catalogue_download_requires_auth"] is False
+    assert result["raster_download_status"] == "LISTA_SIN_CLAVE"
+
+
+def test_clms_public_csv_catalogue_endpoint_is_read_only(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    async def fake_catalogue(product_types="FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC"):
+        return {
+            "status": "AVAILABLE",
+            "source_id": "COPERNICUS_CLMS_HR_WSI",
+            "csv_catalogue_download_requires_auth": False,
+            "raster_download_status": "LISTA_SIN_CLAVE",
+            "catalogue_files_found": 1,
+        }
+
+    monkeypatch.setattr(main, "discover_clms_csv_catalogue_files", fake_catalogue)
+    response = TestClient(main.app).get("/api/v1/satellite/clms/hr-wsi/catalogue-files?product_types=FSC")
+    assert response.status_code == 200
+    assert response.json()["csv_catalogue_download_requires_auth"] is False

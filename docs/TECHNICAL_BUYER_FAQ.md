@@ -1,59 +1,43 @@
 # FAQ técnico para comprador — NIEVE
 
-Cada respuesta separa la evidencia disponible del hueco no verificado.
+## 1. ¿Qué se contrata?
+Un piloto técnico de evaluación de fuentes nivológicas públicas, procedencia y cobertura, en modo sombra y con presupuesto individual. No se contrata un sistema de operación de estación ni una predicción validada.
 
-## 1. ¿Qué es NIEVE?
+## 2. ¿Qué aporta P1?
+Un panel de consulta y descubrimiento de fuentes públicas, con estados, procedencia y límites. Los conectores tienen capacidades distintas: consulta directa, recuperación de payload bruto, catálogo, histórico o ráster. No todas las fuentes son feeds continuos ni series normalizadas.
 
-Un MVP experimental para explorar escenarios meteorológicos y nivológicos simplificados en Formigal, con trazabilidad de fuentes y capturas. [EVIDENCIA] `backend/app/main.py`; `frontend/index.html`; `docs/COMMERCIAL_MVP_0.6.1.md`.
+## 3. ¿Qué aporta P0?
+Herramientas de escenarios hipotéticos, libro local de decisiones, exportación JSON/CSV y consulta determinista de evidencia. Los escenarios son entradas del usuario. El libro se almacena en el navegador, no en PostgreSQL, y no es multiusuario.
 
-## 2. ¿Se utiliza para decidir apertura o cierre?
+## 4. ¿Qué ámbito geográfico cubre?
+El motor/modelado P0 está limitado a Formigal. P1 consulta fuentes cuya cobertura puede abarcar Formigal, Panticosa y cuenca del Gállego, siempre según el ámbito real de cada proveedor. Esto no equivale a predicción por pista para todas esas zonas.
 
-No. No produce una decisión operativa ni está validado para autorizar aperturas. [EVIDENCIA] `docs/LEGAL_DISCLAIMER.md`; `docs/ONE_PAGER_STATION_PILOT.md`.
+## 5. ¿Qué previsión meteorológica utiliza?
+El modo por defecto del código es DEMO sintético. Open-Meteo solo puede activarse para una prestación de pago con plan comercial, clave y endpoint customer-api.open-meteo.com. Es previsión, no observación de estación. La configuración efectiva de Railway no se declara sin lectura de runtime.
 
-## 3. ¿Qué previsión meteorológica utiliza?
+## 6. ¿El panel P1 alimenta el motor?
+No de forma automática. La consulta de fuentes y el motor de escenarios son capas separadas. Un producto descubierto o consultado no se transforma en entrada predictiva por pista sin integración, validación y autorización específicas.
 
-Open-Meteo comercial solo con clave de plan y endpoint `customer-api.open-meteo.com`. El endpoint gratuito se rechaza; sin clave, el backend usa demostración sintética. Es previsión, no observación de estación. La atribución CC BY 4.0 se muestra junto a la fuente. [EVIDENCIA] https://open-meteo.com/en/pricing; https://open-meteo.com/en/terms. [EVIDENCIA] `backend/app/weather.py`; `backend/tests/test_data_sources.py`; `frontend/app.js`.
+## 7. ¿Qué datos de nieve incluye?
+Puede consultar boletines, campañas históricas, productos de cuenca, catálogos y fuentes de estación según disponibilidad. No hay serie independiente validada de espesor/densidad por pista. Un parte sectorial no es una medición individual por pista.
 
-## 4. ¿Tiene mediciones de nieve por pista?
+## 8. ¿El MDT o el satélite mide espesor de nieve?
+No. MDT representa elevación del terreno desnudo. Las clases satelitales describen cobertura/estado del producto. Ninguno se convierte en espesor de nieve, estabilidad, apertura o seguridad por pista.
 
-No consta una serie independiente validada pista a pista. Puede mostrar observaciones sectoriales del parte público de Aramón cuando son utilizables. [EVIDENCIA] `backend/app/snow_observations.py`. [HUECO] No hay medición de campo individual por pista.
+## 9. ¿Tiene mapa GIS oficial de la estación?
+No consta un trazado GPS oficial y validado por pista. La capa comunitaria externa no se presenta como GIS certificado de Aramón ni se usa para inferir apertura.
 
-## 5. ¿Qué horizontes presenta?
+## 10. ¿Está validado científicamente?
+No consta backtest externo con observaciones independientes, partición temporal y métricas acordadas, ni calibración independiente por pista. Los cuantiles describen dispersión de simulaciones, no intervalos predictivos calibrados.
 
-24 h, 48 h, 72 h, 7 días y 14 días. Son horizontes discretos, no una serie horaria por pista. [EVIDENCIA] `backend/app/engine.py`; `frontend/app.js`.
+## 11. ¿Puede utilizarse para apertura, seguridad o aludes?
+No. Las salidas no deben intervenir en apertura/cierre, tránsito, remontes, rescate, evaluación del peligro de aludes ni decisiones de seguridad u operación.
 
-## 6. ¿Cómo se identifica una captura meteorológica?
+## 12. ¿Qué derechos tienen las fuentes?
+Se revisan por proveedor y producto: licencia del dato, términos de API, atribución, redistribución, cuotas y uso comercial. Acceso público no concede automáticamente derechos comerciales. El parte de Aramón requiere revisión específica antes de reutilizarlo en un servicio de pago.
 
-El contenido canónico tiene SHA-256 y cada captura dispone de un `capture_id`; la hora de captura se distingue de la hora de referencia del pronóstico. [EVIDENCIA] `backend/app/db.py`; `backend/tests/test_weather_snapshot_persistence.py`.
+## 13. ¿Qué recibe el cliente?
+Inventario de fuentes, revisión de consultas/productos recuperables, matriz de cobertura/frescura/ausencias, evidencias de procedencia e informe final. El alcance se acuerda por escrito antes del piloto.
 
-## 7. ¿Los cuantiles P10–P90 son intervalos calibrados?
-
-No. Representan dispersión del ensemble y no se han calibrado como intervalos predictivos. [EVIDENCIA] `frontend/app.js`; `docs/LEGAL_DISCLAIMER.md`.
-
-## 8. ¿Existe validación científica independiente?
-
-No consta un backtest externo con observaciones independientes, partición temporal y métricas acordadas. [HUECO] La validación científica y de campo sigue pendiente.
-
-## 9. ¿Qué ámbito cubre el MVP?
-
-Formigal. Panticosa no está incluida porque faltan cotas individuales verificadas y una configuración meteorológica admitida para ese ámbito. [EVIDENCIA] `frontend/index.html`; `frontend/coverage.js`; `backend/app/catalog.py`.
-
-## 10. ¿Incluye mapa geográfico o cartografía offline?
-
-No. La vista disponible es un esquema por sectores y no representa posiciones geográficas. [EVIDENCIA] `frontend/index.html`; `frontend/app.js`.
-
-## 11. ¿Qué significa `ready`?
-
-Significa que la sonda técnica encontró PostGIS y las tablas requeridas en el momento de la consulta. No significa que los datos sean completos, que el modelo esté validado ni que sea apto para uso operativo. [EVIDENCIA] `backend/app/db.py`; `backend/app/main.py`.
-
-## 12. ¿Qué ocurre si la persistencia no está disponible?
-
-`/ready` devuelve 503 y las rutas de predicción rechazan la petición antes de ejecutar la simulación cuando falta el esquema. [EVIDENCIA] `backend/app/main.py`; `backend/tests/test_persistence_readiness_integration.py`.
-
-## 13. ¿Puede utilizarse para seguridad, aludes o apertura?
-
-No. No estima peligro de aludes ni estabilidad del manto y no debe utilizarse para decisiones de apertura/cierre, transitabilidad o seguridad. [EVIDENCIA] `docs/LEGAL_DISCLAIMER.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.
-
-## 14. ¿Qué puede contratarse?
-
-Un piloto técnico de evaluación de 4–8 semanas, en modo sombra, sujeto a revisión jurídica, acuerdo específico, licencia de datos y designación de responsables. Precio, impuestos y entidad contratante no están fijados en el repositorio. [EVIDENCIA] `docs/COMMERCIAL_MVP_0.6.1.md`; `docs/PILOT_AGREEMENT_DRAFT.md`.
+## 14. ¿Cuánto cuesta y cuándo se firma?
+No hay precio publicado ni aprobado en el repositorio. Se emite presupuesto tras delimitar alcance. El acuerdo actual es un borrador con campos pendientes y requiere revisión jurídica antes de firma o cobro.

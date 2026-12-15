@@ -1,4 +1,6 @@
 import asyncio
+import importlib.util
+from pathlib import Path
 from datetime import datetime, timezone
 
 import pytest
@@ -275,3 +277,63 @@ def test_invalid_coordinates_are_rejected_before_provider_access():
 
     with pytest.raises(ValueError, match="latitude_out_of_range"):
         asyncio.run(ecmwf.fetch_ecmwf_open_data(91, -0.36, client_factory=NeverClient))
+
+
+def test_lychee_connection_reset_is_unverified_not_a_broken_link():
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "classify_lychee_report", root / "scripts" / "classify_lychee_report.py"
+    )
+    classifier = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(classifier)
+    report = {
+        "total": 1,
+        "error_map": {
+            "docs/source.md": [{
+                "url": "https://example.invalid/data",
+                "status": {
+                    "text": "Network error: Connection reset by peer (os error 104)",
+                    "details": "Connection reset by peer",
+                },
+                "span": {"line": 10, "column": 4},
+            }]
+        },
+        "timeout_map": {},
+    }
+    unverified, fatal = classifier.classify(
+        report, request=lambda _url: None, sleep=lambda _seconds: None,
+        clock=lambda: "2026-12-15T00:00:00+00:00",
+    )
+    assert fatal == []
+    assert len(unverified) == 1
+    assert unverified[0]["initial_reason"] == "NETWORK_ERROR"
+    assert unverified[0]["initial_http_status"] is None
+    assert len(unverified[0]["retry_results"]) == 3
+
+
+def test_lychee_confirmed_http_404_remains_fatal():
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "classify_lychee_report", root / "scripts" / "classify_lychee_report.py"
+    )
+    classifier = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(classifier)
+    report = {
+        "total": 1,
+        "error_map": {
+            "docs/source.md": [{
+                "url": "https://example.invalid/missing",
+                "status": {"text": "404 Not Found", "code": 404},
+            }]
+        },
+        "timeout_map": {},
+    }
+    unverified, fatal = classifier.classify(
+        report, request=lambda _url: 404, sleep=lambda _seconds: None,
+        clock=lambda: "2026-12-15T00:00:00+00:00",
+    )
+    assert unverified == []
+    assert len(fatal) == 1
+    assert fatal[0]["http_status"] == 404

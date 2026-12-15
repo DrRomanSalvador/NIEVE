@@ -25,7 +25,7 @@ def test_icearagon_wms_capabilities_extracts_orthophoto_layers():
     <WMS_Capabilities xmlns="http://www.opengis.net/wms">
       <Capability><Layer><Title>Root</Title>
         <Layer><Name>ortofoto_2025</Name><Title>Ortofoto reciente</Title></Layer>
-        <Layer><Name>ortofoto_2018</Name><Title>Ortofoto histórica</Title></Layer>
+        <Layer><Name>ortofoto_2018</Name><Title>Ortofoto historica</Title></Layer>
       </Layer></Capability>
     </WMS_Capabilities>"""
     result = parse_icearagon_wms_capabilities(xml)

@@ -35,12 +35,13 @@ from .saih_telenivometers import fetch_saih_telenivometers
 from .public_dem import fetch_cnig_mdt05
 from .aramon_public_history import fetch_aramon_public_historical_report
 from .icearagon_wfs import fetch_icearagon_ski_stations
+from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
-from .clms_hr_wsi import search_clms_hr_wsi_catalogue, validate_clms_query
+from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -482,6 +483,12 @@ async def icearagon_official_ski_stations():
     return await fetch_icearagon_ski_stations()
 
 
+@app.get("/api/v1/geospatial/icearagon/services")
+async def icearagon_official_raster_services():
+    """Read-only official ICEARAGON WCS terrain, WMS orthophoto and ATOM catalogue discovery."""
+    return await fetch_icearagon_official_services()
+
+
 @app.get("/api/v1/sources/mapa/nieve-archive")
 async def mapa_nieve_public_archive(max_pages: int = 60, resolve_pdf: bool = True):
     """Discover public MAPA/ERHIN Ebro snow reports, respecting robots.txt."""
@@ -544,6 +551,12 @@ async def clms_hr_wsi_catalogue(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/satellite/clms/hr-wsi/catalogue-files")
+async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC"):
+    """Discover public CLMS HR-WSI CSV catalogue files without downloading raster payloads."""
+    return await discover_clms_csv_catalogue_files(product_types=product_types)
 
 
 @app.get("/api/stations")

@@ -383,6 +383,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 @media(max-width:680px) { .public-data-grid { grid-template-columns:1fr; } .public-data-card-head { align-items:center; } }
 
 .public-data-archive-tool { display:grid; gap:7px; padding:9px; border:1px solid var(--line); border-radius:9px; background:#0d202d; }
+.public-data-archive-tool button { min-height:44px; padding:8px 12px; border:0; border-radius:9px; background:#17637c; color:#fff; font-weight:750; }
+.public-data-archive-tool button:disabled { background:#13495a; color:#fff; opacity:1; cursor:wait; }
+
 #mapa-archive-discover,#erhin-basin-historicals { justify-self:start; min-height:36px; padding:6px 11px; border:1px solid #3b7086; border-radius:8px; background:#17384a; color:var(--white); font-weight:700; font-size:.72rem; }
 #mapa-archive-discover:disabled,#erhin-basin-historicals:disabled { opacity:.55; cursor:wait; }
 #mapa-archive-results { color:var(--white); font-size:.72rem; overflow-wrap:anywhere; }

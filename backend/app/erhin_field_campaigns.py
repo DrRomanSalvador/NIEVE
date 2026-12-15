@@ -40,7 +40,7 @@ def load_erhin_field_campaigns() -> dict[str, Any]:
             status = row.get("observation_status")
             if status == "MEASURED":
                 value = row.get("snow_depth_cm")
-                if not isinstance(value, (int, float)) or value < 0:
+                if not isinstance(value, (int, float)) or value <= 0:
                     raise RuntimeError("erhin_measured_depth_invalid")
             elif status == "UNREAD":
                 if row.get("snow_depth_cm") is not None or row.get("source_value_cm") != -10:
@@ -82,5 +82,5 @@ def erhin_field_campaign_summary(payload: dict[str, Any], *, basin: str | None =
             item for item in payload.get("basin_summaries", [])
             if not basin or basin.casefold() in item["basin"].casefold()
         ],
-        "notice": "Historical field observations at named ERHIN sites. They are not measurements on individual ski pistes and are marked provisional in the original reports.",
+        "notice": "Historical field observations at named ERHIN sites are not measurements on individual ski pistes and are marked provisional in the original reports. Basin VAFN summaries are ASTER model outputs, not field measurements.",
     }

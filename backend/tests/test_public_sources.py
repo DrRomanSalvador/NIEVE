@@ -161,3 +161,16 @@ def test_icearagon_official_wcs_wms_atom_catalogue_is_registered_without_claimin
     assert "MDT 5 m" in source["resolution"]
     assert "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET" == source["license_status"]
     assert "does not download" in " ".join(source["limits"])
+
+
+def test_miteco_historical_archive_and_vafn_graph_provenance_are_registered():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    archive = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_HISTORICAL_REPORT_ARCHIVE_2018_2026")
+    chart = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_PYRENEES_VAFN_1987_2021_GRAPH")
+    assert "2018-2019" in archive["coverage"]
+    assert "2025-2026" in archive["coverage"]
+    assert "ZIP" in archive["protocol"] and "PDF" in archive["protocol"]
+    assert chart["class"] == ["HISTORICAL_GRAPH_REFERENCE"]
+    assert "no numerical values have been digitized" in chart["limits"]

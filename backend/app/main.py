@@ -40,7 +40,7 @@ from .icearagon_services import fetch_icearagon_official_services
 from .mapa_nieve_archive import discover_mapa_nieve_archive
 from .mapa_erhin_basin_historicals import fetch_erhin_basin_historical_series
 from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers
-from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports
+from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 
@@ -530,9 +530,24 @@ async def erhin_basin_historicals(max_reports: int = 50):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/observations/erhin/legacy-archive")
+async def miteco_erhin_legacy_archive():
+    """Discover official 2011–2014 ERHIN archive links under robots.txt policy."""
+    return await discover_miteco_erhin_legacy_archive()
+
+
+@app.get("/api/v1/observations/erhin/historical-archive")
+async def miteco_erhin_historical_archive(max_reports: int = 300):
+    """Discover and parse all public MITECO/ERHIN seasonal Ebro archives."""
+    try:
+        return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/v1/observations/erhin/ebro-weekly")
 async def miteco_erhin_ebro_weekly(max_reports: int = 300):
-    """Read-only MITECO/ERHIN 2025-2026 weekly Ebro basin reports."""
+    """Read-only MITECO/ERHIN weekly Ebro basin reports across public seasons."""
     try:
         return await fetch_miteco_erhin_ebro_weekly_reports(max_reports=max_reports)
     except ValueError as exc:

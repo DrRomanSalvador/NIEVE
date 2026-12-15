@@ -21,7 +21,7 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
     products = (
         ("ifs", "IFS", "oper", "fc"),
         ("aifs-single", "AIFS", "oper", "fc"),
-        ("ifs", "IFS", "enfo", "ef"),
+        ("ifs", "IFS", "enfo", "pf"),
     )
     for model, family, stream, product_type in products:
         if stream == "enfo":

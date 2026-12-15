@@ -353,6 +353,10 @@ async def fetch_ecmwf_open_data(
         raise ValueError("latitude_out_of_range")
     if not math.isfinite(longitude) or not -180 <= longitude <= 180:
         raise ValueError("longitude_out_of_range")
+    if (isinstance(cycle_lag_hours, bool) or not isinstance(cycle_lag_hours, int)
+            or cycle_lag_hours < 0 or cycle_lag_hours % 6 != 0
+            or cycle_lag_hours > MAX_RUN_AGE_HOURS):
+        raise ValueError("ecmwf_cycle_lag_hours_must_be_non_negative_six_hour_multiple_within_age_limit")
     factory = client_factory or _default_client_factory
     models = [*DETERMINISTIC_MODELS, ENSEMBLE_MODEL]
     clients = [factory(model["model_id"]) for model in models]
@@ -371,10 +375,6 @@ async def fetch_ecmwf_open_data(
             "cycles_utc": [cycle.isoformat() for cycle in cycles],
             "persistable": False, "runs": [],
         }
-    if (isinstance(cycle_lag_hours, bool) or not isinstance(cycle_lag_hours, int)
-            or cycle_lag_hours < 0 or cycle_lag_hours % 6 != 0
-            or cycle_lag_hours > MAX_RUN_AGE_HOURS):
-        raise ValueError("ecmwf_cycle_lag_hours_must_be_non_negative_six_hour_multiple_within_age_limit")
     # Select the newest cycle common to all products, optionally shifted back by
     # an explicit six-hour multiple. Exact same-cycle retrieval remains mandatory.
     # A missing older product fails the full bundle rather than mixing cycles.

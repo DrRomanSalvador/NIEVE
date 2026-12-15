@@ -53,3 +53,10 @@ El piloto no incluye previsión meteorológica comercial activa ni predicción n
 [VERIFICADO] CI main #1559, job w42-audit, confirmó build SHA adb0d6bc1fb819ac6a91fb22822eadcdcad2220e, readiness=ready, DATA_MODE=demo, PERSISTENCE_AUTO_INIT=false, INGESTION_SCHEDULER_ENABLED=false, ENABLE_GEOPROCESSING_API=false y commercial_forecast_configured=false. Railway deployment d3db6a71-d1ec-46c6-9d99-c83aaa59da37 figura SUCCESS.
 
 No hay tarifa aprobada ni precio publicado. La propuesta económica se emite por alcance; el acuerdo sigue siendo borrador hasta completar proveedor/cliente, precio, impuestos, responsabilidades, tratamiento de datos y revisión jurídica antes de firma o cobro.
+
+
+## Evolución del producto: planificación de demanda y recursos
+
+El problema operativo prioritario a resolver es la planificación anticipada de recursos por estación, zona, actividad y semana. La especificación objetivo está en [OPERATIONS_DEMAND_WORKFORCE_SNOWMAKING.md](OPERATIONS_DEMAND_WORKFORCE_SNOWMAKING.md). Incluye forecast de afluencia, conversión a carga de trabajo, dimensionamiento de plantilla/turnos, escenarios de coste-servicio y módulo de ventanas de producción de nieve.
+
+**Estado:** esta es la dirección funcional y el diseño de producto; no está desplegado como capacidad integrada. No existen en el repositorio datasets internos autorizados de afluencia, RRHH, costes, turnos ni telemetría de nieve producida. El primer MVP de cliente debe ejecutarse en modo sombra, con datos agregados y ratios aprobados por Aramón. La integración de optimización laboral y nieve producida requiere contratos de datos, restricciones y validación específicos.

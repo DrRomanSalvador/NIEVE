@@ -794,10 +794,10 @@
         "DETERMINISTIC_FORECAST",
         "ENSEMBLE_FORECAST"
       ],
-      "url": "https://registry.opendata.aws/ecmwf-forecasts/",
+      "url": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
       "public_reference": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
       "coverage": "Global 0.25 degree GRIB2 grid; Formigal coordinate sampled only at the nearest grid node; no piste-scale claim",
-      "access": "Anonymous public access through the ECMWF Open Data AWS mirror; ecmwf-opendata client; no API key",
+      "access": "Anonymous public access through ECMWF cloud mirrors (Google Cloud default; AWS, Azure and ECMWF portal supported); ecmwf-opendata client; no API key",
       "resolution": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
       "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",

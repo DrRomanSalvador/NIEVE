@@ -12,7 +12,7 @@
 
 ## 2. Modelo físico de estado
 
-Representar el manto como capas k=1..K con estado x(k,t) = [SWE, densidad, temperatura, agua líquida, tamaño/estado de grano, albedo].
+Representar el manto como capas k=1..K con estado x(k,t) = [SWE_ice, SWE_liquid, rho_bulk, temperatura, tamaño/estado de grano, albedo]. SWE_total de cada capa es SWE_ice + SWE_liquid; la fusión y recongelación solo transfieren masa entre ambas fases.
 
 Balance de masa:
 SWE(t+1) = SWE(t) + precipitación sólida + refreezing - fusión - sublimación - drenaje.

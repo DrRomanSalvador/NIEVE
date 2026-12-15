@@ -58,3 +58,9 @@ Still required before activation:
 - Confirmation that IFS/AIFS and IFS ensemble fields are consistently available across the chosen cycles.
 - Staging database migration and idempotent persistence test.
 - Independent OOS evaluation against station/field observations and persistence/climatology references.
+
+## Live-probe evidence retention
+
+The CI/scheduled probe invokes `scripts/probe_ecmwf_open_data.py` with an explicit raw archive directory. For each of the three products, the adapter copies the downloaded GRIB2 file before its temporary download directory is removed. The probe verifies archived byte length and SHA-256 against the source-file metadata and fails if any of the three raw files is absent or truncated. The workflow uploads the complete `artifacts/` directory, containing the JSON manifest and the three GRIB2 files. The raw files are CI evidence only; they are not committed to the repository or persisted to the production database. Artifact retention is controlled by the workflow (30 days for scheduled probes).
+
+The first successful probe artifact (ID `16888217992`) predates this archival correction and contains only its JSON manifest. It must not be cited as containing raw GRIB2. A later successful artifact from the corrected workflow is required to verify raw-file retention.

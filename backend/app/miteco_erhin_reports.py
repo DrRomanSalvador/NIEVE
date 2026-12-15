@@ -269,12 +269,12 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
                 archive_items = archive_items[:max_reports]
             except (httpx.HTTPError, ValueError):
                 return {
-                    "status": "UNAVAILABLE", "source_id": "MITECO_ERHIN_EBRO_BHS",
+                    "status": "UNAVAILABLE", "source_id": "MITECO_ERHIN_EBRO_BHS_2025_2026",
                     "archives": [], "notice": "Official MITECO ERHIN archive index could not be retrieved.",
                 }
             if not archive_items:
                 return {
-                    "status": "UNAVAILABLE", "source_id": "MITECO_ERHIN_EBRO_BHS",
+                    "status": "UNAVAILABLE", "source_id": "MITECO_ERHIN_EBRO_BHS_2025_2026",
                     "archives": [], "notice": "No official MITECO ERHIN ZIP/PDF archives were found.",
                 }
             semaphore = asyncio.Semaphore(3)
@@ -327,7 +327,7 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
         reports_parsed = sum(report.get("status") == "PARSED" for report in reports)
         result = {
             "status": "AVAILABLE" if parsed_count == len(archives) else "PARTIAL" if parsed_count else "UNAVAILABLE",
-            "source_id": "MITECO_ERHIN_EBRO_BHS",
+            "source_id": "MITECO_ERHIN_EBRO_BHS_2025_2026",
             "source_owner": "Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
             "archive_index_url": ROOT_INDEX_URL,
             "seasons_discovered": seasons,

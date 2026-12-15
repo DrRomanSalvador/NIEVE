@@ -1,6 +1,6 @@
 # NivoFusion-Pyrenees (NIEVE)
 
-Plataforma de evaluación y apoyo a decisiones de montaña en **modo sombra**. La release desplegada no es un sistema validado para decidir aperturas, cierres, transitabilidad, seguridad, rescate ni peligro de aludes.
+Plataforma de evaluación y apoyo a decisiones de montaña en **modo sombra**. La release desplegada no dispone de evidencia científica suficiente para decidir aperturas, cierres, transitabilidad, seguridad, rescate ni peligro de aludes.
 
 ## Estado del release
 

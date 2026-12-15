@@ -95,6 +95,14 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
     notice:"Official ski-resort inventory only. It is not an individual piste/lift GIS."
   }));
+  await page.route("**/api/v1/geospatial/erhin/inventory", fulfill({
+    status:"AVAILABLE",datasets_discovered:4,datasets_parsed:2,datasets_blocked_by_robots:0,
+    datasets:[
+      {dataset:"ERHIN snow stakes",feature_count:113,status:"PARSED",crs:["EPSG:25830"]},
+      {dataset:"ERHIN telenivometers",feature_count:11,status:"PARSED",crs:["EPSG:25830"]}
+    ],
+    notice:"Official geographic inventory only; not snow measurements."
+  }));
   await page.route("**/api/v1/observations/erhin/legacy-historicals?max_reports=100", fulfill({
     status:"AVAILABLE",source_id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
     files_discovered:1,files_processed:1,files_parsed:1,files_not_selected_due_to_limit:0,
@@ -168,6 +176,9 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#erhin-basin-historical-results")).toContainText("VAFN modelado: 264,6 hm³");
   await page.locator("#miteco-erhin-weekly").click();
   await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
+  await page.locator("#miteco-erhin-gis-inventory").click();
+  await expect(page.locator("#miteco-erhin-gis-inventory-results")).toContainText("113");
+  await expect(page.locator("#miteco-erhin-gis-inventory-results")).toContainText("11");
   await page.locator("#miteco-legacy-archive").click();
   await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Gallego En Embalse De Bubal");
   await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Informe ERHIN 2013");

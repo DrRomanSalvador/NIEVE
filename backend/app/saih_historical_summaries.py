@@ -20,8 +20,8 @@ def load_saih_telenivometer_historical_summaries() -> dict:
         raise RuntimeError("saih_historical_summary_station_inventory_invalid")
     for station in stations:
         coords = station.get("coordinates_source", {})
-        if coords.get("datum_or_epsg") is not None:
-            raise RuntimeError("saih_historical_summary_crs_claim_requires_source")
+        if coords.get("datum_or_epsg") != "ETRS89 / UTM zone 30N (EPSG:25830)":
+            raise RuntimeError("saih_historical_summary_crs_not_cross_checked")
         for period in station.get("periods", []):
             if "SUMMARY_ONLY_NO_RAW_TIME_SERIES" not in period.get("quality_flags", []):
                 raise RuntimeError("saih_historical_summary_raw_series_flag_missing")

@@ -35,7 +35,8 @@ MAX_ARCHIVE_MEMBERS = 100
 MAX_ARCHIVE_UNCOMPRESSED_BYTES = 120 * 1024 * 1024
 MAX_REPORTS = 300
 CACHE_TTL = 86400
-_cache: dict[int, tuple[float, dict]] = {}
+_cache: dict[object, tuple[float, dict]] = {}
+_legacy_parse_cache: dict[int, tuple[float, dict]] = {}
 _lock = asyncio.Lock()
 
 BASINS = (
@@ -326,6 +327,137 @@ async def discover_miteco_erhin_legacy_archive(*, force_refresh: bool = False) -
         }
         _cache[cache_key] = (time.monotonic() + CACHE_TTL, copy.deepcopy(result))
         return result
+
+
+async def fetch_miteco_erhin_legacy_historicals(*, max_reports: int = 100, force_refresh: bool = False) -> dict:
+    """Discover, fetch and parse public 2011-2014 ERHIN PDF/ZIP files under robots.txt policy."""
+    if not isinstance(max_reports, int) or max_reports < 1 or max_reports > 100:
+        raise ValueError("max_reports must be between 1 and 100")
+    now = time.monotonic()
+    cached = _legacy_parse_cache.get(max_reports)
+    if not force_refresh and cached and now < cached[0]:
+        result = copy.deepcopy(cached[1])
+        result["served_from_cache"] = True
+        return result
+
+    discovery = await discover_miteco_erhin_legacy_archive(force_refresh=force_refresh)
+    if discovery.get("status") not in {"AVAILABLE", "PORTAL_ONLY"}:
+        return {
+            "status": discovery.get("status", "UNAVAILABLE"),
+            "source_id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+            "discovery": discovery,
+            "reports": [],
+            "basin_summaries": [],
+            "notice": "Legacy ERHIN portal discovery did not return usable public report links; no download was attempted.",
+        }
+
+    all_files = discovery.get("direct_report_files") or []
+    files_discovered = int(discovery.get("direct_report_files_found") or len(all_files))
+    selected = all_files[:max_reports]
+    not_selected = max(0, files_discovered - len(selected))
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=TIMEOUT,
+            follow_redirects=False,
+            headers={"User-Agent": USER_AGENT},
+        ) as client:
+            robots_response = await client.get(LEGACY_ROBOTS_URL)
+            robots_response.raise_for_status()
+            robots = RobotFileParser()
+            robots.parse(robots_response.text.splitlines())
+
+            semaphore = asyncio.Semaphore(2)
+
+            async def process(item: dict) -> dict:
+                url = str(item.get("url") or "")
+                parsed_url = urlparse(url)
+                if parsed_url.scheme != "https" or parsed_url.hostname not in {"origin.miteco.gob.es", "www.miteco.gob.es"}:
+                    return {"url": url, "status": "REJECTED_URL", "basin_summaries": []}
+                if not _robots_allowed(robots, url):
+                    return {"url": url, "status": "ROBOTS_DISALLOW", "basin_summaries": []}
+                async with semaphore:
+                    try:
+                        response = await client.get(url)
+                        response.raise_for_status()
+                        payload = response.content
+                        if parsed_url.path.casefold().endswith(".zip"):
+                            if len(payload) > MAX_ARCHIVE_BYTES:
+                                raise ValueError("legacy_archive_oversized")
+                            parsed = parse_miteco_erhin_ebro_zip(payload)
+                        elif parsed_url.path.casefold().endswith(".pdf"):
+                            if len(payload) > MAX_PDF_BYTES:
+                                raise ValueError("legacy_pdf_oversized")
+                            parsed = parse_miteco_erhin_ebro_pdf(payload)
+                        else:
+                            return {"url": url, "status": "UNSUPPORTED_FORMAT", "basin_summaries": []}
+                        return {
+                            "title": item.get("title"),
+                            "url": url,
+                            "format": "ZIP" if parsed_url.path.casefold().endswith(".zip") else "PDF",
+                            "status": parsed.get("status", "UNPARSED"),
+                            "content_bytes": len(payload),
+                            "sha256": hashlib.sha256(payload).hexdigest(),
+                            "basin_summaries": parsed.get("basin_summaries", []),
+                            "reports": parsed.get("reports", []),
+                            "report_count": len(parsed.get("reports", [])),
+                            "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+                            "source_semantics": "HISTORICAL_ERHIN_REPORT_EXTRACTED_BASIN_SUMMARY",
+                        }
+                    except (httpx.HTTPError, ValueError, BadZipFile) as exc:
+                        return {
+                            "title": item.get("title"),
+                            "url": url,
+                            "status": "UNPARSED",
+                            "error_code": type(exc).__name__,
+                            "basin_summaries": [],
+                        }
+
+            reports = await asyncio.gather(*(process(item) for item in selected))
+    except httpx.HTTPError as exc:
+        return {
+            "status": "ROBOTS_UNVERIFIED",
+            "source_id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+            "error_code": type(exc).__name__,
+            "reports": [],
+            "basin_summaries": [],
+            "notice": "Legacy ERHIN robots.txt could not be verified; no report files were downloaded.",
+        }
+
+    parsed_count = sum(item.get("status") == "PARSED" for item in reports)
+    blocked_count = sum(item.get("status") == "ROBOTS_DISALLOW" for item in reports)
+    unparsed_count = sum(item.get("status") in {"UNPARSED", "REVIEW_REQUIRED"} for item in reports)
+    basin_summaries = [
+        {**summary, "archive_url": report.get("url"), "archive_sha256": report.get("sha256")}
+        for report in reports for summary in report.get("basin_summaries", [])
+    ]
+    status = (
+        "AVAILABLE" if parsed_count == len(reports) and not not_selected and not blocked_count and not unparsed_count
+        else "PARTIAL" if parsed_count or reports else "NO_PARSED_REPORTS"
+    )
+    result = {
+        "status": status,
+        "source_id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
+        "source_owner": "MITECO / Programa ERHIN",
+        "portal_url": LEGACY_PORTAL_URL,
+        "files_discovered": files_discovered,
+        "files_selected": len(selected),
+        "files_not_selected_due_to_limit": not_selected,
+        "files_processed": len(reports),
+        "files_parsed": parsed_count,
+        "files_blocked_by_robots": blocked_count,
+        "files_unparsed": unparsed_count,
+        "reports": reports,
+        "basin_summaries": basin_summaries,
+        "links": discovery.get("links", []),
+        "license_status": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+        "commercial_use_permitted": False,
+        "notice": "Only public MITECO ERHIN reports linked by the official portal are fetched. robots.txt is checked before each request. At most 100 direct files are processed per request. Parsed values are basin summaries, not piste-level observations; unextractable files remain unparsed and OCR is not attempted.",
+        "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "served_from_cache": False,
+    }
+    _legacy_parse_cache[max_reports] = (time.monotonic() + CACHE_TTL, copy.deepcopy(result))
+    return result
 
 
 async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 300, force_refresh: bool = False) -> dict:

@@ -67,3 +67,9 @@ No hay tarifa aprobada ni precio publicado. Antes de firmar o cobrar deben compl
 - CLMS: SWE V1/V2 5 km, FSC 20 m and snow-state 60 m products identified; raster ingestion pending.
 - Current engine remains experimental single-layer and uncalibrated. The multilayer mass/energy model is designed in docs/PREDICTIVE_MODEL_CALIBRATION.md and tracked in issue #109.
 - Product positioning: predictive platform MVP implementation/preoperational, not a live operational snow forecast. Do not claim per-piste snow depth, calibrated accuracy, opening decisions or safety readiness.
+
+
+### CI post-merge finalizado
+- Run #49578366602: COMPLETED / SUCCESS, 8/8 jobs.
+- Browser E2E, tests, PostgreSQL, PostGIS, governance, W42 audit y commercial-package SUCCESS; ECMWF live probe SKIPPED por evento push.
+- Railway deployment `737aeb44-6593-4685-8dc8-ec06c0127f88` SUCCESS para el mismo main SHA.

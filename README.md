@@ -32,7 +32,7 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | Copernicus CLMS SWE V1 | SWE diario | Northern Hemisphere, 5 km, 2006–2024; versión histórica que debe mantenerse separada de V2. |
 | Sentinel-2 L2A COG | Reflectancia B03/B11 y SCL para cribado | Tres escenas reales procesadas en un tile; no validación espacial independiente. Discrepancia de licencia/metadata STAC por resolver. |
 | ERA5-Land | Profundidad/SWE y variables meteorológicas históricas modeladas | Rejilla aproximada 0,1° (~11 km); reanálisis, no observación de pista. |
-| ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador fusionado; probe de tres ciclos distintos pasó. La habilidad local sigue sin validación OOS. |
+| ECMWF Open Data IFS/AIFS/ENS | Predicción meteorológica y ensemble | Adaptador fusionado; probe descargó 9 GRIB2 en 3 ciclos distintos separados 6 h. La habilidad local sigue sin validación OOS. |
 | SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Canal Roya 1971 m y Bachimaña 2220 m, UTM publicados; históricos diarios/mensuales/anuales y 15-min últimos 365 días. Tiempo real provisional. |
 | CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
 | Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |

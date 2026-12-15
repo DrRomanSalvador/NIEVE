@@ -14,14 +14,16 @@ La oferta comercial es la **implantación y puesta en servicio de un MVP predict
 | Componente | Evidencia actual | Estado |
 |---|---|---|
 | Herramientas P0 | Escenarios editables, registro de decisión local y exportación JSON/CSV | Integrado; sin libro multiusuario servidor |
-| ECMWF IFS/AIFS/ENS | Adaptador integrado; probe descargó 9 GRIB2 de 3 ciclos distintos separados 6 h | Integración técnica verificada; habilidad local/activación productiva pendientes |
+| ECMWF IFS/AIFS/ENS | Probe CI descargó 9 GRIB2 de tres ciclos: 2026-12-14 18Z, 2026-12-15 00Z y 06Z, separados 6 h | Disponibilidad/ingesta técnica verificada; habilidad local no demostrada ni activación productiva autorizada |
 | Sentinel-2 L2A COG | Tres escenas reales de un tile, dos con nubosidad alta | Cadena de adquisición/lectura probada; licencia/metadata y validación pendientes |
 | CNIG MDT05 | Consulta WCS y derivados de elevación, pendiente y orientación | Integrado; terreno desnudo, no geometría oficial de pistas |
-| ERHIN 2013/14 | 44 registros, 22 sitios, 2 fechas; 38 MEASURED y 6 UNREAD | Dataset histórico real en repo; sin coordenadas; join GIS sin GML por robots.txt |
-| SAIH Ebro N003/N004 | Fichas públicas con coordenadas, altura de nieve y SWE | Fuente identificada; series completas y QC pendientes de ingesta |
-| MITECO ASTER/VAFN | Modelo distribuido y reportes semanales de SWE/VAFN | Referencia/modelo regional, no ground truth |
+| ERHIN 2013/14 | 44 registros, 22 sitios, 2 fechas; 38 MEASURED y 6 UNREAD | Dataset histórico real; el join GIS oficial sigue `ROBOTS_UNVERIFIED`, 0 puntos elegibles |
+| ERHIN publicado 2008–2013 | Acumulación anual de nieve publicada para 10 telenivómetros y 6 años | Baselines temporales/espaciales OOS reproducidos; no hay forecasts ECMWF emparejados ni validación del manto |
+| SAIH Ebro N003/N004 | Resúmenes históricos indexados; Bachimaña 2025 media 98 cm/máx. 187 cm y SWE media 173,56 mm/máx. 614,80 mm | Coordenadas ETRS89/UTM30 contrastadas con publicación; raw time series no ingested; live host timeout en CI |
+| MITECO ASTER/VAFN | Modelo distribuido y reportes semanales de SWE/VAFN; CHE 14/12/2026 publica Gállego-Búbal 22,5 hm³ y Gállego-Sabiñánigo 5,1 hm³ | Referencia/modelo regional, no ground truth ni medición en pista |
 | Copernicus CLMS | SWE V1/V2 5 km, FSC 20 m, GFSC/WDS/SWS/SAR Wet Snow 60 m | Productos identificados; ingesta ráster pendiente |
 | Aramón | Estado operativo individual de pistas y espesor agregado por sector | Etiquetas operativas; no espesor medido por pista |
+| Panticosa pilot UI | 46 pistas del catálogo público; selector de estación, ventana Sentinel-2 independiente y referencia N004 Bachimaña | Selección y cobertura de búsqueda separadas; OSM/GIS no certificado y sin geometría oficial de pistas |
 | Calibradores estadísticos | Métricas, PAVA isotónica y corrección residual estratificada | Código integrado; fixtures, no ajuste empírico |
 | Motor nivológico | Baseline experimental de una capa, no calibrado | Sustitución por motor multicapa pendiente (issue #109) |
 
@@ -40,10 +42,14 @@ No se declara predictor validado hasta disponer de observaciones independientes 
 ## Límites actuales
 - Railway está en DATA_MODE=demo; scheduler desactivado y previsión comercial no configurada. No hay forecast de nieve activo en producción.
 - El motor actual es experimental y no calibrado; la arquitectura multicapa está diseñada, no implementada.
-- No hay profundidad medida en cada pista. SAIH/ERHIN son puntos/campañas; Aramón publica estado por pista y espesor agregado por sector.
+- No hay espesor medido en cada pista. Acceso público no implica derecho comercial; cada proveedor y producto requiere revisión de licencia y atribución antes de activación comercial. no se declara precisión científica sin backtest independiente; no se toman decisiones operativas de apertura ni seguridad. SAIH/ERHIN son puntos/campañas; Aramón publica estado por pista y espesor agregado por sector.
 - No hay backtest OOS ni calibración empírica independiente completados.
 - No se ofrece decisión automática de apertura/cierre, seguridad, estabilidad ni peligro de aludes.
 - Los cuantiles del ensemble no son intervalos calibrados hasta superar validación.
 
 ## Condiciones comerciales
 Contrato de implantación del MVP predictivo, con alcance, hitos y aceptación definidos en propuesta específica. Precio, calendario, impuestos, responsabilidades, SLA, tratamiento de datos, propiedad intelectual y soporte requieren aprobación y revisión jurídica; no existe tarifa aprobada en el repositorio. Derechos revisados por producto/proveedor.
+
+## Línea de producto NieveOps
+
+Se añade una línea de planificación operativa de demanda y recursos, diferenciada del motor nivológico. La rama de desarrollo incorpora un baseline histórico de mismo día de semana, cálculo de dotación/coste con estándares aportados por el cliente, prevalidación CSV sin persistencia, perfil de calidad de históricos y backtest cronológico expanding-window sin fuga temporal. La planificación excluye registros de la misma fecha o posteriores; el backtest está limitado a 5.000 filas por ejecución. No existe todavía forecast entrenado de afluencia, integración de datos privados Aramón, optimizador matemático de turnos ni optimizador de producción de nieve. La oferta piloto debe condicionarse a datos autorizados, validación temporal fuera de muestra, revisión de restricciones laborales y aprobación humana. No se afirma ahorro ni rendimiento específico de Aramón sin evaluación con sus datos.

@@ -8,6 +8,7 @@ import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from zoneinfo import ZoneInfo
+from urllib.parse import urlparse
 
 import httpx
 
@@ -211,16 +212,55 @@ async def fetch_saih_telenivometer(station: dict, *, force_refresh: bool = False
             result["served_from_cache"] = True
             return result
         try:
-            async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                         headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (public SAIH data)"}) as client:
-                response = await client.get(station["url"])
-                response.raise_for_status()
-            payload = parse_saih_telenivometer_page(response.text, station)
-            payload["http_status"] = response.status_code
-            payload["served_from_cache"] = False
-            if payload["status"] in {"AVAILABLE", "HISTORICAL_ONLY"}:
-                _cache[station_id] = {"expires": time.monotonic() + CACHE_TTL_SECONDS, "payload": copy.deepcopy(payload)}
-            return payload
+            canonical_url = station["url"]
+            parsed_url = urlparse(canonical_url)
+            path = parsed_url.path
+            hosts = ("www.saihebro.com", "desktop2.saihebro.com", "webapp.1.saihebro.com")
+            last_error = None
+            async with httpx.AsyncClient(
+                timeout=TIMEOUT, follow_redirects=True,
+                headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (public SAIH data)"},
+            ) as client:
+                for host in hosts:
+                    candidate_url = f"{parsed_url.scheme}://{host}{path}"
+                    try:
+                        response = await client.get(candidate_url)
+                        response.raise_for_status()
+                        if station_id not in response.text and station["name"].casefold() not in response.text.casefold():
+                            continue
+                        payload = parse_saih_telenivometer_page(
+                            response.text, {**station, "url": candidate_url},
+                        )
+                        payload["source_url"] = canonical_url
+                        payload["fetched_url"] = candidate_url
+                        payload["http_status"] = response.status_code
+                        payload["served_from_cache"] = False
+                        if payload["status"] in {"AVAILABLE", "HISTORICAL_ONLY"}:
+                            _cache[station_id] = {
+                                "expires": time.monotonic() + CACHE_TTL_SECONDS,
+                                "payload": copy.deepcopy(payload),
+                            }
+                        return payload
+                    except httpx.HTTPError as exc:
+                        last_error = exc
+                        continue
+            return {
+                "source": "SAIH_EBRO_TELENIVOMETER",
+                "source_owner": "Confederación Hidrográfica del Ebro",
+                "station_id": station_id,
+                "station_name": station["name"],
+                "source_url": canonical_url,
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "status": "UNAVAILABLE",
+                "observations": [],
+                "historical_statistics": [],
+                "served_from_cache": False,
+                "limitations": [
+                    "official public station pages could not be fetched from the canonical host or its documented service mirrors",
+                    "no fallback values are synthesized",
+                ],
+                "fetch_error_type": type(last_error).__name__ if last_error else None,
+            }
         except httpx.HTTPError:
             return {
                 "source": "SAIH_EBRO_TELENIVOMETER",

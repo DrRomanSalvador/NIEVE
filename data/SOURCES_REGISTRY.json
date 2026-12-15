@@ -970,6 +970,152 @@
         ],
         "note": "All three scenes are tile 30TYN; technical acquisition gate passes, but this is not spatially independent validation and does not resolve licensing metadata conflict."
       }
+    },
+    {
+      "id": "CHE_ERHIN_WEEKLY_REPORTS",
+      "name": "Confederación Hidrográfica del Ebro weekly ERHIN snow-reserve report",
+      "owner": "Confederación Hidrográfica del Ebro / MITECO",
+      "class": [
+        "HYDROLOGICAL_MODEL"
+      ],
+      "url": "https://chebro.es/es/web/guest/parte-semanal-de-nieve",
+      "coverage": "17 Ebro snow sub-basins; includes Gállego control points at Búbal and Sabiñánigo",
+      "access": "Public weekly PDF reports",
+      "resolution": "Basin/control-point aggregates",
+      "cadence": "Weekly in snow season (November-May)",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not activate commercially until reuse terms for each report are confirmed",
+      "attribution": "Confederación Hidrográfica del Ebro / Ministerio para la Transición Ecológica y el Reto Demográfico. Programa ERHIN.",
+      "status": "DISCOVERED",
+      "limits": [
+        "ASTER snow reserve is a hydrological model output, not direct snow depth/SWE observations",
+        "forecast variations use HIRES.IFS ECMWF and are not observed outcomes",
+        "basin values are not Panticosa resort or piste measurements",
+        "do not spatially downscale to piste level",
+        "public access does not establish commercial reuse rights"
+      ]
+    },
+    {
+      "id": "SAIH_EBRO_TELENIVOMETER_HISTORICAL_SUMMARIES",
+      "name": "SAIH Ebro historical telenivometer station summaries",
+      "owner": "Confederación Hidrográfica del Ebro",
+      "class": [
+        "MEASURED_SENSOR_STATISTICAL_SUMMARY"
+      ],
+      "url": "https://www.saihebro.com/datos/graficas",
+      "coverage": "N003 Canal Roya (Canfranc) and N004 Bachimaña (Panticosa)",
+      "access": "Public station pages indexed by web search; direct anonymous HTTP access timed out in CI on 2026-12-15",
+      "resolution": "Monthly and annual station summary statistics; raw series not ingested",
+      "cadence": "Monthly/annual summaries; raw 15-minute data advertised for the latest 365 days",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not redistribute commercially until CHE terms are confirmed",
+      "attribution": "Confederación Hidrográfica del Ebro. Sistema Automático de Información Hidrológica del Ebro (SAIH Ebro).",
+      "status": "DISCOVERED",
+      "limits": [
+        "Historical values are aggregates, not timestamped hourly/daily series",
+        "The N003 2025 snow-depth maximum on 29 July is flagged for QC and excluded from calibration",
+        "UTM coordinates are preserved; source datum/EPSG not declared",
+        "The SAIH host and documented mirrors timed out from CI; live status unavailable",
+        "No run-level forecast backtest can be scored from summaries alone"
+      ]
+    },
+    {
+      "id": "ERHIN_PUBLISHED_2008_2013_TNMS",
+      "name": "Published ERHIN telenivometer annual snow-accumulation observations (2008-2013)",
+      "owner": "ERHIN programme / Confederación Hidrográfica del Ebro; published by Universidad de La Rioja researchers",
+      "class": [
+        "PUBLISHED_FIELD_OBSERVATION_AGGREGATE"
+      ],
+      "url": "https://publicaciones.unirioja.es/ojs/index.php/cig/en/article/download/3042/2892/6088",
+      "coverage": "10 ERHIN telenivometers across the Spanish Pyrenees, including N003 Canal Roya and N004 Bachimaña",
+      "access": "Open-access scientific article with published annual totals and event-depth quantiles",
+      "resolution": "Annual accumulated snowfall by station (cm), plus event percentiles; raw 15-minute data not included",
+      "cadence": "Annual hydrological aggregates for 2008-2013",
+      "license_status": "OPEN_ACCESS_REUSE_TERMS_TO_VALIDATE",
+      "commercial_use": "Do not redistribute commercially until article/data reuse terms are verified",
+      "attribution": "Navarro-Serrano, F.; López-Moreno, J.I. (2017). Spatio-temporal analysis of snowfall events in the Spanish Pyrenees and their relationship to atmospheric circulation. Cuadernos de Investigación Geográfica 43(1), 233-254. DOI:10.18172/cig.3042.",
+      "status": "DISCOVERED",
+      "limits": [
+        "Published annual snowfall accumulation is not daily snow depth or SWE",
+        "The paper filled <5% data gaps using nearby correlated telenivometers for retained series",
+        "The benchmark is not paired with archived ECMWF forecast runs for 2008-2013",
+        "Not piste-level measurements and not suitable alone for snowpack evolution calibration"
+      ]
+    },
+    {
+      "id": "CANCER_POMAR_2023_UPPER_GALLEGO_STATIONS",
+      "name": "Upper Gállego snow and station reference dataset published in Geosciences",
+      "owner": "Cancer-Pomar et al. / MDPI Geosciences",
+      "class": [
+        "GEOSPATIAL_STATION_REFERENCE",
+        "PUBLISHED_SNOWPACK_SERIES_VISUALIZATION",
+        "HYDROLOGICAL_MODEL_OUTPUT"
+      ],
+      "url": "https://doi.org/10.3390/geosciences13020040",
+      "coverage": "Upper Gállego basin: AEMET Bachimaña refuge, Casa de Piedra, Panticosa-Petrosos, Formigal-Sarrios; CHE-SAIH snow sensors Bachimaña N004, Formigal Sarrios and Canal Roya N003",
+      "access": "Open-access scientific article; station coordinates and basin snow-volume figures available; AEMET raw daily snow-depth data are cited as an internal report and are not attached",
+      "resolution": "Station coordinates in ETRS89 UTM zone 30; charted daily snow-depth curves for Bachimaña and Casa de Piedra (2015-09 to 2022-09); daily basin SWE-equivalent snow volume from CHE-SAIH",
+      "cadence": "Published daily series visualizations and basin summaries for 2015-2016 through 2021-2022",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Article figures, coordinates and published aggregates may be reused with attribution under CC BY 4.0; raw AEMET internal-report data are not included and must not be reconstructed or claimed as raw observations",
+      "attribution": "Cancer-Pomar, L.; Fernández-Jarne, G.; Cuchí, J.A.; del Valle-Melendo, J. (2023). The Infierno Glacier (Pyrenees, Aragon, Spain): Evolution 2016–2022. Geosciences 13(2), 40. https://doi.org/10.3390/geosciences13020040",
+      "status": "DISCOVERED",
+      "limits": [
+        "AEMET daily snow-depth time series are plotted but raw daily values are sourced to an internal report not attached to the article",
+        "CHE-SAIH daily basin snow volume is a regional hydrological product, not an independent point measurement",
+        "Station locations are not ski-piste geometry",
+        "The published data do not provide a complete operational forecast verification dataset"
+      ]
+    },
+    {
+      "id": "OPEN_METEO_CERRA_HISTORICAL_HINDCAST",
+      "name": "Open-Meteo Historical Weather API — CERRA",
+      "owner": "Open-Meteo / Copernicus Climate Change Service",
+      "class": [
+        "REANALYSIS_FORCING",
+        "HISTORICAL_METEOROLOGICAL_DATA"
+      ],
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "coverage": "10 ERHIN telenivometer station coordinates in the Spanish Pyrenees",
+      "access": "Public HTTPS API; no key for this low-volume research retrieval",
+      "resolution": "CERRA 5 km grid; daily snowfall_sum, precipitation_sum, temperature_2m_mean and wind_speed_10m_mean",
+      "cadence": "Daily; retrieved for hydrological years 2008-2013",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Permitted with Open-Meteo and underlying Copernicus/ERA5-Land attribution; check API terms and usage limits before commercial scale",
+      "attribution": "Open-Meteo; CERRA, Copernicus Climate Change Service (C3S).",
+      "status": "DISCOVERED",
+      "limits": [
+        "CERRA is a reanalysis, not a forecast",
+        "Daily snowfall_sum is not identical to the paper's accumulated daily snow-depth increments observed by telenivometers",
+        "Daily temperature, precipitation and wind aggregates are predictors for a seasonal statistical baseline, not a physical snowpack state",
+        "The 5 km grid cannot resolve individual pistes or local wind redistribution",
+        "A reanalysis-forced hindcast is not operational forecast skill or validation of the full snowpack evolution model",
+        "CERRA historical coverage ends in June 2021"
+      ]
+    },
+    {
+      "id": "OPEN_METEO_ERA5_LAND_SNOW_DEPTH",
+      "name": "Open-Meteo Historical Weather API — ERA5-Land snow depth",
+      "owner": "Open-Meteo / Copernicus Climate Change Service",
+      "class": [
+        "REANALYSIS_FORCING",
+        "SNOW_DEPTH_REANALYSIS"
+      ],
+      "url": "https://archive-api.open-meteo.com/v1/archive",
+      "coverage": "Global; candidate point series at the 10 ERHIN telenivometer coordinates",
+      "access": "Public HTTPS API; no key for low-volume retrieval",
+      "resolution": "ERA5-Land 0.1 degree (~9-11 km); hourly snow_depth in metres",
+      "cadence": "Hourly; available from 1950 to present",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Permitted with Open-Meteo and Copernicus attribution; check API terms and usage limits before commercial scale",
+      "attribution": "Open-Meteo; ERA5-Land, Copernicus Climate Change Service (C3S).",
+      "status": "DISCOVERED",
+      "limits": [
+        "ERA5-Land snow_depth is a modelled grid-cell mean, not a point measurement",
+        "ERA5-Land Historical Weather API does not expose snowfall or precipitation variables; do not use it as snowfall forcing",
+        "Snow depth may be overestimated in complex terrain",
+        "Grid resolution cannot resolve pistes or local wind redistribution"
+      ]
     }
   ]
 }

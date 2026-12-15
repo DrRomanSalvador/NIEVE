@@ -25,6 +25,7 @@ from .db import (persist_predictions, persist_weather_snapshot, persistence_stat
                  get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
+from .operations_planning import router as operations_planning_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
@@ -43,6 +44,8 @@ from .miteco_erhin_gis import fetch_miteco_erhin_wms_layers, fetch_miteco_erhin_
 from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discover_miteco_erhin_legacy_archive, fetch_miteco_erhin_legacy_historicals
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
+from .che_erhin_weekly import che_erhin_weekly_summary
+from .saih_historical_summaries import saih_telenivometer_historical_summary
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 from .public_sentinel2 import fetch_public_sentinel2_snow_cover
 
@@ -74,6 +77,7 @@ app = FastAPI(
     description="Experimental physical snow-continuity and rain-on-snow ensemble estimates.",
 )
 app.include_router(phase5_validation_router)
+app.include_router(operations_planning_router)
 if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"}:
     app.include_router(geospatial_pipeline_router)
 app.include_router(ingestion_scheduler_router)
@@ -461,6 +465,18 @@ async def aemet_daily_climatology(station_id: str, start_date: str, end_date: st
         return await fetch_aemet_daily_climatology(station_id, start_date, end_date)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/observations/saih/telenivometer-historical-summaries")
+def saih_telenivometer_historical_summaries():
+    """Historical station aggregates; not live data or run-level validation rows."""
+    return saih_telenivometer_historical_summary()
+
+
+@app.get("/api/v1/observations/erhin/che-weekly-latest")
+def che_erhin_weekly_latest():
+    """Read-only official CHE ERHIN basin report; model output, never piste ground truth."""
+    return che_erhin_weekly_summary()
 
 
 @app.get("/api/v1/observations/erhin/national-vafn")

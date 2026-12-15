@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   ecmwf-three-cycle-probe:
-    if: github.head_ref == 'p1/ecmwf-three-cycle-probe-20261215'
+    if: contains(fromJSON('["p1/ecmwf-three-cycle-probe-20261215", "product/nieveops-buyer-ready-20261215"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

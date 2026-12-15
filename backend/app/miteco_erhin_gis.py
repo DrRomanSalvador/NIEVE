@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from datetime import datetime, timezone
 
 import httpx
+import certifi
 
 SERVICES = {
     "snow_stakes": {
@@ -190,6 +191,7 @@ async def fetch_miteco_erhin_gis_inventory(*, force_refresh: bool = False) -> di
         timeout=TIMEOUT,
         follow_redirects=True,
         headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (MITECO public ERHIN GIS)"},
+        verify=certifi.where(),
     ) as client:
         try:
             robots_response = await client.get("https://gis.miteco.gob.es/robots.txt")
@@ -288,7 +290,8 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
             result["served_from_cache"] = True
             return result
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                     headers={"User-Agent":"NivoFusion-Pyrenees/0.6.1 (MITECO public ERHIN GIS)"}) as client:
+                                     headers={"User-Agent":"NivoFusion-Pyrenees/0.6.1 (MITECO public ERHIN GIS)"},
+                                     verify=certifi.where()) as client:
             async def fetch_one(service_id: str, service: dict) -> dict:
                 urls = [service["url"]] + ([service["fallback_url"]] if service.get("fallback_url") else [])
                 for service_url in urls:

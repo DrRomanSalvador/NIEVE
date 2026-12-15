@@ -7,6 +7,8 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+import httpx
+import certifi
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -14,15 +16,57 @@ from app.erhin_field_campaigns import load_erhin_field_campaigns
 from app.miteco_erhin_gis import fetch_miteco_erhin_gis_inventory, join_erhin_field_campaigns_to_gis
 
 
+
+async def discover_catalog_resources():
+    """Read-only CKAN metadata discovery; no robots bypass and no file download."""
+    base = "https://catalogo.datosabiertos.miteco.gob.es/catalogo"
+    datasets = {
+        "ERHIN_SNOW_STAKES": "8a82bf1c-238f-4184-b37c-955e68ecc23d",
+        "ERHIN_TELENIVOMETERS": "533e50fe-0a30-4aea-b31c-6f5ae36e0e40",
+    }
+    output = {"catalogue_base": base, "datasets": {}, "notice": "Metadata discovery only; resource downloads require separate robots and licence checks."}
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=True,
+        headers={"User-Agent": "NivoFusion-Pyrenees-public-source-audit/1.0", "Accept": "application/json"},
+        verify=certifi.where(),
+    ) as client:
+        for name, dataset_id in datasets.items():
+            url = f"{base}/api/3/action/package_show"
+            try:
+                response = await client.get(url, params={"id": dataset_id})
+                item = {"dataset_id": dataset_id, "http_status": response.status_code}
+                if response.status_code == 200:
+                    payload = response.json()
+                    item["success"] = payload.get("success") is True
+                    result = payload.get("result") or {}
+                    item["title"] = result.get("title")
+                    item["license_title"] = result.get("license_title")
+                    item["resources"] = [{
+                        "id": resource.get("id"),
+                        "name": resource.get("name"),
+                        "format": resource.get("format"),
+                        "url": resource.get("url"),
+                        "resource_type": resource.get("resource_type"),
+                    } for resource in result.get("resources", [])]
+                else:
+                    item["response_excerpt"] = response.text[:500]
+                output["datasets"][name] = item
+            except (httpx.HTTPError, ValueError) as exc:
+                output["datasets"][name] = {"dataset_id": dataset_id, "error": type(exc).__name__, "detail": str(exc)[:300]}
+    return output
+
+
 async def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=Path("artifacts/erhin-georeferenced-field-probe.json"))
     args = parser.parse_args()
     field = load_erhin_field_campaigns()
+    catalogue = await discover_catalog_resources()
     gis = await fetch_miteco_erhin_gis_inventory(force_refresh=True)
     joined = join_erhin_field_campaigns_to_gis(field, gis)
     report = {
         "field_campaign_source_id": field.get("source_id"),
+        "official_open_data_catalogue": catalogue,
         "gis_inventory_status": gis.get("status"),
         "gis_datasets": [{
             "dataset": item.get("dataset"),

@@ -1,0 +1,293 @@
+{
+  "schema_version": "1.0",
+  "source_id": "ERHIN_PUBLISHED_2008_2013_TNMS",
+  "title": "Spatio-temporal analysis of snowfall events in the Spanish Pyrenees and their relationship to atmospheric circulation",
+  "authors": [
+    "F. Navarro-Serrano",
+    "J.I. López-Moreno"
+  ],
+  "publication": "Cuadernos de Investigación Geográfica 43(1), 2017, pp.233-254",
+  "doi": "10.18172/cig.3042",
+  "source_url": "https://publicaciones.unirioja.es/ojs/index.php/cig/en/article/download/3042/2892/6088",
+  "license_status": "OPEN_ACCESS_REUSE_TERMS_TO_VALIDATE",
+  "methodology": {
+    "period": "Hydrological years 2008/09 through 2013/14; Table 2 labels 2008-2013",
+    "measurement": "Daily snow depth at 23:45 from ERHIN telenivometers; daily snowfall accumulation derived from successive snow-depth values",
+    "threshold_note": "Paper describes snowfall events >2 cm to avoid ultrasonic sensor noise; Table 2 is annual total snow accumulation (cm)",
+    "quality_note": "Paper reports <5% data gaps for retained stations; gaps filled by linear regression with nearby highly correlated telenivometers (r>0.8). N008 excluded due >25% gaps.",
+    "temporal_resolution_original": "15 minutes; annual aggregate published in Table 2",
+    "spatial_resolution": "10 telenivometer station points across Spanish Pyrenees",
+    "limitations": [
+      "Published annual aggregates, not raw 15-minute or daily series",
+      "Some missing values were filled by the study authors using nearby stations; use as published derived observations, not untouched raw sensor records",
+      "Not a direct measurement of snow depth on ski pistes",
+      "Not paired with archived ECMWF forecast runs for 2008-2013",
+      "The paper's 2008-2013 annual table can support a spatial/temporal baseline benchmark, not operational forecast skill"
+    ]
+  },
+  "stations": [
+    {
+      "id": "N001",
+      "name": "Quimboa",
+      "lon": -0.76,
+      "lat": 42.87,
+      "elevation_m": 1810
+    },
+    {
+      "id": "N002",
+      "name": "Izas",
+      "lon": -0.43,
+      "lat": 42.75,
+      "elevation_m": 2080
+    },
+    {
+      "id": "N003",
+      "name": "Canal Roya",
+      "lon": -0.45,
+      "lat": 42.79,
+      "elevation_m": 1971
+    },
+    {
+      "id": "N004",
+      "name": "Bachimaña",
+      "lon": -0.22,
+      "lat": 42.79,
+      "elevation_m": 2220
+    },
+    {
+      "id": "N005",
+      "name": "Lapazosa",
+      "lon": -0.07,
+      "lat": 42.71,
+      "elevation_m": 2140
+    },
+    {
+      "id": "N006",
+      "name": "Ordiceto",
+      "lon": 0.28,
+      "lat": 42.67,
+      "elevation_m": 2380
+    },
+    {
+      "id": "N007",
+      "name": "Renclusa",
+      "lon": 0.65,
+      "lat": 42.67,
+      "elevation_m": 2180
+    },
+    {
+      "id": "N009",
+      "name": "Eriste",
+      "lon": 0.45,
+      "lat": 42.63,
+      "elevation_m": 2350
+    },
+    {
+      "id": "N010",
+      "name": "Airoto",
+      "lon": 1.03,
+      "lat": 42.71,
+      "elevation_m": 2380
+    },
+    {
+      "id": "N011",
+      "name": "Aixeus",
+      "lon": 1.37,
+      "lat": 42.61,
+      "elevation_m": 2400
+    }
+  ],
+  "annual_accumulation_cm": {
+    "2008": {
+      "N001": 644,
+      "N002": 768,
+      "N003": 506,
+      "N004": 588,
+      "N005": 576,
+      "N006": 643,
+      "N007": 445,
+      "N009": 363,
+      "N010": 255,
+      "N011": 339
+    },
+    "2009": {
+      "N001": 751,
+      "N002": 903,
+      "N003": 314,
+      "N004": 745,
+      "N005": 777,
+      "N006": 622,
+      "N007": 497,
+      "N009": 839,
+      "N010": 469,
+      "N011": 412
+    },
+    "2010": {
+      "N001": 572,
+      "N002": 686,
+      "N003": 333,
+      "N004": 603,
+      "N005": 465,
+      "N006": 361,
+      "N007": 381,
+      "N009": 663,
+      "N010": 358,
+      "N011": 420
+    },
+    "2011": {
+      "N001": 432,
+      "N002": 480,
+      "N003": 374,
+      "N004": 454,
+      "N005": 349,
+      "N006": 347,
+      "N007": 383,
+      "N009": 743,
+      "N010": 353,
+      "N011": 542
+    },
+    "2012": {
+      "N001": 884,
+      "N002": 885,
+      "N003": 647,
+      "N004": 867,
+      "N005": 649,
+      "N006": 670,
+      "N007": 500,
+      "N009": 935,
+      "N010": 529,
+      "N011": 882
+    },
+    "2013": {
+      "N001": 912,
+      "N002": 898,
+      "N003": 541,
+      "N004": 728,
+      "N005": 601,
+      "N006": 615,
+      "N007": 547,
+      "N009": 885,
+      "N010": 784,
+      "N011": 572
+    }
+  },
+  "event_depth_percentiles_cm": {
+    "P25": {
+      "N001": 4,
+      "N002": 4,
+      "N003": 4,
+      "N004": 5,
+      "N005": 3,
+      "N006": 4,
+      "N007": 3,
+      "N009": 4,
+      "N010": 4,
+      "N011": 3
+    },
+    "P30": {
+      "N001": 4,
+      "N002": 5,
+      "N003": 4,
+      "N004": 6,
+      "N005": 4,
+      "N006": 4,
+      "N007": 4,
+      "N009": 5,
+      "N010": 4,
+      "N011": 4
+    },
+    "P50": {
+      "N001": 8,
+      "N002": 10,
+      "N003": 7,
+      "N004": 10,
+      "N005": 7,
+      "N006": 7,
+      "N007": 7,
+      "N009": 8,
+      "N010": 6.5,
+      "N011": 7
+    },
+    "P80": {
+      "N001": 20.4,
+      "N002": 21,
+      "N003": 15.8,
+      "N004": 22,
+      "N005": 17,
+      "N006": 17,
+      "N007": 16,
+      "N009": 19,
+      "N010": 13,
+      "N011": 14
+    },
+    "minimum": {
+      "N001": 2,
+      "N002": 2,
+      "N003": 2,
+      "N004": 2,
+      "N005": 2,
+      "N006": 2,
+      "N007": 2,
+      "N009": 2,
+      "N010": 2,
+      "N011": 2
+    },
+    "maximum": {
+      "N001": 111,
+      "N002": 122,
+      "N003": 51,
+      "N004": 72,
+      "N005": 53,
+      "N006": 62,
+      "N007": 64,
+      "N009": 72,
+      "N010": 47,
+      "N011": 72
+    }
+  },
+  "published_station_summary": {
+    "range_cm": {
+      "N001": 480,
+      "N002": 422,
+      "N003": 333,
+      "N004": 413,
+      "N005": 428,
+      "N006": 323,
+      "N007": 166,
+      "N009": 572,
+      "N010": 529,
+      "N011": 543
+    },
+    "mean_cm": {
+      "N001": 699,
+      "N002": 770,
+      "N003": 452,
+      "N004": 664,
+      "N005": 569,
+      "N006": 543,
+      "N007": 459,
+      "N009": 738,
+      "N010": 458,
+      "N011": 528
+    },
+    "coefficient_variation": {
+      "N001": 0.24,
+      "N002": 0.2,
+      "N003": 0.27,
+      "N004": 0.2,
+      "N005": 0.24,
+      "N006": 0.25,
+      "N007": 0.13,
+      "N009": 0.26,
+      "N010": 0.37,
+      "N011": 0.34
+    }
+  },
+  "provenance": {
+    "data_class": "PUBLISHED_FIELD_OBSERVATION_AGGREGATE",
+    "source_instrument": "ERHIN_TELENIVOMETERS",
+    "independent_ground_observation": true,
+    "source_reuse": "Verify publication licence before commercial redistribution",
+    "attribution": "Navarro-Serrano, F.; López-Moreno, J.I. (2017), Cuadernos de Investigación Geográfica 43(1), 233–254. DOI 10.18172/cig.3042."
+  }
+}

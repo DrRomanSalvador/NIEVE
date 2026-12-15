@@ -365,17 +365,59 @@
     } catch (_) { return null; }
   }
 
+  async function loadSaihHistoricalSummaries() {
+    const button = $("#saih-telenivometer-historicals");
+    const host = $("#saih-telenivometer-historical-results");
+    if (!host) return;
+    if (button) button.disabled = true;
+    host.textContent = "Consultando resúmenes históricos públicos de N003 Canal Roya y N004 Bachimaña…";
+    try {
+      const data = await getJson("/api/v1/observations/saih/telenivometer-historical-summaries");
+      const rows = (data.stations || []).flatMap(station => (station.periods || []).map(period => {
+        const depth = period.snow_depth_cm || {};
+        const swe = period.swe_mm || {};
+        const flags = (period.quality_flags || []).join(", ");
+        return '<tr><td>' + esc(station.station_id) + ' · ' + esc(station.station_name) +
+          '</td><td>' + esc(period.period_label) + '</td><td>' +
+          fmt(depth.mean, 1) + ' / ' + fmt(depth.maximum, 1) + ' cm</td><td>' +
+          fmt(swe.mean, 2) + ' / ' + fmt(swe.maximum, 2) + ' mm</td><td>' +
+          esc(flags || "—") + '</td></tr>';
+      })).join("");
+      const stationNotes = (data.stations || []).map(station =>
+        '<li><strong>' + esc(station.station_id + " " + station.station_name) + '</strong> · ' +
+        esc(station.municipality || "—") + ' · ' + fmt(station.coordinates_source?.elevation_m, 0) +
+        ' m · ' + esc(station.coordinates_source?.datum_or_epsg || "CRS no verificado") + '</li>'
+      ).join("");
+      host.innerHTML = '<p><strong>Resumen histórico indexado; no es una consulta live.</strong> La descarga de series brutas no está disponible en esta integración.</p>' +
+        (rows ? '<div class="public-data-table-wrap"><table class="public-data-table"><thead><tr><th>Estación</th><th>Periodo</th><th>Espesor medio / máximo</th><th>SWE media / máxima</th><th>QC</th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+          '<p>No hay agregados históricos disponibles.</p>') +
+        (stationNotes ? '<ul>' + stationNotes + '</ul>' : '') +
+        '<p class="public-data-note">' + esc((data.limitations || []).join(" ")) + '</p>';
+    } catch (error) {
+      host.textContent = "No se pudieron consultar los resúmenes históricos SAIH: " + String(error.message || error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadSentinel2SnowCover() {
     const button = $("#sentinel2-public-snow-cover");
     const host = $("#sentinel2-public-snow-cover-results");
     if (!host) return;
     if (button) button.disabled = true;
-    host.textContent = "Buscando una escena Sentinel-2 pública y procesando B03/B11/SCL…";
+    host.textContent = "Buscando escena Sentinel-2 para " + ($("#resort")?.value || "Formigal") + " y procesando B03/B11/SCL…";
     try {
+      const resort = $("#resort")?.value === "panticosa" ? "panticosa" : "formigal";
+      const windows = {
+        formigal: [-0.48, 42.68, -0.25, 42.86],
+        panticosa: [-0.34, 42.64, -0.20, 42.76]
+      };
+      const [west, south, east, north] = windows[resort];
+      const windowNotice = "Ventana geográfica aproximada para descubrir escenas; no es el límite oficial del dominio ni una geometría de pistas.";
       const end = new Date();
       const start = new Date(end.getTime() - 90 * 86400000);
       const params = new URLSearchParams({
-        west: "-0.40", south: "42.74", east: "-0.32", north: "42.80",
+        west: String(west), south: String(south), east: String(east), north: String(north),
         start_date: start.toISOString(), end_date: end.toISOString(),
         cloud_cover_max: "80", ndsi_threshold: "0.4"
       });
@@ -383,7 +425,8 @@
       if (data.status !== "AVAILABLE") {
         host.innerHTML = '<p>Estado: ' + esc(labelStatus(data.status)) +
           '. Escenas candidatas: ' + fmt(data.candidate_count, 0) + '.</p>' +
-          '<p>' + esc(data.notice || "No hay una escena utilizable para el área y periodo consultados.") + '</p>';
+          '<p>' + esc(data.notice || "No hay una escena utilizable para el área y periodo consultados.") + '</p>' +
+          '<p class="public-data-note">' + esc(windowNotice) + '</p>';
         return;
       }
       const ndsi = data.ndsi_screening || {};
@@ -396,7 +439,8 @@
         '% de píxeles terrestres válidos. Cobertura válida: ' +
         fmt(Number(data.valid_land_fraction) * 100, 1) + '%.</p>' +
         '<p><small>Ventana SHA-256: ' + esc(data.window_sha256 || "no disponible") + '</small></p>' +
-        '<p class="public-data-note">Clasificación satelital de cobertura, no espesor ni SWE. NDSI es cribado, no CLMS FSC validado; no informa apertura o seguridad de pistas.</p>';
+        '<p class="public-data-note">Clasificación satelital de cobertura, no espesor ni SWE. NDSI es cribado, no CLMS FSC validado; no informa apertura o seguridad de pistas.</p>' +
+        '<p class="public-data-note">' + esc(windowNotice) + '</p>';
     } catch (error) {
       host.textContent = "No se pudo procesar Sentinel-2: " + String(error.message || error);
     } finally {
@@ -561,6 +605,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     const aemetInventoryButton = $("#aemet-open-data-discover");
     if (aemetInventoryButton) aemetInventoryButton.addEventListener("click", discoverAemetStations);
+    const saihHistoricalButton = $("#saih-telenivometer-historicals");
+    if (saihHistoricalButton) saihHistoricalButton.addEventListener("click", loadSaihHistoricalSummaries);
     const archiveButton = $("#mapa-archive-discover");
     if (archiveButton) archiveButton.addEventListener("click", discoverMapaArchive);
     const erhinButton = $("#erhin-basin-historicals");

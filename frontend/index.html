@@ -45,6 +45,7 @@
       <label>Estación
         <select id="resort">
           <option value="formigal">Formigal</option>
+          <option value="panticosa">Panticosa</option>
         </select>
       </label>
       <label>Sector
@@ -84,7 +85,7 @@
     </section>
 
     <section class="map-panel panel" id="map-tab" aria-labelledby="map-title">
-      <div class="section-heading"><div><div class="eyebrow">ESQUEMA SIN GEOMETRÍA GPS</div><h2 id="map-title">Sectores de Formigal</h2></div><span class="count-pill" id="map-evidence">GPS no disponible</span></div>
+      <div class="section-heading"><div><div class="eyebrow">ESQUEMA SIN GEOMETRÍA GPS</div><h2 id="map-title">Sectores del centro seleccionado</h2></div><span class="count-pill" id="map-evidence">GPS no disponible</span></div>
       <div id="geo-map" class="geo-map" role="status" aria-live="polite">Mapa geográfico no incluido en esta versión. No se dispone de geometría GPS verificada para mostrar.</div>
       <div id="geo-source-status" class="geo-source-status" aria-live="polite">Cartografía externa y descarga de geometrías desactivadas en esta versión.</div>
       <div id="piste-map" class="piste-map" role="region" aria-label="Esquema de pistas agrupadas por sector, sin posiciones geográficas"><p class="empty">Esquema por sectores pendiente de catálogo. No representa posiciones reales.</p></div>
@@ -127,6 +128,7 @@
         </div>
         <p id="public-source-summary" role="status" aria-live="polite">Consultando fuentes públicas…</p>
         <div class="public-data-archive-tool"><button id="aemet-open-data-discover" type="button">Descubrir estaciones AEMET para series históricas</button><div id="aemet-open-data-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="saih-telenivometer-historicals" type="button">Consultar resúmenes históricos SAIH N003/N004</button><div id="saih-telenivometer-historical-results" role="status" aria-live="polite"></div></div>
         <div class="public-data-archive-tool"><button id="mapa-archive-discover" type="button">Descubrir históricos MAPA / ERHIN (60 páginas)</button><div id="mapa-archive-results" role="status" aria-live="polite"></div></div>
         <div class="public-data-archive-tool"><button id="erhin-basin-historicals" type="button">Procesar históricos de cuenca ERHIN (hasta 50 PDF)</button><div id="erhin-basin-historical-results" role="status" aria-live="polite"></div></div>
         <div class="public-data-archive-tool"><button id="miteco-erhin-weekly" type="button">Procesar hasta 300 archivos históricos MITECO / ERHIN</button><div id="miteco-erhin-weekly-results" role="status" aria-live="polite"></div></div>
@@ -134,7 +136,7 @@
         <div class="public-data-archive-tool"><button id="miteco-legacy-archive" type="button">Procesar archivos ERHIN históricos 2011–2014</button><div id="miteco-legacy-archive-results" role="status" aria-live="polite"></div></div>
         <div class="public-data-archive-tool"><button id="icearagon-services-discover" type="button">Consultar servicios WCS/WMS/ATOM oficiales ICEARAGON</button><div id="icearagon-services-results" role="status" aria-live="polite"></div></div>
         <div class="public-data-archive-tool"><button id="icearagon-wfs-catalogue" type="button">Inspeccionar catálogo WFS oficial ICEARAGON</button><div id="icearagon-wfs-catalogue-results" role="status" aria-live="polite"></div></div>
-        <div class="public-data-archive-tool"><button id="sentinel2-public-snow-cover" type="button">Consultar Sentinel-2 público para Formigal (últimos 90 días)</button><div id="sentinel2-public-snow-cover-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="sentinel2-public-snow-cover" type="button">Consultar Sentinel-2 público para el centro seleccionado (últimos 90 días)</button><div id="sentinel2-public-snow-cover-results" role="status" aria-live="polite"></div></div>
         <div class="public-data-archive-tool"><button id="clms-catalogue-discover" type="button">Descubrir índices CSV públicos Copernicus CLMS</button><div id="clms-catalogue-results" role="status" aria-live="polite"></div></div>
         <div id="public-data-cards" class="public-data-grid" aria-live="polite">
           <p class="muted">Cargando catálogo, estaciones y campañas históricas…</p>

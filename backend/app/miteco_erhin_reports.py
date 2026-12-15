@@ -10,16 +10,20 @@ import unicodedata
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from io import BytesIO
-from urllib.parse import urljoin, urlparse
+from zipfile import BadZipFile, ZipFile
+from urllib.parse import urljoin, urlparse, unquote
 
 import httpx
 from pypdf import PdfReader
 
 INDEX_URL = "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes/erhin-informes-evolucion-recursos-nivales-2025-2026.html"
-PDF_PREFIX = "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/"
+ARCHIVE_PREFIX = "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/ERHIN/datos-interes/informes-2025-2026/"
 TIMEOUT = httpx.Timeout(18.0, connect=6.0)
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 MAX_PDF_BYTES = 18 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = 100
+MAX_TOTAL_UNCOMPRESSED_BYTES = 80 * 1024 * 1024
 MAX_REPORTS = 30
 CACHE_TTL = 86400
 _cache: dict[int, tuple[float, dict]] = {}
@@ -133,6 +137,76 @@ def parse_miteco_erhin_ebro_pdf(pdf_bytes: bytes) -> dict:
     return result
 
 
+def parse_miteco_erhin_ebro_zip(zip_bytes: bytes, *, archive_url: str) -> dict:
+    """Parse bounded PDF members from one public MITECO weekly ZIP archive in memory."""
+    if not zip_bytes or len(zip_bytes) > MAX_ARCHIVE_BYTES or not zip_bytes.startswith(b"PK"):
+        raise ValueError("invalid_or_oversized_miteco_erhin_zip")
+    try:
+        archive = ZipFile(BytesIO(zip_bytes))
+    except BadZipFile as exc:
+        raise ValueError("invalid_miteco_erhin_zip") from exc
+    with archive:
+        members = archive.infolist()
+        if len(members) > MAX_ARCHIVE_ENTRIES:
+            raise ValueError("miteco_erhin_zip_entry_limit_exceeded")
+        pdf_members = [
+            item for item in members
+            if not item.is_dir() and item.filename.casefold().endswith(".pdf")
+        ]
+        if not pdf_members:
+            return {
+                "status": "NO_PDF_MEMBERS",
+                "archive_url": archive_url,
+                "archive_sha256": hashlib.sha256(zip_bytes).hexdigest(),
+                "pdf_members_found": 0,
+                "reports": [],
+            }
+        total_uncompressed = 0
+        reports = []
+        for member in pdf_members:
+            parts = member.filename.replace("\\", "/").split("/")
+            if member.filename.startswith("/") or ".." in parts:
+                raise ValueError("unsafe_miteco_erhin_zip_member_path")
+            if member.flag_bits & 0x1:
+                reports.append({
+                    "status": "UNPARSED",
+                    "archive_member": member.filename,
+                    "error_code": "encrypted_pdf_member",
+                    "basin_summaries": [],
+                })
+                continue
+            total_uncompressed += member.file_size
+            if member.file_size > MAX_PDF_BYTES or total_uncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES:
+                raise ValueError("miteco_erhin_zip_uncompressed_size_limit_exceeded")
+            if member.compress_size and member.file_size / member.compress_size > 100:
+                raise ValueError("miteco_erhin_zip_compression_ratio_limit_exceeded")
+            try:
+                parsed = parse_miteco_erhin_ebro_pdf(archive.read(member))
+                reports.append({
+                    "archive_url": archive_url,
+                    "archive_member": member.filename,
+                    **parsed,
+                })
+            except Exception as exc:
+                reports.append({
+                    "status": "UNPARSED",
+                    "archive_url": archive_url,
+                    "archive_member": member.filename,
+                    "error_code": type(exc).__name__,
+                    "basin_summaries": [],
+                })
+    parsed_count = sum(item.get("status") == "PARSED" for item in reports)
+    return {
+        "status": "PARSED" if parsed_count == len(reports) else "PARTIAL" if parsed_count else "REVIEW_REQUIRED",
+        "archive_url": archive_url,
+        "archive_sha256": hashlib.sha256(zip_bytes).hexdigest(),
+        "pdf_members_found": len(pdf_members),
+        "pdf_members_processed": len(reports),
+        "reports_parsed": parsed_count,
+        "reports": reports,
+    }
+
+
 async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force_refresh: bool = False) -> dict:
     if not isinstance(max_reports,int) or max_reports < 1 or max_reports > MAX_REPORTS:
         raise ValueError("max_reports must be between 1 and 30")
@@ -165,8 +239,10 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
             for href in parser.hrefs:
                 url = urljoin(INDEX_URL, href)
                 parsed = urlparse(url)
+                archive_name = unquote(parsed.path.rsplit("/", 1)[-1])
                 if (parsed.scheme == "https" and parsed.netloc.casefold() == "www.miteco.gob.es"
-                    and url.startswith(PDF_PREFIX) and re.search(r"ERHIN_Ebro_ASTER_\d+\.pdf$", url, re.I)):
+                    and url.startswith(ARCHIVE_PREFIX)
+                    and re.fullmatch(r"Informes nivales \d{8}\.zip", archive_name, re.I)):
                     urls.append(url)
             urls = list(dict.fromkeys(urls))[:max_reports]
             if not urls:
@@ -178,21 +254,27 @@ async def fetch_miteco_erhin_ebro_weekly_reports(*, max_reports: int = 21, force
                     try:
                         response = await client.get(url)
                         response.raise_for_status()
-                        parsed = parse_miteco_erhin_ebro_pdf(response.content)
-                        return {"pdf_url":url,**parsed}
+                        if len(response.content) > MAX_ARCHIVE_BYTES:
+                            raise ValueError("miteco_erhin_archive_oversized")
+                        return parse_miteco_erhin_ebro_zip(response.content, archive_url=url)
                     except Exception as exc:
-                        return {"pdf_url":url,"status":"UNPARSED","basin_summaries":[],
+                        return {"archive_url":url,"status":"UNPARSED","reports":[],
                                 "error_code":type(exc).__name__}
-            reports = await asyncio.gather(*(process(url) for url in urls))
+            archives = await asyncio.gather(*(process(url) for url in urls))
+        reports = [item for archive in archives for item in archive.get("reports", [])]
         parsed_count = sum(report.get("status") == "PARSED" for report in reports)
         result = {
-            "status":"AVAILABLE" if parsed_count == len(reports) else "PARTIAL" if parsed_count else "UNAVAILABLE",
+            "status":"AVAILABLE" if parsed_count and parsed_count == len(reports) and len(archives) == len(urls) else "PARTIAL" if parsed_count else "UNAVAILABLE",
             "source_id":"MITECO_ERHIN_EBRO_BHS_2025_2026",
             "source_owner":"Ministerio para la Transición Ecológica y el Reto Demográfico / Confederación Hidrográfica del Ebro",
             "archive_url":INDEX_URL,
-            "reports_found":len(urls),
+            "archives_found":len(urls),
+            "archives_processed":len(archives),
+            "pdf_members_found":sum(item.get("pdf_members_found", 0) for item in archives),
+            "reports_found":sum(item.get("pdf_members_found", 0) for item in archives),
             "reports_processed":len(reports),
             "reports_parsed":parsed_count,
+            "archives":archives,
             "reports":reports,
             "license_status":"PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
             "commercial_use_permitted":False,

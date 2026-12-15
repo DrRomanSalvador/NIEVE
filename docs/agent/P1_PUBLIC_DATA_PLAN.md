@@ -132,3 +132,12 @@ All URLs above were discoverable on 2026-12-15. The presence of a URL is not pro
 - VAFN, snow-covered area and equivalent water height are basin-scale ASTER hydrological model outputs, not direct measurements and not piste-level snow depth or SWE.
 - MITECO ERHIN cartography is recorded as reusable with attribution under the official statement. Report-specific reuse rights remain unverified; no commercial redistribution or extraction is activated until the applicable terms are checked.
 - The WMS inventory and weekly reports do not authenticate a station's live telemetry. The SAIH live observation adapter remains a separate source and can return unavailable without substituting historical data.
+
+
+## Copernicus CLMS HR-WSI metadata catalogue
+
+- `GET /api/v1/satellite/clms/hr-wsi/catalogue` queries the public Copernicus Data Space OData catalogue by WGS84 bounding box, date range and product family (FSC, GFSC, SWS, WDS, SPS2, SPS1S2, CC).
+- The adapter follows only pagination links on the official catalogue host, caps pages/results, validates date/bbox inputs, caches metadata and reports query completeness.
+- The endpoint returns product-tile metadata and provenance only. It does not download or process raster payloads; that step requires an owner-provided CDSE account/token and remains `LISTA_SIN_CLAVE`.
+- FSC/GFSC represent fractional snow cover; SWS/WDS are satellite snow-state classifications; SPS products are annual snow phenology; 5 km SWE is regional context only. None is piste-level snow depth or a direct field measurement.
+- Copernicus product terms and attribution must be snapshotted for the exact product/version before commercial activation.

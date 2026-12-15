@@ -30,7 +30,15 @@
         "station values are not piste-wide measurements",
         "mountain-area bulletin is not a per-piste observation",
         "historical climate series are not a snow-depth series"
-      ]
+      ],
+      "historical_api": {
+        "inventory_endpoint": "/api/valores/climatologicos/inventarioestaciones/todasestaciones",
+        "daily_endpoint": "/api/valores/climatologicos/diarios/datos/fechaini/{start}/fechafin/{end}/estacion/{station_id}",
+        "required_environment_variable": "AEMET_OPEN_DATA_API_KEY",
+        "key_status": "OWNER_KEY_REQUIRED",
+        "data_semantics": "Daily meteorological/climatological station variables; not snow depth or SWE",
+        "activation_rule": "Resolve station ID from the official AEMET inventory; do not infer Formigal-Sarrios or Panticosa-Petrosos IDs"
+      }
     },
     {
       "id": "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE",

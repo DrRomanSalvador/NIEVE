@@ -107,7 +107,7 @@ def test_mapa_erhin_basin_historicals_are_separately_classified_as_model_outputs
 def test_miteco_sources_keep_distinct_cartography_and_modelled_report_semantics():
     payload = load_public_source_catalog()
     gis = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_GIS")
-    reports = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_EBRO_BHS_2025_2026")
+    reports = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_EBRO_BHS")
     assert gis["status"] == "DISCOVERED"
     assert "not current snow-depth measurements" in " ".join(gis["limits"])
     assert reports["status"] == "DISCOVERED"
@@ -123,3 +123,14 @@ def test_clms_hr_wsi_catalogue_is_available_but_raster_download_is_gated():
     assert source["catalogue_api_status"] == "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED"
     assert source["download_status"] == "LISTA_SIN_CLAVE"
     assert "CDSE_ACCOUNT_AND_ACCESS_TOKEN_FOR_RASTER_DOWNLOAD" in source["gates"]
+
+
+def test_miteco_historical_vafn_chart_and_2011_2014_archive_are_registered_without_fabricated_values():
+    payload = load_public_source_catalog()
+    vafn = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_VAFN_PYRENEES_1987_2021")
+    archive = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014")
+    assert vafn["status"] == "DISCOVERED"
+    assert "chart" in " ".join(vafn["limits"]).lower()
+    assert "No exact annual values are digitized" in " ".join(vafn["limits"])
+    assert archive["status"] == "DISCOVERED"
+    assert "not yet resolved" in archive["access"]

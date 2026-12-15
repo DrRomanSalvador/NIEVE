@@ -196,3 +196,13 @@ def test_miteco_official_gis_registry_includes_glaciers_and_eight_download_links
     assert len(source["official_downloads"]) == 8
     assert "OFFICIAL_GLACIER_GIS" in source["class"]
     assert "Spanish Pyrenees glaciers" in source["coverage"]
+
+
+def test_pae_2012_national_vafn_source_is_not_misclassified_as_pyrenees_measurement():
+    from app.public_sources import load_public_source_catalog
+
+    payload = load_public_source_catalog()
+    source = next(item for item in payload["sources"] if item["id"] == "MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013")
+    assert source["class"] == ["NATIONAL_SCALE_HYDROLOGICAL_MODEL_OUTPUT"]
+    assert "not Pyrenees-only" in " ".join(source["limits"])
+    assert "national aggregate" in source["resolution"].casefold()

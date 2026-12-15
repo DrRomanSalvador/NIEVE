@@ -16,6 +16,8 @@ import httpx
 
 CATALOGUE_URL = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products"
 CATALOGUE_HOST = "catalogue.dataspace.copernicus.eu"
+CSV_CATALOGUE_URL = "https://api.csv.dataspace.copernicus.eu/odata/v1/Csvs"
+CSV_CATALOGUE_HOST = "api.csv.dataspace.copernicus.eu"
 TIMEOUT = httpx.Timeout(25.0, connect=8.0)
 PAGE_SIZE = 100
 MAX_PAGES = 10
@@ -74,6 +76,7 @@ PRODUCTS = {
     },
 }
 _cache: dict[str, tuple[float, dict]] = {}
+_csv_cache: dict[str, tuple[float, dict]] = {}
 _lock = asyncio.Lock()
 
 
@@ -179,6 +182,82 @@ def parse_clms_catalogue_page(payload: dict) -> tuple[list[dict], str | None, in
             raise ValueError("clms_odata_next_link_host_rejected")
     count = payload.get("@odata.count")
     return products, str(next_link) if next_link else None, count if isinstance(count, int) else None
+
+
+async def discover_clms_csv_catalogue_files(
+    *, product_types: str = "FSC,GFSC,SWS,WDS,SPS2,SPS1S2,CC",
+    force_refresh: bool = False,
+) -> dict:
+    """Discover public CLMS CSV catalogue files; no account is required for these indexes."""
+    selected = [value.strip().upper() for value in product_types.split(",") if value.strip()]
+    if not selected or len(selected) != len(set(selected)):
+        raise ValueError("product_types_must_be_nonempty_and_unique")
+    unknown = sorted(set(selected) - set(PRODUCTS))
+    if unknown:
+        raise ValueError("unsupported_clms_product_types:" + ",".join(unknown))
+    ids = [PRODUCTS[item]["dataset_id"] for item in selected]
+    dataset_filter = " or ".join(f"attributes/dataset_id eq '{dataset_id}'" for dataset_id in ids)
+    filter_value = f"Collection/Name eq 'CLMS' and ({dataset_filter})"
+    cache_key = ",".join(selected)
+    now = time.monotonic()
+    cached = _csv_cache.get(cache_key)
+    if not force_refresh and cached and now < cached[0]:
+        result = copy.deepcopy(cached[1])
+        result["served_from_cache"] = True
+        return result
+    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
+        response = await client.get(CSV_CATALOGUE_URL, params={
+            "$filter": filter_value,
+            "$count": "true",
+            "$top": 1000,
+        })
+        response.raise_for_status()
+        payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("value"), list):
+        raise ValueError("clms_csv_catalogue_response_missing_value_array")
+    files = []
+    for item in payload["value"]:
+        if not isinstance(item, dict):
+            continue
+        attributes = item.get("attributes") or {}
+        dataset_id = attributes.get("dataset_id")
+        product_type = next((key for key in selected if PRODUCTS[key]["dataset_id"] == dataset_id), None)
+        if product_type is None:
+            continue
+        csv_id = item.get("id")
+        display_name = item.get("display_name") or item.get("name")
+        digest = item.get("sha256_hash")
+        size = item.get("file_size")
+        if not csv_id or not display_name or not digest or not isinstance(size, int):
+            continue
+        files.append({
+            "catalogue_file_id": csv_id,
+            "display_name": display_name,
+            "file_size_bytes": size,
+            "sha256_file_digest": digest,
+            "dataset_id": dataset_id,
+            "product_type": product_type,
+            "product_name": PRODUCTS[product_type]["name"],
+            "file_format": attributes.get("fileformat"),
+            "catalogue_file_url": f"{CSV_CATALOGUE_URL}({csv_id})/$value",
+            "support": "PUBLIC_PRODUCT_CATALOGUE_INDEX",
+        })
+    result = {
+        "status": "AVAILABLE" if files else "NO_CATALOGUE_FILES",
+        "source_id": "COPERNICUS_CLMS_HR_WSI",
+        "catalogue_api": CSV_CATALOGUE_URL,
+        "catalogue_count_reported": payload.get("@odata.count"),
+        "catalogue_files_found": len(files),
+        "product_types_requested": selected,
+        "catalogue_files": files,
+        "csv_catalogue_download_requires_auth": False,
+        "raster_download_status": "LISTA_SIN_CLAVE",
+        "raster_download_requirement": "A Copernicus Data Space Ecosystem account and access token/S3 credentials are required for raster products.",
+        "notice": "CSV catalogue files are public metadata indexes. Their s3path fields identify raster objects but do not grant anonymous raster download access.",
+        "served_from_cache": False,
+    }
+    _csv_cache[cache_key] = (time.monotonic() + CACHE_TTL_SECONDS, copy.deepcopy(result))
+    return result
 
 
 async def search_clms_hr_wsi_catalogue(

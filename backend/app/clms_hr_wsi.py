@@ -80,6 +80,18 @@ _csv_cache: dict[str, tuple[float, dict]] = {}
 _lock = asyncio.Lock()
 
 
+def validate_clms_product_types(product_types: str) -> list[str]:
+    if not isinstance(product_types, str):
+        raise ValueError("product_types_must_be_text")
+    selected = [value.strip().upper() for value in product_types.split(",") if value.strip()]
+    if not selected or len(selected) != len(set(selected)):
+        raise ValueError("product_types_must_be_nonempty_and_unique")
+    unknown = sorted(set(selected) - set(PRODUCTS))
+    if unknown:
+        raise ValueError("unsupported_clms_product_types:" + ",".join(unknown))
+    return selected
+
+
 def validate_clms_query(
     west: float, south: float, east: float, north: float,
     start_date: str, end_date: str, product_types: str,
@@ -100,12 +112,7 @@ def validate_clms_query(
         raise ValueError("end_date_must_not_precede_start_date")
     if (end - start).days > 4000:
         raise ValueError("date_range_exceeds_supported_clms_archive_window")
-    selected = [value.strip().upper() for value in product_types.split(",") if value.strip()]
-    if not selected or len(selected) != len(set(selected)):
-        raise ValueError("product_types_must_be_nonempty_and_unique")
-    unknown = sorted(set(selected) - set(PRODUCTS))
-    if unknown:
-        raise ValueError("unsupported_clms_product_types:" + ",".join(unknown))
+    selected = validate_clms_product_types(product_types)
     return start.isoformat(), end.isoformat(), selected
 
 
@@ -189,12 +196,7 @@ async def discover_clms_csv_catalogue_files(
     force_refresh: bool = False,
 ) -> dict:
     """Discover public CLMS CSV catalogue files; no account is required for these indexes."""
-    selected = [value.strip().upper() for value in product_types.split(",") if value.strip()]
-    if not selected or len(selected) != len(set(selected)):
-        raise ValueError("product_types_must_be_nonempty_and_unique")
-    unknown = sorted(set(selected) - set(PRODUCTS))
-    if unknown:
-        raise ValueError("unsupported_clms_product_types:" + ",".join(unknown))
+    selected = validate_clms_product_types(product_types)
     ids = [PRODUCTS[item]["dataset_id"] for item in selected]
     dataset_filter = " or ".join(f"attributes/dataset_id eq '{dataset_id}'" for dataset_id in ids)
     filter_value = f"Collection/Name eq 'CLMS' and ({dataset_filter})"

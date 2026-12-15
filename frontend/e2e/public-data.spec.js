@@ -95,9 +95,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     feature_type:"oma:OMA_Estaciones_esqui",source_crs:"urn:ogc:def:crs:EPSG::25830",
     notice:"Official ski-resort inventory only. It is not an individual piste/lift GIS."
   }));
-  await page.route("**/api/v1/observations/erhin/legacy-archive", fulfill({
+  await page.route("**/api/v1/observations/erhin/legacy-historicals?max_reports=100", fulfill({
     status:"AVAILABLE",source_id:"MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
-    links_found:1,direct_report_files_found:1,
+    files_discovered:1,files_processed:1,files_parsed:1,files_not_selected_due_to_limit:0,
+    basin_summaries:[{report_date:"2013-02-14",basin:"Gallego En Embalse De Bubal",vafn_hm3:12.3,snow_covered_area_km2:44.2,snowline_elevation_m:1800}],
     links:[{title:"Informe ERHIN 2013",url:"https://origin.miteco.gob.es/app/publicaciones/erhin-2013.pdf",kind:"DIRECT_REPORT"}],
     notice:"Only official portal links; robots.txt checked."
   }));
@@ -168,6 +169,7 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await page.locator("#miteco-erhin-weekly").click();
   await expect(page.locator("#miteco-erhin-weekly-results")).toContainText("VAFN ASTER: 43,83 hm³");
   await page.locator("#miteco-legacy-archive").click();
+  await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Gallego En Embalse De Bubal");
   await expect(page.locator("#miteco-legacy-archive-results")).toContainText("Informe ERHIN 2013");
   await page.locator("#icearagon-services-discover").click();
   await expect(page.locator("#icearagon-services-results")).toContainText("MDT 5 m");

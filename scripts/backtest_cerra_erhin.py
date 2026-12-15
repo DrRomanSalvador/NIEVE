@@ -165,7 +165,7 @@ def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
         },
         "linear_bias_correction": {"intercept_cm": round(intercept, 4), "slope": round(slope, 6),
                                    "nonnegative_clipping": True},
-        "raw_era5_land": {"metrics": score(raw), "cases": raw},
+        "raw_cerra": {"metrics": score(raw), "cases": raw},
         "train_only_linear_correction": {"metrics": score(corrected), "cases": corrected},
     }
 
@@ -226,19 +226,19 @@ def run_splits(cases: list[dict]) -> dict:
         "forcing": "CERRA daily snowfall_sum reanalysis (cm)",
         "temporal_forward_oos": {
             "test_years": [2012, 2013],
-            "raw_era5_land": aggregate(temporal, "raw_era5_land"),
+            "raw_cerra": aggregate(temporal, "raw_cerra"),
             "train_only_linear_correction": aggregate(temporal, "train_only_linear_correction"),
             "folds": temporal,
         },
         "spatial_leave_one_station_out": {
             "station_count": len(spatial),
-            "raw_era5_land": aggregate(spatial, "raw_era5_land"),
+            "raw_cerra": aggregate(spatial, "raw_cerra"),
             "train_only_linear_correction": aggregate(spatial, "train_only_linear_correction"),
             "folds": spatial,
         },
         "combined_spatiotemporal_oos": {
             "test_years": [2012, 2013],
-            "raw_era5_land": aggregate(combined, "raw_era5_land"),
+            "raw_cerra": aggregate(combined, "raw_cerra"),
             "train_only_linear_correction": aggregate(combined, "train_only_linear_correction"),
             "folds": combined,
         },
@@ -286,11 +286,11 @@ async def main() -> int:
         "stations_available": report["stations_available"],
         "paired_cases": report["paired_cases"],
         "status": splits.get("status"),
-        "temporal_raw": splits.get("temporal_forward_oos", {}).get("raw_era5_land"),
+        "temporal_raw": splits.get("temporal_forward_oos", {}).get("raw_cerra"),
         "temporal_corrected": splits.get("temporal_forward_oos", {}).get("train_only_linear_correction"),
-        "spatial_raw": splits.get("spatial_leave_one_station_out", {}).get("raw_era5_land"),
+        "spatial_raw": splits.get("spatial_leave_one_station_out", {}).get("raw_cerra"),
         "spatial_corrected": splits.get("spatial_leave_one_station_out", {}).get("train_only_linear_correction"),
-        "combined_raw": splits.get("combined_spatiotemporal_oos", {}).get("raw_era5_land"),
+        "combined_raw": splits.get("combined_spatiotemporal_oos", {}).get("raw_cerra"),
         "combined_corrected": splits.get("combined_spatiotemporal_oos", {}).get("train_only_linear_correction"),
         "artifact": str(OUTPUT),
     }, ensure_ascii=False))

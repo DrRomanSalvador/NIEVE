@@ -51,3 +51,19 @@ No hay tarifa aprobada ni precio publicado. Antes de firmar o cobrar deben compl
 - No aplicar el patch Railway staged a7d5d092-cf0f-4fcc-80a8-898f4bc18daa: añade proxy TCP público al puerto 5432 y DATABASE_PUBLIC_URL; no es necesario para el piloto.
 - No abrir credenciales ni aceptar términos de proveedores en nombre del titular.
 - Mantener issue #78 abierto para arquitectura predictiva, ciclos, integración y validación. Issue #25 debe reflejar el checkpoint de release.
+
+
+---
+
+## Addendum — predictive platform checkpoint (15 December 2026)
+
+- Main: `dad9f3d2553083e56550948fe4fcb0a86343d7cf`, PR #108 merged.
+- Railway deployment: `737aeb44-6593-4685-8dc8-ec06c0127f88`, SUCCESS, exact main SHA. W42 audit confirms readiness and runtime remains demo; scheduler/forecast commercial disabled.
+- PR #92 Sentinel-2 COG, #93 ECMWF three cycles, #95 statistical calibrators, #106 governance and #108 ERHIN exact-match route merged.
+- ECMWF probe: 3 distinct cycles (2026-12-14 18Z, 2026-12-15 00Z, 2026-12-15 06Z), 9 GRIB2, 6-hour spacing; technical download gate passed, no skill validation.
+- Sentinel-2: 3 real scenes from one tile; two cloudy; licensing/metadata and independent validation remain open.
+- ERHIN: 44 records/22 sites/2 dates; 38 MEASURED, 6 UNREAD; no coordinates in table. GIS probe ROBOTS_UNVERIFIED, 0 GML, 0 matches.
+- SAIH: N003 Canal Roya and N004 Bachimaña public station pages expose snow depth and SWE with UTM coordinates; full series retrieval and QC pending.
+- CLMS: SWE V1/V2 5 km, FSC 20 m and snow-state 60 m products identified; raster ingestion pending.
+- Current engine remains experimental single-layer and uncalibrated. The multilayer mass/energy model is designed in docs/PREDICTIVE_MODEL_CALIBRATION.md and tracked in issue #109.
+- Product positioning: predictive platform MVP implementation/preoperational, not a live operational snow forecast. Do not claim per-piste snow depth, calibrated accuracy, opening decisions or safety readiness.

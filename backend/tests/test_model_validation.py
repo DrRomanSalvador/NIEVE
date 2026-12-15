@@ -209,3 +209,101 @@ def test_isotonic_calibrator_rejects_training_test_leakage_and_small_samples():
               "observed_snow_loss_event": True}],
             calibrator, evaluation_dataset_id="test",
         )
+
+def test_stratified_additive_calibrator_is_train_only_and_applies_to_holdout():
+    from app.model_validation import (
+        apply_stratified_bias_calibrator, fit_stratified_bias_calibrator,
+    )
+
+    training = [
+        {"case_id":"tr-1","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+         "forecast_temperature_c":10,"observed_temperature_c":11},
+        {"case_id":"tr-2","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+         "forecast_temperature_c":20,"observed_temperature_c":23},
+    ]
+    calibrator = fit_stratified_bias_calibrator(
+        training, dataset_id="train-temp-2025",
+        forecast_key="forecast_temperature_c", observation_key="observed_temperature_c",
+        stratum_keys=("elevation_band","lead_time_bucket"),
+        method="additive", min_samples=2,
+    )
+    assert calibrator["strata"][0]["correction"] == pytest.approx(2)
+    evaluation = [{
+        "case_id":"te-1","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+        "forecast_temperature_c":5,
+    },{
+        "case_id":"te-2","elevation_band":"2000-2200","lead_time_bucket":"0-6h",
+        "forecast_temperature_c":5,
+    }]
+    result = apply_stratified_bias_calibrator(
+        evaluation, calibrator, evaluation_dataset_id="test-temp-2026",
+    )
+    assert result[0]["calibrated_forecast"] == pytest.approx(7)
+    assert result[0]["calibration_status"] == "CALIBRATED"
+    assert result[1]["calibrated_forecast"] is None
+    assert result[1]["calibration_status"] == "NO_MATCHING_STRATUM"
+
+
+def test_stratified_multiplicative_calibrator_corrects_precipitation_ratio():
+    from app.model_validation import (
+        apply_stratified_bias_calibrator, fit_stratified_bias_calibrator,
+    )
+
+    training = [
+        {"case_id":"tr-1","elevation_band":"2000-2250","lead_time_bucket":"6-12h",
+         "forecast_precipitation_mm":2,"observed_precipitation_mm":4},
+        {"case_id":"tr-2","elevation_band":"2000-2250","lead_time_bucket":"6-12h",
+         "forecast_precipitation_mm":4,"observed_precipitation_mm":8},
+    ]
+    calibrator = fit_stratified_bias_calibrator(
+        training, dataset_id="train-precip-2025",
+        forecast_key="forecast_precipitation_mm", observation_key="observed_precipitation_mm",
+        stratum_keys=("elevation_band","lead_time_bucket"),
+        method="multiplicative", min_samples=2,
+    )
+    assert calibrator["strata"][0]["correction"] == pytest.approx(2)
+    result = apply_stratified_bias_calibrator(
+        [{"case_id":"te-1","elevation_band":"2000-2250","lead_time_bucket":"6-12h",
+          "forecast_precipitation_mm":3}],
+        calibrator, evaluation_dataset_id="test-precip-2026",
+    )
+    assert result[0]["calibrated_forecast"] == pytest.approx(6)
+
+
+def test_stratified_calibration_rejects_leakage_and_negative_precipitation():
+    from app.model_validation import (
+        apply_stratified_bias_calibrator, fit_stratified_bias_calibrator,
+    )
+
+    training = [
+        {"case_id":"tr-1","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+         "forecast_precipitation_mm":2,"observed_precipitation_mm":4},
+        {"case_id":"tr-2","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+         "forecast_precipitation_mm":4,"observed_precipitation_mm":8},
+    ]
+    calibrator = fit_stratified_bias_calibrator(
+        training, dataset_id="train-precip",
+        forecast_key="forecast_precipitation_mm", observation_key="observed_precipitation_mm",
+        method="multiplicative", min_samples=2,
+    )
+    with pytest.raises(ValueError, match="distinct"):
+        apply_stratified_bias_calibrator(
+            [{"case_id":"te-1","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+              "forecast_precipitation_mm":3}],
+            calibrator, evaluation_dataset_id="train-precip",
+        )
+    with pytest.raises(ValueError, match="overlap"):
+        apply_stratified_bias_calibrator(
+            [{"case_id":"tr-1","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+              "forecast_precipitation_mm":3}],
+            calibrator, evaluation_dataset_id="test-precip",
+        )
+    with pytest.raises(ValueError, match="non_negative"):
+        fit_stratified_bias_calibrator(
+            [{"case_id":"a","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+              "forecast_precipitation_mm":-1,"observed_precipitation_mm":2},
+             {"case_id":"b","elevation_band":"1800-2000","lead_time_bucket":"0-6h",
+              "forecast_precipitation_mm":1,"observed_precipitation_mm":2}],
+            dataset_id="bad", forecast_key="forecast_precipitation_mm",
+            observation_key="observed_precipitation_mm", method="multiplicative", min_samples=2,
+        )

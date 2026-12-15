@@ -12,17 +12,31 @@ import httpx
 SERVICES = {
     "snow_stakes": {
         "title": "ERHIN snow stakes (measurement points)",
-        "url": "https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms",
+        "url": "https://wms.mapama.gob.es/sig/Agua/ERHIN/Pertigas/wms.aspx",
     },
     "telenivometers": {
         "title": "ERHIN telenivometers (continuous snow monitoring)",
-        "url": "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms",
+        "url": "https://wms.mapama.gob.es/sig/Agua/Telenivometros/wms.aspx",
     },
     "snow_subbasins": {
         "title": "ERHIN snow sub-basins",
-        "url": "https://gis.miteco.gob.es/geoserver/agua/Subcuencas_Nivales/wms",
+        "url": "https://wms.mapama.gob.es/sig/Agua/SubcuencasNivales/wms.aspx",
+    },
+    "glaciers": {
+        "title": "ERHIN Spanish Pyrenees glaciers",
+        "url": "https://wms.mapama.gob.es/sig/Agua/ERHIN/Glaciares/wms.aspx",
     },
 }
+OFFICIAL_DOWNLOADS = [
+    {"dataset":"ERHIN snow stakes","format":"SHP","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=pertigas_peninsula_etrs89.zip"},
+    {"dataset":"ERHIN snow stakes","format":"GML INSPIRE","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-pertigas_erhin.zip"},
+    {"dataset":"ERHIN telenivometers","format":"SHP","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=telenivometros_etrs89.zip"},
+    {"dataset":"ERHIN telenivometers","format":"GML INSPIRE","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-telenivometros_erhin.zip"},
+    {"dataset":"ERHIN snow sub-basins","format":"SHP","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=subcuencas_nivales_etrs89.zip"},
+    {"dataset":"ERHIN snow sub-basins","format":"GML INSPIRE","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-subcuencasnivales.zip"},
+    {"dataset":"ERHIN Spanish Pyrenees glaciers","format":"SHP","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=glaciares_etrs89.zip"},
+    {"dataset":"ERHIN Spanish Pyrenees glaciers","format":"GML INSPIRE","url":"https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-glaciares_erhih.zip"},
+]
 TIMEOUT = httpx.Timeout(12.0, connect=5.0)
 MAX_CAPABILITIES_BYTES = 4 * 1024 * 1024
 CACHE_TTL = 21600
@@ -103,12 +117,16 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
             "status":"AVAILABLE" if available == len(results) else "PARTIAL" if available else "UNAVAILABLE",
             "retrieved_at":datetime.now(timezone.utc).isoformat(),
             "services":results,
+            "official_downloads":copy.deepcopy(OFFICIAL_DOWNLOADS),
+            "cartographic_scale":"1:25,000",
+            "coordinate_reference":"ETRS89 / UTM zone 30N (EPSG:25830)",
             "attribution":"© Ministerio para la Transición Ecológica y el Reto Demográfico",
             "reuse":"MITECO states the ERHIN cartography may be used freely and free of charge with attribution.",
             "dataset_update_date":"2022-03-02",
             "limitations":[
                 "The published ERHIN network inventory is cartography, not a live snow-depth feed.",
                 "MITECO describes 113 snow stakes and 11 telenivometers in the Pyrenees; the national datasets also cover other mountain ranges.",
+                "Official SHP and GML INSPIRE download links are exposed separately from WMS display layers; they are not silently treated as live observations.",
                 "Layer visibility and feature coverage must be checked against the live WMS response.",
                 "No point is assigned to an individual ski piste without a spatial and scientific validation step."
             ],

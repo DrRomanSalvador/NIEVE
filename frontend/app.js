@@ -1189,7 +1189,14 @@ async function load() {
   }
 }
 $("#refresh").addEventListener("click", load);
-$("#resort").addEventListener("change", () => { state.selected = null; load(); });
+const mapTabLink = document.querySelector('a[href="#map-tab"]');
+if (mapTabLink) mapTabLink.addEventListener("click", () => {
+  if (!state.geoMap && !state.leafletLoading) {
+    initGeographicMap();
+    loadGeographicSources($("#resort").value);
+  }
+});
+$("#resort").addEventListener("change", () => { state.selected = null; load(); if (state.geoMap) loadGeographicSources($("#resort").value); });
 $("#source").addEventListener("change", load);
 $("#sector").addEventListener("change", renderList);
 $("#filter").addEventListener("input", renderList);

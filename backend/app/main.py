@@ -44,6 +44,7 @@ from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discov
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
+from .public_sentinel2 import fetch_public_sentinel2_snow_cover
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -586,6 +587,24 @@ async def miteco_erhin_gis_inventory():
 async def miteco_erhin_layers():
     """Read-only official MITECO ERHIN WMS layer catalogue."""
     return await fetch_miteco_erhin_wms_layers()
+
+
+@app.get("/api/v1/satellite/sentinel2/public-snow-cover")
+async def public_sentinel2_snow_cover(
+    west: float, south: float, east: float, north: float,
+    start_date: str, end_date: str,
+    cloud_cover_max: float = 80.0,
+    ndsi_threshold: float = 0.4,
+):
+    """Fetch one public Sentinel-2 L2A COG scene and report snow-cover screening only."""
+    try:
+        return await fetch_public_sentinel2_snow_cover(
+            west, south, east, north,
+            start_date=start_date, end_date=end_date,
+            cloud_cover_max=cloud_cover_max, ndsi_threshold=ndsi_threshold,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/satellite/clms/hr-wsi/catalogue")

@@ -26,7 +26,7 @@ def _bundle():
     for model, family, stream, product_type in (
         ("ifs", "IFS", "oper", "fc"),
         ("aifs-single", "AIFS", "oper", "fc"),
-        ("ifs", "IFS", "enfo", "ef"),
+        ("ifs", "IFS", "enfo", "pf"),
     ):
         if stream == "enfo":
             rows = [
@@ -217,7 +217,7 @@ def test_same_cycle_fetches_ifs_aifs_and_full_50_member_ensemble():
     assert {row["member_id"] for row in ensemble["values"]} == {str(n) for n in range(1, 51)}
     assert len(requests) == 3
     ensemble_request = next(item for item in requests if item["stream"] == "enfo")
-    assert ensemble_request["type"] == "ef"
+    assert ensemble_request["type"] == "pf"
     assert ensemble_request["number"] == list(range(1, 51))
     assert all(item["date"] == "20261215" and item["time"] == 0 for item in requests)
 

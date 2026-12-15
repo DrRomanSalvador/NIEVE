@@ -1,30 +1,34 @@
-# NivoFusion-Pyrenees (NIEVE) — P1 public-data pilot
+# NIEVE — Plataforma predictiva de nieve
+## 1. La decisión necesita una representación física del manto
+La nieve cambia por cota, orientación, radiación, viento, precipitación, compactación y fusión. Las fuentes existentes tienen escalas y errores distintos. NIEVE conserva esas diferencias y las integra en una cadena trazable.
 
-## 1. El problema: fuentes públicas con escalas distintas
-Los datos nivológicos públicos no forman una serie homogénea: hay observaciones puntuales, boletines de montaña, partes sectoriales, modelos de cuenca, clasificaciones satelitales y cartografía del terreno. NIEVE conserva su escala, fecha, procedencia y estado; no los convierte en una falsa medición por pista.
+## 2. Qué es NIEVE
+Un MVP de plataforma predictiva para estimar la evolución del manto nivoso, generar escenarios y cuantificar incertidumbre. No confunde observaciones, productos modelados, estimaciones y decisiones operativas.
 
-## 2. Qué es P1
-P1 amplía el MVP P0 con un catálogo y una capa de consulta de fuentes públicas reales para Formigal, Panticosa y el entorno de la cuenca del Gállego. Las consultas son de solo lectura y muestran cobertura, disponibilidad y límites. No sustituye a los sistemas de Aramón ni decide apertura o seguridad.
+## 3. Arquitectura de cinco capas
+- Observaciones meteorológicas/nivológicas: AEMET, SAIH Ebro, ERHIN.
+- Previsión multimodelo: ECMWF IFS/AIFS/ENS y ensembles.
+- Satélite: Sentinel-1/2 y Copernicus CLMS.
+- Terreno: CNIG MDT05 y geometría oficial autorizada.
+- Modelo físico-estadístico: balance de masa/energía, asimilación, calibración y backtest.
 
-## 3. Fuentes públicas incorporadas
-- AEMET: boletín de montaña con observaciones nivológicas de Formigal-Sarrios (1.800 m) y Panticosa-Petrosos (1.850 m). El histórico climatológico diario de OpenData requiere una clave aportada por el titular.
-- SAIH Ebro: consulta pública de Canal Roya (N003) y Bachimaña (N004), con valores actuales y resúmenes mensuales/anuales. La exportación histórica de 15 minutos requiere cuenta.
-- CHE/MITECO ERHIN: campañas de campo 2013–2014, informes semanales de cuenca disponibles en texto (2018–2026) y cartografía oficial de pértigas, telenivómetros, subcuencas y glaciares.
-- Aramón: parte histórico público de Formigal del 26-12-2015, con espesores y estados por sector. El acceso público al PDF no acredita por sí solo derechos de reutilización comercial.
-- Copernicus CLMS: catálogo de metadatos de productos FSC/GFSC/SWS/WDS y fenología. El catálogo no descarga ni procesa los rásteres.
-- ICEARAGON/IGEAR y CNIG/IGN: catálogo oficial WCS/WMS/ATOM, MDT y productos LiDAR/ortofoto; el MDT05 CNIG puede consultarse por WCS con control de CRS, NoData y resolución.
+## 4. Datos públicos localizados
+- ECMWF: tres ciclos distintos descargados, nueve productos GRIB2.
+- Sentinel-2: tres escenas L2A COG reales procesadas en un tile.
+- ERHIN: 44 observaciones de campo, 22 sitios y dos campañas; 38 medidas y 6 UNREAD.
+- SAIH Ebro: N003 Canal Roya y N004 Bachimaña con altura de nieve, SWE y coordenadas.
+- MITECO ASTER/VAFN e informes nivales semanales.
+- Copernicus CLMS: SWE 5 km, FSC 20 m y productos de estado de nieve 60 m.
+- CNIG MDT05: derivados topográficos integrados.
 
-## 4. Qué mide cada fuente y qué no
-Las campañas ERHIN son observaciones puntuales de campo. Los resultados ASTER/VAFN y las superficies innivadas son productos modelados a escala de cuenca. Las clases CLMS describen cobertura/estado satelital, no espesor de nieve por pista. El MDT es elevación del terreno desnudo, no superficie de nieve. La estación SAIH es una observación de estación, no una medición de todas las pistas. Estas categorías no se mezclan ni se espacializan artificialmente.
+## 5. Motor físico y calibración
+El motor objetivo representa el manto por capas, conserva masa y energía, resuelve fase hielo/líquido, fusión, recongelación, percolación y evolución de densidad. La asimilación utiliza operadores y errores específicos por observación. Los parámetros físicos se ajustan solo en train; una corrección residual jerárquica y calibración probabilística se evalúan sin leakage.
 
-## 5. Derechos, disponibilidad y límites de integración
-Cada fuente conserva su estado: disponible, descubierta, catálogo solamente, pendiente de clave/cuenta, no verificada o rechazada. AEMET histórico necesita clave; la exportación SAIH de alta frecuencia necesita cuenta; los rásteres CLMS necesitan acceso CDSE; los informes Aramón requieren revisión de derechos de reutilización. No se crean cuentas, no se aceptan términos y no se presume licencia comercial por el mero acceso público.
+## 6. Qué recibe Aramón
+Previsión por cota/sector y por tramo solo con geometría autorizada y resolución suficiente; estado observado frente a estimado; SWE, espesor, densidad y cobertura cuando cada variable tenga soporte; escenarios, cuantiles, intervalos calibrados solo tras validación; explicación de factores y registro de decisiones.
 
-## 6. Qué entrega la plataforma
-Panel de datos públicos, registro de fuentes, consultas con procedencia y estado de disponibilidad, series históricas que pueden parsearse con validación, catálogo GIS oficial y consulta de MDT05 con metadatos de resolución, CRS, NoData y hash. La capa es de lectura; no activa un scheduler ni escribe datos de producción.
+## 7. Cómo se valida
+Backtest temporal leave-one-season-out y espacial leave-one-station/sector-out. Benchmarks: persistencia, climatología, ERA5-Land, ASTER/VAFN y NWP sin calibrar. Métricas: bias, MAE, RMSE, CRPS, Brier/BSS, fiabilidad, cobertura de intervalos, IoU/F1 de cobertura y skill por cota/horizonte. Los datos usados en asimilación no se reutilizan como test.
 
-## 7. Qué no demuestra P1
-P1 no proporciona espesor medido en cada pista, un modelo de manto calibrado por pista, predicción validada de apertura, seguridad, estabilidad, riesgo de aludes ni integración con SCADA, pisanieves, ventas, producción de nieve, agua, energía o finanzas internas. Tampoco acredita que el inventario GIS público sea el trazado oficial de pistas de Aramón.
-
-## 8. Piloto público en modo sombra
-Propuesta de piloto técnico de evaluación de 4–8 semanas, en modo sombra. Se revisan disponibilidad, frescura, cobertura espacial/temporal, discrepancias entre fuentes y calidad de procedencia. La validación científica por pista exige observaciones independientes, fechadas y comparables; sin ellas no se publica una cifra de precisión. Precio por presupuesto individual tras delimitar alcance; no existe tarifa aprobada en el repositorio. El acuerdo requiere completar partes, precio, impuestos y responsabilidades, además de revisión jurídica antes de firma o cobro. Las decisiones operativas permanecen en la estación.
+## 8. Implantación y aceptación
+MVP preoperacional → integración de fuentes y licencias → motor multicapa → calibración → backtest externo → despliegue monitorizado. El runtime actual está en demo; no tiene ingesta programada ni forecast comercial activo. El motor actual es un baseline no calibrado. La propuesta comercial es la implantación del MVP predictivo con hitos y criterios de aceptación medibles; no una promesa de precisión o decisión automática de apertura/seguridad.

@@ -55,4 +55,4 @@ It also states that accessing this data, or arranging for any open data to be de
 
 ## Scope decision
 
-The source covered by this record is only the publicly available real-time IFS/AIFS Open Data subset accessed via the public AWS mirror. This record does not cover restricted ECMWF products, paid services, access-controlled data, or a bespoke data-delivery service. It does not establish technical stability, forecast skill, or availability of every requested field in every cycle.
+The source covered by this record is only the publicly available real-time IFS/AIFS Open Data subset accessed via an anonymous public ECMWF cloud mirror. This record does not cover restricted ECMWF products, paid services, access-controlled data, or a bespoke data-delivery service. It does not establish technical stability, forecast skill, or availability of every requested field in every cycle.

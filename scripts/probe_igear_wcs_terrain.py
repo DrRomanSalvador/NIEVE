@@ -105,6 +105,11 @@ def main() -> int:
                 x, y = transformer.transform(float(station["lon"]), float(station["lat"]))
                 bbox = (x-HALF_WINDOW_M, y-HALF_WINDOW_M, x+HALF_WINDOW_M, y+HALF_WINDOW_M)
                 for coverage in candidate_coverages:
+                    coverage_text = (coverage["name"] + " " + str(coverage.get("label") or "")).lower()
+                    native_resolution_m = 5 if "5 m" in coverage_text or "5m" in coverage_text else (
+                        20 if "20 m" in coverage_text or "20m" in coverage_text else None
+                    )
+                    requested_width = int((2 * HALF_WINDOW_M) / native_resolution_m) if native_resolution_m else 25
                     params = {
                         "service": "WCS",
                         "version": "1.0.0",
@@ -112,13 +117,15 @@ def main() -> int:
                         "coverage": coverage["name"],
                         "crs": "EPSG:25830",
                         "bbox": ",".join(str(round(value, 3)) for value in bbox),
-                        "width": 100,
-                        "height": 100,
+                        "width": requested_width,
+                        "height": requested_width,
                         "format": "GeoTIFF",
                     }
                     item = {
                         "station_id": station["id"],
                         "coverage": coverage,
+                        "native_resolution_m": native_resolution_m,
+                        "requested_width": requested_width,
                         "bbox_utm30": list(bbox),
                     }
                     try:

@@ -1,0 +1,105 @@
+"""Production MVP API routes backed by PostgreSQL continuous snapshots."""
+from __future__ import annotations
+
+import hmac
+import os
+from typing import Any
+
+from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi.responses import JSONResponse
+
+router = APIRouter(tags=["mvp-production"])
+
+
+def _no_store(payload: dict[str, Any]) -> JSONResponse:
+    return JSONResponse(content=payload, headers={"Cache-Control": "no-store"})
+
+
+def _require_admin(authorization: str | None) -> None:
+    expected = os.getenv("INGESTION_ADMIN_TOKEN", "").strip()
+    supplied = (authorization or "").removeprefix("Bearer ").strip()
+    if not expected or not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+
+@router.get("/api/realtime/situation")
+async def realtime_situation():
+    from .realtime_situation import build_realtime_situation
+    return _no_store(build_realtime_situation())
+
+
+@router.post("/api/realtime/refresh")
+async def realtime_refresh(
+    include_satellite: bool = Query(default=False),
+    authorization: str | None = Header(default=None),
+):
+    _require_admin(authorization)
+    from .continuous_ingestion import run_continuous_cycle
+    from .realtime_situation import build_realtime_situation
+    cycle = await run_continuous_cycle(include_satellite=include_satellite)
+    return _no_store({
+        "cycle": {"results": cycle.get("results"), "finished_at": cycle.get("finished_at")},
+        "situation": build_realtime_situation(),
+    })
+
+
+@router.get("/api/ops/sector-board")
+async def ops_sector_board(resort: str = Query(default="formigal", pattern="^(formigal)$")):
+    from .catalog import PISTES
+    from .engine import simulate, MODEL_VERSION
+    from .snow_observations import fetch_aramon_report, sector_observation
+    from .weather import forecast_bundle
+    from .scientific_ops import sector_management_board
+
+    mode = os.getenv("DATA_MODE", "public")
+    if mode not in ("demo", "open_meteo", "public"):
+        mode = "public"
+    weather_mode = "demo" if mode == "demo" else mode
+    weather_bundle = await forecast_bundle(42.77, -0.36, weather_mode)
+    try:
+        snow_report = await fetch_aramon_report()
+    except Exception:
+        snow_report = {"status": "source_unavailable", "observations": {}}
+    pistes = [p for p in PISTES if p.resort == resort]
+    pairs = []
+    for piste in pistes:
+        observation = sector_observation(snow_report, piste.resort, piste.sector)
+        simulation = simulate(
+            piste, weather_bundle["data"],
+            members=int(os.getenv("MONTE_CARLO_MEMBERS", "100")),
+            initial_snow_observation=observation,
+        )
+        pairs.append((piste, simulation))
+    independent = {
+        "status": "ok",
+        "aramon_sectors": [
+            {"sector_key": key, "resort": value.get("resort"),
+             "sector": value.get("sector"), "depth_min_cm": value.get("depth_min_cm"),
+             "depth_max_cm": value.get("depth_max_cm"), "observed_at": value.get("observed_at")}
+            for key, value in (snow_report.get("observations") or {}).items()
+        ],
+        "saih_stations": [],
+    }
+    board = sector_management_board(
+        resort=resort, piste_results=pairs, independent_context=independent,
+        weather_meta=weather_bundle.get("metadata"),
+    )
+    board["mode"] = mode
+    board["model_version"] = MODEL_VERSION
+    board["forecast_provider"] = (weather_bundle.get("metadata") or {}).get("source")
+    return _no_store(board)
+
+
+@router.get("/api/ingestion/continuous-store")
+async def continuous_store_status():
+    from . import continuous_store
+    try:
+        sources = continuous_store.snapshot()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="postgres_continuous_store_unavailable") from exc
+    return _no_store({
+        "scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
+        "backend": "postgresql",
+        "source_count": len(sources),
+        "sources": sources,
+    })

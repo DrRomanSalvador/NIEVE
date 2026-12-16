@@ -35,29 +35,29 @@ def _test_only_cases():
 
 def test_cerra_hindcast_splits_exclude_target_year_and_station():
     report = MODULE.run_splits(_test_only_cases())
-    assert report["status"] == "REANALYSIS_HINDCAST_OOS_COMPLETED"
-    temporal = report["temporal_forward_oos"]["folds"]
-    spatial = report["spatial_leave_one_station_out"]["folds"]
-    combined = report["combined_spatiotemporal_oos"]["folds"]
+    assert report["status"] == "REANALYSIS_DIAGNOSTIC_SCORED_WITH_FEATURE_SPECIFIC_COVERAGE"
+    temporal = report["temporal_forward_oos"]["folds_snowfall_only"]
+    spatial = report["spatial_leave_one_station_out"]["folds_snowfall_only"]
+    combined = report["combined_spatiotemporal_oos"]["folds_snowfall_only"]
     assert sum(fold["test_cases"] for fold in temporal) == 20
     assert sum(fold["test_cases"] for fold in spatial) == 60
     assert sum(fold["test_cases"] for fold in combined) == 20
     for fold in temporal:
         target_year = int(fold["split"].split("_")[-1])
-        assert max(fold["training_scope"]["years"]) < target_year
+        assert max(fold["training_years"]) < target_year
         assert {case["year"] for case in fold["raw_cerra"]["cases"]} == {target_year}
     for fold in spatial:
         heldout = fold["split"].rsplit("_", 1)[-1]
-        assert heldout not in fold["training_scope"]["station_ids"]
+        assert heldout not in fold["training_stations"]
         assert {case["station_id"] for case in fold["raw_cerra"]["cases"]} == {heldout}
     for fold in combined:
         year, station = fold["split"].removeprefix("combined_").split("_", 1)
-        assert max(fold["training_scope"]["years"]) < int(year)
-        assert station not in fold["training_scope"]["station_ids"]
+        assert max(fold["training_years"]) < int(year)
+        assert station not in fold["training_stations"]
         assert all(case["year"] == int(year) and case["station_id"] == station
                    for case in fold["raw_cerra"]["cases"])
     assert "multivariate_ridge" in report["temporal_forward_oos"]
-    assert report["temporal_forward_oos"]["multivariate_ridge"]["n"] == 20
+    assert report["temporal_forward_oos"]["multivariate_ridge"]["metrics"]["n"] == 20
 
 
 def test_cerra_diagnostics_use_feature_specific_complete_cases_without_imputation():

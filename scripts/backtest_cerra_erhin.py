@@ -417,11 +417,11 @@ def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[
         "paired_case_count": len(common),
         "model_metrics": model_metrics,
         "reference_metrics": reference_metrics,
-        "mae_skill_score": (
+        "mae_error_reduction_fraction_vs_reference": (
             round(1.0 - model_metrics["mae_cm"] / reference_metrics["mae_cm"], 4)
             if reference_metrics["mae_cm"] not in (None, 0) else None
         ),
-        "rmse_skill_score": (
+        "rmse_error_reduction_fraction_vs_reference": (
             round(1.0 - model_metrics["rmse_cm"] / reference_metrics["rmse_cm"], 4)
             if reference_metrics["rmse_cm"] not in (None, 0) else None
         ),

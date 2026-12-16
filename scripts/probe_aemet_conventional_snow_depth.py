@@ -25,7 +25,7 @@ def extract_snow_related_fields(payload) -> dict:
         str(key)
         for record in records if isinstance(record, dict)
         for key in record
-        if any(token in str(key).lower() for token in ("nieve", "snow", "espesor"))
+        if str(key).lower() == "nie" or any(token in str(key).lower() for token in ("nieve", "snow", "espesor"))
     })
     values = []
     for record in records:

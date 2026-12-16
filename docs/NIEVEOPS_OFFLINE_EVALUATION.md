@@ -30,6 +30,7 @@ Frozen plan rows supply planned snow volume, water and energy, plus generation a
 
 - No bundled demo data or synthetic outcomes are supplied.
 - No values are sourced or authenticated by this module; source provenance, meter calibration, completeness, missing intervals and unit conventions remain the data owner's responsibility.
+- Each evaluation returns a SHA-256 fingerprint of its canonicalized input payload. It supports reproducibility and comparison of identical inputs; it is not a digital signature, trusted timestamp, source-authentication mechanism or proof that source records are genuine.
 - No savings, efficiency improvement, causal effect, operational compliance or forecast skill is claimed.
 - The module is not connected to FastAPI routes or production persistence. It is importable for offline tests and controlled analysis.
 - A real evaluation requires independently retained, timestamped plans and actual shift/meter records, with a pre-registered holdout period and data-quality review.

@@ -189,7 +189,7 @@ def test_miteco_erhin_wms_fetch_uses_system_ssl_context(monkeypatch):
 
     class FakeResponse:
         status_code = 200
-        content = b'<WMS_Capabilities><Capability><Layer><Name>erhin:test</Name><Title>ERHIN test</Title><CRS>EPSG:25830</CRS></Layer></Capability></WMS_Capabilities>'
+        content = b'<WMS_Capabilities><Capability><Layer queryable="1"><Name>erhin:test</Name><Title>ERHIN test</Title><CRS>EPSG:25830</CRS></Layer></Capability></WMS_Capabilities>'
         text = content.decode("utf-8")
 
         def raise_for_status(self):
@@ -213,6 +213,7 @@ def test_miteco_erhin_wms_fetch_uses_system_ssl_context(monkeypatch):
     result = asyncio.run(gis.fetch_miteco_erhin_wms_layers(force_refresh=True))
     assert result["status"] == "AVAILABLE"
     assert len(result["services"]) == len(gis.SERVICES)
+    assert result["services"][0]["layers"][0]["queryable"] is True
 
 
 def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_epsg4326_axis_order(monkeypatch):

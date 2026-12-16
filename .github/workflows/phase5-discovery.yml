@@ -31,6 +31,10 @@ jobs:
         run: python scripts/probe_clms_swe_public_cog_catalogue.py
       - name: Public CLMS SCE 500 m daily snow-cover COG catalogue and pixel windows
         run: python scripts/probe_clms_sce_public_cog_catalogue.py
+      - name: Probe AEMET conventional station observations (key optional)
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+        run: python scripts/probe_aemet_conventional_snow_depth.py
       - name: Probe archived run-preserving ECMWF forecasts
         run: python scripts/probe_open_meteo_single_runs.py
       - name: Optional ERA5-Land point retrieval
@@ -53,4 +57,5 @@ jobs:
             data/era5_land/
             data/cdse/
             artifacts/open-meteo-single-runs-probe.json
+            artifacts/aemet-conventional-snow-depth-probe.json
           if-no-files-found: warn

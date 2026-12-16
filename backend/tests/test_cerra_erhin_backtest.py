@@ -129,3 +129,15 @@ def test_cerra_models_are_compared_with_references_on_identical_station_year_cas
         assert spatial["common_multivariate_complete_cases"][model]["same_observation_per_pair"] is True
     combined = comparisons["comparisons"]["combined_spatiotemporal_oos"]
     assert combined["common_multivariate_complete_cases"]["case_count"] == 20
+
+
+def test_station_cluster_bootstrap_is_deterministic_and_reports_small_cluster_limit():
+    values = {"N001": [10.0, 20.0], "N002": [5.0, -2.0], "N003": [-15.0, -10.0]}
+    first = MODULE._station_cluster_uncertainty(values)
+    second = MODULE._station_cluster_uncertainty(values)
+    assert first == second
+    assert first["station_cluster_count"] == 3
+    assert first["bootstrap_replicates"] == 5000
+    assert len(first["station_cluster_bootstrap_ci95_cm"]) == 2
+    assert 0.0 <= first["exact_two_sided_sign_test_p"] <= 1.0
+    assert "not confirmatory" in first["caveat"]

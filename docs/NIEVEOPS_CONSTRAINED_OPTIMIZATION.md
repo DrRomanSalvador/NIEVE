@@ -7,6 +7,7 @@ This document describes two decision-support solvers. Neither endpoint forecasts
 `POST /api/v1/operations/workforce/optimize`
 
 The mixed-integer linear program minimizes:
+
 - loaded labour cost per recommended worker; plus
 - the caller-supplied penalty per unit of uncovered workload.
 

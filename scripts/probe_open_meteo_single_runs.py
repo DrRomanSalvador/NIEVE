@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, run-preserving ECMWF IFS archive probe for ERHIN N003/N004 points.
+"""Read-only, run-preserving ECMWF IFS archive probe for ERHIN N002/N004 points.
 
 The output retains the exact hourly payload and per-variable missingness. It is
 forcing-data acquisition only: it is not an observation, hindcast score or
@@ -73,8 +73,8 @@ def main() -> None:
     root = Path(__file__).resolve().parents[1]
     station_file = root / "data" / "erhin_published_annual_accumulation_2008_2013.json"
     station_data = json.loads(station_file.read_text(encoding="utf-8"))
-    stations = [item for item in station_data["stations"] if item["id"] in {"N003", "N004"}]
-    if {item["id"] for item in stations} != {"N003", "N004"}:
+    stations = [item for item in station_data["stations"] if item["id"] in {"N002", "N004"}]
+    if {item["id"] for item in stations} != {"N002", "N004"}:
         raise RuntimeError("required_erhin_station_metadata_missing")
 
     results = []

@@ -36,7 +36,7 @@ def test_cnig_mdt05_summary_validates_epsg_resolution_and_nodata():
     assert result["measurement_semantics"] == "bare_earth_terrain_elevation_not_snow_surface"
 
 
-def test_cnig_mdt05_summary_rejects_missing_nodata():
+def test_cnig_mdt05_summary_accepts_finite_raster_without_nodata_tag():
     pytest.importorskip("rasterio")
     from rasterio.io import MemoryFile
     from rasterio.transform import from_origin
@@ -47,10 +47,33 @@ def test_cnig_mdt05_summary_rejects_missing_nodata():
     }
     with MemoryFile() as mem:
         with mem.open(**profile) as dst:
+            dst.write(np.array([[100.0, 110.0], [120.0, 130.0]], dtype="float32"), 1)
+        content = mem.read()
+    result = summarize_cnig_mdt05_bytes(content, (700000, 4700000, 700010, 4700010))
+    assert result["status"] == "AVAILABLE"
+    assert result["valid_pixel_count"] == 4
+    assert result["nodata_pixel_count"] == 0
+    assert result["nodata_declared"] is False
+    assert result["nodata_value"] is None
+    assert result["requested_bbox_covered"] is True
+
+
+def test_cnig_mdt05_summary_rejects_raster_not_covering_requested_bbox():
+    pytest.importorskip("rasterio")
+    from rasterio.io import MemoryFile
+    from rasterio.transform import from_origin
+
+    profile = {
+        "driver": "GTiff", "height": 2, "width": 2, "count": 1,
+        "dtype": "float32", "crs": "EPSG:25830", "transform": from_origin(700000, 4700010, 5, 5),
+        "nodata": -9999.0,
+    }
+    with MemoryFile() as mem:
+        with mem.open(**profile) as dst:
             dst.write(np.ones((2, 2), dtype="float32"), 1)
         content = mem.read()
-    with pytest.raises(ValueError, match="NoData"):
-        summarize_cnig_mdt05_bytes(content, (700000, 4700000, 700010, 4700010))
+    with pytest.raises(ValueError, match="does not fully cover"):
+        summarize_cnig_mdt05_bytes(content, (699990, 4700000, 700010, 4700010))
 
 
 def test_cnig_mdt05_api_returns_official_terrain_metadata(monkeypatch):

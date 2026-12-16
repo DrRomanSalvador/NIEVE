@@ -106,6 +106,24 @@ datasets:
     downloaded_at: null
     valid_at: null
     notes: "Satellite-derived SWE estimate, not field ground truth. Not eligible as an independent validation target until product algorithm dependencies and any assimilated station inputs are audited. Never infer piste snow depth from this 5 km grid."
+  - dataset_id: clms_sce_europe_500m_daily_v1
+    source: "Copernicus Land Monitoring Service / JRC / EEA"
+    url: https://land.copernicus.eu/en/products/snow/snow-cover-extent-europe-v1-0-500m
+    public_cog_catalogue_url: https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv
+    doi: 10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61
+    license: "CLMS open data policy; preserve attribution and capture applicable current terms before commercial redistribution"
+    data_type: satellite_fractional_snow_cover
+    status: DISCOVERED_NOT_INGESTED
+    crs: EPSG:4326
+    resolution: "500 m daily; physical fractional snow cover 0-100 percent"
+    coverage: "Continental Europe, 11W-50E and 35N-72N; 2017-present; public COG probe configured"
+    scale: 1
+    offset: -100
+    flag_values: [20, 21, 22, 30, 251, 254, 255]
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Satellite-derived snow-cover fraction only. Product quality documentation describes validation between CEOS/LPV stages 1 and 2 and a pre-operational status. Not field ground truth; 500 m cells are not piste-level measurements."
   - dataset_id: aemet_station_snow_depth_formigal_sarrios
     source: "AEMET station 9445L; historical pages publicly presented by Tutiempo pending direct-source confirmation"
     url: https://www.tutiempo.net/estaciones/formigal-sarrios/

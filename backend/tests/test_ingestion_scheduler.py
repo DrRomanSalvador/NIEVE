@@ -183,3 +183,25 @@ def test_status_endpoint_reports_scheduler_disabled_by_default(monkeypatch):
     response = TestClient(app).get("/api/ingestion/status")
     assert response.status_code == 200
     assert response.json()["scheduler_enabled"] is False
+
+
+
+def test_mvp_ingestion_cycle_persists_continuous_source_snapshots(monkeypatch):
+    calls = []
+
+    async def fake_official(*, include_satellite):
+        calls.append(("official", include_satellite))
+        return {"status": "ONLINE"}
+
+    async def fake_continuous(*, include_satellite):
+        calls.append(("continuous", include_satellite))
+        return {"online_or_degraded_count": 4}
+
+    monkeypatch.setattr(scheduler, "run_ingestion_cycle", fake_official)
+    monkeypatch.setattr(scheduler, "run_continuous_cycle", fake_continuous)
+
+    result = asyncio.run(scheduler.run_mvp_ingestion_cycle(include_satellite=True))
+
+    assert calls == [("official", True), ("continuous", True)]
+    assert result["official"]["status"] == "ONLINE"
+    assert result["continuous"]["online_or_degraded_count"] == 4

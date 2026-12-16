@@ -205,7 +205,7 @@ def _safe_weather_exception_detail(exc):
 async def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo", "public"):
-        raise HTTPException(422, "mode must be demo or open_meteo")
+        raise HTTPException(422, "mode must be demo, open_meteo or public")
     try:
         result = await forecast_bundle(*RESORTS[resort], mode)
     except Exception as exc:
@@ -213,7 +213,7 @@ async def _weather_uncached(resort, mode):
             logger.error("live_weather_unavailable mode=%s resort=%s error=%s; synthetic fallback disabled", mode, resort, type(exc).__name__)
             raise HTTPException(
                 status_code=503,
-                detail="Commercial weather source unavailable or invalid; synthetic fallback is disabled.",
+                detail="Live weather source unavailable or invalid; synthetic fallback is disabled.",
             ) from exc
         logger.warning("weather_fallback_unexpected resort=%s error=%s", resort, type(exc).__name__)
         from .weather import _synthetic, _attach_snapshot

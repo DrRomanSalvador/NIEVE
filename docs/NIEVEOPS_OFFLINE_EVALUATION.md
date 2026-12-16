@@ -18,13 +18,13 @@ Join key: `shift_id + zone + activity`.
 
 Each frozen plan row supplies recommended headcount, planned workload, workload capacity per worker, planned loaded labour cost, plan-generation time and shift interval. Each actual row supplies measured workload, actual headcount, served and unmet workload, actual loaded labour cost and recording time. Served plus unmet workload must equal actual workload within a small numerical tolerance.
 
-Reported metrics: workload MAE, headcount MAE, actual unmet-workload fraction, planned and actual loaded labour cost, and planned-minus-actual cost. The cost difference is forecast error only; it is not savings, because no counterfactual is estimated and the evaluator does not establish causal attribution.
+Reported metrics: workload MAE and signed bias, headcount MAE, fraction of rows under- or overstaffed versus actual headcount, planned aggregate capacity, actual unmet-workload fraction, planned and actual loaded labour cost, and planned-minus-actual cost. Under/overstaffing labels are descriptive comparisons to actual headcount, not proof that the plan caused a service shortfall or excess cost. The cost difference is forecast error only; it is not savings, because no counterfactual is estimated and the evaluator does not establish causal attribution.
 
 ## Snowmaking inputs and metrics
 
 Join key: `slot_id + sector`.
 
-Frozen plan rows supply planned snow volume, water and energy, plus generation and slot timestamps. Actual rows supply metered snow volume, water and energy and a post-slot recording timestamp. Reported metrics include production, water and energy MAE, total planned/actual quantities and production bias.
+Frozen plan rows supply planned snow volume, water and energy, plus generation and slot timestamps. Actual rows supply metered snow volume, water and energy and a post-slot recording timestamp. Reported metrics include production, water and energy MAE, total planned/actual quantities, production bias, and aggregate planned/actual water and energy intensity per cubic metre of snow produced. Intensity is undefined and returned as null when the corresponding total production is zero; it is not calculated by averaging slot-level ratios.
 
 ## Evidence and limits
 

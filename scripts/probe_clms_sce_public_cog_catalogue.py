@@ -15,7 +15,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
-import requests
 
 CATALOGUE_URL = (
     "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/"
@@ -85,6 +84,8 @@ def _sample_cog(url: str, station: dict) -> dict:
                     flag_counts[name] = count
             valid_raw = [value for value in raw_values if 100 <= value <= 200]
             physical = [value*SCALE+OFFSET for value in valid_raw]
+            total_window_pixels = int(window.width * window.height)
+            masked_pixel_count = total_window_pixels - len(raw_values)
             center_value = None
             if not np.ma.is_masked(masked[row-row0, col-col0]):
                 center_value = int(masked[row-row0, col-col0])
@@ -112,7 +113,10 @@ def _sample_cog(url: str, station: dict) -> dict:
                     "raw_dn_values": raw_values,
                     "raw_flag_counts": flag_counts,
                     "valid_dn_count": len(valid_raw),
-                    "valid_fraction_of_window": len(valid_raw)/len(raw_values) if raw_values else 0.0,
+                    "total_window_pixels": total_window_pixels,
+                    "masked_pixel_count": masked_pixel_count,
+                    "valid_fraction_of_window": len(valid_raw)/total_window_pixels if total_window_pixels else 0.0,
+                    "valid_fraction_of_nonmasked_pixels": len(valid_raw)/len(raw_values) if raw_values else 0.0,
                     "documented_scale": SCALE,
                     "documented_offset": OFFSET,
                     "fractional_snow_cover_percent_values": physical,

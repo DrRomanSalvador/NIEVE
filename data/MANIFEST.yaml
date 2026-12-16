@@ -35,15 +35,24 @@ datasets:
     license: "CC-BY-4.0"
     attribution: "MDT05-cob1 2008-2015 CC-BY 4.0 scne.es"
     data_type: bare_earth_terrain_elevation
-    status: PROBE_CONFIGURED
+    status: PROBE_PASS_TWO_WINDOWS_NOT_INTEGRATED
     crs: EPSG:25830
     vertical_datum: "Orthometric; geoid model not specified in catalogue metadata"
     resolution: "5 m native grid"
-    coverage: "Mainland Spain; survey epoch 2008-2015"
+    coverage: "Two 500 m x 500 m station-centred windows at ERHIN N002 Izas and N004 Bachimaña; not full resort coverage; source survey epoch 2008-2015"
     sha256: null
-    downloaded_at: null
+    probe_assets:
+      - station_id: N002
+        file: artifacts/cnig-mdt05-N002.tif
+        sha256: 9c1313f28b4529fc2c1d55d7ddc5b5e9debe4c833f04fb682f69e4174a1ad338
+        valid_pixel_count: 10000
+      - station_id: N004
+        file: artifacts/cnig-mdt05-N004.tif
+        sha256: bae20583a0fdcf73ef3f351569bdfbf2b1873a92038620ee47f4dfe0ce41f315
+        valid_pixel_count: 10000
+    downloaded_at: "2026-12-16"
     valid_at: null
-    notes: "Terrain only, not snow surface or snow depth. Horn 3x3 slope/aspect derivatives exclude NoData neighbourhoods. Per-piste derivatives require verified piste geometries and a crosswalk."
+    notes: "Raw GeoTIFFs are retained in CI artifacts. Both windows have 10,000 finite pixels; the service supplies no explicit NoData tag. No values were imputed or zero-filled. Terrain only, not snow surface or snow depth. Horn 3x3 slope/aspect derivatives exclude masked/non-finite neighbourhoods. Per-piste derivatives require verified piste geometries and a crosswalk."
   - dataset_id: ign_cnig_mdt02_mdt05_pnoa_lidar
     source: IGN/CNIG PNOA LiDAR
     url: https://centrodedescargas.cnig.es/CentroDescargas/
@@ -192,6 +201,22 @@ datasets:
     downloaded_at: null
     valid_at: null
     notes: "Use Single Runs for run-preserving backtests; Historical Forecast is stitched and not a run-level hindcast. Model snowfall/snow depth remain forecast fields, never ground truth."
+  - dataset_id: ecmwf_open_data_three_cycle_probe
+    source: ECMWF IFS/AIFS Open Data
+    url: https://www.ecmwf.int/en/forecasts/datasets/open-data
+    license: CC-BY-4.0 with required ECMWF attribution and disclaimer
+    data_type: archived_numerical_weather_forecast_grib2
+    status: PROBE_PASS_THREE_CYCLES_NOT_INTEGRATED
+    crs: Native 0.25 degree latitude-longitude grid; nearest grid node only
+    resolution: "0.25 degrees; product-specific forecast steps"
+    coverage: "Two station points (ERHIN N002 Izas and N004 Bachimaña); three distinct initialisation cycles: 2026-12-15T06Z, 2026-12-16T00Z, 2026-12-16T06Z"
+    sha256: null
+    downloaded_at: "2026-12-16"
+    valid_at: null
+    probe_assets:
+      - "9 raw GRIB2 bundles: IFS deterministic, AIFS single and IFS 50-member ensemble for each of the 3 cycles"
+      - "18 station-run bundles; 1,404 native decoded values; checksums and run metadata in the CI artifact"
+    notes: "Three distinct-cycle acquisition and selected-field decoding passed. Forecasts are not independent observations, do not validate snowpack evolution and are not yet integrated into the production engine. The 0.25 degree nearest grid node is not a piste measurement."
   - dataset_id: era5_land
     source: Copernicus Climate Data Store
     url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land

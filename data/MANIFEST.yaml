@@ -207,11 +207,20 @@ datasets:
 initial_snow_anchors:
   admission_policy:
     default_kind: synthetic
+    default_kind_scope: "UI_DEMO_AND_ENGINEERING_FIXTURES_ONLY"
+    synthetic_data_policy:
+      allowed_uses: [ui_demo, schema_contract_tests, pipeline_smoke_tests, fault_injection]
+      forbidden_uses: [training_labels, calibration_targets, backtest_observations, independent_validation, commercial_skill_claims]
+      required_label: "SIMULATED_NOT_OBSERVED"
+      production_forecast_fallback: "MUST_NOT_SILENTLY_SUBSTITUTE_SYNTHETIC_VALUES"
     runtime_license_check_required: true
     backtest: W6
     temporal_partition: strict_forward_chaining
-    acceptance: "Admit only when out-of-sample error improves against synthetic baseline."
-    metrics: [bias, rmse, interval_coverage, interval_width]
+    acceptance: "Admit a real source only after provenance, licence, QC, temporal/spatial support and out-of-sample performance are verified against independent measured observations and pre-registered operational baselines. Synthetic fixtures never satisfy this gate."
+    metrics: [bias, mae, rmse, crps, brier_score, interval_coverage, interval_width, sample_count, missingness]
+    reference_models: [persistence, seasonal_climatology, raw_nwp]
+    require_same_cases_and_observations: true
+    require_sealed_temporal_and_spatial_holdouts: true
     no_credentials_behavior: NOT_CONFIGURED
     owner_gate_behavior: BLOCKED_OWNER
   candidates:

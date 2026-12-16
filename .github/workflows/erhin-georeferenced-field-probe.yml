@@ -24,6 +24,7 @@ jobs:
       - name: Retrieve CERRA 5 km snowfall reanalysis and run OOS annual accumulation hindcast
         run: python scripts/backtest_cerra_erhin.py
       - name: Verify robots and download official ERHIN GML inventories
+        if: always()
         run: python scripts/probe_erhin_georeferenced_field.py --output artifacts/erhin-georeferenced-field-probe.json
       - uses: actions/upload-artifact@v4
         if: always()

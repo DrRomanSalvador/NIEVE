@@ -110,19 +110,25 @@ def _extract_freezing_level_heights(raw, count):
 
 async def _forecast_bundle_raw(lat, lon, mode="demo"):
     """Return forecast rows plus explicit provider/freshness provenance."""
-    if mode not in ("demo", "open_meteo"):
-        raise ValueError("mode must be demo or open_meteo")
+    if mode not in ("demo", "open_meteo", "public"):
+        raise ValueError("mode must be demo, open_meteo or public")
     if mode == "demo":
         return _synthetic(lat, lon, reason="demo_mode_requested")
 
-    api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("commercial_api_key_not_configured; synthetic fallback disabled")
-    url = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
-    if not url.startswith("https://customer-api.open-meteo.com/"):
-        raise RuntimeError("commercial_endpoint_required; synthetic fallback disabled")
+    if mode == "public":
+        api_key = ""
+        url = os.getenv("PUBLIC_OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast").strip() or "https://api.open-meteo.com/v1/forecast"
+        source_name = "open_meteo_public"
+    else:
+        api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("commercial_api_key_not_configured; synthetic fallback disabled")
+        url = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
+        if not url.startswith("https://customer-api.open-meteo.com/"):
+            raise RuntimeError("commercial_endpoint_required; synthetic fallback disabled")
+        source_name = "open_meteo"
 
-    key = (round(float(lat), 4), round(float(lon), 4), "open_meteo", hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:12])
+    key = (round(float(lat), 4), round(float(lon), 4), source_name, hashlib.sha256((api_key or "public").encode("utf-8")).hexdigest()[:12])
     cached = _cache.get(key)
     now_mono = time.monotonic()
     if cached and now_mono < cached["expires"]:
@@ -130,7 +136,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
             "data": cached["data"],
             "raw_payload_bytes": cached.get("raw_payload_bytes"),
             "metadata": {
-                "source": "open_meteo", "data_type": "forecast",
+                "source": source_name, "data_type": "forecast",
                 "fetched_at": cached["fetched_at"], "is_live": True,
                 "stale": False, "synthetic": False, "served_from_cache": True,
                 "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
@@ -150,7 +156,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                 "data": cached["data"],
                 "raw_payload_bytes": cached.get("raw_payload_bytes"),
                 "metadata": {
-                    "source": "open_meteo", "data_type": "forecast",
+                    "source": source_name, "data_type": "forecast",
                     "fetched_at": cached["fetched_at"], "is_live": True,
                     "stale": False, "synthetic": False, "served_from_cache": True,
                     "hourly_freezing_level_height_m": cached.get("hourly_freezing_level_height_m"),
@@ -163,8 +169,10 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
             params = {
                 "latitude": lat, "longitude": lon,
                 "hourly": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,shortwave_radiation,freezing_level_height",
-                "forecast_days": 14, "timezone": "UTC", "apikey": api_key,
+                "forecast_days": 14, "timezone": "UTC",
             }
+            if api_key:
+                params["apikey"] = api_key
             async with asyncio.timeout(_REQUEST_TIMEOUT_SECONDS):
                 async with httpx.AsyncClient(timeout=7.0) as client:
                     response = await client.get(url, params=params)
@@ -244,7 +252,7 @@ def _attach_snapshot(bundle, lat, lon):
     metadata = dict(bundle.get("metadata", {}))
     snapshot_at = datetime.now(timezone.utc).isoformat()
     synthetic = metadata.get("synthetic") is True or metadata.get("source") == "synthetic_demo"
-    provenance_status = "unavailable" if not rows else ("valid" if metadata.get("source") == "open_meteo" and not synthetic and metadata.get("stale") is not True else "degraded")
+    provenance_status = "unavailable" if not rows else ("valid" if metadata.get("source") in {"open_meteo", "open_meteo_public"} and not synthetic and metadata.get("stale") is not True else "degraded")
     metadata.update({"snapshot_id": digest[:24], "snapshot_sha256": digest,
                      "capture_id": str(uuid.uuid4()),
                      "snapshot_at": snapshot_at,

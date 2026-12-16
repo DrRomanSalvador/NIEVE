@@ -44,10 +44,10 @@ def test_swe_catalogue_parser_preserves_semicolon_separated_s3_metadata():
 
 def test_clms_swe_access_note_distinguishes_public_catalogue_from_pixel_access():
     note = MODULE.ACCESS_NOTE.casefold()
-    assert "public metadata" in note
+    assert "public csv catalogue" in note
     assert "byoc process api" in note
     assert "oauth" in note
-    assert "does not download raster pixels" in note
+    assert "excludes mountainous regions" in note
 
 
 def test_clms_swe_product_is_excluded_from_mountain_resort_domain():

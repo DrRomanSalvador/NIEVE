@@ -87,3 +87,13 @@ def test_clms_swe_product_is_never_misclassified_as_independent_ground_truth():
     assert "COPERNICUS_CLMS_SWE_NH_5KM_V2" in registry
     assert "independent ground truth" in registry
     assert "predictor-validation target" in registry
+
+
+def test_miteco_reuse_permission_is_scoped_to_cartography_not_sensor_series():
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    manifest = read("data/MANIFEST.yaml")
+    assert "ERHIN_CARTOGRAPHY_FREE_REUSE_WITH_ATTRIBUTION_CONFIRMED_REPORT_TERMS_SEPARATE" in registry
+    assert "field-report tables, sensor time series and other ERHIN products retain separate terms" in registry
+    assert "miteco_erhin_geospatial_inventory" in manifest
+    assert "free use and reuse permitted by MITECO with attribution" in manifest
+    assert "not a snow observation or piste-level measurement" in manifest

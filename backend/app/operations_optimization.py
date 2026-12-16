@@ -196,6 +196,10 @@ class SnowmakingSlot(BaseModel):
 
     @model_validator(mode="after")
     def validate_slot(self):
+        if self.start_at.tzinfo is None or self.start_at.utcoffset() is None:
+            raise ValueError("start_at must include an explicit UTC offset")
+        if self.end_at.tzinfo is None or self.end_at.utcoffset() is None:
+            raise ValueError("end_at must include an explicit UTC offset")
         if self.end_at <= self.start_at:
             raise ValueError("end_at must be later than start_at")
         if self.target_production_m3 > self.maximum_production_m3:
@@ -278,14 +282,15 @@ def optimize_snowmaking(payload: SnowmakingOptimizationRequest) -> dict:
             ) if slot.target_production_m3 else None,
             "priority_weight": slot.priority_weight,
         })
-    verified_capacity = all(
+    operator_curve_declared = all(
         slot.capacity_basis == "operator_approved_curve" for slot in slots
     )
     return {
         "status": (
-            "optimized_snowmaking_plan_requires_human_approval"
-            if verified_capacity else "scenario_only_unverified_production_capacity"
+            "optimized_plan_operator_curve_reference_unverified"
+            if operator_curve_declared else "scenario_only_unverified_production_capacity"
         ),
+        "operator_curve_reference_verified": False,
         "solver": "scipy.optimize.linprog_highs",
         "objective_weighted_snow_volume": round(float(-result.fun), 4),
         "total_recommended_snow_m3": round(total_snow, 4),

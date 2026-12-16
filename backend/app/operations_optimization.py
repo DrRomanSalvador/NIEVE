@@ -282,15 +282,15 @@ def optimize_snowmaking(payload: SnowmakingOptimizationRequest) -> dict:
             ) if slot.target_production_m3 else None,
             "priority_weight": slot.priority_weight,
         })
-    operator_curve_declared = all(
+    all_operator_curve_references_declared = all(
         slot.capacity_basis == "operator_approved_curve" for slot in slots
     )
     return {
         "status": (
             "optimized_plan_operator_curve_reference_unverified"
-            if operator_curve_declared else "scenario_only_unverified_production_capacity"
+            if all_operator_curve_references_declared
+            else "scenario_only_unverified_production_capacity"
         ),
-        "operator_curve_reference_verified": False,
         "solver": "scipy.optimize.linprog_highs",
         "objective_weighted_snow_volume": round(float(-result.fun), 4),
         "total_recommended_snow_m3": round(total_snow, 4),
@@ -301,7 +301,9 @@ def optimize_snowmaking(payload: SnowmakingOptimizationRequest) -> dict:
         "schedule": schedule,
         "human_approval_required": True,
         "automatic_equipment_control": False,
+        "operator_curve_reference_verified": False,
         "limitations": [
+            "The operator_approved_curve value is a caller-declared basis label, not a cryptographically or externally verified approval.",
             "Production capacity is accepted as an explicit slot input; the API does not derive snow output from wet-bulb temperature.",
             "Water and energy constraints are only as complete as the supplied availability and permit limits.",
             "Environmental, hydraulic, electrical, maintenance and piste-priority constraints must be represented in the supplied slots and budgets.",

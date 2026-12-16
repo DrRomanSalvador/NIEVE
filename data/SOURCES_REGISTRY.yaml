@@ -17,6 +17,7 @@ sources:
     endpoints:
       - "https://opendata.aemet.es/opendata"
       - "https://opendata.aemet.es/dist/"
+      - "https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/"
       - "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
     access: "REST API with api_key; public web/XML mountain products"
     protocol: ["REST", "JSON", "XML", "HTML"]
@@ -31,9 +32,10 @@ sources:
       - "Mountain bulletin is not a per-piste observation"
       - "Station measurements represent station location/elevation, not piste-wide snow depth"
       - "Historical climate series are not equivalent to historical snow-depth series"
+      - "Conventional observation endpoint provides recent observations, not a long-term historical snow-depth archive; snow-depth field presence must be verified per station and response schema"
     formats: ["JSON", "XML", "HTML", "CSV where offered"]
     status: "DISCOVERED"
-    gates: ["API_KEY", "TERMS_SNAPSHOT", "STATION_METADATA", "SCHEMA_VALIDATION", "TEMPORAL_COVERAGE_AUDIT"]
+    gates: ["API_KEY", "TERMS_SNAPSHOT", "STATION_METADATA", "SCHEMA_VALIDATION", "SNOW_FIELD_SCHEMA_CONFIRMATION", "TEMPORAL_COVERAGE_AUDIT"]
     use: ["weather forcing", "station observations", "mountain bulletin", "historical climate baseline"]
     prohibit: ["claiming station values as piste measurements", "interpolating station depth to all pistes without validated model"]
   - id: "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE"

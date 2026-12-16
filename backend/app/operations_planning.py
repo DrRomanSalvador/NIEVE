@@ -3,9 +3,10 @@
 The current estimator is a transparent historical weekday baseline. It is not a
 trained weather-sensitive demand model and must not be presented as one.
 """
+from bisect import bisect_left
 from collections import defaultdict
 from datetime import date
-from math import ceil
+from math import ceil, floor
 from typing import Literal
 
 from fastapi import APIRouter
@@ -46,10 +47,16 @@ class WorkforcePlanRequest(BaseModel):
     staffing_standards: list[StaffingStandard] = Field(min_length=1, max_length=500)
 
     @model_validator(mode="after")
-    def unique_standards(self):
+    def unique_standards_and_history(self):
         keys = [(x.zone, x.activity) for x in self.staffing_standards]
         if len(keys) != len(set(keys)):
             raise ValueError("staffing_standards must be unique by zone and activity")
+        history_keys = [(x.day, x.zone, x.activity) for x in self.history]
+        if len(history_keys) != len(set(history_keys)):
+            raise ValueError(
+                "history must not contain duplicate day/zone/activity keys; "
+                "profile the dataset with /workforce/data-quality and resolve duplicates"
+            )
         return self
 
 
@@ -70,6 +77,43 @@ def _quantile(values: list[float], q: float) -> float:
     upper = min(lower + 1, len(ordered) - 1)
     fraction = position - lower
     return ordered[lower] * (1.0 - fraction) + ordered[upper] * fraction
+
+
+class _FenwickOrderStatistics:
+    """Dynamic empirical quantiles in O(log n) per insertion/query."""
+
+    def __init__(self, values: list[float]):
+        self.values = sorted(set(values))
+        self.tree = [0] * (len(self.values) + 1)
+        self.total = 0
+
+    def add(self, value: float) -> None:
+        index = bisect_left(self.values, value) + 1
+        while index < len(self.tree):
+            self.tree[index] += 1
+            index += index & -index
+        self.total += 1
+
+    def _kth(self, zero_based_rank: int) -> float:
+        target = zero_based_rank + 1
+        index = 0
+        bit = 1 << (len(self.values).bit_length() - 1)
+        while bit:
+            candidate = index + bit
+            if candidate < len(self.tree) and self.tree[candidate] < target:
+                target -= self.tree[candidate]
+                index = candidate
+            bit >>= 1
+        return self.values[index]
+
+    def quantile(self, q: float) -> float:
+        if self.total == 0:
+            raise ValueError("quantile requires at least one observation")
+        position = (self.total - 1) * q
+        lower = floor(position)
+        upper = min(lower + 1, self.total - 1)
+        fraction = position - lower
+        return self._kth(lower) * (1.0 - fraction) + self._kth(upper) * fraction
 
 
 def _staff_count(visitors: float, standard: StaffingStandard) -> int:
@@ -201,7 +245,26 @@ def build_workforce_data_quality(rows: list[DemandObservation]) -> dict:
 
 def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
     """Expanding-window, strictly chronological backtest of the weekday baseline."""
+    keys = [(row.day, row.zone, row.activity) for row in rows]
+    duplicate_key_count = len(keys) - len(set(keys))
+    if duplicate_key_count:
+        return {
+            "status": "review_required_duplicate_observations",
+            "method": "expanding_window_same_weekday_baseline",
+            "prediction_count": 0,
+            "duplicate_key_count": duplicate_key_count,
+            "skipped_censored_targets": 0,
+            "skipped_insufficient_history": 0,
+            "metrics": None,
+            "predictions": [],
+            "interpretation": "Backtest abstained because duplicate day/zone/activity keys can overweight observations and distort temporal evaluation.",
+        }
     ordered = sorted(rows, key=lambda row: (row.day, row.zone, row.activity))
+    group_values = defaultdict(list)
+    for row in ordered:
+        if not _is_censored(row):
+            group_values[(row.zone, row.activity, row.day.weekday())].append(float(row.visitors))
+    rolling = {key: _FenwickOrderStatistics(values) for key, values in group_values.items()}
     predictions = []
     skipped_censored = 0
     skipped_history = 0
@@ -209,34 +272,30 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
         if _is_censored(target):
             skipped_censored += 1
             continue
-        prior = [
-            row for row in ordered
-            if row.day < target.day
-            and row.zone == target.zone
-            and row.activity == target.activity
-            and row.day.weekday() == target.day.weekday()
-            and not _is_censored(row)
-        ]
-        if len(prior) < MIN_MATCHING_HISTORY:
-            skipped_history += 1
-            continue
-        samples = [float(row.visitors) for row in prior]
-        p10, p50, p90 = (_quantile(samples, q) for q in (0.10, 0.50, 0.90))
+        group_key = (target.zone, target.activity, target.day.weekday())
+        history = rolling[group_key]
         actual = float(target.visitors)
+        if history.total < MIN_MATCHING_HISTORY:
+            skipped_history += 1
+            history.add(actual)
+            continue
+        p10, p50, p90 = (history.quantile(q) for q in (0.10, 0.50, 0.90))
         predictions.append({
             "day": target.day.isoformat(), "zone": target.zone, "activity": target.activity,
             "actual": actual, "p10": p10, "p50": p50, "p90": p90,
             "absolute_error": abs(actual - p50),
             "signed_error": p50 - actual,
             "covered_by_p10_p90": p10 <= actual <= p90,
-            "training_rows": len(prior),
+            "training_rows": history.total,
         })
+        history.add(actual)
 
     if not predictions:
         return {
             "status": "insufficient_backtest_samples",
             "method": "expanding_window_same_weekday_baseline",
             "prediction_count": 0,
+            "duplicate_key_count": 0,
             "skipped_censored_targets": skipped_censored,
             "skipped_insufficient_history": skipped_history,
             "metrics": None,
@@ -258,6 +317,7 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
         "status": "backtest_completed_descriptive_only",
         "method": "expanding_window_same_weekday_baseline",
         "prediction_count": len(predictions),
+        "duplicate_key_count": 0,
         "skipped_censored_targets": skipped_censored,
         "skipped_insufficient_history": skipped_history,
         "metrics": metrics,

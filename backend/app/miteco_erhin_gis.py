@@ -346,10 +346,11 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
 
 
 async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
-    """Query explicitly published ERHIN WMS GetFeatureInfo at known station coordinates.
+    """Targeted read-only WMS GetFeatureInfo sampling around known ERHIN station points.
 
-    This is a read-only OGC WMS query, not a bulk crawl and not a snow measurement
-    time-series download. EPSG:4326 axis order in WMS 1.3.0 is latitude, longitude.
+    This samples a 3x3 pixel grid inside a small search window around each published
+    station coordinate. It is not a bulk crawl, fuzzy join, or snow measurement feed.
+    EPSG:4326 axis order in WMS 1.3.0 is latitude, longitude.
     """
     if not isinstance(points, list):
         raise ValueError("erhin_wms_points_must_be_list")
@@ -363,6 +364,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
         return {"status": "LAYER_NOT_QUERYABLE", "service_url": service.get("url"), "results": []}
     service_url = service.get("url")
     results = []
+    pixel_positions = (25, 50, 75)
     async with httpx.AsyncClient(
         timeout=TIMEOUT, follow_redirects=True,
         headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (MITECO published ERHIN WMS GetFeatureInfo)"},
@@ -376,48 +378,60 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
                 raise ValueError("erhin_wms_latitude_out_of_range")
             if not math.isfinite(longitude) or not -180 <= longitude <= 180:
                 raise ValueError("erhin_wms_longitude_out_of_range")
-            delta = 0.001
+            delta = 0.02
             # WMS 1.3.0 EPSG:4326 uses latitude,longitude axis order.
             bbox = [latitude - delta, longitude - delta, latitude + delta, longitude + delta]
-            params = {
-                "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetFeatureInfo",
-                "LAYERS": layer["name"], "QUERY_LAYERS": layer["name"],
-                "STYLES": "", "CRS": "EPSG:4326",
-                "BBOX": ",".join(str(value) for value in bbox),
-                "WIDTH": "101", "HEIGHT": "101", "I": "50", "J": "50",
-                "INFO_FORMAT": "application/json", "FEATURE_COUNT": "10",
-            }
-            item = {
+            unique_features = {}
+            queries = []
+            for pixel_j in pixel_positions:
+                for pixel_i in pixel_positions:
+                    params = {
+                        "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetFeatureInfo",
+                        "LAYERS": layer["name"], "QUERY_LAYERS": layer["name"],
+                        "STYLES": "", "CRS": "EPSG:4326",
+                        "BBOX": ",".join(str(value) for value in bbox),
+                        "WIDTH": "101", "HEIGHT": "101", "I": str(pixel_i), "J": str(pixel_j),
+                        "INFO_FORMAT": "application/json", "FEATURE_COUNT": "10",
+                    }
+                    query = {"i": pixel_i, "j": pixel_j}
+                    try:
+                        response = await client.get(service_url, params=params)
+                        response.raise_for_status()
+                        query["http_status"] = response.status_code
+                        payload = response.json()
+                        features = payload.get("features", []) if isinstance(payload, dict) else []
+                        query["feature_count"] = len(features)
+                        for feature in features:
+                            identity = feature.get("id") or json.dumps(
+                                feature.get("properties", feature), sort_keys=True, ensure_ascii=False,
+                            )
+                            unique_features[identity] = feature
+                        query["status"] = "FEATURES_RETURNED" if features else "NO_FEATURE_AT_PIXEL"
+                    except (httpx.HTTPError, ValueError) as exc:
+                        query["status"] = "REQUEST_FAILED"
+                        query["error_type"] = type(exc).__name__
+                        query["detail"] = str(exc)[:300]
+                    queries.append(query)
+            features = list(unique_features.values())
+            results.append({
                 "station_id": station_id,
                 "station_coordinates": {"latitude": latitude, "longitude": longitude},
                 "wms_layer": layer["name"],
                 "bbox_epsg4326_axis_order": bbox,
-            }
-            try:
-                response = await client.get(service_url, params=params)
-                response.raise_for_status()
-                item["http_status"] = response.status_code
-                try:
-                    payload = response.json()
-                    features = payload.get("features", []) if isinstance(payload, dict) else []
-                    item["response"] = payload
-                    item["feature_count"] = len(features)
-                    item["status"] = "FEATURES_RETURNED" if features else "NO_FEATURE_AT_POINT"
-                except ValueError:
-                    item["status"] = "NON_JSON_FEATURE_INFO"
-                    item["response_excerpt"] = response.text[:1000]
-            except httpx.HTTPError as exc:
-                item["status"] = "REQUEST_FAILED"
-                item["error_type"] = type(exc).__name__
-                item["detail"] = str(exc)[:300]
-            results.append(item)
+                "search_window_degrees": 2 * delta,
+                "query_count": len(queries),
+                "queries": queries,
+                "feature_count": len(features),
+                "features": features,
+                "status": "FEATURES_RETURNED_IN_SEARCH_WINDOW" if features else "NO_FEATURE_IN_SEARCH_WINDOW",
+            })
     return {
         "status": "QUERIED",
         "source_id": "MITECO_ERHIN_GIS",
         "service_url": service_url,
         "layer": layer["name"],
         "results": results,
-        "notice": "WMS feature info verifies published inventory attributes only; it is not a time series or an in-situ snow measurement.",
+        "notice": "Targeted WMS feature-info samples are candidate inventory features only; no fuzzy spatial join or snow-measurement inference is performed.",
     }
 
 

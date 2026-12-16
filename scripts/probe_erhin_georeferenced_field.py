@@ -57,7 +57,14 @@ def build_candidate_crosswalks(observations: list[dict], stations: list[dict], w
             continue
         name = _normalise_name(observation.get("station_name", ""))
         station = station_by_name.get(name)
-        if not station or int(observation.get("elevation_m", -9999)) != int(station.get("elevation_m", -9998)):
+        if not station:
+            continue
+        try:
+            observation_elevation = int(observation["elevation_m"])
+            station_elevation = int(station["elevation_m"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if observation_elevation != station_elevation:
             continue
         for feature in features:
             properties = feature.get("properties") or {}

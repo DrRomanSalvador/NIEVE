@@ -32,7 +32,7 @@ def _parse_catalogue(csv_text: str) -> tuple[str, list[str], list[dict]]:
     silently collapsing each row into one dictionary key.
     """
     header = next((line for line in csv_text.splitlines() if line.strip()), "")
-    counts = {delimiter: header.count(delimiter) for delimiter in (";", ",", "\\t")}
+    counts = {delimiter: header.count(delimiter) for delimiter in (";", ",", "\t")}
     delimiter = max(counts, key=counts.get)
     if counts[delimiter] == 0:
         delimiter = ","

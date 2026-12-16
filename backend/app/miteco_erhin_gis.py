@@ -291,7 +291,7 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
             return result
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                      headers={"User-Agent":"NivoFusion-Pyrenees/0.6.1 (MITECO public ERHIN GIS)"},
-                                     verify=certifi.where()) as client:
+                                     verify=ssl.create_default_context()) as client:
             async def fetch_one(service_id: str, service: dict) -> dict:
                 urls = [service["url"]] + ([service["fallback_url"]] if service.get("fallback_url") else [])
                 for service_url in urls:

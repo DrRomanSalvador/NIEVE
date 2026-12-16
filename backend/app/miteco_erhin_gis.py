@@ -380,8 +380,8 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
             if not math.isfinite(longitude) or not -180 <= longitude <= 180:
                 raise ValueError("erhin_wms_longitude_out_of_range")
             delta = 0.02
-            # WMS 1.3.0 EPSG:4326 uses latitude,longitude axis order.
-            bbox = [latitude - delta, longitude - delta, latitude + delta, longitude + delta]
+            # CRS:84 is advertised by the published ERHIN WMS layers and uses longitude,latitude.
+            bbox = [longitude - delta, latitude - delta, longitude + delta, latitude + delta]
             unique_features = {}
             queries = []
             for pixel_j in pixel_positions:
@@ -389,7 +389,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
                     params = {
                         "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetFeatureInfo",
                         "LAYERS": layer["name"], "QUERY_LAYERS": layer["name"],
-                        "STYLES": "", "CRS": "EPSG:4326",
+                        "STYLES": "", "CRS": "CRS:84",
                         "BBOX": ",".join(str(value) for value in bbox),
                         "WIDTH": "101", "HEIGHT": "101", "I": str(pixel_i), "J": str(pixel_j),
                         "INFO_FORMAT": "application/json", "FEATURE_COUNT": "10",
@@ -419,7 +419,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
                 "service_id": service_id,
                 "station_coordinates": {"latitude": latitude, "longitude": longitude},
                 "wms_layer": layer["name"],
-                "bbox_epsg4326_axis_order": bbox,
+                "bbox_crs84_lon_lat_order": bbox,
                 "search_window_degrees": 2 * delta,
                 "query_count": len(queries),
                 "queries": queries,

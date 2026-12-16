@@ -264,6 +264,7 @@ def parse_wms_capabilities(xml_text: str, *, service_id: str, service_url: str) 
             "name": names[0],
             "title": (values.get("Title") or [names[0]])[0],
             "crs": values.get("CRS", values.get("SRS", [])),
+            "queryable": element.attrib.get("queryable") in {"1", "true", "TRUE"},
         })
     # Deduplicate nested Layer entries while preserving their advertised names.
     unique = {item["name"]: item for item in layers}
@@ -342,6 +343,82 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
         if available:
             _cache = (time.monotonic() + CACHE_TTL, copy.deepcopy(payload))
         return payload
+
+
+async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
+    """Query explicitly published ERHIN WMS GetFeatureInfo at known station coordinates.
+
+    This is a read-only OGC WMS query, not a bulk crawl and not a snow measurement
+    time-series download. EPSG:4326 axis order in WMS 1.3.0 is latitude, longitude.
+    """
+    if not isinstance(points, list):
+        raise ValueError("erhin_wms_points_must_be_list")
+    catalogue = await fetch_miteco_erhin_wms_layers()
+    service = next((item for item in catalogue.get("services", [])
+                    if item.get("service_id") == "telenivometers"), None)
+    if not service or service.get("status") != "AVAILABLE":
+        return {"status": "WMS_SERVICE_UNAVAILABLE", "results": []}
+    layer = next((item for item in service.get("layers", []) if item.get("queryable")), None)
+    if not layer:
+        return {"status": "LAYER_NOT_QUERYABLE", "service_url": service.get("url"), "results": []}
+    service_url = service.get("url")
+    results = []
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT, follow_redirects=True,
+        headers={"User-Agent": "NivoFusion-Pyrenees/0.6.1 (MITECO published ERHIN WMS GetFeatureInfo)"},
+        verify=ssl.create_default_context(),
+    ) as client:
+        for point in points:
+            station_id = str(point.get("id") or point.get("station_id") or "")
+            latitude = float(point["lat"] if "lat" in point else point["latitude"])
+            longitude = float(point["lon"] if "lon" in point else point["longitude"])
+            if not math.isfinite(latitude) or not -90 <= latitude <= 90:
+                raise ValueError("erhin_wms_latitude_out_of_range")
+            if not math.isfinite(longitude) or not -180 <= longitude <= 180:
+                raise ValueError("erhin_wms_longitude_out_of_range")
+            delta = 0.001
+            # WMS 1.3.0 EPSG:4326 uses latitude,longitude axis order.
+            bbox = [latitude - delta, longitude - delta, latitude + delta, longitude + delta]
+            params = {
+                "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetFeatureInfo",
+                "LAYERS": layer["name"], "QUERY_LAYERS": layer["name"],
+                "STYLES": "", "CRS": "EPSG:4326",
+                "BBOX": ",".join(str(value) for value in bbox),
+                "WIDTH": "101", "HEIGHT": "101", "I": "50", "J": "50",
+                "INFO_FORMAT": "application/json", "FEATURE_COUNT": "10",
+            }
+            item = {
+                "station_id": station_id,
+                "station_coordinates": {"latitude": latitude, "longitude": longitude},
+                "wms_layer": layer["name"],
+                "bbox_epsg4326_axis_order": bbox,
+            }
+            try:
+                response = await client.get(service_url, params=params)
+                response.raise_for_status()
+                item["http_status"] = response.status_code
+                try:
+                    payload = response.json()
+                    features = payload.get("features", []) if isinstance(payload, dict) else []
+                    item["response"] = payload
+                    item["feature_count"] = len(features)
+                    item["status"] = "FEATURES_RETURNED" if features else "NO_FEATURE_AT_POINT"
+                except ValueError:
+                    item["status"] = "NON_JSON_FEATURE_INFO"
+                    item["response_excerpt"] = response.text[:1000]
+            except httpx.HTTPError as exc:
+                item["status"] = "REQUEST_FAILED"
+                item["error_type"] = type(exc).__name__
+                item["detail"] = str(exc)[:300]
+            results.append(item)
+    return {
+        "status": "QUERIED",
+        "source_id": "MITECO_ERHIN_GIS",
+        "service_url": service_url,
+        "layer": layer["name"],
+        "results": results,
+        "notice": "WMS feature info verifies published inventory attributes only; it is not a time series or an in-situ snow measurement.",
+    }
 
 
 def _normalise_erhin_label(value: str) -> str:

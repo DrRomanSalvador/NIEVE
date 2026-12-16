@@ -15,12 +15,8 @@ import os
 
 
 URL = "https://single-runs-api.open-meteo.com/v1/forecast"
-RUNS = (
-    "2025-01-15T00:00",
-    "2025-01-15T06:00",
-    "2025-01-15T12:00",
-    "2025-01-15T18:00",
-)
+RUN_DATES = ("2025-01-15", "2025-03-25", "2026-05-06")
+RUNS = tuple(f"{day}T{hour:02d}:00" for day in RUN_DATES for hour in (0, 6, 12, 18))
 REQUIRED_FOR_ENGINE = (
     "temperature_2m",
     "precipitation",
@@ -90,11 +86,7 @@ def main() -> None:
                 "cell_selection": "land",
                 "run": run,
             }
-            response = requests.get(URL, params=params, timeout=120)
-            response.raise_for_status()
-            payload = response.json()
-            summaries, run_status = _validate_payload(payload, run)
-            results.append({
+            item = {
                 "station_id": station["id"],
                 "station_name": station["name"],
                 "station_coordinates": {
@@ -104,25 +96,43 @@ def main() -> None:
                     "support": "ERHIN telenivometer point; not a ski-piste measurement",
                 },
                 "run_initialisation_utc": run,
-                "first_valid_time_utc": payload["hourly"]["time"][0],
-                "last_valid_time_utc": payload["hourly"]["time"][-1],
-                "hour_count": len(payload["hourly"]["time"]),
                 "model": "ecmwf_ifs",
-                "model_elevation_m": payload.get("elevation"),
-                "model_grid_latitude": payload.get("latitude"),
-                "model_grid_longitude": payload.get("longitude"),
-                "model_grid_elevation_bias_m": (
-                    round(float(payload["elevation"]) - station["elevation_m"], 1)
-                    if isinstance(payload.get("elevation"), (int, float)) else None
-                ),
-                "units": payload.get("hourly_units"),
-                "variable_summary": summaries,
-                "run_status": run_status,
-                "response_sha256": hashlib.sha256(response.content).hexdigest(),
-                "hourly": payload["hourly"],
-            })
+            }
+            try:
+                response = requests.get(URL, params=params, timeout=120)
+                item["http_status"] = response.status_code
+                response.raise_for_status()
+                payload = response.json()
+                summaries, run_status = _validate_payload(payload, run)
+                item.update({
+                    "first_valid_time_utc": payload["hourly"]["time"][0],
+                    "last_valid_time_utc": payload["hourly"]["time"][-1],
+                    "hour_count": len(payload["hourly"]["time"]),
+                    "model_elevation_m": payload.get("elevation"),
+                    "model_grid_latitude": payload.get("latitude"),
+                    "model_grid_longitude": payload.get("longitude"),
+                    "model_grid_elevation_bias_m": (
+                        round(float(payload["elevation"]) - station["elevation_m"], 1)
+                        if isinstance(payload.get("elevation"), (int, float)) else None
+                    ),
+                    "units": payload.get("hourly_units"),
+                    "variable_summary": summaries,
+                    "run_status": run_status,
+                    "response_sha256": hashlib.sha256(response.content).hexdigest(),
+                    "hourly": payload["hourly"],
+                })
+            except requests.RequestException as exc:
+                item["run_status"] = "REQUEST_FAILED"
+                item["error_type"] = type(exc).__name__
+                if getattr(exc, "response", None) is not None:
+                    item["response_excerpt"] = exc.response.text[:500]
+            except (ValueError, RuntimeError) as exc:
+                item["run_status"] = "INVALID_PAYLOAD"
+                item["error_type"] = type(exc).__name__
+                item["detail"] = str(exc)[:500]
+            results.append(item)
 
-    complete = sum(item["run_status"] == "ENGINE_FORCING_COMPLETE" for item in results)
+    complete = sum(item.get("run_status") == "ENGINE_FORCING_COMPLETE" for item in results)
     status = "ENGINE_FORCING_COMPLETE" if complete == len(results) else "PARTIAL_DATA" if complete else "NO_COMPLETE_ENGINE_FORCING"
     output = Path(os.getenv("OPEN_METEO_PROBE_OUTPUT", "artifacts/open-meteo-single-runs-probe.json"))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -137,7 +147,9 @@ def main() -> None:
         "required_for_engine": list(REQUIRED_FOR_ENGINE),
         "requested_variables": list(REQUESTED_VARIABLES),
         "station_count": len(stations),
+        "run_dates": list(RUN_DATES),
         "run_count": len(RUNS),
+        "expected_result_count": len(stations) * len(RUNS),
         "complete_engine_forcing_count": complete,
         "results": results,
         "notice": (

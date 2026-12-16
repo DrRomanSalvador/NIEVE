@@ -185,9 +185,11 @@ sources:
       - "Bare-earth terrain elevation, not snow-surface elevation or snow depth"
       - "Survey epoch 2008-2015; does not represent current snow or infrastructure changes"
       - "No official Aramón piste geometry established by this source alone"
-      - "Terrain derivatives must exclude NoData and preserve 5 m native resolution"
+      - "The two acquired 500 m station-centred windows each contain 10,000 finite 5 m cells; the WCS GeoTIFF has no explicit NoData tag, so no value is imputed or zero-filled"
+      - "Raw GeoTIFF files and per-window SHA-256 values are retained in the phase-5 CI artifact"
+      - "Terrain derivatives must exclude masked/non-finite NoData neighbourhoods and preserve 5 m native resolution"
     formats: ["GeoTIFF"]
-    status: "PROBE_CONFIGURED"
+    status: "PROBE_PASS_TWO_WINDOWS_NOT_INTEGRATED"
     gates: ["WCS_COVERAGE_PROBE", "CRS_VERTICAL_DATUM_AUDIT", "NODATA_AUDIT", "RASTER_CHECKSUM", "PISTE_GEOMETRY_CROSSWALK"]
     use: ["terrain elevation bands", "terrain slope and aspect", "terrain context for snow model"]
     prohibit: ["snow-depth inference", "snow-surface elevation claims", "piste-level claims without verified piste geometry"]
@@ -360,11 +362,11 @@ sources:
       - "https://www.ecmwf.int/en/forecasts/datasets/open-data"
     access: "Anonymous public access through ECMWF Open Data AWS mirror using ecmwf-opendata; no API key"
     protocol: ["GRIB2", "HTTPS", "ECMWF cloud mirrors (AWS, Google Cloud, Azure)", "ecmwf-opendata"]
-    coverage: "Global 0.25 degree grid; current adapter samples the nearest grid node to Formigal only"
+    coverage: "Global 0.25 degree grid; probe samples nearest native grid nodes for N002 Izas and N004 Bachimaña; current production adapter remains Formigal-only"
     resolution: "0.25 degree for IFS and AIFS; product-specific forecast steps"
     cadence: "Four cycles daily at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days"
     license_status: "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
-    commercial_use: "The public IFS/AIFS Open Data subset is licensed CC BY 4.0 and permits commercial reuse with required ECMWF attribution and disclaimer. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. The source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review."
+    commercial_use: "The public IFS/AIFS Open Data subset is licensed CC BY 4.0 and permits commercial reuse with required ECMWF attribution and disclaimer. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. Three distinct initialisation cycles passed full IFS deterministic, AIFS single and 50-member IFS ensemble bundle acquisition, with two-station point decoding. This verifies source acquisition and selected-field decoding only, not forecast skill, snowpack calibration or production readiness."
     attribution: "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data."
     limits:
       - "IFS and AIFS share the ECMWF provider; statistical independence must not be assumed"
@@ -372,10 +374,10 @@ sources:
       - "0.25 degree nearest grid node is not a piste observation; no interpolation is performed"
       - "Total precipitation, snowfall water equivalent and accumulated radiation retain native step-range semantics"
       - "Open-data rolling retention is short and is not a historical reforecast archive"
-      - "Successful metadata discovery does not establish successful GRIB download or schema validation"
+      - "Three distinct cycle bundles were acquired and selected station-point values decoded; this is not forecast-skill validation or an independent observation dataset"
       - "No output is fed into the production snow engine before independent verification and calibration"
     formats: ["GRIB2"]
-    status: "DISCOVERED"
+    status: "PROBE_PASS_THREE_CYCLES_NOT_INTEGRATED"
     gates: ["TERMS_SNAPSHOT", "THREE_DISTINCT_CYCLE_FULL_BUNDLE_PROBES", "GRIB_SCHEMA_VALIDATION", "CYCLE_ALIGNMENT", "MEMBER_COMPLETENESS", "VALUE_REVIEW", "DEPENDENCE_ANALYSIS"]
     use: ["multimodel weather forcing candidate", "temperature and precipitation comparison", "snowfall water-equivalent forcing candidate", "ensemble spread evaluation"]
     prohibit: ["mixing forecast cycles", "treating model output as observation", "assuming IFS and AIFS independence", "assigning grid value as piste measurement", "feeding unvalidated output into production snow model"]

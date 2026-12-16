@@ -76,3 +76,14 @@ def test_synthetic_demo_data_cannot_satisfy_scientific_or_commercial_gates():
     assert "Synthetic fixtures never satisfy this gate" in manifest
     assert "synthetic_data_counts_as_validation: false" in contract
     assert "no_synthetic_observation_as_validation: true" in contract
+
+
+def test_clms_swe_product_is_never_misclassified_as_independent_ground_truth():
+    manifest = read("data/MANIFEST.yaml")
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    assert "clms_swe_northern_hemisphere_5km_daily_v2" in manifest
+    assert "remote_sensing_derived_swe" in manifest
+    assert "Not field ground truth" in manifest
+    assert "COPERNICUS_CLMS_SWE_NH_5KM_V2" in registry
+    assert "independent ground truth" in registry
+    assert "predictor-validation target" in registry

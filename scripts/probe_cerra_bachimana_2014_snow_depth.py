@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import json
 import math
+import statistics
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -117,7 +118,7 @@ async def main_async() -> dict:
                 "hourly_values": values,
                 "cerra_snow_depth_cm": {
                     "min": round(min(depths_cm), 1) if depths_cm else None,
-                    "median": round(sorted(depths_cm)[len(depths_cm)//2], 1) if depths_cm else None,
+                    "median": round(statistics.median(depths_cm), 1) if depths_cm else None,
                     "max": round(max(depths_cm), 1) if depths_cm else None,
                     "at_12z": next((item["snow_depth_cm"] for item in values if item["time_utc"].endswith("T12:00")), None),
                 },

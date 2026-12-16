@@ -13,7 +13,10 @@ import ssl
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app.erhin_field_campaigns import load_erhin_field_campaigns
-from app.miteco_erhin_gis import (\n    fetch_miteco_erhin_gis_inventory, fetch_miteco_erhin_wms_layers,\n    join_erhin_field_campaigns_to_gis,\n)
+from app.miteco_erhin_gis import (
+    fetch_miteco_erhin_gis_inventory, fetch_miteco_erhin_wms_layers,
+    join_erhin_field_campaigns_to_gis,
+)
 
 
 

@@ -63,3 +63,35 @@ def test_ecmwf_archive_probe_rejects_non_hourly_time_axis():
     import pytest
     with pytest.raises(RuntimeError, match="not_hourly_contiguous"):
         _validate_payload(payload, run)
+
+
+def test_ecmwf_archive_request_retries_transport_timeouts(monkeypatch):
+    import time
+    from probe_open_meteo_single_runs import _request_with_retry
+
+    class FakeRequestException(Exception):
+        pass
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+
+    class FakeRequests:
+        RequestException = FakeRequestException
+
+        def __init__(self):
+            self.calls = 0
+
+        def get(self, url, params, timeout):
+            self.calls += 1
+            if self.calls < 3:
+                raise FakeRequestException("temporary read timeout")
+            return FakeResponse()
+
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    fake = FakeRequests()
+    response, attempts, error = _request_with_retry(fake, "https://example.invalid", {})
+    assert response.status_code == 200
+    assert attempts == 3
+    assert error is None
+    assert fake.calls == 3

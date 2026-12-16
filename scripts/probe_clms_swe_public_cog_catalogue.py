@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
-import requests
 
 CATALOGUE_URL = (
     "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/"
@@ -118,6 +117,8 @@ def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def main() -> int:
+    import requests  # Installed by scripts/requirements-phase5.txt; keep backend tests dependency-free.
+
     output_dir = Path("data/cdse/swe")
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = Path("data/cdse/swe_public_cog_probe.json")

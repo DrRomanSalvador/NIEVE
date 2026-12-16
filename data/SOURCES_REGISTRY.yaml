@@ -166,6 +166,31 @@ sources:
     gates: ["PUBLIC_COG_ACCESS_PROBE", "RASTER_QA", "FLAG_SEMANTICS_REVIEW", "TERMS_CAPTURE"]
     use: ["regional and resort-area fractional snow-cover context", "satellite cross-product diagnostics"]
     prohibit: ["snow-depth inference", "SWE inference", "piste-level snow-state claims", "independent predictor validation"]
+  - id: "CNIG_MDT05_COB1_2008_2015"
+    name: "CNIG MDT05-cob1 5 m bare-earth terrain model"
+    provider: "IGN / CNIG / Sistema Cartográfico Nacional"
+    category: ["official_topography", "bare_earth_dem", "terrain_derivatives"]
+    endpoints:
+      - "https://servicios.idee.es/wcs-inspire/mdt"
+      - "https://centrodedescargas.cnig.es/CentroDescargas/"
+    access: "Public INSPIRE WCS 2.0.1 GetCoverage"
+    protocol: ["WCS 2.0.1", "GeoTIFF"]
+    coverage: "Mainland Spain; EPSG:25830; coverage Elevacion25830_5"
+    resolution: "5 m; orthometric terrain elevation; first coverage epoch 2008-2015"
+    cadence: "Static survey epoch; not a current surface model"
+    license_status: "CC-BY-4.0"
+    commercial_use: "Reusable with CC-BY-4.0 attribution as declared by the published MDT05-cob1 service; retain source and survey epoch."
+    attribution: "MDT05-cob1 2008-2015 CC-BY 4.0 scne.es"
+    limits:
+      - "Bare-earth terrain elevation, not snow-surface elevation or snow depth"
+      - "Survey epoch 2008-2015; does not represent current snow or infrastructure changes"
+      - "No official Aramón piste geometry established by this source alone"
+      - "Terrain derivatives must exclude NoData and preserve 5 m native resolution"
+    formats: ["GeoTIFF"]
+    status: "PROBE_CONFIGURED"
+    gates: ["WCS_COVERAGE_PROBE", "CRS_VERTICAL_DATUM_AUDIT", "NODATA_AUDIT", "RASTER_CHECKSUM", "PISTE_GEOMETRY_CROSSWALK"]
+    use: ["terrain elevation bands", "terrain slope and aspect", "terrain context for snow model"]
+    prohibit: ["snow-depth inference", "snow-surface elevation claims", "piste-level claims without verified piste geometry"]
   - id: "ICEARAGON_IGEAR"
     name: "ICEARAGON / Instituto Geográfico de Aragón"
     provider: "Gobierno de Aragón / IGEAR"

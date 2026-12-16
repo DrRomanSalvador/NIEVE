@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from app.erhin_field_campaigns import load_erhin_field_campaigns
 from app.miteco_erhin_gis import (
     fetch_miteco_erhin_gis_inventory, fetch_miteco_erhin_wms_layers,
-    join_erhin_field_campaigns_to_gis,
+    fetch_miteco_erhin_wms_feature_info, join_erhin_field_campaigns_to_gis,
 )
 
 
@@ -68,12 +68,16 @@ async def run():
     # MITECO explicitly publishes these WMS endpoints on its ERHIN download page.
     # This is a read-only GetCapabilities request, separate from GML downloads.
     wms = await fetch_miteco_erhin_wms_layers(force_refresh=True)
+    station_data = json.loads((ROOT / "data" / "erhin_published_annual_accumulation_2008_2013.json").read_text(encoding="utf-8"))
+    wms_points = [item for item in station_data["stations"] if item["id"] in {"N002", "N004"}]
+    wms_feature_info = await fetch_miteco_erhin_wms_feature_info(wms_points)
     gis = await fetch_miteco_erhin_gis_inventory(force_refresh=True)
     joined = join_erhin_field_campaigns_to_gis(field, gis)
     report = {
         "field_campaign_source_id": field.get("source_id"),
         "official_open_data_catalogue": catalogue,
         "official_wms_layers": wms,
+        "official_wms_feature_info": wms_feature_info,
         "gis_inventory_status": gis.get("status"),
         "gis_datasets": [{
             "dataset": item.get("dataset"),
@@ -89,6 +93,8 @@ async def run():
     print(json.dumps({
         "wms_status": wms.get("status"),
         "wms_available_services": sum(item.get("status") == "AVAILABLE" for item in wms.get("services", [])),
+        "wms_feature_info_status": wms_feature_info.get("status"),
+        "wms_feature_info_feature_count": sum(item.get("feature_count", 0) for item in wms_feature_info.get("results", [])),
         "gis_inventory_status": gis.get("status"),
         "datasets_parsed": gis.get("datasets_parsed"),
         "matched_point_count": joined.get("matched_point_count"),

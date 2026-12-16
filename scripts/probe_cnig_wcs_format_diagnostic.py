@@ -73,6 +73,16 @@ async def main() -> int:
                         "content_length": len(part.get_payload(decode=True) or b""),
                         "filename": part.get_filename(),
                     } for part in parts]
+                    for part in parts:
+                        filename = (part.get_filename() or "").lower()
+                        payload_bytes = part.get_payload(decode=True) or b""
+                        if filename.endswith(".asc"):
+                            item["ascii_grid_header"] = payload_bytes[:600].decode("ascii", "replace")
+                            Path("artifacts/cnig-wcs.asc").write_bytes(payload_bytes)
+                        elif filename.endswith(".prj"):
+                            item["projection_wkt"] = payload_bytes.decode("utf-8", "replace")
+                        elif filename.endswith(".aux.xml"):
+                            item["auxiliary_metadata"] = payload_bytes.decode("utf-8", "replace")[:2000]
                     raster_part = next((part for part in parts if part.get_content_type() in
                                         {"image/tiff", "application/octet-stream"} and
                                         (part.get_filename() or "").lower().endswith((".tif", ".tiff"))), None)
@@ -96,6 +106,11 @@ async def main() -> int:
                                 "nodata": dataset.nodata,
                                 "dtype": list(dataset.dtypes),
                                 "bounds": list(dataset.bounds),
+                                "tags": dataset.tags(),
+                                "band_min": float(dataset.read(1).min()),
+                                "band_max": float(dataset.read(1).max()),
+                                "band_unique_count": int(len(set(dataset.read(1).ravel().tolist()))),
+                                "sample_values": dataset.read(1)[::25, ::25].tolist(),
                             }
                     item["raster_file"] = str(raster_path)
             except Exception as exc:

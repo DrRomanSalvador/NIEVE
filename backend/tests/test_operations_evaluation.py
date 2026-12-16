@@ -34,6 +34,10 @@ def test_workforce_evaluation_joins_frozen_plan_to_later_actuals():
     assert result["status"] == "offline_temporal_holdout_evaluation_completed"
     assert result["metrics"]["workload_mae_units"] == 20
     assert result["metrics"]["staff_count_mae"] == 1
+    assert result["metrics"]["workload_bias_planned_minus_actual_units"] == -20
+    assert result["metrics"]["understaffed_row_fraction"] == 1
+    assert result["metrics"]["overstaffed_row_fraction"] == 0
+    assert result["rows"][0]["staffing_status"] == "understaffed_vs_actual"
     assert result["metrics"]["actual_unmet_workload_fraction"] == pytest.approx(10 / 120)
     assert result["metrics"]["planned_minus_actual_cost_eur"] == -125
     assert "not savings" in result["interpretation"]
@@ -100,6 +104,11 @@ def test_snowmaking_evaluation_computes_metered_plan_errors():
     assert result["metrics"]["water_mae_m3"] == 5
     assert result["metrics"]["energy_mae_kwh"] == 10
     assert result["metrics"]["production_bias_planned_minus_actual_m3"] == 10
+    assert result["metrics"]["production_bias_planned_minus_actual_m3_per_slot"] == 10
+    assert result["metrics"]["planned_water_intensity_m3_per_snow_m3"] == pytest.approx(0.75)
+    assert result["metrics"]["actual_water_intensity_m3_per_snow_m3"] == pytest.approx(70 / 90)
+    assert result["metrics"]["planned_energy_intensity_kwh_per_snow_m3"] == pytest.approx(1.2)
+    assert result["metrics"]["actual_energy_intensity_kwh_per_snow_m3"] == pytest.approx(110 / 90)
 
 
 def test_snowmaking_evaluation_rejects_temporal_leakage_and_key_mismatch():

@@ -139,7 +139,7 @@ def test_snowmaking_optimizer_uses_the_stricter_water_and_energy_caps():
 
 def test_snowmaking_rejects_non_positive_duration_and_capacity_above_target():
     with pytest.raises(ValidationError):
-        _slot(cap=20, target=10)
+        _slot(cap=10, target=20)
     with pytest.raises(ValidationError):
         SnowmakingSlot(
             slot_id="bad", sector="Sector A",

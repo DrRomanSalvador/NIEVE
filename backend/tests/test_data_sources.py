@@ -51,7 +51,7 @@ def test_weather_live_provider_is_explicitly_forecast_and_cached(monkeypatch):
     assert cached["metadata"]["served_from_cache"] is True
 
 
-def test_weather_provider_failure_falls_back_to_synthetic_not_http_error(monkeypatch):
+def test_weather_provider_failure_fails_closed_without_stale_real_cache(monkeypatch):
     class Client:
         def __init__(self, **kwargs): pass
         async def __aenter__(self): return self
@@ -61,15 +61,12 @@ def test_weather_provider_failure_falls_back_to_synthetic_not_http_error(monkeyp
     monkeypatch.setenv("OPEN_METEO_API_KEY", "test-commercial-key")
     monkeypatch.delenv("OPEN_METEO_BASE_URL", raising=False)
     weather._cache.clear()
-    result = asyncio.run(weather.forecast_bundle(1.0, 2.0, "open_meteo"))
-    assert len(result["data"]) == 336
-    assert result["metadata"]["source"] == "synthetic_demo"
-    assert result["metadata"]["synthetic"] is True
-    assert result["metadata"]["fallback_reason"] == "TimeoutError"
+    with pytest.raises(RuntimeError, match="commercial_weather_unavailable:TimeoutError"):
+        asyncio.run(weather.forecast_bundle(1.0, 2.0, "open_meteo"))
 
 
 
-def test_open_meteo_without_commercial_key_uses_explicit_synthetic_fallback(monkeypatch):
+def test_open_meteo_without_commercial_key_fails_closed(monkeypatch):
     class Client:
         def __init__(self, **kwargs):
             raise AssertionError("provider must not be called without a commercial key")
@@ -77,10 +74,8 @@ def test_open_meteo_without_commercial_key_uses_explicit_synthetic_fallback(monk
     monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
     monkeypatch.delenv("OPEN_METEO_BASE_URL", raising=False)
     weather._cache.clear()
-    result = asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
-    assert result["metadata"]["source"] == "synthetic_demo"
-    assert result["metadata"]["synthetic"] is True
-    assert result["metadata"]["fallback_reason"] == "commercial_api_key_not_configured"
+    with pytest.raises(RuntimeError, match="commercial_api_key_not_configured"):
+        asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
 
 
 def test_open_meteo_free_endpoint_is_rejected_even_with_key(monkeypatch):
@@ -91,9 +86,8 @@ def test_open_meteo_free_endpoint_is_rejected_even_with_key(monkeypatch):
     monkeypatch.setenv("OPEN_METEO_API_KEY", "test-commercial-key")
     monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
     weather._cache.clear()
-    result = asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
-    assert result["metadata"]["source"] == "synthetic_demo"
-    assert result["metadata"]["fallback_reason"] == "commercial_endpoint_required"
+    with pytest.raises(RuntimeError, match="commercial_endpoint_required"):
+        asyncio.run(weather.forecast_bundle(42.77, -0.36, "open_meteo"))
 
 
 def test_normalizer_persists_only_real_forecasts_and_fresh_sector_reports():

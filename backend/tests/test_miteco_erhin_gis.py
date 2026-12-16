@@ -213,3 +213,75 @@ def test_miteco_erhin_wms_fetch_uses_system_ssl_context(monkeypatch):
     result = asyncio.run(gis.fetch_miteco_erhin_wms_layers(force_refresh=True))
     assert result["status"] == "AVAILABLE"
     assert len(result["services"]) == len(gis.SERVICES)
+
+
+def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_epsg4326_axis_order(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_gis as gis
+
+    class FakeResponse:
+        status_code = 200
+        text = '{"features":[{"properties":{"name":"Bachimaña","code":"N004"}}]}'
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"features": [{"properties": {"name": "Bachimaña", "code": "N004"}}]}
+
+    class FakeClient:
+        last_params = None
+
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            self.last_params = params
+            return FakeResponse()
+
+    fake_client = FakeClient()
+    monkeypatch.setattr(gis.httpx, "AsyncClient", lambda **kwargs: fake_client)
+
+    async def fake_catalogue():
+        return {"services": [{
+            "service_id": "telenivometers", "status": "AVAILABLE",
+            "url": "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms",
+            "layers": [{"name": "agua:Telenivometros_Erhin", "queryable": True}],
+        }]}
+
+    monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_feature_info([
+        {"id": "N004", "lat": 42.79, "lon": -0.22},
+    ]))
+    assert result["status"] == "QUERIED"
+    assert result["results"][0]["feature_count"] == 1
+    assert result["results"][0]["status"] == "FEATURES_RETURNED"
+    assert fake_client.last_params["CRS"] == "EPSG:4326"
+    assert fake_client.last_params["BBOX"] == "42.789,-0.221,42.791,-0.219"
+    assert fake_client.last_params["I"] == "50"
+    assert fake_client.last_params["J"] == "50"
+
+
+def test_miteco_erhin_wms_feature_info_does_not_query_non_queryable_layer(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_gis as gis
+
+    async def fake_catalogue():
+        return {"services": [{
+            "service_id": "telenivometers", "status": "AVAILABLE",
+            "url": "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms",
+            "layers": [{"name": "agua:Telenivometros_Erhin", "queryable": False}],
+        }]}
+
+    monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_feature_info([
+        {"id": "N004", "lat": 42.79, "lon": -0.22},
+    ]))
+    assert result["status"] == "LAYER_NOT_QUERYABLE"
+    assert result["results"] == []

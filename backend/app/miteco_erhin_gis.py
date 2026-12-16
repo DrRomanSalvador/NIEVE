@@ -346,7 +346,7 @@ async def fetch_miteco_erhin_wms_layers(*, force_refresh: bool = False) -> dict:
         return payload
 
 
-async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
+async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id: str = "telenivometers") -> dict:
     """Targeted read-only WMS GetFeatureInfo sampling around known ERHIN station points.
 
     This samples a 3x3 pixel grid inside a small search window around each published
@@ -357,7 +357,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
         raise ValueError("erhin_wms_points_must_be_list")
     catalogue = await fetch_miteco_erhin_wms_layers()
     service = next((item for item in catalogue.get("services", [])
-                    if item.get("service_id") == "telenivometers"), None)
+                    if item.get("service_id") == service_id), None)
     if not service or service.get("status") != "AVAILABLE":
         return {"status": "WMS_SERVICE_UNAVAILABLE", "results": []}
     layer = next((item for item in service.get("layers", []) if item.get("queryable")), None)
@@ -429,6 +429,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict]) -> dict:
     return {
         "status": "QUERIED",
         "source_id": "MITECO_ERHIN_GIS",
+        "service_id": service_id,
         "service_url": service_url,
         "layer": layer["name"],
         "results": results,

@@ -117,10 +117,10 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
 
     api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
     if not api_key:
-        return _synthetic(lat, lon, reason="commercial_api_key_not_configured")
+        raise RuntimeError("commercial_api_key_not_configured; synthetic fallback disabled")
     url = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
     if not url.startswith("https://customer-api.open-meteo.com/"):
-        return _synthetic(lat, lon, reason="commercial_endpoint_required")
+        raise RuntimeError("commercial_endpoint_required; synthetic fallback disabled")
 
     key = (round(float(lat), 4), round(float(lon), 4), "open_meteo", hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:12])
     cached = _cache.get(key)
@@ -222,7 +222,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                         "weather_cell_altitude_status": "available" if cached.get("weather_cell_altitude_m") is not None else "unavailable",
                     },
                 }
-            return _synthetic(lat, lon, reason=type(exc).__name__)
+            raise RuntimeError(f"commercial_weather_unavailable:{type(exc).__name__}; synthetic fallback disabled") from exc
 
 
 def _attach_snapshot(bundle, lat, lon):

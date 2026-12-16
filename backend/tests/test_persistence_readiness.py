@@ -195,7 +195,7 @@ def test_weather_route_fails_closed_with_explicit_schema_detail(monkeypatch):
     from fastapi import HTTPException
     import app.main as main_module
     async def weather(*args, **kwargs):
-        return {"data": [], "metadata": {}}
+        return {"data": [], "metadata": {"source": "open_meteo", "synthetic": False, "stale": False}}
     async def persist(*args, **kwargs):
         raise RuntimeError("schema_missing; migración pendiente")
     monkeypatch.setattr(main_module, "forecast_bundle", weather)

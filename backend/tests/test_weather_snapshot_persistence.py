@@ -417,3 +417,63 @@ def test_weather_exception_detail_redacts_database_url_and_secrets():
             main_module.os.environ.pop("DATABASE_URL", None)
         else:
             main_module.os.environ["DATABASE_URL"] = original
+
+
+# Commercial mode is fail-closed: it must never silently become synthetic demo data.
+def test_open_meteo_mode_rejects_missing_commercial_key(monkeypatch):
+    import asyncio
+    import app.weather as weather_module
+
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="commercial_api_key_not_configured"):
+        asyncio.run(weather_module._forecast_bundle_raw(42.77, -0.36, "open_meteo"))
+
+
+def test_open_meteo_mode_rejects_noncommercial_endpoint(monkeypatch):
+    import asyncio
+    import app.weather as weather_module
+
+    monkeypatch.setenv("OPEN_METEO_API_KEY", "test-key-not-a-real-secret")
+    monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
+    with pytest.raises(RuntimeError, match="commercial_endpoint_required"):
+        asyncio.run(weather_module._forecast_bundle_raw(42.77, -0.36, "open_meteo"))
+
+
+def test_open_meteo_weather_failure_returns_503_without_persisting_synthetic(monkeypatch):
+    import asyncio
+    from fastapi import HTTPException
+
+    async def unavailable_forecast(*args, **kwargs):
+        raise RuntimeError("provider unavailable")
+
+    async def forbidden_persist(*args, **kwargs):
+        raise AssertionError("unverified weather must not be persisted")
+
+    monkeypatch.setattr(main_module, "forecast_bundle", unavailable_forecast)
+    monkeypatch.setattr(main_module, "persist_weather_snapshot", forbidden_persist)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(main_module._weather_uncached("formigal", "open_meteo"))
+    assert error.value.status_code == 503
+    assert "synthetic fallback is disabled" in error.value.detail
+
+
+def test_open_meteo_weather_rejects_synthetic_provenance_before_persistence(monkeypatch):
+    import asyncio
+    from fastapi import HTTPException
+
+    async def synthetic_forecast(*args, **kwargs):
+        return _attach_snapshot({
+            "data": _rows(),
+            "metadata": {"source": "synthetic_demo", "data_type": "synthetic_estimate", "synthetic": True},
+            "raw_payload_bytes": None,
+        }, 42.77, -0.36)
+
+    async def forbidden_persist(*args, **kwargs):
+        raise AssertionError("synthetic weather must not be persisted in commercial mode")
+
+    monkeypatch.setattr(main_module, "forecast_bundle", synthetic_forecast)
+    monkeypatch.setattr(main_module, "persist_weather_snapshot", forbidden_persist)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(main_module._weather_uncached("formigal", "open_meteo"))
+    assert error.value.status_code == 503
+    assert "provenance check failed" in error.value.detail

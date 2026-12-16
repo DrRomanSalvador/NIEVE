@@ -207,10 +207,24 @@ async def _weather_uncached(resort, mode):
     try:
         result = await forecast_bundle(*RESORTS[resort], mode)
     except Exception as exc:
+        if mode == "open_meteo":
+            logger.error("commercial_weather_unavailable resort=%s error=%s; synthetic fallback disabled", resort, type(exc).__name__)
+            raise HTTPException(
+                status_code=503,
+                detail="Commercial weather source unavailable or invalid; synthetic fallback is disabled.",
+            ) from exc
         logger.warning("weather_fallback_unexpected resort=%s error=%s", resort, type(exc).__name__)
         from .weather import _synthetic, _attach_snapshot
         result = _attach_snapshot(
             _synthetic(*RESORTS[resort], reason=type(exc).__name__), *RESORTS[resort]
+        )
+    if mode == "open_meteo" and (
+        result.get("metadata", {}).get("synthetic") is True
+        or result.get("metadata", {}).get("source") != "open_meteo"
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail="Commercial weather provenance check failed; synthetic fallback is disabled.",
         )
     try:
         persistence = await persist_weather_snapshot(result)

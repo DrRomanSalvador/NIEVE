@@ -23,7 +23,7 @@ jobs:
         run: python scripts/backtest_erhin_annual_accumulation_baseline.py
       - name: Retrieve CERRA 5 km snowfall reanalysis and run OOS annual accumulation hindcast
         run: python scripts/backtest_cerra_erhin.py
-      - name: Probe CERRA hourly snow depth at candidate Bachimaña field dates
+      - name: Probe CERRA hourly snow depth at exact-name/elevation ERHIN candidate field sites
         if: always()
         run: python scripts/probe_cerra_bachimana_2014_snow_depth.py
       - name: Verify robots and download official ERHIN GML inventories

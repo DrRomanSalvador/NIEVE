@@ -156,10 +156,10 @@ def main() -> int:
         for day in TARGET_DATES:
             matching_rows = [row for row in rows if _row_has_date(row, day)]
             day_result = {"date": day, "catalogue_match_count": len(matching_rows), "samples": []}
-            for row in matching_rows[:3]:
+            for row in matching_rows[:1]:
                 urls = _candidate_urls(row)
                 day_result.setdefault("catalogue_rows", []).append(row)
-                for url in urls[:2]:
+                for url in urls[:1]:
                     for station in stations:
                         sample = {"url": url, "url_sha256": hashlib.sha256(url.encode()).hexdigest()}
                         try:

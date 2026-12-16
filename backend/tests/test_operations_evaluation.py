@@ -32,6 +32,14 @@ def test_workforce_evaluation_joins_frozen_plan_to_later_actuals():
     )
     result = evaluate_workforce(payload)
     assert result["status"] == "offline_temporal_holdout_evaluation_completed"
+    assert len(result["evaluation_fingerprint_sha256"]) == 64
+    assert result["input_provenance_status"] == "caller_supplied_unverified"
+    changed = payload.model_copy(update={
+        "actuals": [payload.actuals[0].model_copy(update={
+            "actual_workload_units": 121, "actual_served_workload_units": 111
+        })]
+    })
+    assert evaluate_workforce(changed)["evaluation_fingerprint_sha256"] != result["evaluation_fingerprint_sha256"]
     assert result["metrics"]["workload_mae_units"] == 20
     assert result["metrics"]["staff_count_mae"] == 1
     assert result["metrics"]["workload_bias_planned_minus_actual_units"] == -20
@@ -100,6 +108,8 @@ def test_snowmaking_evaluation_computes_metered_plan_errors():
         )],
     )
     result = evaluate_snowmaking(payload)
+    assert len(result["evaluation_fingerprint_sha256"]) == 64
+    assert result["input_provenance_status"] == "caller_supplied_unverified"
     assert result["metrics"]["production_mae_m3"] == 10
     assert result["metrics"]["water_mae_m3"] == 5
     assert result["metrics"]["energy_mae_kwh"] == 10

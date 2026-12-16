@@ -1,5 +1,5 @@
 version: "1.0"
-updated_at_utc: "2026-12-15"
+updated_at_utc: "2026-12-16"
 project: "NivoFusion-Pyrenees"
 scope:
   resorts: ["Formigal", "Panticosa"]
@@ -110,6 +110,32 @@ sources:
     gates: ["TERMS_SNAPSHOT", "ACCOUNT_OR_PUBLIC_ACCESS_PROBE", "PRODUCT_VERSION_PINNING", "PIXEL_QA", "CLOUD_AND_TERRAIN_MASKS"]
     use: ["snow cover fraction", "wet/dry snow state classification", "seasonal coverage history"]
     prohibit: ["deriving snow depth or SWE from cover fraction", "claiming continuous live data"]
+  - id: "COPERNICUS_CLMS_SWE_NH_5KM_V2"
+    name: "CLMS Northern Hemisphere daily Snow Water Equivalent v2"
+    provider: "Joint Research Centre / European Environment Agency / European Commission"
+    category: ["satellite_derived_swe", "snow_remote_sensing"]
+    endpoints:
+      - "https://land.copernicus.eu/en/products/snow/snow-water-equivalent-v2-0-5km"
+      - "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html"
+      - "https://sh.dataspace.copernicus.eu/process/v1"
+    access: "Public product metadata; CDSE registration/authentication required for Sentinel Hub BYOC Process API sample downloads"
+    protocol: ["Sentinel Hub Process API", "BYOC"]
+    coverage: "Northern Hemisphere; daily; 2024-present"
+    resolution: "5 km raster, EPSG:4326; SWE mm and variance mm²"
+    cadence: "Daily product, availability subject to source production"
+    license_status: "CLMS_DOCUMENTATION_STATES_FREE_FOR_ANY_PURPOSE_ATTRIBUTION_REQUIRED"
+    commercial_use: "CLMS documentation states products are free of charge and may be used for any purpose; retain product DOI and required attribution."
+    attribution: "Copernicus Land Monitoring Service; JRC/EEA on behalf of the European Commission; DOI 10.2909/9029c361-18b7-4189-bff9-744a2821858d"
+    limits:
+      - "5 km satellite-derived SWE estimate is not an in-situ snow-depth or SWE measurement"
+      - "Do not use as independent ground truth or predictor-validation target until algorithm inputs and station-data dependencies are audited"
+      - "Raster cell support is much coarser than individual pistes"
+      - "Version 2 temporal extent begins in 2024; do not merge with version 1 without version-aware bias and continuity assessment"
+    formats: ["GeoTIFF via Sentinel Hub Process API"]
+    status: "DISCOVERED"
+    gates: ["CDSE_AUTH", "PROCESS_API_PROBE", "RASTER_QA", "PRODUCT_VERSION_PINNING", "ALGORITHM_DEPENDENCY_REVIEW"]
+    use: ["display as separate satellite-derived SWE layer", "cross-product diagnostics", "regional snowpack context"]
+    prohibit: ["independent field validation", "piste-level SWE claims", "substituting raster SWE for measured snow depth"]
   - id: "ICEARAGON_IGEAR"
     name: "ICEARAGON / Instituto Geográfico de Aragón"
     provider: "Gobierno de Aragón / IGEAR"

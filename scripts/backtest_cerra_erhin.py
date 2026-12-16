@@ -230,6 +230,92 @@ def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
     }
 
 
+def _valid(row: dict, fields: tuple[str, ...]) -> bool:
+    return all(isinstance(row.get(name), (int, float)) and math.isfinite(row[name]) for name in fields)
+
+
+def _aggregate_folds(folds: list[dict], key: str) -> dict:
+    return score([case for fold in folds for case in fold[key]["cases"]])
+
+
+def _split_groups(cases: list[dict], kind: str) -> list[tuple[str, list[dict], list[dict]]]:
+    groups = []
+    years = sorted({row["year"] for row in cases})
+    stations = sorted({row["station_id"] for row in cases})
+    if kind == "temporal":
+        for year in (2012, 2013):
+            train = [r for r in cases if r["year"] < year]
+            test = [r for r in cases if r["year"] == year]
+            groups.append((f"temporal_forward_{year}", train, test))
+    elif kind == "spatial":
+        for station in stations:
+            train = [r for r in cases if r["station_id"] != station]
+            test = [r for r in cases if r["station_id"] == station]
+            groups.append((f"spatial_leave_station_out_{station}", train, test))
+    elif kind == "combined":
+        for year in (2012, 2013):
+            for station in stations:
+                train = [r for r in cases if r["year"] < year and r["station_id"] != station]
+                test = [r for r in cases if r["year"] == year and r["station_id"] == station]
+                groups.append((f"combined_{year}_{station}", train, test))
+    else:
+        raise ValueError(f"unknown split kind: {kind}")
+    return groups
+
+
+def _evaluate_feature_set(cases: list[dict], *, kind: str, feature_set: str) -> dict:
+    if feature_set == "snowfall_only":
+        required = ("reanalysis_snowfall_sum_cm",)
+    elif feature_set == "multivariate_complete_case":
+        required = FEATURES
+    else:
+        raise ValueError(f"unknown feature set: {feature_set}")
+    eligible = [r for r in cases if _valid(r, required)
+                and isinstance(r.get("observed_accumulation_cm"), (int, float))]
+    folds = []
+    for label, train_all, test_all in _split_groups(eligible, kind):
+        train = [r for r in train_all if _valid(r, required)]
+        test = [r for r in test_all if _valid(r, required)]
+        if len(train) < max(8, len(required) + 3) or not test:
+            folds.append({"split": label, "training_cases": len(train),
+                          "test_cases": len(test), "status": "INSUFFICIENT_SPLIT_DATA"})
+            continue
+        if feature_set == "snowfall_only":
+            intercept, slope = fit_linear(train)
+            raw = [{**r, "prediction_cm": r["reanalysis_snowfall_sum_cm"]} for r in test]
+            corrected = [{**r, "prediction_cm": max(
+                0.0, intercept + slope * r["reanalysis_snowfall_sum_cm"])} for r in test]
+            folds.append({
+                "split": label, "training_cases": len(train), "test_cases": len(test),
+                "training_years": sorted({r["year"] for r in train}),
+                "training_stations": sorted({r["station_id"] for r in train}),
+                "raw_cerra": {"metrics": score(raw), "cases": raw},
+                "train_only_linear_correction": {"metrics": score(corrected), "cases": corrected},
+                "status": "SCORED",
+            })
+        else:
+            result = predict_rows(train, test, label)
+            folds.append({**result, "status": "SCORED"})
+    valid_folds = [f for f in folds if f.get("status") == "SCORED"]
+    if feature_set == "snowfall_only":
+        return {
+            "eligible_cases": len(eligible),
+            "excluded_cases": len(cases) - len(eligible),
+            "raw_cerra": _aggregate_folds(valid_folds, "raw_cerra"),
+            "train_only_linear_correction": _aggregate_folds(valid_folds, "train_only_linear_correction"),
+            "folds": folds,
+        }
+    return {
+        "eligible_cases": len(eligible),
+        "excluded_cases": len(cases) - len(eligible),
+        "multivariate_ridge": {
+            "metrics": score([c for f in valid_folds for c in f["multivariate_ridge"]["cases"]]),
+            "cases": [c for f in valid_folds for c in f["multivariate_ridge"]["cases"]],
+        },
+        "folds": folds,
+    }
+
+
 def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
     by_station = {item["station_id"]: item for item in station_results if item.get("seasons")}
     cases = []
@@ -249,72 +335,73 @@ def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
                 "reanalysis_precipitation_sum_mm": reanalysis["reanalysis_precipitation_sum_mm"],
                 "reanalysis_temperature_mean_c": reanalysis["reanalysis_temperature_mean_c"],
                 "reanalysis_wind_speed_mean_kmh": reanalysis["reanalysis_wind_speed_mean_kmh"],
+                "coverage_by_variable": reanalysis["coverage_by_variable"],
+                "valid_days": reanalysis["valid_days"],
+                "missing_days": reanalysis["missing_days"],
+                "expected_days": reanalysis["expected_days"],
                 "coverage_fraction": reanalysis["coverage_fraction"],
-                "eligible": reanalysis["eligible"],
+                "snowfall_eligible": reanalysis["coverage_by_variable"]["snowfall_sum"] == 1.0,
+                "multivariate_eligible": all(
+                    reanalysis["coverage_by_variable"][name] == 1.0
+                    and reanalysis[f"reanalysis_{name.removesuffix('_mean')}_{'c' if name == 'temperature_2m_mean' else 'kmh' if name == 'wind_speed_10m_mean' else 'mm'}"] is not None
+                    for name in ("snowfall_sum", "precipitation_sum", "temperature_2m_mean", "wind_speed_10m_mean")
+                ),
             })
     return cases
 
 
 def run_splits(cases: list[dict]) -> dict:
-    eligible = [row for row in cases if row["eligible"]]
-    if len(eligible) != 60:
-        return {
-            "status": "BLOCKED_INCOMPLETE_REANALYSIS_COVERAGE",
-            "eligible_cases": len(eligible),
-            "expected_cases": 60,
-            "missing_cases": [row for row in cases if not row["eligible"]],
-        }
-    temporal = []
-    for year in (2012, 2013):
-        train = [row for row in eligible if row["year"] < year]
-        test = [row for row in eligible if row["year"] == year]
-        temporal.append(predict_rows(train, test, f"temporal_forward_{year}"))
-    spatial = []
-    for station_id in sorted({row["station_id"] for row in eligible}):
-        train = [row for row in eligible if row["station_id"] != station_id]
-        test = [row for row in eligible if row["station_id"] == station_id]
-        spatial.append(predict_rows(train, test, f"spatial_leave_station_out_{station_id}"))
-    combined = []
-    for year in (2012, 2013):
-        for station_id in sorted({row["station_id"] for row in eligible}):
-            train = [row for row in eligible if row["year"] < year and row["station_id"] != station_id]
-            test = [row for row in eligible if row["year"] == year and row["station_id"] == station_id]
-            combined.append(predict_rows(train, test, f"combined_{year}_{station_id}"))
-    def aggregate(items: list[dict], model_key: str) -> dict:
-        flat = [case for item in items for case in item[model_key]["cases"]]
-        return score(flat)
+    # Each benchmark uses only rows complete for its own predictors. Missing features
+    # are excluded, never imputed; one missing temperature day cannot discard a valid
+    # snowfall-only case. Scores remain reanalysis-driven, not forecast skill.
+    temporal_raw = _evaluate_feature_set(cases, kind="temporal", feature_set="snowfall_only")
+    spatial_raw = _evaluate_feature_set(cases, kind="spatial", feature_set="snowfall_only")
+    combined_raw = _evaluate_feature_set(cases, kind="combined", feature_set="snowfall_only")
+    temporal_multi = _evaluate_feature_set(cases, kind="temporal", feature_set="multivariate_complete_case")
+    spatial_multi = _evaluate_feature_set(cases, kind="spatial", feature_set="multivariate_complete_case")
+    combined_multi = _evaluate_feature_set(cases, kind="combined", feature_set="multivariate_complete_case")
     return {
-        "status": "REANALYSIS_HINDCAST_OOS_COMPLETED",
+        "status": "REANALYSIS_DIAGNOSTIC_SCORED_WITH_FEATURE_SPECIFIC_COVERAGE",
         "target": "published annual ERHIN snow-depth accumulation derived from telenivometer daily depth changes (cm)",
-        "forcing": "CERRA daily snowfall_sum reanalysis (cm)",
+        "forcing": "CERRA daily snowfall_sum reanalysis (cm); ancillary precipitation, temperature and wind are reanalysis covariates",
+        "sample_accounting": {
+            "paired_observation_reanalysis_cases": len(cases),
+            "snowfall_only_complete_cases": temporal_raw["eligible_cases"],
+            "multivariate_complete_cases": temporal_multi["eligible_cases"],
+            "missingness_policy": "complete-case per predictor set; no imputation; coverage retained per row",
+        },
         "temporal_forward_oos": {
             "test_years": [2012, 2013],
-            "raw_cerra": aggregate(temporal, "raw_cerra"),
-            "train_only_linear_correction": aggregate(temporal, "train_only_linear_correction"),
-            "multivariate_ridge": aggregate(temporal, "multivariate_ridge"),
-            "folds": temporal,
+            "raw_cerra": temporal_raw["raw_cerra"],
+            "train_only_linear_correction": temporal_raw["train_only_linear_correction"],
+            "multivariate_ridge": temporal_multi["multivariate_ridge"],
+            "folds_snowfall_only": temporal_raw["folds"],
+            "folds_multivariate": temporal_multi["folds"],
         },
         "spatial_leave_one_station_out": {
-            "station_count": len(spatial),
-            "raw_cerra": aggregate(spatial, "raw_cerra"),
-            "train_only_linear_correction": aggregate(spatial, "train_only_linear_correction"),
-            "multivariate_ridge": aggregate(spatial, "multivariate_ridge"),
-            "folds": spatial,
+            "station_count": len({r["station_id"] for r in cases}),
+            "raw_cerra": spatial_raw["raw_cerra"],
+            "train_only_linear_correction": spatial_raw["train_only_linear_correction"],
+            "multivariate_ridge": spatial_multi["multivariate_ridge"],
+            "folds_snowfall_only": spatial_raw["folds"],
+            "folds_multivariate": spatial_multi["folds"],
         },
         "combined_spatiotemporal_oos": {
             "test_years": [2012, 2013],
-            "raw_cerra": aggregate(combined, "raw_cerra"),
-            "train_only_linear_correction": aggregate(combined, "train_only_linear_correction"),
-            "multivariate_ridge": aggregate(combined, "multivariate_ridge"),
-            "folds": combined,
+            "raw_cerra": combined_raw["raw_cerra"],
+            "train_only_linear_correction": combined_raw["train_only_linear_correction"],
+            "multivariate_ridge": combined_multi["multivariate_ridge"],
+            "folds_snowfall_only": combined_raw["folds"],
+            "folds_multivariate": combined_multi["folds"],
         },
         "limitations": [
-            "CERRA is a reanalysis, not a forecast; this is a forcing-driven hindcast, not operational forecast skill.",
+            "CERRA is a reanalysis, not a forecast; this is a retrospective process diagnostic, not operational forecast skill.",
             "CERRA snowfall_sum is not identical to the paper's accumulated daily snow-depth increments; no density conversion is applied.",
             "The 0.1-degree grid is about 9-11 km and cannot resolve individual pistes or local wind redistribution.",
             "The published ERHIN target has author-filled gaps (<5%) and is an annual aggregate, not a daily SWE/depth series.",
-            "This baseline does not validate melt, compaction, liquid water, rain-on-snow or snowpack evolution.",
-            "The linear correction is a separate baseline fitted only on each training split; it is not the production snowpack model.",
+            "The linear correction and ridge are diagnostic baselines fitted only inside each training split; they are not the production snowpack model.",
+            "Multivariate complete-case scores may have smaller N than snowfall-only scores; report both sample sizes and never compare them as if they were identical paired samples.",
+            "This analysis does not validate melt, compaction, liquid water, rain-on-snow or snowpack evolution.",
         ],
     }
 

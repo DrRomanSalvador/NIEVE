@@ -1,0 +1,35 @@
+# NieveOps offline optimizer evaluation
+
+This evaluator compares frozen optimizer plans with later recorded operational outcomes. It is an offline evaluation primitive; it is not wired to production endpoints, databases, telemetry or automatic actions.
+
+## Temporal protocol
+
+For every evaluated shift or snowmaking slot:
+1. The plan-generation timestamp must precede the event start.
+2. The event must start on or after the configured `evaluation_start` holdout boundary.
+3. The actual outcome must be recorded no earlier than the event end.
+4. Plan and actual rows must have exact, unique matching identifiers.
+
+These checks prevent the evaluator from accepting obvious temporal leakage. They do not prove that the caller's timestamps or records are authentic, nor that plans were generated without access to future information upstream. The evaluator does not create a training set; callers must freeze model/optimizer inputs and plan outputs before the holdout begins.
+
+## Workforce inputs and metrics
+
+Join key: `shift_id + zone + activity`.
+
+Each frozen plan row supplies recommended headcount, planned workload, workload capacity per worker, planned loaded labour cost, plan-generation time and shift interval. Each actual row supplies measured workload, actual headcount, served and unmet workload, actual loaded labour cost and recording time. Served plus unmet workload must equal actual workload within a small numerical tolerance.
+
+Reported metrics: workload MAE, headcount MAE, actual unmet-workload fraction, planned and actual loaded labour cost, and planned-minus-actual cost. The cost difference is forecast error only; it is not savings, because no counterfactual is estimated and the evaluator does not establish causal attribution.
+
+## Snowmaking inputs and metrics
+
+Join key: `slot_id + sector`.
+
+Frozen plan rows supply planned snow volume, water and energy, plus generation and slot timestamps. Actual rows supply metered snow volume, water and energy and a post-slot recording timestamp. Reported metrics include production, water and energy MAE, total planned/actual quantities and production bias.
+
+## Evidence and limits
+
+- No bundled demo data or synthetic outcomes are supplied.
+- No values are sourced or authenticated by this module; source provenance, meter calibration, completeness, missing intervals and unit conventions remain the data owner's responsibility.
+- No savings, efficiency improvement, causal effect, operational compliance or forecast skill is claimed.
+- The module is not connected to FastAPI routes or production persistence. It is importable for offline tests and controlled analysis.
+- A real evaluation requires independently retained, timestamped plans and actual shift/meter records, with a pre-registered holdout period and data-quality review.

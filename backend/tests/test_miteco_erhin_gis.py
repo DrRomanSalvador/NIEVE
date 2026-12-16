@@ -216,7 +216,7 @@ def test_miteco_erhin_wms_fetch_uses_system_ssl_context(monkeypatch):
     assert result["services"][0]["layers"][0]["queryable"] is True
 
 
-def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_epsg4326_axis_order(monkeypatch):
+def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_crs84_axis_order(monkeypatch):
     import asyncio
     import app.miteco_erhin_gis as gis
 
@@ -253,7 +253,7 @@ def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_epsg43
         return {"services": [{
             "service_id": "telenivometers", "status": "AVAILABLE",
             "url": "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms",
-            "layers": [{"name": "agua:Telenivometros_Erhin", "queryable": True}],
+            "layers": [{"name": "agua:Telenivometros_Erhin", "queryable": True, "crs": ["CRS:84"]}],
         }]}
 
     monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)
@@ -321,7 +321,7 @@ def test_miteco_erhin_wms_feature_info_can_query_snow_stakes_layer(monkeypatch):
         return {"services": [{
             "service_id": "snow_stakes", "status": "AVAILABLE",
             "url": "https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms",
-            "layers": [{"name": "agua:Pertigas_Erhin", "queryable": True}],
+            "layers": [{"name": "agua:Pertigas_Erhin", "queryable": True, "crs": ["CRS:84"]}],
         }]}
 
     monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)

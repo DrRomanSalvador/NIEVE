@@ -19,6 +19,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 
 from .weather import forecast_bundle
+from .continuous_ingestion import run_continuous_cycle
 from .db import persist_weather_snapshot, persist_normalized_observations, persist_nwp_forecast_bundle
 from .ingestion import build_normalized_observations
 from .ecmwf_open_data import fetch_ecmwf_open_data
@@ -293,6 +294,17 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
                 "sources": _snapshot_status()}
 
 
+async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
+    """Run the established official feeds and persist realtime source snapshots to PostgreSQL."""
+    official = await run_ingestion_cycle(include_satellite=include_satellite)
+    try:
+        continuous = await run_continuous_cycle(include_satellite=include_satellite)
+    except Exception as exc:
+        logger.exception("continuous_ingestion_cycle_unexpected_failure")
+        continuous = {"status": "ERROR", "error": type(exc).__name__}
+    return {"official": official, "continuous": continuous}
+
+
 async def _worker_loop() -> None:
     last_weather = 0.0
     last_satellite = 0.0
@@ -306,7 +318,7 @@ async def _worker_loop() -> None:
         now = time.monotonic()
         if now - last_weather >= WEATHER_INTERVAL:
             try:
-                await run_ingestion_cycle(include_satellite=(now - last_satellite >= SATELLITE_INTERVAL))
+                await run_mvp_ingestion_cycle(include_satellite=(now - last_satellite >= SATELLITE_INTERVAL))
                 last_weather = now
                 if now - last_satellite >= SATELLITE_INTERVAL:
                     last_satellite = now

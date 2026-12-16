@@ -35,6 +35,9 @@ def find_field_observation(field_payload: dict, day: str, station_code: str):
         for row in campaign.get("observations", [])
         if row.get("station_code") == station_code
         and row.get("observation_status") == "MEASURED"
+        and not row.get("name_conflict")
+        and not row.get("quality_flag")
+        and not row.get("source_conflict")
         and isinstance(row.get("snow_depth_cm"), (int, float))
     ), None)
 

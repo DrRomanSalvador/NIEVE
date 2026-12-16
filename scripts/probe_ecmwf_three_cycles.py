@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.ecmwf_open_data import SOURCE_ID, SOURCE_URL, decode_grib_nearest, fetch_ecmwf_open_data
+from app.ecmwf_open_data import ATTRIBUTION, LICENCE_STATUS, SOURCE_ID, SOURCE_URL, decode_grib_nearest, fetch_ecmwf_open_data
 
 
 
@@ -71,6 +71,8 @@ def extract_station_point_samples(bundles: list[dict], stations: list[dict], raw
                         "support": "published ERHIN station point; not a ski-piste measurement",
                     },
                     "run_issued_at_utc": cycle.isoformat(),
+                    "cycle_lag_hours": bundle.get("cycle_lag_hours"),
+                    "run_age_hours": bundle.get("run_age_hours"),
                     "model_id": run["model_id"],
                     "model_family": model_family,
                     "stream": run["stream"],
@@ -112,6 +114,10 @@ def extract_station_point_samples(bundles: list[dict], stations: list[dict], raw
         "status": "ECMWF_STATION_POINT_SAMPLES_DECODED",
         "source_id": SOURCE_ID,
         "source_url": SOURCE_URL,
+        "license_status": LICENCE_STATUS,
+        "attribution": ATTRIBUTION,
+        "dependence_group": "ECMWF",
+        "grid_resolution_degrees": 0.25,
         "data_class": "ARCHIVED_NUMERICAL_WEATHER_FORECAST",
         "independent_observation": False,
         "station_count": len(stations),

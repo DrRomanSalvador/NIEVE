@@ -26,3 +26,17 @@ def test_clms_swe_public_catalogue_extracts_only_geotiff_urls():
         "https://example.test/swe_20250325.tif",
         "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_water_equivalent/swe_northernhemisphere_5km_daily_v2/swe_20250325_cog.tiff",
     ]
+
+
+
+def test_swe_catalogue_parser_preserves_semicolon_separated_s3_metadata():
+    source = (
+        "id;name;content_length;s3_path;bbox\\n"
+        "abc;daily_swe_20250325;1234;s3://eodata/CLMS/swe_20250325;POLYGON((0 0))\\n"
+    )
+    delimiter, columns, rows = MODULE._parse_catalogue(source)
+    assert delimiter == ";"
+    assert columns == ["id", "name", "content_length", "s3_path", "bbox"]
+    assert rows[0]["id"] == "abc"
+    assert rows[0]["s3_path"] == "s3://eodata/CLMS/swe_20250325"
+    assert rows[0]["bbox"] == "POLYGON((0 0))"

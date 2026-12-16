@@ -121,7 +121,7 @@ def evaluate_workforce(payload: WorkforceEvaluationRequest) -> dict:
         "metrics": {
             "workload_mae_units": round(absolute_workload_error / n, 4),
             "staff_count_mae": round(absolute_staff_error / n, 4),
-            "actual_unmet_workload_fraction": round(total_unmet / total_actual_workload, 4) if total_actual_workload else None,
+            "actual_unmet_workload_fraction": (total_unmet / total_actual_workload) if total_actual_workload else None,
             "planned_loaded_labour_cost_eur": round(total_planned_cost, 2),
             "actual_loaded_labour_cost_eur": round(total_actual_cost, 2),
             "planned_minus_actual_cost_eur": round(total_planned_cost - total_actual_cost, 2),

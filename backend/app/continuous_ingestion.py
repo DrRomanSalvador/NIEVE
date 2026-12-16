@@ -45,8 +45,9 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
         meta = bundle.get("metadata") or {}
         if meta.get("synthetic") or meta.get("source") not in {"open_meteo", "open_meteo_public"}:
             raise RuntimeError("non_live_weather")
+        stored_bundle = {key: value for key, value in bundle.items() if key != "raw_payload_bytes"}
         continuous_store.put(f"weather_{resort}", {"metadata": meta, "hour_count": len(bundle.get("data") or [])}, status="ONLINE", source_url=str(meta.get("source")), extra={"mode": mode, "snapshot_id": meta.get("snapshot_id")})
-        continuous_store.put(f"weather_{resort}_full", bundle, status="ONLINE", source_url=str(meta.get("source")), extra={"mode": mode})
+        continuous_store.put(f"weather_{resort}_full", stored_bundle, status="ONLINE", source_url=str(meta.get("source")), extra={"mode": mode})
         return {"status": "ONLINE", "mode": mode, "hours": len(bundle.get("data") or [])}
     except Exception as exc:
         continuous_store.put(f"weather_{resort}", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})

@@ -100,6 +100,9 @@ def _validate_payload(payload: dict, run: str, expected_start: str | None = None
         raise RuntimeError(f"single_run_hour_count_mismatch:{run}:{len(times)}:{EXPECTED_HOURS}")
     if len(set(times)) != len(times) or times != sorted(times):
         raise RuntimeError(f"single_run_time_axis_invalid:{run}")
+    parsed_times = [datetime.fromisoformat(value) for value in times]
+    if any((right - left).total_seconds() != 3600 for left, right in zip(parsed_times, parsed_times[1:])):
+        raise RuntimeError(f"single_run_time_axis_not_hourly_contiguous:{run}")
     summaries = {}
     for key in REQUESTED_VARIABLES:
         values = hourly.get(key)

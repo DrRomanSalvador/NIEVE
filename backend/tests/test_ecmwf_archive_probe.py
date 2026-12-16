@@ -1,0 +1,47 @@
+from datetime import datetime, timedelta
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from probe_open_meteo_single_runs import REQUIRED_FOR_ENGINE, _post_initialization_forcing
+
+
+def _hourly(run: str, valid_hours: int) -> dict:
+    start = datetime.strptime(run, "%Y-%m-%dT%H:%M")
+    times = [(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(336)]
+    hourly = {"time": times}
+    for key in REQUIRED_FOR_ENGINE:
+        values = [1.0] * 336
+        values[0] = None  # Accumulation at t0 belongs to the preceding hour.
+        for index in range(valid_hours + 1, 336):
+            values[index] = None
+        hourly[key] = values
+    return hourly
+
+
+def test_ecmwf_00_and_12_cycles_accept_335_post_initialisation_hours():
+    for run in ("2025-01-15T00:00", "2025-01-15T12:00"):
+        result = _post_initialization_forcing(_hourly(run, 335), run)
+        assert result["complete"] is True
+        assert result["expected_hour_count"] == 335
+        assert result["valid_hour_count"] == 335
+        assert result["first_valid_time_utc"].endswith("T01:00")
+        assert result["last_valid_time_utc"].endswith("T23:00")
+
+
+def test_ecmwf_06_and_18_cycles_accept_143_post_initialisation_hours():
+    for run in ("2025-01-15T06:00", "2025-01-15T18:00"):
+        result = _post_initialization_forcing(_hourly(run, 143), run)
+        assert result["complete"] is True
+        assert result["expected_hour_count"] == 143
+        assert result["valid_hour_count"] == 143
+        assert result["first_valid_time_utc"].endswith("T07:00")
+        assert result["last_valid_time_utc"].endswith("T05:00")
+
+
+def test_ecmwf_archive_probe_rejects_internal_gap_without_imputation():
+    hourly = _hourly("2025-01-15T00:00", 335)
+    hourly["snowfall"][100] = None
+    result = _post_initialization_forcing(hourly, "2025-01-15T00:00")
+    assert result["complete"] is False
+    assert result["valid_hour_count"] == 334

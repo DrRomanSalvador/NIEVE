@@ -63,7 +63,7 @@ def _post_initialization_forcing(hourly: dict, run: str) -> dict:
     """Assess forcing from t+1 onward; t0 precipitation is the preceding-hour accumulation."""
     times = hourly["time"]
     cycle_hour = run[-5:-3]
-    expected_hours = 335 if cycle_hour in {"00", "12"} else 143
+    expected_hours = 335 if cycle_hour in {"00", "12"} else 144
     valid_indices = []
     for index in range(1, len(times)):
         if all(
@@ -197,7 +197,7 @@ def main() -> None:
         "expected_hours_per_run": EXPECTED_HOURS,
         "post_initialization_window_definition": {
             "00_and_12_utc": "335 hourly forcing records from +1h through +335h; t0 precipitation accumulations are structurally previous-hour values and excluded",
-            "06_and_18_utc": "143 hourly forcing records from +1h through +143h; archive response contains 144 valid forecast hours including initialisation",
+            "06_and_18_utc": "144 hourly forcing records from +1h through +144h; archive response contains 145 timestamps including initialisation",
             "missing_values": "remain null; no imputation or temporal shifting",
         },
         "required_for_engine": list(REQUIRED_FOR_ENGINE),

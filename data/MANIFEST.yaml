@@ -124,6 +124,19 @@ datasets:
     downloaded_at: null
     valid_at: null
     notes: "Satellite-derived snow-cover fraction only. Product quality documentation describes validation between CEOS/LPV stages 1 and 2 and a pre-operational status. Not field ground truth; 500 m cells are not piste-level measurements."
+  - dataset_id: aemet_conventional_station_observations_9445l_9451f
+    source: "AEMET OpenData conventional station observations"
+    url: https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/
+    license: "AEMET public-data reuse framework; product-specific terms and attribution snapshot required"
+    data_type: observed_station_meteorology_and_possible_snow_depth
+    status: PROBE_CONFIGURED_API_KEY_REQUIRED
+    crs: EPSG:4326
+    resolution: "Station point; recent conventional observations"
+    coverage: "Station IDs 9445L Formigal Sarrios and 9451F Panticosa Petrosos; endpoint provides recent observations, not a long-term archive"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "The probe preserves raw response field names and values. Snow-depth semantics, units and field availability must be confirmed from the official schema and per-station responses. No historical backtest can be built from this endpoint alone."
   - dataset_id: aemet_station_snow_depth_formigal_sarrios
     source: "AEMET station 9445L; historical pages publicly presented by Tutiempo pending direct-source confirmation"
     url: https://www.tutiempo.net/estaciones/formigal-sarrios/

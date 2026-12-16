@@ -143,3 +143,29 @@ def test_station_cluster_bootstrap_is_deterministic_and_reports_small_cluster_li
     assert len(first["station_cluster_bootstrap_ci95_cm"]) == 2
     assert 0.0 <= first["exact_two_sided_sign_test_p"] <= 1.0
     assert "not confirmatory" in first["caveat"]
+
+
+def test_cerra_field_probe_uses_only_exact_measured_candidate_crosswalks():
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[2] / "scripts" / "probe_cerra_bachimana_2014_snow_depth.py"
+    spec = importlib.util.spec_from_file_location("cerra_field_probe", script)
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(module)
+
+    assert module.CANDIDATE_CROSSWALKS == {"N001": "3002", "N004": "6011"}
+    payload = {
+        "campaigns": [
+            {"measured_at": "2014-02-22", "observations": [
+                {"station_code": "3002", "observation_status": "MEASURED", "snow_depth_cm": 310},
+                {"station_code": "6011", "observation_status": "UNREAD", "snow_depth_cm": None},
+                {"station_code": "5004", "observation_status": "MEASURED", "snow_depth_cm": 360, "name_conflict": True},
+            ]}
+        ]
+    }
+    assert module.find_field_observation(payload, "2014-02-22", "3002")["snow_depth_cm"] == 310
+    assert module.find_field_observation(payload, "2014-02-22", "6011") is None
+    assert module.find_field_observation(payload, "2014-02-22", "5004")["snow_depth_cm"] == 360
+    assert all(value is not None for value in module.CANDIDATE_CROSSWALKS.values())

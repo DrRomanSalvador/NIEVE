@@ -85,3 +85,45 @@ def test_cerra_diagnostics_exclude_missing_snowfall_without_zero_imputation():
     assert report["sample_accounting"]["multivariate_complete_cases"] == 59
     assert report["temporal_forward_oos"]["raw_cerra"]["n"] == 20
     assert cases[0]["reanalysis_snowfall_sum_cm"] is None
+
+
+def test_cerra_models_are_compared_with_references_on_identical_station_year_cases():
+    cases = _test_only_cases()
+
+    def reference_rows(selected):
+        return [{
+            "year": row["year"],
+            "station_id": row["station_id"],
+            "observed_cm": row["observed_accumulation_cm"],
+            "prediction_cm": row["observed_accumulation_cm"] - 5.0,
+        } for row in selected]
+
+    baseline = {
+        "temporal_rolling_origin": {
+            "method": "station historical mean from prior years",
+            "cases": reference_rows([r for r in cases if r["year"] in {2012, 2013}]),
+        },
+        "spatial_leave_one_station_out": {
+            "method": "same-year IDW from other stations",
+            "cases": reference_rows(cases),
+        },
+        "combined_spatiotemporal_holdout": {
+            "method": "prior-year spatial climatology",
+            "cases": reference_rows([r for r in cases if r["year"] in {2012, 2013}]),
+        },
+    }
+    report = MODULE.run_splits(cases, baseline)
+    comparisons = report["reference_comparisons"]
+    assert comparisons["status"] == "PAIRED_OUT_OF_SAMPLE_REFERENCE_COMPARISONS_COMPLETED"
+    temporal = comparisons["comparisons"]["temporal_forward_oos"]
+    assert temporal["common_multivariate_complete_cases"]["case_count"] == 20
+    assert temporal["common_multivariate_complete_cases"]["multivariate_ridge_vs_reference"]["paired_case_count"] == 20
+    spatial = comparisons["comparisons"]["spatial_leave_one_station_out"]
+    assert spatial["all_available_cases"]["raw_cerra_vs_reference"]["paired_case_count"] == 60
+    assert spatial["all_available_cases"]["multivariate_ridge_vs_reference"]["paired_case_count"] == 60
+    assert spatial["common_multivariate_complete_cases"]["case_count"] == 60
+    for model in ("raw_cerra_vs_reference", "train_only_linear_correction_vs_reference", "multivariate_ridge_vs_reference"):
+        assert spatial["common_multivariate_complete_cases"][model]["paired_case_count"] == 60
+        assert spatial["common_multivariate_complete_cases"][model]["same_observation_per_pair"] is True
+    combined = comparisons["comparisons"]["combined_spatiotemporal_oos"]
+    assert combined["common_multivariate_complete_cases"]["case_count"] == 20

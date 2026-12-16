@@ -416,6 +416,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
             features = list(unique_features.values())
             results.append({
                 "station_id": station_id,
+                "service_id": service_id,
                 "station_coordinates": {"latitude": latitude, "longitude": longitude},
                 "wms_layer": layer["name"],
                 "bbox_epsg4326_axis_order": bbox,

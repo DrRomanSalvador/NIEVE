@@ -89,6 +89,22 @@ datasets:
     sha256: null
     downloaded_at: null
     valid_at: null
+  - dataset_id: clms_swe_northern_hemisphere_5km_daily_v2
+    source: "Copernicus Land Monitoring Service / JRC / EEA"
+    url: https://land.copernicus.eu/en/products/snow/snow-water-equivalent-v2-0-5km
+    documentation_url: https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html
+    collection_id: f38bc9f2-5a14-448f-8265-b8070fe288bb
+    doi: 10.2909/9029c361-18b7-4189-bff9-744a2821858d
+    license: "CLMS documentation states free of charge and use for any purpose; cite product and preserve attribution"
+    data_type: remote_sensing_derived_swe
+    status: DISCOVERED_NOT_INGESTED
+    crs: EPSG:4326
+    resolution: "5 km daily; SWE mm and variance mm2"
+    coverage: "Northern Hemisphere; 2024-present; sample acquisition probe configured, no raster yet verified in repository"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Satellite-derived SWE estimate, not field ground truth. Not eligible as an independent validation target until product algorithm dependencies and any assimilated station inputs are audited. Never infer piste snow depth from this 5 km grid."
   - dataset_id: aemet_station_snow_depth_formigal_sarrios
     source: "AEMET station 9445L; historical pages publicly presented by Tutiempo pending direct-source confirmation"
     url: https://www.tutiempo.net/estaciones/formigal-sarrios/

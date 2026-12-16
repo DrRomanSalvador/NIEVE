@@ -77,7 +77,7 @@ def _sample_cog(url: str, station: dict) -> dict:
             center_lon, center_lat = inverse.transform(center_x, center_y)
             pixel_distance_m = _haversine_m(float(station["lat"]), float(station["lon"]), center_lat, center_lon)
             return {
-                "status": "PIXEL_READ",
+                "status": "PIXEL_READ_RAW_VALUE" if value is not None else "PIXEL_MASKED_OR_NODATA",
                 "station_id": station["id"],
                 "station_name": station["name"],
                 "station_coordinates": {"latitude": station["lat"], "longitude": station["lon"], "elevation_m": station["elevation_m"]},
@@ -168,7 +168,7 @@ def main() -> int:
                             sample.update({"status": "COG_READ_FAILED", "station_id": station["id"], "error_type": type(exc).__name__, "detail": str(exc)[:300]})
                         day_result["samples"].append(sample)
             report["results"].append(day_result)
-        total_pixels = sum(item.get("status") == "PIXEL_READ" for day in report["results"] for item in day["samples"])
+        total_pixels = sum(item.get("status") == "PIXEL_READ_RAW_VALUE" for day in report["results"] for item in day["samples"])
         report["sampled_pixel_count"] = total_pixels
         report["status"] = "PUBLIC_COG_SAMPLES_READ" if total_pixels else "PUBLIC_CATALOGUE_AVAILABLE_NO_PIXEL_READ"
     except requests.RequestException as exc:

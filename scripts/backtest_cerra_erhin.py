@@ -369,7 +369,138 @@ def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
     return cases
 
 
-def run_splits(cases: list[dict]) -> dict:
+def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[dict], *, reference_method: str) -> dict:
+    model_by_key = {(int(row["year"]), row["station_id"]): row for row in model_cases}
+    reference_by_key = {(int(row["year"]), row["station_id"]): row for row in reference_cases}
+    common = sorted(set(model_by_key) & set(reference_by_key))
+    if not common:
+        return {
+            "status": "NO_PAIRED_CASES",
+            "reference_method": reference_method,
+            "model_case_count": len(model_cases),
+            "reference_case_count": len(reference_cases),
+            "paired_case_count": 0,
+        }
+    paired_model = []
+    paired_reference = []
+    improvements = []
+    for key in common:
+        model = model_by_key[key]
+        reference = reference_by_key[key]
+        observed_model = float(model["observed_accumulation_cm"])
+        observed_reference = float(reference["observed_cm"])
+        if not math.isclose(observed_model, observed_reference, rel_tol=0.0, abs_tol=1e-6):
+            raise ValueError(f"paired_reference_observation_mismatch:{key}")
+        model_row = {
+            "year": key[0], "station_id": key[1],
+            "observed_accumulation_cm": observed_model,
+            "prediction_cm": float(model["prediction_cm"]),
+        }
+        reference_row = {
+            "year": key[0], "station_id": key[1],
+            "observed_accumulation_cm": observed_reference,
+            "prediction_cm": float(reference["prediction_cm"]),
+        }
+        paired_model.append(model_row)
+        paired_reference.append(reference_row)
+        improvements.append(
+            abs(reference_row["prediction_cm"] - observed_reference)
+            - abs(model_row["prediction_cm"] - observed_model)
+        )
+    model_metrics = score(paired_model)
+    reference_metrics = score(paired_reference)
+    return {
+        "status": "PAIRED_CASE_COMPARISON",
+        "reference_method": reference_method,
+        "model_case_count": len(model_cases),
+        "reference_case_count": len(reference_cases),
+        "paired_case_count": len(common),
+        "model_metrics": model_metrics,
+        "reference_metrics": reference_metrics,
+        "mae_skill_score": (
+            round(1.0 - model_metrics["mae_cm"] / reference_metrics["mae_cm"], 4)
+            if reference_metrics["mae_cm"] not in (None, 0) else None
+        ),
+        "rmse_skill_score": (
+            round(1.0 - model_metrics["rmse_cm"] / reference_metrics["rmse_cm"], 4)
+            if reference_metrics["rmse_cm"] not in (None, 0) else None
+        ),
+        "mean_paired_mae_improvement_cm": round(sum(improvements) / len(improvements), 3),
+        "median_paired_mae_improvement_cm": round(float(np.median(improvements)), 3),
+        "fraction_cases_model_better": round(sum(value > 0 for value in improvements) / len(improvements), 4),
+        "case_key": ["year", "station_id"],
+        "same_observation_per_pair": True,
+    }
+
+
+def _build_reference_comparisons(
+    temporal_raw: dict, temporal_multi: dict,
+    spatial_raw: dict, spatial_multi: dict,
+    combined_raw: dict, combined_multi: dict,
+    baseline_report: dict | None,
+) -> dict:
+    if not isinstance(baseline_report, dict):
+        return {"status": "BASELINE_REFERENCE_NOT_PROVIDED"}
+    specifications = (
+        ("temporal_forward_oos", "temporal_rolling_origin",
+         temporal_raw, temporal_multi,
+         "station-specific historical mean using prior years only"),
+        ("spatial_leave_one_station_out", "spatial_leave_one_station_out",
+         spatial_raw, spatial_multi,
+         "inverse-distance interpolation from three other stations in the same year; spatial reference, not an advance forecast"),
+        ("combined_spatiotemporal_oos", "combined_spatiotemporal_holdout",
+         combined_raw, combined_multi,
+         "inverse-distance mean of three nearest stations' climatology from prior years only"),
+    )
+    comparisons = {}
+    for output_key, baseline_key, raw_result, multi_result, fallback_method in specifications:
+        reference = baseline_report.get(baseline_key, {})
+        reference_cases = reference.get("cases", [])
+        reference_method = reference.get("method", fallback_method)
+        raw_cases = raw_result["raw_cerra"]["cases"]
+        linear_cases = raw_result["train_only_linear_correction"]["cases"]
+        multi_cases = multi_result["multivariate_ridge"]["cases"]
+        multi_keys = {(int(row["year"]), row["station_id"]) for row in multi_cases}
+        common_reference_cases = [
+            row for row in reference_cases
+            if (int(row["year"]), row["station_id"]) in multi_keys
+        ]
+        raw_common = [
+            row for row in raw_cases
+            if (int(row["year"]), row["station_id"]) in multi_keys
+        ]
+        linear_common = [
+            row for row in linear_cases
+            if (int(row["year"]), row["station_id"]) in multi_keys
+        ]
+        comparisons[output_key] = {
+            "reference_method": reference_method,
+            "all_available_cases": {
+                "raw_cerra_vs_reference": _paired_reference_comparison(
+                    raw_cases, reference_cases, reference_method=reference_method),
+                "train_only_linear_correction_vs_reference": _paired_reference_comparison(
+                    linear_cases, reference_cases, reference_method=reference_method),
+                "multivariate_ridge_vs_reference": _paired_reference_comparison(
+                    multi_cases, reference_cases, reference_method=reference_method),
+            },
+            "common_multivariate_complete_cases": {
+                "case_count": len(multi_keys),
+                "raw_cerra_vs_reference": _paired_reference_comparison(
+                    raw_common, common_reference_cases, reference_method=reference_method),
+                "train_only_linear_correction_vs_reference": _paired_reference_comparison(
+                    linear_common, common_reference_cases, reference_method=reference_method),
+                "multivariate_ridge_vs_reference": _paired_reference_comparison(
+                    multi_cases, common_reference_cases, reference_method=reference_method),
+            },
+        }
+    return {
+        "status": "PAIRED_OUT_OF_SAMPLE_REFERENCE_COMPARISONS_COMPLETED",
+        "interpretation": "Retrospective CERRA reanalysis diagnostics compared with reference baselines on identical year-station cases; not archived-forecast skill.",
+        "comparisons": comparisons,
+    }
+
+
+def run_splits(cases: list[dict], baseline_report: dict | None = None) -> dict:
     # Each benchmark uses only rows complete for its own predictors. Missing features
     # are excluded, never imputed; one missing temperature day cannot discard a valid
     # snowfall-only case. Scores remain reanalysis-driven, not forecast skill.
@@ -413,6 +544,10 @@ def run_splits(cases: list[dict]) -> dict:
             "folds_snowfall_only": combined_raw["folds"],
             "folds_multivariate": combined_multi["folds"],
         },
+        "reference_comparisons": _build_reference_comparisons(
+            temporal_raw, temporal_multi, spatial_raw, spatial_multi,
+            combined_raw, combined_multi, baseline_report,
+        ),
         "limitations": [
             "CERRA is a reanalysis, not a forecast; this is a retrospective process diagnostic, not operational forecast skill.",
             "CERRA snowfall_sum is not identical to the paper's accumulated daily snow-depth increments; no density conversion is applied.",
@@ -437,7 +572,9 @@ async def main() -> int:
     ) as client:
         results = await asyncio.gather(*(fetch_station(client, station, semaphore) for station in stations))
     cases = build_cases(observations, results)
-    splits = run_splits(cases)
+    baseline_path = Path("artifacts/erhin-annual-baseline-backtest.json")
+    baseline_report = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.is_file() else None
+    splits = run_splits(cases, baseline_report)
     report = {
         "source_id": "OPEN_METEO_CERRA_HISTORICAL_HINDCAST",
         "api": API,

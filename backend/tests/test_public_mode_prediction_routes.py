@@ -87,3 +87,20 @@ def test_prediction_route_accepts_public_mode_and_labels_provider(monkeypatch):
     assert payload["mode"] == "public"
     assert payload["forecast_provider"] == "Open-Meteo public API"
     assert payload["weather_provenance"]["source"] == "open_meteo_public"
+
+
+
+def test_all_mvp_routes_are_registered_in_main_openapi():
+    paths = main.app.openapi()["paths"]
+    expected = {
+        "/api/realtime/situation",
+        "/api/realtime/refresh",
+        "/api/ops/sector-board",
+        "/api/ingestion/continuous-store",
+        "/api/ingestion/status",
+        "/api/ingestion/run",
+        "/api/predictions/{piste_id}",
+        "/api/predictions",
+        "/api/alerts",
+    }
+    assert expected.issubset(paths.keys())

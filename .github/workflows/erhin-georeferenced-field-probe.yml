@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   erhin-georeferenced-field-probe:
-    if: contains(fromJSON('["p1/erhin-georeferenced-field-v3-20261215", "product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216"]'), github.head_ref)
+    if: contains(fromJSON('["p1/erhin-georeferenced-field-v3-20261215", "product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import random
+import statistics
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -369,6 +371,53 @@ def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
     return cases
 
 
+
+def _station_cluster_uncertainty(improvements_by_station: dict[str, list[float]]) -> dict:
+    station_means = {
+        station_id: statistics.mean(values)
+        for station_id, values in improvements_by_station.items() if values
+    }
+    values = list(station_means.values())
+    if len(values) < 2:
+        return {
+            "status": "INSUFFICIENT_STATION_CLUSTERS",
+            "station_cluster_count": len(values),
+        }
+    wins = sum(value > 0 for value in values)
+    ties = sum(value == 0 for value in values)
+    non_tied = len(values) - ties
+    if non_tied:
+        lower_tail = sum(math.comb(non_tied, i) for i in range(wins + 1)) / (2 ** non_tied)
+        upper_tail = sum(math.comb(non_tied, i) for i in range(wins, non_tied + 1)) / (2 ** non_tied)
+        sign_test_p = min(1.0, 2 * min(lower_tail, upper_tail))
+    else:
+        sign_test_p = None
+    seed = 20261216
+    replicates = 5000
+    rng = random.Random(seed)
+    bootstrap_means = sorted(
+        statistics.mean(rng.choice(values) for _ in range(len(values)))
+        for _ in range(replicates)
+    )
+    return {
+        "status": "EXPLORATORY_STATION_CLUSTER_UNCERTAINTY",
+        "station_cluster_count": len(values),
+        "stations_with_lower_absolute_error": wins,
+        "station_ties": ties,
+        "exact_two_sided_sign_test_p": round(sign_test_p, 6) if sign_test_p is not None else None,
+        "mean_station_paired_mae_improvement_cm": round(statistics.mean(values), 3),
+        "median_station_paired_mae_improvement_cm": round(statistics.median(values), 3),
+        "station_cluster_bootstrap_ci95_cm": [
+            round(bootstrap_means[int(0.025 * (replicates - 1))], 3),
+            round(bootstrap_means[int(0.975 * (replicates - 1))], 3),
+        ],
+        "bootstrap_replicates": replicates,
+        "bootstrap_seed": seed,
+        "cluster_unit": "station_id; repeated years within each station remain together",
+        "caveat": "Only ten station clusters; common year effects are not independently resampled. CI and sign test are exploratory, not confirmatory evidence.",
+    }
+
+
 def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[dict], *, reference_method: str) -> dict:
     model_by_key = {(int(row["year"]), row["station_id"]): row for row in model_cases}
     reference_by_key = {(int(row["year"]), row["station_id"]): row for row in reference_cases}
@@ -384,6 +433,7 @@ def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[
     paired_model = []
     paired_reference = []
     improvements = []
+    improvements_by_station = {}
     for key in common:
         model = model_by_key[key]
         reference = reference_by_key[key]
@@ -403,10 +453,12 @@ def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[
         }
         paired_model.append(model_row)
         paired_reference.append(reference_row)
-        improvements.append(
+        improvement = (
             abs(reference_row["prediction_cm"] - observed_reference)
             - abs(model_row["prediction_cm"] - observed_model)
         )
+        improvements.append(improvement)
+        improvements_by_station.setdefault(key[1], []).append(improvement)
     model_metrics = score(paired_model)
     reference_metrics = score(paired_reference)
     return {
@@ -430,6 +482,7 @@ def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[
         "fraction_cases_model_better": round(sum(value > 0 for value in improvements) / len(improvements), 4),
         "case_key": ["year", "station_id"],
         "same_observation_per_pair": True,
+        "station_cluster_uncertainty": _station_cluster_uncertainty(improvements_by_station),
     }
 
 
@@ -502,7 +555,7 @@ def _build_reference_comparisons(
     return {
         "status": "PAIRED_OUT_OF_SAMPLE_REFERENCE_COMPARISONS_COMPLETED",
         "interpretation": "Retrospective CERRA reanalysis diagnostics compared with reference baselines on identical year-station cases; not archived-forecast skill.",
-        "uncertainty_note": "No confidence intervals or inferential p-values are reported. The dataset contains only six hydrological years and ten station clusters; paired error differences are descriptive and require replication on a larger independent sample.",
+        "uncertainty_note": "Each paired model/reference comparison includes an exploratory station-cluster bootstrap interval and exact sign test. Only ten station clusters are available; common year effects are not independently resampled, so these are not confirmatory inferential results and require replication on a larger independent sample.",
         "comparisons": comparisons,
     }
 

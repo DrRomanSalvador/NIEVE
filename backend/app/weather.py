@@ -201,7 +201,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                 "data": rows,
                 "raw_payload_bytes": raw_payload_bytes,
                 "metadata": {
-                    "source": "open_meteo", "data_type": "forecast",
+                    "source": source_name, "data_type": "forecast",
                     "fetched_at": fetched_at, "is_live": True,
                     "stale": False, "synthetic": False,
                     "served_from_cache": False,
@@ -219,7 +219,7 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
                     "data": cached["data"],
                     "raw_payload_bytes": cached.get("raw_payload_bytes"),
                     "metadata": {
-                        "source": "open_meteo", "data_type": "forecast",
+                        "source": source_name, "data_type": "forecast",
                         "fetched_at": cached["fetched_at"], "is_live": False,
                         "stale": True, "synthetic": False,
                         "served_from_cache": True, "cache_age_seconds": round(age),

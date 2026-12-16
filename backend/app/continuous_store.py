@@ -67,7 +67,7 @@ def put(source: str, payload: Any, *, status: str, source_url: str | None = None
         ).fetchone()
         last_at, last_payload, last_status = row if row else (None, None, None)
         if success:
-            last_at, last_payload, last_status = now, Jsonb(copy.deepcopy(payload)), status
+            last_at, last_payload, last_status = now, copy.deepcopy(payload), status
         conn.execute("""
             INSERT INTO continuous_feed_snapshots
                 (source, status, fetched_at, source_url, extra_json, payload_json,
@@ -86,7 +86,7 @@ def put(source: str, payload: Any, *, status: str, source_url: str | None = None
         """, (
             source, status, now, source_url, Jsonb(extra or {}),
             Jsonb(copy.deepcopy(payload)) if payload is not None else None,
-            last_at, last_payload, last_status, now,
+            last_at, Jsonb(copy.deepcopy(last_payload)) if last_payload is not None else None, last_status, now,
         ))
     return {"source": source, "status": status, "fetched_at": now.isoformat(),
             "last_success_at": _iso(last_at), "backend": "postgresql"}

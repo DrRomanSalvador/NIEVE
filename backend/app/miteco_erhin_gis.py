@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import time
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse

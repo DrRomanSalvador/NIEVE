@@ -105,7 +105,8 @@ def test_snowmaking_optimizer_respects_water_and_energy_budgets():
         energy_available_kwh=100, energy_budget_kwh=100,
     )
     result = optimize_snowmaking(payload)
-    assert result["status"] == "optimized_snowmaking_plan_requires_human_approval"
+    assert result["status"] == "optimized_plan_operator_curve_reference_unverified"
+    assert result["operator_curve_reference_verified"] is False
     assert result["total_recommended_snow_m3"] == pytest.approx(10)
     assert result["total_water_m3"] <= 10
     assert result["total_energy_kwh"] <= 100
@@ -135,6 +136,20 @@ def test_snowmaking_optimizer_uses_the_stricter_water_and_energy_caps():
     assert result["energy_budget_kwh"] == 3
     assert result["total_water_m3"] <= 5
     assert result["total_energy_kwh"] <= 3
+
+
+def test_snowmaking_rejects_naive_timestamps():
+    with pytest.raises(ValidationError):
+        SnowmakingSlot(
+            slot_id="naive", sector="Sector A",
+            start_at=datetime(2027, 1, 1, 0),
+            end_at=datetime(2027, 1, 1, 2),
+            wet_bulb_c=-7, wet_bulb_source_id="src",
+            production_curve_id="curve", capacity_basis="scenario",
+            maximum_production_m3=10, target_production_m3=10,
+            water_m3_per_snow_m3=1, energy_kwh_per_snow_m3=1,
+            priority_weight=1,
+        )
 
 
 def test_snowmaking_rejects_non_positive_duration_and_capacity_above_target():

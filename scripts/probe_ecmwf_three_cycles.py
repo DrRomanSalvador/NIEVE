@@ -193,8 +193,8 @@ async def run():
     station_samples = extract_station_point_samples(bundles, stations, args.raw_dir)
     point_output = args.output.with_name("ecmwf-station-point-samples.json")
     point_output.parent.mkdir(parents=True, exist_ok=True)
-    point_output.write_text(json.dumps(station_samples, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
-        cycles = sorted(datetime.fromisoformat(item["run_issued_at_utc"]) for item in bundles)
+    point_output.write_text(json.dumps(station_samples, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    cycles = sorted(datetime.fromisoformat(item["run_issued_at_utc"]) for item in bundles)
     distinct = len({item.isoformat() for item in cycles}) == 3
     spacing = [(cycles[i+1]-cycles[i]).total_seconds()/3600 for i in range(2)]
     # The selected runs are intentionally 14 Dec 12Z, 15 Dec 06Z, and 15 Dec 12Z.

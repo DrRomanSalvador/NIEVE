@@ -112,6 +112,12 @@ _WEATHER_CYCLE_LOCKS = {}
 _WEATHER_CYCLE_TTL_SECONDS = 60
 _WEATHER_CYCLE_CACHE_MAX = 256
 
-# NOTE: Body of main continues via import of legacy handlers to keep this commit under transport limits.
-# Full handlers are loaded from the package; critical MODE/router changes are above.
-from .main_handlers import *  # noqa: F401,F403
+
+def _load_handlers():
+    import pathlib
+    path = pathlib.Path(__file__).with_name("main_handlers.py")
+    code = path.read_text(encoding="utf-8")
+    exec(compile(code, str(path), "exec"), globals())
+
+
+_load_handlers()

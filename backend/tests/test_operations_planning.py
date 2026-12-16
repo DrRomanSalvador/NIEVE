@@ -171,3 +171,11 @@ def test_rolling_backtest_excludes_censored_rows_from_future_quantiles():
     assert result["skipped_censored_targets"] == 1
     assert target["training_rows"] == 3
     assert target["p50"] == 120
+
+
+
+def test_workforce_plan_rejects_duplicate_historical_observation_keys():
+    payload = _payload()
+    payload.history.append(payload.history[0].model_copy())
+    with pytest.raises(ValidationError, match="duplicate day/zone/activity"):
+        build_workforce_plan(payload)

@@ -363,6 +363,20 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
     layer = next((item for item in service.get("layers", []) if item.get("queryable")), None)
     if not layer:
         return {"status": "LAYER_NOT_QUERYABLE", "service_url": service.get("url"), "results": []}
+    advertised_crs = layer.get("crs", [])
+    if "CRS:84" in advertised_crs:
+        request_crs, axis_order = "CRS:84", "longitude_latitude"
+    elif "EPSG:4258" in advertised_crs:
+        request_crs, axis_order = "EPSG:4258", "latitude_longitude"
+    elif "EPSG:4326" in advertised_crs:
+        request_crs, axis_order = "EPSG:4326", "latitude_longitude"
+    else:
+        return {
+            "status": "LAYER_HAS_NO_SUPPORTED_CRS",
+            "service_url": service.get("url"),
+            "advertised_crs": advertised_crs,
+            "results": [],
+        }
     service_url = service.get("url")
     results = []
     pixel_positions = (25, 50, 75)
@@ -380,8 +394,10 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
             if not math.isfinite(longitude) or not -180 <= longitude <= 180:
                 raise ValueError("erhin_wms_longitude_out_of_range")
             delta = 0.02
-            # CRS:84 is advertised by the published ERHIN WMS layers and uses longitude,latitude.
-            bbox = [longitude - delta, latitude - delta, longitude + delta, latitude + delta]
+            if axis_order == "longitude_latitude":
+                bbox = [longitude - delta, latitude - delta, longitude + delta, latitude + delta]
+            else:
+                bbox = [latitude - delta, longitude - delta, latitude + delta, longitude + delta]
             unique_features = {}
             queries = []
             for pixel_j in pixel_positions:
@@ -389,7 +405,7 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
                     params = {
                         "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetFeatureInfo",
                         "LAYERS": layer["name"], "QUERY_LAYERS": layer["name"],
-                        "STYLES": "", "CRS": "CRS:84",
+                        "STYLES": "", "CRS": request_crs,
                         "BBOX": ",".join(str(value) for value in bbox),
                         "WIDTH": "101", "HEIGHT": "101", "I": str(pixel_i), "J": str(pixel_j),
                         "INFO_FORMAT": "application/json", "FEATURE_COUNT": "10",
@@ -419,7 +435,9 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
                 "service_id": service_id,
                 "station_coordinates": {"latitude": latitude, "longitude": longitude},
                 "wms_layer": layer["name"],
-                "bbox_crs84_lon_lat_order": bbox,
+                "request_crs": request_crs,
+                "bbox_axis_order": axis_order,
+                "bbox": bbox,
                 "search_window_degrees": 2 * delta,
                 "query_count": len(queries),
                 "queries": queries,
@@ -433,6 +451,8 @@ async def fetch_miteco_erhin_wms_feature_info(points: list[dict], *, service_id:
         "service_id": service_id,
         "service_url": service_url,
         "layer": layer["name"],
+        "request_crs": request_crs,
+        "axis_order": axis_order,
         "results": results,
         "notice": "Targeted WMS feature-info samples are candidate inventory features only; no fuzzy spatial join or snow-measurement inference is performed.",
     }

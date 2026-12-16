@@ -26,5 +26,5 @@ def test_manual_refresh_requires_admin_token(monkeypatch):
 
 
 def test_realtime_endpoint_declares_no_store_cache():
-    route = next(route for route in app.routes if getattr(route, "path", None) == "/api/realtime/situation")
-    assert "GET" in route.methods
+    operation = app.openapi()["paths"]["/api/realtime/situation"]["get"]
+    assert operation["operationId"] == "realtime_situation_api_realtime_situation_get"

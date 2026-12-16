@@ -49,3 +49,17 @@ def test_ecmwf_archive_probe_rejects_internal_gap_without_imputation():
     result = _post_initialization_forcing(hourly, "2025-01-15T00:00")
     assert result["complete"] is False
     assert result["valid_hour_count"] == 334
+
+
+def test_ecmwf_archive_probe_rejects_non_hourly_time_axis():
+    from probe_open_meteo_single_runs import _validate_payload
+
+    run = "2025-01-15T00:00"
+    hourly = _hourly(run, 335)
+    hourly["time"][50] = "2025-01-17T04:30"
+    for key in REQUIRED_FOR_ENGINE:
+        hourly[key][50] = 1.0
+    payload = {"hourly": hourly}
+    import pytest
+    with pytest.raises(RuntimeError, match="not_hourly_contiguous"):
+        _validate_payload(payload, run)

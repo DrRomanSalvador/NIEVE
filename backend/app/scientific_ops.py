@@ -86,7 +86,7 @@ def _management_flags(cont24: list[float], med24: list[float], sector_obs: dict 
     return flags
 
 
-def sector_management_board(* , resort: str, piste_results: list, independent_context: dict | None,
+def sector_management_board(*, resort: str, piste_results: list, independent_context: dict | None,
                             weather_meta: dict | None) -> dict[str, Any]:
     sectors: dict[str, list] = {}
     for piste, result in piste_results:

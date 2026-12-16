@@ -56,7 +56,7 @@ def test_ecmwf_archive_probe_rejects_non_hourly_time_axis():
 
     run = "2025-01-15T00:00"
     hourly = _hourly(run, 335)
-    hourly["time"][50] = "2025-01-17T04:30"
+    hourly["time"][50] = "2025-01-17T02:30"
     for key in REQUIRED_FOR_ENGINE:
         hourly[key][50] = 1.0
     payload = {"hourly": hourly}

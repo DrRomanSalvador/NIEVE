@@ -23,12 +23,12 @@ DATES = ("2025-03-25", "2026-05-06")
 EVALSCRIPT = """//VERSION=3
 function setup() {
   return {
-    input: ["SWE", "dataMask"],
-    output: { bands: 2, sampleType: "FLOAT32" }
+    input: ["SWE", "VAR", "dataMask"],
+    output: { bands: 3, sampleType: "FLOAT32" }
   };
 }
 function evaluatePixel(sample) {
-  return [sample.SWE, sample.dataMask];
+  return [sample.SWE, sample.VAR, sample.dataMask];
 }
 """
 
@@ -42,8 +42,10 @@ def inspect_geotiff(payload: bytes) -> dict:
         with memory_file.open() as dataset:
             values = dataset.read()
             swe = values[0].astype("float64")
-            mask = values[1] > 0.5
+            variance = values[1].astype("float64")
+            mask = values[2] > 0.5
             valid = swe[mask & np.isfinite(swe)]
+            valid_variance = variance[mask & np.isfinite(variance)]
             return {
                 "width": dataset.width,
                 "height": dataset.height,
@@ -58,6 +60,9 @@ def inspect_geotiff(payload: bytes) -> dict:
                 "swe_mm_min": float(valid.min()) if valid.size else None,
                 "swe_mm_max": float(valid.max()) if valid.size else None,
                 "swe_mm_values": [float(x) for x in valid.tolist()],
+                "variance_mm2_min": float(valid_variance.min()) if valid_variance.size else None,
+                "variance_mm2_max": float(valid_variance.max()) if valid_variance.size else None,
+                "variance_mm2_values": [float(x) for x in valid_variance.tolist()],
             }
 
 

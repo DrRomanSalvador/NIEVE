@@ -28,6 +28,22 @@ datasets:
     downloaded_at: null
     valid_at: null
     notes: "Prefer official resort GPX/GeoJSON over OSM when supplied. CI uses a provisional 15 km radius around the reference point for discovery only; official station boundary and piste-to-catalog matching are still required."
+  - dataset_id: cnig_mdt05_cob1_2008_2015
+    source: "IGN / CNIG / Sistema Cartográfico Nacional"
+    url: https://servicios.idee.es/wcs-inspire/mdt
+    coverage_id: Elevacion25830_5
+    license: "CC-BY-4.0"
+    attribution: "MDT05-cob1 2008-2015 CC-BY 4.0 scne.es"
+    data_type: bare_earth_terrain_elevation
+    status: PROBE_CONFIGURED
+    crs: EPSG:25830
+    vertical_datum: "Orthometric; geoid model not specified in catalogue metadata"
+    resolution: "5 m native grid"
+    coverage: "Mainland Spain; survey epoch 2008-2015"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "Terrain only, not snow surface or snow depth. Horn 3x3 slope/aspect derivatives exclude NoData neighbourhoods. Per-piste derivatives require verified piste geometries and a crosswalk."
   - dataset_id: ign_cnig_mdt02_mdt05_pnoa_lidar
     source: IGN/CNIG PNOA LiDAR
     url: https://centrodedescargas.cnig.es/CentroDescargas/

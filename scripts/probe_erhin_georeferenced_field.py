@@ -13,7 +13,7 @@ import ssl
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app.erhin_field_campaigns import load_erhin_field_campaigns
-from app.miteco_erhin_gis import fetch_miteco_erhin_gis_inventory, join_erhin_field_campaigns_to_gis
+from app.miteco_erhin_gis import (\n    fetch_miteco_erhin_gis_inventory, fetch_miteco_erhin_wms_layers,\n    join_erhin_field_campaigns_to_gis,\n)
 
 
 
@@ -62,11 +62,15 @@ async def run():
     args = parser.parse_args()
     field = load_erhin_field_campaigns()
     catalogue = await discover_catalog_resources()
+    # MITECO explicitly publishes these WMS endpoints on its ERHIN download page.
+    # This is a read-only GetCapabilities request, separate from GML downloads.
+    wms = await fetch_miteco_erhin_wms_layers(force_refresh=True)
     gis = await fetch_miteco_erhin_gis_inventory(force_refresh=True)
     joined = join_erhin_field_campaigns_to_gis(field, gis)
     report = {
         "field_campaign_source_id": field.get("source_id"),
         "official_open_data_catalogue": catalogue,
+        "official_wms_layers": wms,
         "gis_inventory_status": gis.get("status"),
         "gis_datasets": [{
             "dataset": item.get("dataset"),
@@ -80,6 +84,8 @@ async def run():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
+        "wms_status": wms.get("status"),
+        "wms_available_services": sum(item.get("status") == "AVAILABLE" for item in wms.get("services", [])),
         "gis_inventory_status": gis.get("status"),
         "datasets_parsed": gis.get("datasets_parsed"),
         "matched_point_count": joined.get("matched_point_count"),

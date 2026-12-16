@@ -168,6 +168,19 @@ datasets:
     sha256: null
     downloaded_at: null
     valid_at: null
+  - dataset_id: miteco_erhin_geospatial_inventory
+    source: "MITECO Programa ERHIN cartography"
+    url: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
+    license: "Free use and reuse permitted by MITECO with attribution: © Ministerio para la Transición Ecológica y el Reto Demográfico"
+    data_type: official_snow_network_geospatial_inventory
+    status: DISCOVERED_NOT_INGESTED
+    crs: "ETRS89; verify dataset-specific EPSG and axis order from GML metadata"
+    resolution: "1:25,000 cartographic scale; national inventory of snow stakes, telenivometers, snow sub-basins and glaciers"
+    coverage: "National mountain ranges; Pyrenees included"
+    sha256: null
+    downloaded_at: null
+    valid_at: null
+    notes: "MITECO page publishes direct SHP/GML downloads and explicitly allows free use with attribution. This licence confirmation applies to cartography only, not field reports or sensor time series. Inventory geometry is not a snow observation or piste-level measurement."
   - dataset_id: saih_che_public_stations
     source: SAIH Ebro / Confederación Hidrográfica del Ebro
     url: https://www.chebro.es/

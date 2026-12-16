@@ -24,6 +24,10 @@ def _test_only_cases():
                 "reanalysis_temperature_mean_c": -1.5 + 0.1 * station_index + 0.05 * (year - 2008),
                 "reanalysis_wind_speed_mean_kmh": 20 + 0.5 * station_index + 0.2 * (year - 2008),
                 "coverage_fraction": 1.0,
+                "coverage_by_variable": {
+                    "snowfall_sum": 1.0, "precipitation_sum": 1.0,
+                    "temperature_2m_mean": 1.0, "wind_speed_10m_mean": 1.0,
+                },
                 "eligible": True,
             })
     return cases
@@ -60,7 +64,8 @@ def test_cerra_diagnostics_use_feature_specific_complete_cases_without_imputatio
     cases = _test_only_cases()
     # Mimic the observed 2009 source condition: snowfall is complete, one ancillary
     # temperature aggregate is unavailable. The row remains valid for snowfall-only.
-    cases[0]["reanalysis_temperature_mean_c"] = None
+    cases[0]["coverage_by_variable"]["temperature_2m_mean"] = 0.99726
+    cases[0]["reanalysis_temperature_mean_c"] = 2.5
     report = MODULE.run_splits(cases)
     assert report["status"] == "REANALYSIS_DIAGNOSTIC_SCORED_WITH_FEATURE_SPECIFIC_COVERAGE"
     assert report["sample_accounting"]["paired_observation_reanalysis_cases"] == 60
@@ -69,7 +74,7 @@ def test_cerra_diagnostics_use_feature_specific_complete_cases_without_imputatio
     assert report["temporal_forward_oos"]["raw_cerra"]["n"] == 20
     assert report["temporal_forward_oos"]["multivariate_ridge"]["metrics"]["n"] == 20
     assert report["sample_accounting"]["missingness_policy"].startswith("complete-case")
-    assert cases[0]["reanalysis_temperature_mean_c"] is None
+    assert cases[0]["coverage_by_variable"]["temperature_2m_mean"] == 0.99726
 
 
 def test_cerra_diagnostics_exclude_missing_snowfall_without_zero_imputation():

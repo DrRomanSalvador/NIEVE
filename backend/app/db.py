@@ -321,7 +321,7 @@ def validate_weather_snapshot(bundle: dict) -> dict:
     if provenance_status not in ("valid", "degraded", "unavailable"):
         raise ValueError("weather snapshot provenance_status is invalid")
     if provenance_status == "valid" and (
-        metadata.get("source") != "open_meteo"
+        metadata.get("source") not in {"open_meteo", "open_meteo_public"}
         or metadata.get("synthetic") is True
         or metadata.get("stale") is True
     ):

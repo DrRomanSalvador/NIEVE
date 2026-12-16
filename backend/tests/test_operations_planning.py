@@ -176,6 +176,9 @@ def test_rolling_backtest_excludes_censored_rows_from_future_quantiles():
 
 def test_workforce_plan_rejects_duplicate_historical_observation_keys():
     payload = _payload()
-    payload.history.append(payload.history[0].model_copy())
     with pytest.raises(ValidationError, match="duplicate day/zone/activity"):
-        build_workforce_plan(payload)
+        WorkforcePlanRequest(
+            history=payload.history + [payload.history[0].model_copy()],
+            periods=payload.periods,
+            staffing_standards=payload.staffing_standards,
+        )

@@ -94,7 +94,7 @@ def main() -> int:
     token_response.raise_for_status()
     session.headers["Authorization"] = f"Bearer {token_response.json()['access_token']}"
     station_data = json.loads(Path("data/erhin_published_annual_accumulation_2008_2013.json").read_text(encoding="utf-8"))
-    stations = [item for item in station_data["stations"] if item["id"] in {"N003", "N004"}]
+    stations = [item for item in station_data["stations"] if item["id"] in {"N002", "N004"}]
     results = []
     for station in stations:
         lon, lat = float(station["lon"]), float(station["lat"])

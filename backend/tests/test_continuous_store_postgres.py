@@ -7,7 +7,6 @@ from app import continuous_store
 
 @pytest.mark.integration
 def test_continuous_store_persists_last_known_good_in_postgres(monkeypatch):
-    assert monkeypatch.getenv("DATABASE_URL") if hasattr(monkeypatch, "getenv") else True
     source = f"ci_test_{uuid.uuid4().hex}"
     first = {"depth_cm": 42, "provider": "fixture"}
     continuous_store.put(source, first, status="ONLINE", source_url="https://example.invalid/feed")

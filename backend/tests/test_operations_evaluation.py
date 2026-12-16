@@ -140,3 +140,46 @@ def test_snowmaking_evaluation_rejects_temporal_leakage_and_key_mismatch():
             planned_water_m3=8, planned_energy_kwh=12,
             plan_generated_at=start, event_start_at=start, event_end_at=end,
         )
+
+
+
+def test_workforce_evaluation_returns_null_unmet_fraction_for_zero_workload():
+    start, end = EVAL + timedelta(days=1), EVAL + timedelta(days=1, hours=8)
+    payload = WorkforceEvaluationRequest(
+        evaluation_start=EVAL,
+        plans=[WorkforcePlanRecord(
+            shift_id="idle", zone="A", activity="lifts", recommended_workers=0,
+            planned_workload_units=0, workload_units_per_worker=1,
+            planned_loaded_labour_cost_eur=0, plan_generated_at=EVAL,
+            event_start_at=start, event_end_at=end,
+        )],
+        actuals=[WorkforceActualRecord(
+            shift_id="idle", zone="A", activity="lifts", actual_workload_units=0,
+            actual_workers=0, actual_served_workload_units=0,
+            actual_unmet_workload_units=0, actual_loaded_labour_cost_eur=0,
+            actual_recorded_at=end + timedelta(minutes=1),
+        )],
+    )
+    assert evaluate_workforce(payload)["metrics"]["actual_unmet_workload_fraction"] is None
+
+
+def test_snowmaking_evaluation_returns_null_intensity_when_production_is_zero():
+    start, end = EVAL + timedelta(days=1), EVAL + timedelta(days=1, hours=2)
+    payload = SnowmakingEvaluationRequest(
+        evaluation_start=EVAL,
+        plans=[SnowmakingPlanRecord(
+            slot_id="idle", sector="A", planned_production_m3=0,
+            planned_water_m3=0, planned_energy_kwh=0,
+            plan_generated_at=EVAL, event_start_at=start, event_end_at=end,
+        )],
+        actuals=[SnowmakingActualRecord(
+            slot_id="idle", sector="A", actual_production_m3=0,
+            actual_water_m3=0, actual_energy_kwh=0,
+            actual_recorded_at=end + timedelta(minutes=1),
+        )],
+    )
+    metrics = evaluate_snowmaking(payload)["metrics"]
+    assert metrics["planned_water_intensity_m3_per_snow_m3"] is None
+    assert metrics["actual_water_intensity_m3_per_snow_m3"] is None
+    assert metrics["planned_energy_intensity_kwh_per_snow_m3"] is None
+    assert metrics["actual_energy_intensity_kwh_per_snow_m3"] is None

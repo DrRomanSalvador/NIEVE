@@ -6,7 +6,9 @@ on:
 
 concurrency:
   group: phase5-public-data-discovery-${{ github.ref }}
-  cancel-in-progress: truejobs:
+  cancel-in-progress: true
+
+jobs:
   public-discovery:
     runs-on: ubuntu-latest
     steps:

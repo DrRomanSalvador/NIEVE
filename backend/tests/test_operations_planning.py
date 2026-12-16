@@ -139,3 +139,17 @@ def test_rolling_backtest_never_uses_same_day_or_future_observations():
     target_prediction = next(p for p in result["predictions"] if p["day"] == target.isoformat())
     assert target_prediction["p50"] == 100
     assert target_prediction["training_rows"] == 3
+
+
+
+def test_rolling_backtest_abstains_when_observation_keys_are_duplicated():
+    day = date(2026, 12, 7)
+    rows = [
+        DemandObservation(day=day, zone="Anayet", activity="rental", visitors=100),
+        DemandObservation(day=day, zone="Anayet", activity="rental", visitors=1000),
+    ]
+    result = build_rolling_backtest(rows)
+    assert result["status"] == "review_required_duplicate_observations"
+    assert result["duplicate_key_count"] == 1
+    assert result["prediction_count"] == 0
+    assert result["metrics"] is None

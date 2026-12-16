@@ -37,6 +37,8 @@ jobs:
         run: python scripts/probe_aemet_conventional_snow_depth.py
       - name: Acquire official CNIG MDT05 5 m terrain windows for ERHIN N002/N004
         run: python scripts/probe_cnig_mdt05_terrain.py
+      - name: Diagnose official CNIG WCS response formats (read-only)
+        run: python scripts/probe_cnig_wcs_format_diagnostic.py
       - name: Probe archived run-preserving ECMWF forecasts
         run: python scripts/probe_open_meteo_single_runs.py
       - name: Optional ERA5-Land point retrieval

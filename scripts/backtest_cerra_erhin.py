@@ -341,11 +341,12 @@ def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
                 "expected_days": reanalysis["expected_days"],
                 "coverage_fraction": reanalysis["coverage_fraction"],
                 "snowfall_eligible": reanalysis["coverage_by_variable"]["snowfall_sum"] == 1.0,
-                "multivariate_eligible": all(
-                    reanalysis["coverage_by_variable"][name] == 1.0
-                    and reanalysis[f"reanalysis_{name.removesuffix('_mean')}_{'c' if name == 'temperature_2m_mean' else 'kmh' if name == 'wind_speed_10m_mean' else 'mm'}"] is not None
-                    for name in ("snowfall_sum", "precipitation_sum", "temperature_2m_mean", "wind_speed_10m_mean")
-                ),
+                "multivariate_eligible": all(_valid({
+                    "reanalysis_snowfall_sum_cm": reanalysis["reanalysis_snowfall_sum_cm"],
+                    "reanalysis_precipitation_sum_mm": reanalysis["reanalysis_precipitation_sum_mm"],
+                    "reanalysis_temperature_mean_c": reanalysis["reanalysis_temperature_mean_c"],
+                    "reanalysis_wind_speed_mean_kmh": reanalysis["reanalysis_wind_speed_mean_kmh"],
+                }, FEATURES) for _ in [0]),
             })
     return cases
 

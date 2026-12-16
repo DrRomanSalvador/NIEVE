@@ -10,6 +10,9 @@ from email import policy
 from email.parser import BytesParser
 from pathlib import Path
 
+import rasterio
+from rasterio.io import MemoryFile
+
 import httpx
 from pyproj import Transformer
 
@@ -58,16 +61,43 @@ async def main() -> int:
                     "prefix_hex": content[:32].hex(),
                     "prefix_text": content[:240].decode("utf-8", "replace"),
                 })
+                raster_bytes = content
                 if "multipart/" in (response.headers.get("content-type") or "").lower():
                     message = BytesParser(policy=policy.default).parsebytes(
                         b"Content-Type: " + response.headers.get("content-type", "").encode()
                         + b"\r\nMIME-Version: 1.0\r\n\r\n" + content
                     )
+                    parts = list(message.iter_parts())
                     item["mime_parts"] = [{
                         "content_type": part.get_content_type(),
                         "content_length": len(part.get_payload(decode=True) or b""),
                         "filename": part.get_filename(),
-                    } for part in message.iter_parts()]
+                    } for part in parts]
+                    raster_part = next((part for part in parts if part.get_content_type() in
+                                        {"image/tiff", "application/octet-stream"} and
+                                        (part.get_filename() or "").lower().endswith((".tif", ".tiff"))), None)
+                    if raster_part is not None:
+                        raster_bytes = raster_part.get_payload(decode=True) or b""
+                if name.startswith("geotiff") and raster_bytes:
+                    raster_path = Path("artifacts") / f"cnig-{name}.tif"
+                    raster_path.parent.mkdir(parents=True, exist_ok=True)
+                    raster_path.write_bytes(raster_bytes)
+                    with MemoryFile(raster_bytes) as memory_file:
+                        with memory_file.open() as dataset:
+                            item["raster_qa"] = {
+                                "readable": True,
+                                "driver": dataset.driver,
+                                "width": dataset.width,
+                                "height": dataset.height,
+                                "count": dataset.count,
+                                "crs": dataset.crs.to_string() if dataset.crs else None,
+                                "crs_epsg": dataset.crs.to_epsg() if dataset.crs else None,
+                                "transform": list(dataset.transform),
+                                "nodata": dataset.nodata,
+                                "dtype": list(dataset.dtypes),
+                                "bounds": list(dataset.bounds),
+                            }
+                    item["raster_file"] = str(raster_path)
             except Exception as exc:
                 item["error_type"] = type(exc).__name__
                 item["error_detail"] = str(exc)[:240]

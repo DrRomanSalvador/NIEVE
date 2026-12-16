@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -149,7 +148,7 @@ def main() -> int:
                 item["error_type"] = type(exc).__name__
                 if getattr(exc, "response", None) is not None:
                     item["response_excerpt"] = exc.response.text[:500]
-            except (ValueError, RuntimeError) as exc:
+            except Exception as exc:
                 item["status"] = "RASTER_PARSE_FAILED"
                 item["error_type"] = type(exc).__name__
                 item["detail"] = str(exc)[:300]

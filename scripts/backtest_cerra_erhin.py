@@ -264,14 +264,26 @@ def _split_groups(cases: list[dict], kind: str) -> list[tuple[str, list[dict], l
 
 
 def _evaluate_feature_set(cases: list[dict], *, kind: str, feature_set: str) -> dict:
+    coverage_names = {
+        "reanalysis_snowfall_sum_cm": "snowfall_sum",
+        "reanalysis_precipitation_sum_mm": "precipitation_sum",
+        "reanalysis_temperature_mean_c": "temperature_2m_mean",
+        "reanalysis_wind_speed_mean_kmh": "wind_speed_10m_mean",
+    }
     if feature_set == "snowfall_only":
         required = ("reanalysis_snowfall_sum_cm",)
     elif feature_set == "multivariate_complete_case":
         required = FEATURES
     else:
         raise ValueError(f"unknown feature set: {feature_set}")
-    eligible = [r for r in cases if _valid(r, required)
-                and isinstance(r.get("observed_accumulation_cm"), (int, float))]
+
+    def complete_for_features(row: dict) -> bool:
+        coverage = row.get("coverage_by_variable") or {}
+        return (_valid(row, required)
+                and all(coverage.get(coverage_names[name]) == 1.0 for name in required)
+                and isinstance(row.get("observed_accumulation_cm"), (int, float)))
+
+    eligible = [r for r in cases if complete_for_features(r)]
     folds = []
     for label, train_all, test_all in _split_groups(eligible, kind):
         train = [r for r in train_all if _valid(r, required)]

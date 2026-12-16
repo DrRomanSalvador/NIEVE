@@ -87,6 +87,8 @@ def test_status_endpoint_exposes_intervals_and_configuration(monkeypatch):
 
 
 def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):
+    monkeypatch.setenv("OPEN_METEO_API_KEY", "fixture-key")
+    monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast")
     now = datetime.now(timezone.utc).isoformat()
     rows = [{"time": now, "temperature_c": -2.0, "precip_mm": 0.0, "rain_mm": 0.0,
              "snowfall_cm": 0.0, "wind_kmh": 12.0, "radiation_wm2": 0.0}
@@ -128,6 +130,8 @@ def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
 
 
 def test_stale_open_meteo_bundle_is_not_persisted_as_new_capture(monkeypatch):
+    monkeypatch.setenv("OPEN_METEO_API_KEY", "fixture-key")
+    monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast")
     now = datetime.now(timezone.utc).isoformat()
     rows = [{"time": now, "temperature_c": -2.0, "precip_mm": 0.0, "rain_mm": 0.0,
              "snowfall_cm": 0.0, "wind_kmh": 12.0, "radiation_wm2": 0.0}

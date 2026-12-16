@@ -1289,4 +1289,3 @@ document.querySelectorAll("[data-alert-filter]").forEach(button => {
     renderAlertRows();
   });
 });
-load();

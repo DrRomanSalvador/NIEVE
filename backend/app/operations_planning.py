@@ -201,6 +201,20 @@ def build_workforce_data_quality(rows: list[DemandObservation]) -> dict:
 
 def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
     """Expanding-window, strictly chronological backtest of the weekday baseline."""
+    keys = [(row.day, row.zone, row.activity) for row in rows]
+    duplicate_key_count = len(keys) - len(set(keys))
+    if duplicate_key_count:
+        return {
+            "status": "review_required_duplicate_observations",
+            "method": "expanding_window_same_weekday_baseline",
+            "prediction_count": 0,
+            "duplicate_key_count": duplicate_key_count,
+            "skipped_censored_targets": 0,
+            "skipped_insufficient_history": 0,
+            "metrics": None,
+            "predictions": [],
+            "interpretation": "Backtest abstained because duplicate day/zone/activity keys can overweight observations and distort temporal evaluation.",
+        }
     ordered = sorted(rows, key=lambda row: (row.day, row.zone, row.activity))
     predictions = []
     skipped_censored = 0
@@ -237,6 +251,7 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
             "status": "insufficient_backtest_samples",
             "method": "expanding_window_same_weekday_baseline",
             "prediction_count": 0,
+            "duplicate_key_count": 0,
             "skipped_censored_targets": skipped_censored,
             "skipped_insufficient_history": skipped_history,
             "metrics": None,
@@ -258,6 +273,7 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
         "status": "backtest_completed_descriptive_only",
         "method": "expanding_window_same_weekday_baseline",
         "prediction_count": len(predictions),
+        "duplicate_key_count": 0,
         "skipped_censored_targets": skipped_censored,
         "skipped_insufficient_history": skipped_history,
         "metrics": metrics,

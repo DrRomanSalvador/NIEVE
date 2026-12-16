@@ -47,7 +47,7 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     assert metadata["geoprocessing_api_enabled"] is False
     assert metadata["persistence_auto_init_enabled"] is False
     assert metadata["operational_status"] == "unknown_no_official_feed"
-    assert metadata["ingestion"] == "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
+    assert metadata["ingestion"] == "commercial_open_meteo_forecasts_fail_closed_or_explicit_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
 
 
 from types import SimpleNamespace
@@ -309,3 +309,15 @@ def test_unavailable_weather_provenance_makes_alert_evaluations_unavailable():
     assert items
     assert all(item["status"] == "unavailable" for item in items)
     assert all(item["status"] == "unavailable" for item in evaluations)
+
+
+def test_open_meteo_source_metadata_discloses_fail_closed_commercial_mode(monkeypatch):
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+    response = client.get("/api/sources")
+    assert response.status_code == 200
+    source = response.json()["open_meteo"]
+    assert source["status"] == "implemented_fail_closed"
+    assert source["runtime_mode"] == "demo"
+    assert source["commercial_credentials_configured"] is False
+    assert source["synthetic_fallback_in_commercial_mode"] is False
+    assert "http_503_no_synthetic_fallback" in source["resilience"]

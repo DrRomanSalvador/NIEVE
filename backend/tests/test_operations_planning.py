@@ -118,6 +118,7 @@ def test_rolling_backtest_is_chronological_and_skips_first_three_matching_days()
     assert result["predictions"][0]["day"] == mondays[3].isoformat()
     assert result["predictions"][0]["training_rows"] == 3
     assert result["predictions"][1]["training_rows"] == 4
+    assert result["predictions"][1]["p50"] == 130
     assert result["metrics"]["mae_visitors"] >= 0
     assert "not evidence" in result["interpretation"]
 
@@ -153,3 +154,20 @@ def test_rolling_backtest_abstains_when_observation_keys_are_duplicated():
     assert result["duplicate_key_count"] == 1
     assert result["prediction_count"] == 0
     assert result["metrics"] is None
+
+
+
+def test_rolling_backtest_excludes_censored_rows_from_future_quantiles():
+    mondays = [date(2026, 12, 7) + timedelta(days=7 * i) for i in range(5)]
+    rows = [
+        DemandObservation(day=mondays[0], zone="Anayet", activity="rental", visitors=100),
+        DemandObservation(day=mondays[1], zone="Anayet", activity="rental", visitors=120),
+        DemandObservation(day=mondays[2], zone="Anayet", activity="rental", visitors=140),
+        DemandObservation(day=mondays[3], zone="Anayet", activity="rental", visitors=500, capacity=500),
+        DemandObservation(day=mondays[4], zone="Anayet", activity="rental", visitors=200),
+    ]
+    result = build_rolling_backtest(rows)
+    target = next(p for p in result["predictions"] if p["day"] == mondays[4].isoformat())
+    assert result["skipped_censored_targets"] == 1
+    assert target["training_rows"] == 3
+    assert target["p50"] == 120

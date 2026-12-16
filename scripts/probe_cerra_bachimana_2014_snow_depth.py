@@ -28,6 +28,17 @@ TARGET_DATES = ("2014-02-22", "2014-03-14")
 CANDIDATE_CROSSWALKS = {"N001": "3002", "N004": "6011"}
 
 
+def find_field_observation(field_payload: dict, day: str, station_code: str):
+    return next((
+        row for campaign in field_payload.get("campaigns", [])
+        if campaign.get("measured_at") == day
+        for row in campaign.get("observations", [])
+        if row.get("station_code") == station_code
+        and row.get("observation_status") == "MEASURED"
+        and isinstance(row.get("snow_depth_cm"), (int, float))
+    ), None)
+
+
 def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     radius = 6_371_000.0
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
@@ -89,12 +100,7 @@ async def _probe_station(client, station, field_payload):
                 for timestamp, value in zip(times, depths)
                 if timestamp.startswith(day) and isinstance(value, (int, float)) and math.isfinite(value)
             ]
-            field = next((
-                row for campaign in field_payload.get("campaigns", [])
-                if campaign.get("measured_at") == day
-                for row in campaign.get("observations", [])
-                if row.get("station_code") == field_code
-            ), None)
+            field = find_field_observation(field_payload, day, field_code)
             depths_cm = [item["snow_depth_cm"] for item in values]
             summary = {
                 "min": round(min(depths_cm), 1) if depths_cm else None,

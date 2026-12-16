@@ -13,7 +13,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 import os
 
-import requests
 
 URL = "https://single-runs-api.open-meteo.com/v1/forecast"
 RUNS = (
@@ -69,6 +68,8 @@ def _validate_payload(payload: dict, run: str) -> tuple[dict, str]:
 
 
 def main() -> None:
+    import requests  # Installed by scripts/requirements-phase5.txt; keep backend tests dependency-free.
+
     root = Path(__file__).resolve().parents[1]
     station_file = root / "data" / "erhin_published_annual_accumulation_2008_2013.json"
     station_data = json.loads(station_file.read_text(encoding="utf-8"))

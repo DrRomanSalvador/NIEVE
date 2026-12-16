@@ -167,5 +167,5 @@ def test_cerra_field_probe_uses_only_exact_measured_candidate_crosswalks():
     }
     assert module.find_field_observation(payload, "2014-02-22", "3002")["snow_depth_cm"] == 310
     assert module.find_field_observation(payload, "2014-02-22", "6011") is None
-    assert module.find_field_observation(payload, "2014-02-22", "5004")["snow_depth_cm"] == 360
+    assert module.find_field_observation(payload, "2014-02-22", "5004") is None
     assert all(value is not None for value in module.CANDIDATE_CROSSWALKS.values())

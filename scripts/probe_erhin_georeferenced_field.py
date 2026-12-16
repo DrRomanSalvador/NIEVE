@@ -162,7 +162,8 @@ async def run():
     wms = await fetch_miteco_erhin_wms_layers(force_refresh=True)
     station_data = json.loads((ROOT / "data" / "erhin_published_annual_accumulation_2008_2013.json").read_text(encoding="utf-8"))
     wms_points = [item for item in station_data["stations"] if item["id"] in {"N002", "N004"}]
-    wms_feature_info = await fetch_miteco_erhin_wms_feature_info(wms_points)
+    wms_feature_info = await fetch_miteco_erhin_wms_feature_info(wms_points, service_id="telenivometers")
+    wms_snow_stake_feature_info = await fetch_miteco_erhin_wms_feature_info(wms_points, service_id="snow_stakes")
     gis = await fetch_miteco_erhin_gis_inventory(force_refresh=True)
     joined = join_erhin_field_campaigns_to_gis(field, gis)
     candidate_crosswalks = build_candidate_crosswalks(
@@ -173,6 +174,7 @@ async def run():
         "official_open_data_catalogue": catalogue,
         "official_wms_layers": wms,
         "official_wms_feature_info": wms_feature_info,
+        "official_wms_snow_stake_feature_info": wms_snow_stake_feature_info,
         "candidate_field_wms_crosswalks": candidate_crosswalks,
         "candidate_field_wms_crosswalk_count": len(candidate_crosswalks),
         "gis_inventory_status": gis.get("status"),

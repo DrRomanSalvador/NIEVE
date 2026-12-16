@@ -27,6 +27,8 @@ jobs:
           CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
           CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
         run: python scripts/probe_clms_swe_byoc.py
+      - name: Public CLMS SWE v2 COG catalogue and N002/N004 pixel samples
+        run: python scripts/probe_clms_swe_public_cog_catalogue.py
       - name: Probe archived run-preserving ECMWF forecasts
         run: python scripts/probe_open_meteo_single_runs.py
       - name: Optional ERA5-Land point retrieval

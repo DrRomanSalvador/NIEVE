@@ -63,5 +63,7 @@ jobs:
             artifacts/open-meteo-single-runs-probe.json
             artifacts/aemet-conventional-snow-depth-probe.json
             artifacts/cnig-mdt05-terrain-probe.json
+            artifacts/cnig-mdt05-N002.tif
+            artifacts/cnig-mdt05-N004.tif
             artifacts/cnig-wcs-format-diagnostic.json
           if-no-files-found: warn

@@ -1,3 +1,4 @@
+import os
 import uuid
 
 import pytest
@@ -6,6 +7,7 @@ from app import continuous_store
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(not os.getenv("DATABASE_URL"), reason="requires PostgreSQL integration database")
 def test_continuous_store_persists_last_known_good_in_postgres(monkeypatch):
     source = f"ci_test_{uuid.uuid4().hex}"
     first = {"depth_cm": 42, "provider": "fixture"}

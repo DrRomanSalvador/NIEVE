@@ -11,6 +11,7 @@ import json
 import os
 from datetime import datetime, timezone
 from typing import Any
+from pathlib import Path
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -29,21 +30,20 @@ def _connect():
     return psycopg.connect(_database_url(), connect_timeout=3)
 
 
+def _migration_path() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "database" / "migrations" / "20261217_001_continuous_feed_snapshots.sql"
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError("continuous feed PostgreSQL migration is not packaged")
+
+
 def _ensure_schema(conn) -> None:
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS continuous_feed_snapshots (
-            source TEXT PRIMARY KEY,
-            status TEXT NOT NULL,
-            fetched_at TIMESTAMPTZ NOT NULL,
-            source_url TEXT,
-            extra_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-            payload_json JSONB,
-            last_success_at TIMESTAMPTZ,
-            last_success_payload_json JSONB,
-            last_success_status TEXT,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-    """)
+    migration = _migration_path().read_text(encoding="utf-8")
+    for statement in migration.split(";"):
+        statement = statement.strip()
+        if statement:
+            conn.execute(statement)
 
 
 def _iso(value):

@@ -457,8 +457,14 @@ def _build_reference_comparisons(
         reference = baseline_report.get(baseline_key, {})
         reference_cases = reference.get("cases", [])
         reference_method = reference.get("method", fallback_method)
-        raw_cases = raw_result["raw_cerra"]["cases"]
-        linear_cases = raw_result["train_only_linear_correction"]["cases"]
+        raw_cases = [
+            case for fold in raw_result["folds"] if fold.get("status") == "SCORED"
+            for case in fold["raw_cerra"]["cases"]
+        ]
+        linear_cases = [
+            case for fold in raw_result["folds"] if fold.get("status") == "SCORED"
+            for case in fold["train_only_linear_correction"]["cases"]
+        ]
         multi_cases = multi_result["multivariate_ridge"]["cases"]
         multi_keys = {(int(row["year"]), row["station_id"]) for row in multi_cases}
         common_reference_cases = [

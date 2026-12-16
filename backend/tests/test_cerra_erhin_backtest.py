@@ -159,9 +159,9 @@ def test_cerra_field_probe_uses_only_exact_measured_candidate_crosswalks():
     payload = {
         "campaigns": [
             {"measured_at": "2014-02-22", "observations": [
-                {"station_code": "3002", "observation_status": "MEASURED", "snow_depth_cm": 310},
-                {"station_code": "6011", "observation_status": "UNREAD", "snow_depth_cm": None},
-                {"station_code": "5004", "observation_status": "MEASURED", "snow_depth_cm": 360, "name_conflict": True},
+                {"station_code": "3002", "observation_status": "MEASURED", "instrument": "Telenivómetro", "snow_depth_cm": 310},
+                {"station_code": "6011", "observation_status": "UNREAD", "instrument": "Telenivómetro", "snow_depth_cm": None},
+                {"station_code": "5004", "observation_status": "MEASURED", "instrument": "Telenivómetro", "snow_depth_cm": 360, "name_conflict": True},
             ]}
         ]
     }

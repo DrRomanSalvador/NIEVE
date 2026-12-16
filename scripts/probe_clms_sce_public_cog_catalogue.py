@@ -52,6 +52,15 @@ def _candidate_urls(row: dict) -> list[str]:
     return list(dict.fromkeys(urls))
 
 
+def _decode_sce_dn(value: int) -> dict:
+    raw = int(value)
+    if raw in FLAGS:
+        return {"raw_dn": raw, "fractional_snow_cover_percent": None, "flag": FLAGS[raw]}
+    if 100 <= raw <= 200:
+        return {"raw_dn": raw, "fractional_snow_cover_percent": raw*SCALE+OFFSET, "flag": None}
+    return {"raw_dn": raw, "fractional_snow_cover_percent": None, "flag": "UNKNOWN_RAW_CODE"}
+
+
 def _sample_cog(url: str, station: dict) -> dict:
     import numpy as np
     import rasterio
@@ -77,13 +86,14 @@ def _sample_cog(url: str, station: dict) -> dict:
             masked = dataset.read(1, window=window, masked=True)
             raw = np.asarray(masked.filled(-9999), dtype="float64")
             raw_values = [int(value) for value in raw[~np.ma.getmaskarray(masked)].ravel().tolist()]
+            decoded = [_decode_sce_dn(value) for value in raw_values]
             flag_counts = {}
-            for code, name in FLAGS.items():
-                count = sum(value == code for value in raw_values)
-                if count:
-                    flag_counts[name] = count
-            valid_raw = [value for value in raw_values if 100 <= value <= 200]
-            physical = [value*SCALE+OFFSET for value in valid_raw]
+            for item in decoded:
+                if item["flag"] and item["flag"] != "UNKNOWN_RAW_CODE":
+                    flag_counts[item["flag"]] = flag_counts.get(item["flag"], 0) + 1
+            unknown_raw_counts = sum(item["flag"] == "UNKNOWN_RAW_CODE" for item in decoded)
+            valid_raw = [item["raw_dn"] for item in decoded if item["fractional_snow_cover_percent"] is not None]
+            physical = [item["fractional_snow_cover_percent"] for item in decoded if item["fractional_snow_cover_percent"] is not None]
             total_window_pixels = int(window.width * window.height)
             masked_pixel_count = total_window_pixels - len(raw_values)
             center_value = None
@@ -112,6 +122,7 @@ def _sample_cog(url: str, station: dict) -> dict:
                     "center_raw_dn": center_value,
                     "raw_dn_values": raw_values,
                     "raw_flag_counts": flag_counts,
+                    "unknown_raw_code_count": unknown_raw_counts,
                     "valid_dn_count": len(valid_raw),
                     "total_window_pixels": total_window_pixels,
                     "masked_pixel_count": masked_pixel_count,

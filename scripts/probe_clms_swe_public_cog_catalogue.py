@@ -24,6 +24,22 @@ DOI = "10.2909/9029c361-18b7-4189-bff9-744a2821858d"
 TARGET_DATES = ("2025-03-25", "2026-05-06", "2026-12-15")
 
 
+def _parse_catalogue(csv_text: str) -> tuple[str, list[str], list[dict]]:
+    """Parse the published catalogue using its actual header delimiter.
+
+    SWE v2 catalogue snapshots are semicolon-delimited. csv.Sniffer may
+    incorrectly select comma because metadata fields contain punctuation,
+    silently collapsing each row into one dictionary key.
+    """
+    header = next((line for line in csv_text.splitlines() if line.strip()), "")
+    counts = {delimiter: header.count(delimiter) for delimiter in (";", ",", "\\t")}
+    delimiter = max(counts, key=counts.get)
+    if counts[delimiter] == 0:
+        delimiter = ","
+    reader = csv.DictReader(io.StringIO(csv_text), delimiter=delimiter)
+    return delimiter, reader.fieldnames or [], list(reader)
+
+
 def _row_has_date(row: dict, day: str) -> bool:
     tokens = (day, day.replace("-", ""), day.replace("-", "_"))
     return any(token in str(value or "") for value in row.values() for token in tokens)
@@ -133,6 +149,11 @@ def main() -> int:
         "requested_dates": list(TARGET_DATES),
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "results": [],
+        "access_note": (
+            "The public CSV catalogue exposes S3 object paths. Reading raster bytes "
+            "from the CDSE eodata bucket requires authenticated S3 credentials; "
+            "catalogue visibility is not evidence that pixel data were acquired."
+        ),
     }
     try:
         response = requests.get(CATALOGUE_URL, timeout=90)
@@ -140,13 +161,9 @@ def main() -> int:
         report["catalogue_http_status"] = response.status_code
         report["catalogue_sha256"] = hashlib.sha256(response.content).hexdigest()
         csv_text = response.content.decode("utf-8-sig")
-        try:
-            dialect = csv.Sniffer().sniff(csv_text[:4096], delimiters=",;\t")
-        except csv.Error:
-            dialect = csv.excel
-        reader = csv.DictReader(io.StringIO(csv_text), dialect=dialect)
-        report["catalogue_columns"] = reader.fieldnames or []
-        rows = list(reader)
+        delimiter, fieldnames, rows = _parse_catalogue(csv_text)
+        report["catalogue_delimiter"] = delimiter
+        report["catalogue_columns"] = fieldnames
         report["catalogue_row_count"] = len(rows)
         report["catalogue_snapshot_path"] = str(output_dir / "swe_nh_5km_daily_v2_cog_catalogue.csv")
         (output_dir / "swe_nh_5km_daily_v2_cog_catalogue.csv").write_bytes(response.content)
@@ -156,6 +173,13 @@ def main() -> int:
         for day in TARGET_DATES:
             matching_rows = [row for row in rows if _row_has_date(row, day)]
             day_result = {"date": day, "catalogue_match_count": len(matching_rows), "samples": []}
+            day_result["s3_object_paths"] = [
+                str(row["s3_path"]) for row in matching_rows if row.get("s3_path")
+            ]
+            if day_result["s3_object_paths"]:
+                day_result["cog_access_status"] = (
+                    "CATALOGUE_METADATA_ONLY_AUTHENTICATED_CDSE_S3_DOWNLOAD_REQUIRED"
+                )
             for row in matching_rows[:1]:
                 urls = _candidate_urls(row)
                 day_result.setdefault("catalogue_rows", []).append(row)

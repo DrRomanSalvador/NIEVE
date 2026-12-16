@@ -205,3 +205,41 @@ def test_mvp_ingestion_cycle_persists_continuous_source_snapshots(monkeypatch):
     assert calls == [("official", True), ("continuous", True)]
     assert result["official"]["status"] == "ONLINE"
     assert result["continuous"]["online_or_degraded_count"] == 4
+
+
+def test_public_open_meteo_cycle_persists_336_real_rows(monkeypatch):
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+    monkeypatch.delenv("OPEN_METEO_BASE_URL", raising=False)
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [{"time": now, "temperature_c": -2.0, "precip_mm": 0.1, "rain_mm": 0.0,
+             "snowfall_cm": 0.2, "wind_kmh": 12.0, "radiation_wm2": 40.0}
+            for _ in range(336)]
+    persisted = []
+
+    async def fake_forecast(lat, lon, mode):
+        assert mode == "public"
+        return {"data": list(rows), "metadata": {
+            "source": "open_meteo_public", "synthetic": False, "stale": False,
+            "fetched_at": now, "snapshot_id": "f" * 24,
+            "snapshot_sha256": "e" * 64, "capture_id": "public-capture",
+        }}
+
+    async def fake_persist(bundle):
+        persisted.append(bundle)
+        return {"persistence_status": "persisted"}
+
+    async def fake_observations(records):
+        return {"persisted": True, "attempted": len(records)}
+
+    monkeypatch.setattr(scheduler, "forecast_bundle", fake_forecast)
+    monkeypatch.setattr(scheduler, "persist_weather_snapshot", fake_persist)
+    monkeypatch.setattr(scheduler, "build_normalized_observations", lambda *args: [{"source": "open_meteo_public"}])
+    monkeypatch.setattr(scheduler, "persist_normalized_observations", fake_observations)
+    scheduler._state.clear()
+
+    result = asyncio.run(scheduler.ingest_open_meteo("formigal"))
+
+    assert result["status"] == "ONLINE"
+    assert result["persisted"] is True
+    assert len(persisted[0]["data"]) == 336
+    assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "ONLINE"

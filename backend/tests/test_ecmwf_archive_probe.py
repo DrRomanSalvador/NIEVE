@@ -29,14 +29,14 @@ def test_ecmwf_00_and_12_cycles_accept_335_post_initialisation_hours():
         assert result["last_valid_time_utc"].endswith("T23:00")
 
 
-def test_ecmwf_06_and_18_cycles_accept_143_post_initialisation_hours():
+def test_ecmwf_06_and_18_cycles_accept_144_post_initialisation_hours():
     for run in ("2025-01-15T06:00", "2025-01-15T18:00"):
-        result = _post_initialization_forcing(_hourly(run, 143), run)
+        result = _post_initialization_forcing(_hourly(run, 144), run)
         assert result["complete"] is True
-        assert result["expected_hour_count"] == 143
-        assert result["valid_hour_count"] == 143
+        assert result["expected_hour_count"] == 144
+        assert result["valid_hour_count"] == 144
         assert result["first_valid_time_utc"].endswith("T07:00")
-        assert result["last_valid_time_utc"].endswith("T05:00")
+        assert result["last_valid_time_utc"].endswith("T06:00")
 
 
 def test_ecmwf_archive_probe_rejects_internal_gap_without_imputation():

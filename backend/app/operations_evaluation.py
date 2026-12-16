@@ -87,7 +87,9 @@ def evaluate_workforce(payload: WorkforceEvaluationRequest) -> dict:
     rows = []
     actual_by_key = {(x.shift_id, x.zone, x.activity): x for x in payload.actuals}
     total_actual_workload = total_unmet = total_actual_cost = total_planned_cost = 0.0
-    absolute_workload_error = absolute_staff_error = 0.0
+    absolute_workload_error = signed_workload_error = absolute_staff_error = 0.0
+    understaffed_rows = overstaffed_rows = 0
+    total_planned_capacity = total_actual_headcount = 0
     for plan in payload.plans:
         key = (plan.shift_id, plan.zone, plan.activity)
         actual = actual_by_key[key]
@@ -96,14 +98,23 @@ def evaluate_workforce(payload: WorkforceEvaluationRequest) -> dict:
         total_unmet += actual.actual_unmet_workload_units
         total_actual_cost += actual.actual_loaded_labour_cost_eur
         total_planned_cost += plan.planned_loaded_labour_cost_eur
-        absolute_workload_error += abs(plan.planned_workload_units - actual.actual_workload_units)
-        absolute_staff_error += abs(plan.recommended_workers - actual.actual_workers)
+        workload_error = plan.planned_workload_units - actual.actual_workload_units
+        staff_error = plan.recommended_workers - actual.actual_workers
+        absolute_workload_error += abs(workload_error)
+        signed_workload_error += workload_error
+        absolute_staff_error += abs(staff_error)
+        understaffed_rows += int(plan.recommended_workers < actual.actual_workers)
+        overstaffed_rows += int(plan.recommended_workers > actual.actual_workers)
+        total_planned_capacity += capacity
+        total_actual_headcount += actual.actual_workers
         rows.append({
             "shift_id": plan.shift_id, "zone": plan.zone, "activity": plan.activity,
             "planned_workers": plan.recommended_workers, "actual_workers": actual.actual_workers,
-            "staff_count_absolute_error": abs(plan.recommended_workers - actual.actual_workers),
+            "staff_count_absolute_error": abs(staff_error),
+            "staffing_status": "understaffed_vs_actual" if staff_error < 0 else ("overstaffed_vs_actual" if staff_error > 0 else "headcount_match"),
             "planned_workload_units": plan.planned_workload_units,
             "actual_workload_units": actual.actual_workload_units,
+            "workload_signed_error_units": round(workload_error, 4),
             "workload_absolute_error_units": round(abs(plan.planned_workload_units - actual.actual_workload_units), 4),
             "planned_capacity_units": round(capacity, 4),
             "actual_served_workload_units": actual.actual_served_workload_units,
@@ -120,7 +131,12 @@ def evaluate_workforce(payload: WorkforceEvaluationRequest) -> dict:
         "evaluation_count": n,
         "metrics": {
             "workload_mae_units": round(absolute_workload_error / n, 4),
+            "workload_bias_planned_minus_actual_units": round(signed_workload_error / n, 4),
             "staff_count_mae": round(absolute_staff_error / n, 4),
+            "understaffed_row_fraction": round(understaffed_rows / n, 4),
+            "overstaffed_row_fraction": round(overstaffed_rows / n, 4),
+            "planned_capacity_units_total": round(total_planned_capacity, 4),
+            "actual_headcount_total": total_actual_headcount,
             "actual_unmet_workload_fraction": (total_unmet / total_actual_workload) if total_actual_workload else None,
             "planned_loaded_labour_cost_eur": round(total_planned_cost, 2),
             "actual_loaded_labour_cost_eur": round(total_actual_cost, 2),
@@ -199,11 +215,13 @@ def evaluate_snowmaking(payload: SnowmakingEvaluationRequest) -> dict:
     rows = []
     actual_by_key = {(x.slot_id, x.sector): x for x in payload.actuals}
     production_error = water_error = energy_error = 0.0
+    production_bias = 0.0
     total_actual_production = total_actual_water = total_actual_energy = 0.0
     total_planned_production = total_planned_water = total_planned_energy = 0.0
     for plan in payload.plans:
         actual = actual_by_key[(plan.slot_id, plan.sector)]
         production_error += abs(plan.planned_production_m3 - actual.actual_production_m3)
+        production_bias += plan.planned_production_m3 - actual.actual_production_m3
         water_error += abs(plan.planned_water_m3 - actual.actual_water_m3)
         energy_error += abs(plan.planned_energy_kwh - actual.actual_energy_kwh)
         total_actual_production += actual.actual_production_m3
@@ -228,6 +246,7 @@ def evaluate_snowmaking(payload: SnowmakingEvaluationRequest) -> dict:
         "evaluation_count": n,
         "metrics": {
             "production_mae_m3": round(production_error / n, 4),
+            "production_bias_planned_minus_actual_m3_per_slot": round(production_bias / n, 4),
             "water_mae_m3": round(water_error / n, 4),
             "energy_mae_kwh": round(energy_error / n, 4),
             "planned_production_m3": round(total_planned_production, 4),
@@ -237,6 +256,10 @@ def evaluate_snowmaking(payload: SnowmakingEvaluationRequest) -> dict:
             "actual_water_m3": round(total_actual_water, 4),
             "planned_energy_kwh": round(total_planned_energy, 4),
             "actual_energy_kwh": round(total_actual_energy, 4),
+            "planned_water_intensity_m3_per_snow_m3": round(total_planned_water / total_planned_production, 6) if total_planned_production else None,
+            "actual_water_intensity_m3_per_snow_m3": round(total_actual_water / total_actual_production, 6) if total_actual_production else None,
+            "planned_energy_intensity_kwh_per_snow_m3": round(total_planned_energy / total_planned_production, 6) if total_planned_production else None,
+            "actual_energy_intensity_kwh_per_snow_m3": round(total_actual_energy / total_actual_production, 6) if total_actual_production else None,
         },
         "rows": rows,
         "interpretation": "Descriptive plan-versus-metered-outcome comparison; no production efficiency or causal savings claim.",

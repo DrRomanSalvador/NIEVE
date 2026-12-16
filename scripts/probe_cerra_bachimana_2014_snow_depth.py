@@ -87,6 +87,8 @@ async def main_async() -> dict:
         grid_lat = payload.get("latitude")
         grid_lon = payload.get("longitude")
         grid_elevation = payload.get("elevation")
+        if not isinstance(grid_lat, (int, float)) or not isinstance(grid_lon, (int, float)):
+            raise ValueError("cerra_grid_coordinates_missing")
         report["model_grid"] = {
             "latitude": grid_lat,
             "longitude": grid_lon,

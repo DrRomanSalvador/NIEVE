@@ -3,6 +3,11 @@ on:
   push:
     branches: [release/v0.6.2-prep, p1/aramon-science-probes-20261215, fix/scientific-demo-data-boundary-20261216, fix/fail-closed-commercial-weather-20261216]
   workflow_dispatch:
+
+concurrency:
+  group: phase5-public-data-discovery-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   public-discovery:
     runs-on: ubuntu-latest
@@ -63,5 +68,7 @@ jobs:
             artifacts/open-meteo-single-runs-probe.json
             artifacts/aemet-conventional-snow-depth-probe.json
             artifacts/cnig-mdt05-terrain-probe.json
+            artifacts/cnig-mdt05-N002.tif
+            artifacts/cnig-mdt05-N004.tif
             artifacts/cnig-wcs-format-diagnostic.json
           if-no-files-found: warn

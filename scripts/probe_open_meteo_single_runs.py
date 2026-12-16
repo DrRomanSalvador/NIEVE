@@ -12,6 +12,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 import os
+import time
 
 
 URL = "https://single-runs-api.open-meteo.com/v1/forecast"
@@ -40,19 +41,74 @@ def _variable_summary(values: list) -> dict:
     }
 
 
-def _validate_payload(payload: dict, run: str) -> tuple[dict, str]:
+def _request_with_retry(requests, url: str, params: dict):
+    """Retry transient HTTP throttling and transport failures without changing run identity or data."""
+    last_response = None
+    for attempt in range(4):
+        try:
+            response = requests.get(url, params=params, timeout=120)
+        except requests.RequestException as exc:
+            if attempt == 3:
+                return None, attempt + 1, exc
+            time.sleep(2.0 ** (attempt + 1))
+            continue
+        if response.status_code not in {429, 500, 502, 503, 504}:
+            return response, attempt + 1, None
+        last_response = response
+        if attempt < 3:
+            retry_after = response.headers.get("Retry-After")
+            try:
+                delay = min(max(float(retry_after), 1.0), 30.0) if retry_after else 2.0 ** (attempt + 1)
+            except ValueError:
+                delay = 2.0 ** (attempt + 1)
+            time.sleep(delay)
+    return last_response, 4, None
+
+
+def _post_initialization_forcing(hourly: dict, run: str) -> dict:
+    """Assess forcing from t+1 onward; t0 precipitation is the preceding-hour accumulation."""
+    times = hourly["time"]
+    cycle_hour = run[-5:-3]
+    expected_hours = 335 if cycle_hour in {"00", "12"} else 144
+    valid_indices = []
+    for index in range(1, len(times)):
+        if all(
+            isinstance(hourly.get(key, [])[index], (int, float))
+            and not isinstance(hourly[key][index], bool)
+            for key in REQUIRED_FOR_ENGINE
+        ):
+            valid_indices.append(index)
+    expected_indices = list(range(1, expected_hours + 1))
+    complete = valid_indices == expected_indices
+    return {
+        "status": "COMPLETE" if complete else "INCOMPLETE",
+        "window_semantics": "post_initialisation_hourly_forcing; t0 precipitation accumulations excluded because they represent the preceding hour",
+        "expected_hour_count": expected_hours,
+        "valid_hour_count": len(valid_indices),
+        "first_valid_time_utc": times[valid_indices[0]] if valid_indices else None,
+        "last_valid_time_utc": times[valid_indices[-1]] if valid_indices else None,
+        "required_variables": list(REQUIRED_FOR_ENGINE),
+        "valid_time_indices": [valid_indices[0], valid_indices[-1]] if valid_indices else None,
+        "complete": complete,
+    }
+
+def _validate_payload(payload: dict, run: str, expected_start: str | None = None) -> tuple[dict, str]:
     hourly = payload.get("hourly")
     if not isinstance(hourly, dict):
         raise RuntimeError(f"single_run_hourly_missing:{run}")
     times = hourly.get("time")
     if not isinstance(times, list) or not times:
         raise RuntimeError(f"single_run_empty_hourly:{run}")
-    if times[0] != run:
-        raise RuntimeError(f"single_run_initialisation_mismatch:{run}:{times[0]}")
+    expected_start = expected_start or run
+    if times[0] != expected_start:
+        raise RuntimeError(f"single_run_initialisation_mismatch:{expected_start}:{times[0]}")
     if len(times) != EXPECTED_HOURS:
         raise RuntimeError(f"single_run_hour_count_mismatch:{run}:{len(times)}:{EXPECTED_HOURS}")
     if len(set(times)) != len(times) or times != sorted(times):
         raise RuntimeError(f"single_run_time_axis_invalid:{run}")
+    parsed_times = [datetime.fromisoformat(value) for value in times]
+    if any((right - left).total_seconds() != 3600 for left, right in zip(parsed_times, parsed_times[1:])):
+        raise RuntimeError(f"single_run_time_axis_not_hourly_contiguous:{run}")
     summaries = {}
     for key in REQUESTED_VARIABLES:
         values = hourly.get(key)
@@ -99,11 +155,15 @@ def main() -> None:
                 "model": "ecmwf_ifs",
             }
             try:
-                response = requests.get(URL, params=params, timeout=120)
+                response, attempts, request_error = _request_with_retry(requests, URL, params)
+                item["request_attempts"] = attempts
+                if request_error is not None:
+                    raise request_error
                 item["http_status"] = response.status_code
                 response.raise_for_status()
                 payload = response.json()
-                summaries, run_status = _validate_payload(payload, run)
+                summaries, raw_run_status = _validate_payload(payload, run)
+                post_init = _post_initialization_forcing(payload["hourly"], run)
                 item.update({
                     "first_valid_time_utc": payload["hourly"]["time"][0],
                     "last_valid_time_utc": payload["hourly"]["time"][-1],
@@ -117,7 +177,9 @@ def main() -> None:
                     ),
                     "units": payload.get("hourly_units"),
                     "variable_summary": summaries,
-                    "run_status": run_status,
+                    "raw_payload_status": raw_run_status,
+                    "post_initialization_forcing": post_init,
+                    "run_status": "ENGINE_FORCING_COMPLETE" if post_init["complete"] else "PARTIAL_ENGINE_FORCING",
                     "response_sha256": hashlib.sha256(response.content).hexdigest(),
                     "hourly": payload["hourly"],
                 })
@@ -144,6 +206,11 @@ def main() -> None:
         "license": "CC BY 4.0; preserve attribution to Open-Meteo and underlying ECMWF model/provider under applicable terms",
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "expected_hours_per_run": EXPECTED_HOURS,
+        "post_initialization_window_definition": {
+            "00_and_12_utc": "335 hourly forcing records from +1h through +335h; t0 precipitation accumulations are structurally previous-hour values and excluded",
+            "06_and_18_utc": "144 hourly forcing records from +1h through +144h; archive response contains 145 timestamps including initialisation",
+            "missing_values": "remain null; no imputation or temporal shifting",
+        },
         "required_for_engine": list(REQUIRED_FOR_ENGINE),
         "requested_variables": list(REQUESTED_VARIABLES),
         "station_count": len(stations),
@@ -151,6 +218,7 @@ def main() -> None:
         "run_count": len(RUNS),
         "expected_result_count": len(stations) * len(RUNS),
         "complete_engine_forcing_count": complete,
+        "post_initialization_complete_forcing_count": complete,
         "results": results,
         "notice": (
             "Archived NWP forcing only. Forecast fields are not observations. "
@@ -165,6 +233,7 @@ def main() -> None:
         "run_count": len(RUNS),
         "result_count": len(results),
         "complete_engine_forcing_count": complete,
+        "post_initialization_complete_forcing_count": complete,
         "output": str(output),
     }, ensure_ascii=False))
 

@@ -160,7 +160,7 @@ def test_api_sources_reports_unconnected_sources_explicitly():
     from app.main import app
 
     sources = TestClient(app).get("/api/sources").json()
-    assert sources["open_meteo"]["status"] == "implemented"
+    assert sources["open_meteo"]["status"] == "implemented_fail_closed"
     for source in ("aramon_opening", "aemet", "saih", "opening_history"):
         assert sources[source]["status"] == "not_connected"
 

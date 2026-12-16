@@ -393,7 +393,7 @@ def metadata():
         "model_confidence": "low_unvalidated",
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
         "historical_observation_adapter": "infonieve_catalogued_not_ingested",
-        "ingestion": "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently",
+        "ingestion": "commercial_open_meteo_forecasts_fail_closed_or_explicit_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently",
         "normalized_observation": "live_persistence_enabled_when_postgresql_connected",
 
     }
@@ -404,8 +404,11 @@ def sources():
     return {
         "open_meteo": {
             "kind": "hourly_forecast_not_station_observation",
-            "status": "implemented",
-            "resilience": "8s_timeout_300s_ttl_6h_stale_cache_then_synthetic_fallback",
+            "status": "implemented_fail_closed",
+            "runtime_mode": MODE,
+            "commercial_credentials_configured": bool(os.getenv("OPEN_METEO_API_KEY", "").strip()),
+            "synthetic_fallback_in_commercial_mode": False,
+            "resilience": "8s_timeout_300s_ttl_6h_stale_real_cache_then_http_503_no_synthetic_fallback_in_commercial_mode",
             "request_timeout_seconds": 8,
             "cache_ttl_seconds": 300,
             "url": "https://open-meteo.com/en/docs",

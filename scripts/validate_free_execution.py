@@ -40,7 +40,7 @@ ALLOWED_PRODUCTION_HEALTH_STEP = """      - name: Production read-only readiness
             scheduler_enabled="$(printf '%s' "${metadata}" | jq -r 'if .ingestion_scheduler_enabled == null then "missing" else (.ingestion_scheduler_enabled | tostring) end' 2>/dev/null || true)"
             geospatial_enabled="$(printf '%s' "${metadata}" | jq -r 'if .geoprocessing_api_enabled == null then "missing" else (.geoprocessing_api_enabled | tostring) end' 2>/dev/null || true)"
             commercial_configured="$(printf '%s' "${metadata}" | jq -r 'if .commercial_forecast_configured == null then "false" else (.commercial_forecast_configured | tostring) end' 2>/dev/null || true)"
-            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ] && [ "${auto_init}" = "false" ] && [ "${forecast_mode}" = "demo" ] && [ "${scheduler_enabled}" = "false" ] && [ "${geospatial_enabled}" = "false" ]; then
+            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ] && [ "${auto_init}" = "false" ] && [ "${forecast_mode}" = "demo" ] && [ "${commercial_configured}" = "false" ] && [ "${scheduler_enabled}" = "false" ] && [ "${geospatial_enabled}" = "false" ]; then
               echo "production_readiness=ready"
               echo "production_build_sha=${actual_sha}"
               echo "persistence_auto_init=${auto_init}"
@@ -60,6 +60,7 @@ ALLOWED_PRODUCTION_HEALTH_STEP = """      - name: Production read-only readiness
           echo "forecast_mode=${forecast_mode:-missing}" >&2
           echo "ingestion_scheduler_enabled=${scheduler_enabled:-missing}" >&2
           echo "geoprocessing_api_enabled=${geospatial_enabled:-missing}" >&2
+          echo "commercial_forecast_configured=${commercial_configured:-missing}" >&2
           exit 1
 """
 

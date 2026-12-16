@@ -33,7 +33,7 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     assert metadata["catalog_count"] == 101
     assert metadata["scope"] == ["formigal"]
     assert metadata["operational_status"] == "unknown_no_official_feed"
-    assert metadata["ingestion"] == "licensed_open_meteo_forecasts_or_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
+    assert metadata["ingestion"] == "commercial_open_meteo_forecasts_fail_closed_or_explicit_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
 
 
 

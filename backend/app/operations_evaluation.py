@@ -85,11 +85,12 @@ class WorkforceEvaluationRequest(BaseModel):
 
 def evaluate_workforce(payload: WorkforceEvaluationRequest) -> dict:
     rows = []
+    actual_by_key = {(x.shift_id, x.zone, x.activity): x for x in payload.actuals}
     total_actual_workload = total_unmet = total_actual_cost = total_planned_cost = 0.0
     absolute_workload_error = absolute_staff_error = 0.0
     for plan in payload.plans:
         key = (plan.shift_id, plan.zone, plan.activity)
-        actual = next(x for x in payload.actuals if (x.shift_id, x.zone, x.activity) == key)
+        actual = actual_by_key[key]
         capacity = plan.recommended_workers * plan.workload_units_per_worker
         total_actual_workload += actual.actual_workload_units
         total_unmet += actual.actual_unmet_workload_units
@@ -196,11 +197,12 @@ class SnowmakingEvaluationRequest(BaseModel):
 
 def evaluate_snowmaking(payload: SnowmakingEvaluationRequest) -> dict:
     rows = []
+    actual_by_key = {(x.slot_id, x.sector): x for x in payload.actuals}
     production_error = water_error = energy_error = 0.0
     total_actual_production = total_actual_water = total_actual_energy = 0.0
     total_planned_production = total_planned_water = total_planned_energy = 0.0
     for plan in payload.plans:
-        actual = next(x for x in payload.actuals if (x.slot_id, x.sector) == (plan.slot_id, plan.sector))
+        actual = actual_by_key[(plan.slot_id, plan.sector)]
         production_error += abs(plan.planned_production_m3 - actual.actual_production_m3)
         water_error += abs(plan.planned_water_m3 - actual.actual_water_m3)
         energy_error += abs(plan.planned_energy_kwh - actual.actual_energy_kwh)

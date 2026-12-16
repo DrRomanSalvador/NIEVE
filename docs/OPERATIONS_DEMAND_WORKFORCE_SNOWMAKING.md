@@ -151,7 +151,7 @@ Validación: rolling-origin temporal, holdout de temporada y holdout por estaci�
 La rama incorpora una primera API stateless de planificación y dos herramientas de control de datos/validación. Su disponibilidad en producción depende de merge, CI y despliegue; una rama abierta no equivale a servicio operativo.
 
 - `POST /api/v1/operations/workforce/plan`: baseline empírico por mismo día de semana, zona y actividad; escenarios explícitos; conversión a dotación y coste con estándares introducidos por el cliente; abstención si faltan muestras o estándares.
-- `POST /api/v1/operations/workforce/data-quality`: perfil estructural de fechas, grupos, duplicados, cierres y observaciones censuradas por capacidad. No corrige ni elimina registros automáticamente.
+- `POST /api/v1/operations/workforce/data-quality`: perfil estructural de fechas, grupos, duplicados, cierres y observaciones censuradas por capacidad. No corrige ni elimina registros automáticamente. El endpoint de planificación rechaza historiales con claves duplicadas día/zona/actividad en vez de sobreponderarlos silenciosamente.
 - `POST /api/v1/operations/workforce/backtest`: replay temporal expanding-window del baseline, usando exclusivamente fechas anteriores a cada observación evaluada. Informa MAE, sesgo, WAPE y cobertura empírica P10–P90. El cálculo incremental de cuantiles usa estructuras de orden estadístico; si detecta claves duplicadas día/zona/actividad, se abstiene y no publica métricas.
 - `GET /api/v1/operations/workforce/health`: declara método y capacidades presentes.
 

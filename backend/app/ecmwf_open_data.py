@@ -102,6 +102,7 @@ def decode_grib_nearest(
                 units = str(eccodes.codes_get(handle, "units"))
                 end_step = int(eccodes.codes_get(handle, "endStep"))
                 start_step = int(_get(eccodes, handle, "startStep", 0))
+                step_type = str(_get(eccodes, handle, "stepType", "unknown"))
                 nearest = eccodes.codes_grib_find_nearest(
                     handle, float(latitude), float(longitude), npoints=1,
                 )
@@ -139,7 +140,9 @@ def decode_grib_nearest(
                 valid_at = run_issued_at + timedelta(hours=end_step)
                 rows.append({
                     "member_id": member_id,
+                    "run_issued_at_utc": run_issued_at.isoformat(),
                     "parameter": parameter,
+                    "step_type": step_type,
                     "step_start_hours": start_step,
                     "step_end_hours": end_step,
                     "step_range": str(_get(eccodes, handle, "stepRange", f"{start_step}-{end_step}")),

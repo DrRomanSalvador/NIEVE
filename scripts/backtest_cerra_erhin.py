@@ -496,6 +496,7 @@ def _build_reference_comparisons(
     return {
         "status": "PAIRED_OUT_OF_SAMPLE_REFERENCE_COMPARISONS_COMPLETED",
         "interpretation": "Retrospective CERRA reanalysis diagnostics compared with reference baselines on identical year-station cases; not archived-forecast skill.",
+        "uncertainty_note": "No confidence intervals or inferential p-values are reported. The dataset contains only six hydrological years and ten station clusters; paired error differences are descriptive and require replication on a larger independent sample.",
         "comparisons": comparisons,
     }
 

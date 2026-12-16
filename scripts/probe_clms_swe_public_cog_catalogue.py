@@ -21,7 +21,7 @@ CATALOGUE_URL = (
     "swe_northernhemisphere_5km_daily_v2_cog.csv"
 )
 DOI = "10.2909/9029c361-18b7-4189-bff9-744a2821858d"
-TARGET_DATES = ("2025-03-25", "2026-05-06")
+TARGET_DATES = ("2025-03-25", "2026-05-06", "2026-12-15")
 
 
 def _row_has_date(row: dict, day: str) -> bool:

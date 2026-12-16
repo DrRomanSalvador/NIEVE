@@ -4,6 +4,8 @@ This module evaluates frozen plans against subsequently recorded outcomes.
 It does not train models, infer savings, or execute operational actions.
 """
 from datetime import datetime
+from hashlib import sha256
+import json
 from math import isclose
 from pydantic import BaseModel, Field, model_validator
 
@@ -11,6 +13,21 @@ from pydantic import BaseModel, Field, model_validator
 def _aware(value: datetime, field: str) -> None:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError(f"{field} must include an explicit UTC offset")
+
+
+def _evaluation_fingerprint(payload: BaseModel, plan_key: tuple[str, ...]) -> str:
+    """Hash canonicalized input records for reproducibility, not source authentication."""
+    data = payload.model_dump(mode="json")
+    data["plans"] = sorted(
+        data["plans"], key=lambda row: tuple(row[field] for field in plan_key)
+    )
+    data["actuals"] = sorted(
+        data["actuals"], key=lambda row: tuple(row[field] for field in plan_key)
+    )
+    canonical = json.dumps(
+        data, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+    return sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class WorkforcePlanRecord(BaseModel):
@@ -127,6 +144,10 @@ def evaluate_workforce(payload: WorkforceEvaluationRequest) -> dict:
     return {
         "status": "offline_temporal_holdout_evaluation_completed",
         "domain": "workforce",
+        "evaluation_fingerprint_sha256": _evaluation_fingerprint(
+            payload, ("shift_id", "zone", "activity")
+        ),
+        "input_provenance_status": "caller_supplied_unverified",
         "evaluation_start": payload.evaluation_start.isoformat(),
         "evaluation_count": n,
         "metrics": {
@@ -242,6 +263,10 @@ def evaluate_snowmaking(payload: SnowmakingEvaluationRequest) -> dict:
     return {
         "status": "offline_temporal_holdout_evaluation_completed",
         "domain": "snowmaking",
+        "evaluation_fingerprint_sha256": _evaluation_fingerprint(
+            payload, ("slot_id", "sector")
+        ),
+        "input_provenance_status": "caller_supplied_unverified",
         "evaluation_start": payload.evaluation_start.isoformat(),
         "evaluation_count": n,
         "metrics": {

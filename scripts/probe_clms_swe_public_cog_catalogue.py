@@ -169,7 +169,7 @@ def main() -> int:
                         day_result["samples"].append(sample)
             report["results"].append(day_result)
         total_pixels = sum(item.get("status") == "PIXEL_READ_RAW_VALUE" for day in report["results"] for item in day["samples"])
-        report["sampled_pixel_count"] = total_pixels
+        report["raw_pixel_read_count"] = total_pixels
         report["status"] = "PUBLIC_COG_SAMPLES_READ" if total_pixels else "PUBLIC_CATALOGUE_AVAILABLE_NO_PIXEL_READ"
     except requests.RequestException as exc:
         report["status"] = "CATALOGUE_REQUEST_FAILED"
@@ -185,7 +185,7 @@ def main() -> int:
         "status": report["status"],
         "catalogue_row_count": report.get("catalogue_row_count"),
         "catalogue_columns": report.get("catalogue_columns"),
-        "sampled_pixel_count": report.get("sampled_pixel_count", 0),
+        "sampled_pixel_count": report.get("raw_pixel_read_count", 0),
         "results": report["results"],
         "output": str(output_path),
     }, ensure_ascii=False))

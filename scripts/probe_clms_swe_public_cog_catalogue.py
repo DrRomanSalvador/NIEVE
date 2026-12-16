@@ -22,11 +22,16 @@ CATALOGUE_URL = (
 )
 DOI = "10.2909/9029c361-18b7-4189-bff9-744a2821858d"
 ACCESS_NOTE = (
-    "The CSV catalogue is public metadata and does not prove pixel access. "
-    "Official CLMS documentation exposes raster access through the Sentinel Hub "
-    "BYOC Process API (OAuth); CDSE S3 access is a separate authenticated route. "
-    "This probe only inspects catalogue metadata and does not download raster pixels."
+    "The public CSV catalogue exposes metadata and object paths, not proof of usable pixels. "
+    "CLMS documentation describes Sentinel Hub BYOC Process API access (OAuth). "
+    "This probe does not request pixels at Formigal or Panticosa because the official "
+    "product specification excludes mountainous regions."
 )
+DOMAIN_ELIGIBILITY = {
+    "eligible_for_formigal_panticosa": False,
+    "reason": "The CLMS SWE-NH-5km product explicitly excludes mountainous regions.",
+    "algorithm_dependency": "The product assimilates synoptic in-situ snow-depth observations; it is not independent field ground truth.",
+}
 TARGET_DATES = ("2025-03-25", "2026-05-06", "2026-12-15")
 
 
@@ -63,81 +68,6 @@ def _candidate_urls(row: dict) -> list[str]:
     return list(dict.fromkeys(urls))
 
 
-def _sample_cog(url: str, station: dict) -> dict:
-    import math
-    import numpy as np
-    import rasterio
-    from rasterio.windows import Window
-    from pyproj import Transformer
-
-    with rasterio.Env(
-        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
-        GDAL_HTTP_MULTIRANGE="YES",
-        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
-    ):
-        with rasterio.open("/vsicurl/" + url) as dataset:
-            if dataset.crs is None:
-                raise ValueError("clms_swe_cog_crs_missing")
-            transformer = Transformer.from_crs("EPSG:4326", dataset.crs, always_xy=True)
-            x, y = transformer.transform(float(station["lon"]), float(station["lat"]))
-            row, col = dataset.index(x, y)
-            if not (0 <= row < dataset.height and 0 <= col < dataset.width):
-                return {"status": "POINT_OUTSIDE_RASTER", "station_id": station["id"]}
-            window = Window(col, row, 1, 1)
-            raw = dataset.read(1, window=window, masked=True)
-            value = float(raw[0, 0]) if not np.ma.is_masked(raw[0, 0]) else None
-            variance = None
-            variance_masked = None
-            if dataset.count >= 2:
-                variance_masked = dataset.read(2, window=window, masked=True)
-                variance = (
-                    float(variance_masked[0, 0])
-                    if not np.ma.is_masked(variance_masked[0, 0]) else None
-                )
-            center_x, center_y = rasterio.transform.xy(dataset.transform, row, col, offset="center")
-            inverse = Transformer.from_crs(dataset.crs, "EPSG:4326", always_xy=True)
-            center_lon, center_lat = inverse.transform(center_x, center_y)
-            pixel_distance_m = _haversine_m(float(station["lat"]), float(station["lon"]), center_lat, center_lon)
-            return {
-                "status": "PIXEL_READ_RAW_VALUE" if value is not None else "PIXEL_MASKED_OR_NODATA",
-                "station_id": station["id"],
-                "station_name": station["name"],
-                "station_coordinates": {"latitude": station["lat"], "longitude": station["lon"], "elevation_m": station["elevation_m"]},
-                "raster": {
-                    "crs": str(dataset.crs),
-                    "width": dataset.width,
-                    "height": dataset.height,
-                    "band_count": dataset.count,
-                    "band_descriptions": list(dataset.descriptions),
-                    "band1_tags": dataset.tags(1),
-                    "band2_tags": dataset.tags(2) if dataset.count >= 2 else {},
-                    "dtypes": list(dataset.dtypes),
-                    "nodata": dataset.nodata,
-                    "resolution": list(dataset.res),
-                },
-                "pixel": {
-                    "row": row,
-                    "column": col,
-                    "center_longitude": center_lon,
-                    "center_latitude": center_lat,
-                    "station_to_pixel_center_distance_m": round(pixel_distance_m, 1),
-                    "raw_swe_band1_value": value,
-                    "raw_variance_band2_value": variance,
-                    "raw_negative_value_flag": value is not None and value < 0,
-                    "interpretation": "Native raster values only; no flag remapping, unit conversion, interpolation or inference.",
-                },
-            }
-
-
-def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    import math
-    radius = 6_371_000.0
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    dphi, dlambda = math.radians(lat2-lat1), math.radians(lon2-lon1)
-    value = math.sin(dphi/2)**2 + math.cos(phi1)*math.cos(phi2)*math.sin(dlambda/2)**2
-    return 2*radius*math.atan2(math.sqrt(value), math.sqrt(1-value))
-
-
 def main() -> int:
     import requests  # Installed by scripts/requirements-phase5.txt; keep backend tests dependency-free.
 
@@ -156,6 +86,8 @@ def main() -> int:
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "results": [],
         "access_note": ACCESS_NOTE,
+        "domain_eligibility": DOMAIN_ELIGIBILITY,
+        "pixel_sampling": "NOT_ATTEMPTED_PRODUCT_EXCLUDES_MOUNTAINOUS_REGIONS",
     }
     try:
         response = requests.get(CATALOGUE_URL, timeout=90)
@@ -170,33 +102,21 @@ def main() -> int:
         report["catalogue_snapshot_path"] = str(output_dir / "swe_nh_5km_daily_v2_cog_catalogue.csv")
         (output_dir / "swe_nh_5km_daily_v2_cog_catalogue.csv").write_bytes(response.content)
         report["status"] = "PUBLIC_CATALOGUE_AVAILABLE"
-        station_data = json.loads(Path("data/erhin_published_annual_accumulation_2008_2013.json").read_text(encoding="utf-8"))
-        stations = [item for item in station_data["stations"] if item["id"] in {"N002", "N004"}]
         for day in TARGET_DATES:
             matching_rows = [row for row in rows if _row_has_date(row, day)]
-            day_result = {"date": day, "catalogue_match_count": len(matching_rows), "samples": []}
-            day_result["s3_object_paths"] = [
-                str(row["s3_path"]) for row in matching_rows if row.get("s3_path")
-            ]
-            if day_result["s3_object_paths"]:
-                day_result["cog_access_status"] = (
-                    "CATALOGUE_METADATA_ONLY_AUTHENTICATED_CDSE_S3_DOWNLOAD_REQUIRED"
-                )
-            for row in matching_rows[:1]:
-                urls = _candidate_urls(row)
-                day_result.setdefault("catalogue_rows", []).append(row)
-                for url in urls[:1]:
-                    for station in stations:
-                        sample = {"url": url, "url_sha256": hashlib.sha256(url.encode()).hexdigest()}
-                        try:
-                            sample.update(_sample_cog(url, station))
-                        except Exception as exc:
-                            sample.update({"status": "COG_READ_FAILED", "station_id": station["id"], "error_type": type(exc).__name__, "detail": str(exc)[:300]})
-                        day_result["samples"].append(sample)
+            day_result = {
+                "date": day,
+                "catalogue_match_count": len(matching_rows),
+                "s3_object_paths": [
+                    str(row["s3_path"]) for row in matching_rows if row.get("s3_path")
+                ],
+                "pixel_sampling_status": "NOT_ATTEMPTED_PRODUCT_EXCLUDES_MOUNTAINOUS_REGIONS",
+            }
+            if matching_rows:
+                day_result["catalogue_rows"] = matching_rows[:1]
             report["results"].append(day_result)
-        total_pixels = sum(item.get("status") == "PIXEL_READ_RAW_VALUE" for day in report["results"] for item in day["samples"])
-        report["raw_pixel_read_count"] = total_pixels
-        report["status"] = "PUBLIC_COG_SAMPLES_READ" if total_pixels else "PUBLIC_CATALOGUE_AVAILABLE_NO_PIXEL_READ"
+        report["raw_pixel_read_count"] = 0
+        report["status"] = "PUBLIC_CATALOGUE_AVAILABLE_DOMAIN_NOT_ELIGIBLE_FOR_MOUNTAIN_RESORTS"
     except requests.RequestException as exc:
         report["status"] = "CATALOGUE_REQUEST_FAILED"
         report["error_type"] = type(exc).__name__
@@ -212,6 +132,7 @@ def main() -> int:
         "catalogue_row_count": report.get("catalogue_row_count"),
         "catalogue_columns": report.get("catalogue_columns"),
         "sampled_pixel_count": report.get("raw_pixel_read_count", 0),
+        "eligible_for_formigal_panticosa": DOMAIN_ELIGIBILITY["eligible_for_formigal_panticosa"],
         "results": report["results"],
         "output": str(output_path),
     }, ensure_ascii=False))

@@ -79,6 +79,7 @@ def test_prediction_route_accepts_public_mode_and_labels_provider(monkeypatch):
     monkeypatch.setattr(main, "build_normalized_observations", lambda *args: [])
     monkeypatch.setattr(main, "_build_explanatory_factors", lambda *args: {})
 
+    monkeypatch.setenv("INGESTION_SCHEDULER_ENABLED", "false")
     response = TestClient(main.app).get("/api/predictions/for-001?mode=public")
 
     assert response.status_code == 200, response.text

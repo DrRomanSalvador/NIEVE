@@ -64,3 +64,15 @@ def test_validation_contract_separates_depth_swe_and_fractional_cover():
     assert "fractional_snow_cover" in contract
     assert "no_reanalysis_as_archived_forecast: true" in contract
     assert "no_synthetic_observation_as_validation: true" in contract
+
+
+def test_synthetic_demo_data_cannot_satisfy_scientific_or_commercial_gates():
+    manifest = read("data/MANIFEST.yaml")
+    contract = read("docs/agent/P1_VALIDATION_CONTRACT.yaml")
+    assert "UI_DEMO_AND_ENGINEERING_FIXTURES_ONLY" in manifest
+    assert "SIMULATED_NOT_OBSERVED" in manifest
+    assert "training_labels, calibration_targets, backtest_observations" in manifest
+    assert "independent_validation" in manifest
+    assert "Synthetic fixtures never satisfy this gate" in manifest
+    assert "synthetic_data_counts_as_validation: false" in contract
+    assert "no_synthetic_observation_as_validation: true" in contract

@@ -264,8 +264,8 @@ def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_epsg43
     assert result["results"][0]["feature_count"] == 1
     assert result["results"][0]["status"] == "FEATURES_RETURNED_IN_SEARCH_WINDOW"
     assert result["results"][0]["query_count"] == 9
-    assert fake_client.last_params["CRS"] == "EPSG:4326"
-    assert fake_client.last_params["BBOX"].split(",")[1:2] == ["-0.24"]
+    assert fake_client.last_params["CRS"] == "CRS:84"
+    assert fake_client.last_params["BBOX"].split(",")[0:1] == ["-0.24"]
     assert fake_client.last_params["I"] == "75"
     assert fake_client.last_params["J"] == "75"
     assert {(item["i"], item["j"]) for item in result["results"][0]["queries"]} == {

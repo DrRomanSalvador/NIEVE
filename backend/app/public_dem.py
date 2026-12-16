@@ -203,10 +203,19 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
                     raise ValueError("CNIG MDT05 response must contain exactly one elevation band")
                 if dataset.crs is None or dataset.crs.to_epsg() != 25830:
                     raise ValueError("CNIG MDT05 response CRS must be EPSG:25830")
-                if dataset.nodata is None:
-                    raise ValueError("CNIG MDT05 raster must declare NoData")
+                nodata_value = dataset.nodata
                 if dataset.width * dataset.height > MAX_PIXELS:
                     raise ValueError("CNIG MDT05 raster exceeds the 1,000,000 pixel processing limit")
+                bounds = dataset.bounds
+                requested_left, requested_bottom, requested_right, requested_top = bbox
+                coverage_tolerance_m = 0.2
+                if (
+                    bounds.left > requested_left + coverage_tolerance_m
+                    or bounds.bottom > requested_bottom + coverage_tolerance_m
+                    or bounds.right < requested_right - coverage_tolerance_m
+                    or bounds.top < requested_top - coverage_tolerance_m
+                ):
+                    raise ValueError("CNIG MDT05 raster does not fully cover the requested bbox")
                 res_x, res_y = abs(float(dataset.transform.a)), abs(float(dataset.transform.e))
                 if not (math.isclose(res_x, PIXEL_SIZE_M, abs_tol=0.1) and
                         math.isclose(res_y, PIXEL_SIZE_M, abs_tol=0.1)):
@@ -241,7 +250,11 @@ def summarize_cnig_mdt05_bytes(content: bytes, bbox: tuple[float, float, float, 
                     "pixel_size_m": [res_x, res_y],
                     "raster_shape": {"width": int(dataset.width), "height": int(dataset.height)},
                     "valid_pixel_count": int(samples.size),
+                    "nodata_declared": nodata_value is not None,
+                    "nodata_value": float(nodata_value) if nodata_value is not None else None,
                     "nodata_pixel_count": total - int(samples.size),
+                    "raster_bounds_utm30": [float(bounds.left), float(bounds.bottom), float(bounds.right), float(bounds.top)],
+                    "requested_bbox_covered": True,
                     "elevation_m": {
                         "min": float(np.min(samples)),
                         "p10": float(np.percentile(samples, 10)),

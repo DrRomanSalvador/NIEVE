@@ -86,15 +86,19 @@ def _snapshot_status() -> dict:
 async def ingest_open_meteo(resort: str = "formigal") -> dict:
     lat, lon = RESORTS[resort]
     try:
-        bundle = await forecast_bundle(lat, lon, "open_meteo")
+        api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
+        base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
+        mode = "open_meteo" if api_key and base.startswith("https://customer-api.open-meteo.com/") else "public"
+        bundle = await forecast_bundle(lat, lon, mode)
         meta = bundle.get("metadata", {})
-        if meta.get("synthetic") or meta.get("source") != "open_meteo":
+        accepted_sources = {"open_meteo"} if mode == "open_meteo" else {"open_meteo_public"}
+        if meta.get("synthetic") or meta.get("source") not in accepted_sources:
             raise RuntimeError("provider_returned_non_live_or_synthetic_bundle")
         if len(bundle.get("data", [])) != 336:
             raise ValueError("expected_exactly_336_hourly_rows")
         if meta.get("stale") is True:
             _set_status(f"open_meteo_{resort}", status="DEGRADED",
-                        source_url="https://customer-api.open-meteo.com/v1/forecast",
+                        source_url="https://api.open-meteo.com/v1/forecast" if mode == "public" else base,
                         observed_at=meta.get("fetched_at"), fetched_at=meta.get("fetched_at"),
                         digest=meta.get("snapshot_sha256"),
                         detail=f"stale cached snapshot retained; snapshot_id={meta.get('snapshot_id')}; no new capture persisted")

@@ -25,8 +25,10 @@ def test_ecmwf_00_and_12_cycles_accept_335_post_initialisation_hours():
         assert result["complete"] is True
         assert result["expected_hour_count"] == 335
         assert result["valid_hour_count"] == 335
-        assert result["first_valid_time_utc"].endswith("T01:00")
-        assert result["last_valid_time_utc"].endswith("T23:00")
+        expected_first = "01:00" if run.endswith("T00:00") else "13:00"
+        expected_last = "23:00" if run.endswith("T00:00") else "11:00"
+        assert result["first_valid_time_utc"].split("T")[1] == expected_first
+        assert result["last_valid_time_utc"].split("T")[1] == expected_last
 
 
 def test_ecmwf_06_and_18_cycles_accept_144_post_initialisation_hours():
@@ -35,8 +37,10 @@ def test_ecmwf_06_and_18_cycles_accept_144_post_initialisation_hours():
         assert result["complete"] is True
         assert result["expected_hour_count"] == 144
         assert result["valid_hour_count"] == 144
-        assert result["first_valid_time_utc"].endswith("T07:00")
-        assert result["last_valid_time_utc"].endswith("T06:00")
+        expected_first = "07:00" if run.endswith("T06:00") else "19:00"
+        expected_last = "06:00" if run.endswith("T06:00") else "18:00"
+        assert result["first_valid_time_utc"].split("T")[1] == expected_first
+        assert result["last_valid_time_utc"].split("T")[1] == expected_last
 
 
 def test_ecmwf_archive_probe_rejects_internal_gap_without_imputation():

@@ -64,6 +64,17 @@ def optimize_workforce(payload: WorkforceOptimizationRequest) -> dict:
     pools = {(p.shift_id, p.pool_id): p.available_workers for p in payload.pools}
     demands = payload.demands
     count = len(demands)
+    for demand in demands:
+        available = pools[(demand.shift_id, demand.pool_id)]
+        if demand.minimum_workers > min(demand.maximum_workers, available):
+            return {
+                "status": "infeasible_or_solver_incomplete",
+                "solver_status": 2,
+                "solver_message": "A hard minimum staffing requirement exceeds the declared available pool.",
+                "recommendations": [],
+                "objective_cost_eur": None,
+                "human_approval_required": True,
+            }
     # Variables are [integer worker counts..., continuous unmet workload...].
     objective = np.array(
         [d.loaded_cost_per_worker_eur for d in demands]

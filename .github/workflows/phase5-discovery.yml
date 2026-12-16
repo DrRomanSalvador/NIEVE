@@ -1,7 +1,7 @@
 name: phase5-public-data-discovery
 on:
   push:
-    branches: [release/v0.6.2-prep, p1/aramon-science-probes-20261215]
+    branches: [release/v0.6.2-prep, p1/aramon-science-probes-20261215, fix/scientific-demo-data-boundary-20261216]
   workflow_dispatch:
 jobs:
   public-discovery:

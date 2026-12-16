@@ -65,7 +65,8 @@ sources:
     category: ["snow_water_equivalent", "snow_course_measurements", "snow_remote_sensing", "hydrological_snow_model"]
     endpoints:
       - "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html"
-      - "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html"\n      - "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html"
+      - "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html"
+      - "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html"
       - "https://www.chebro.es/"
     access: "Public reports, downloadable documents and cartographic data; some source tables/products need catalogue-level discovery"
     protocol: ["HTTPS", "PDF", "GIS"]

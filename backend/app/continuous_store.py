@@ -30,11 +30,16 @@ def _connect():
     return psycopg.connect(_database_url(), connect_timeout=3)
 
 
-_MIGRATION_PATH = Path(__file__).resolve().parents[2] / "database" / "migrations" / "20261217_001_continuous_feed_snapshots.sql"
+def _migration_path() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "database" / "migrations" / "20261217_001_continuous_feed_snapshots.sql"
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError("continuous feed PostgreSQL migration is not packaged")
 
 
 def _ensure_schema(conn) -> None:
-    migration = _MIGRATION_PATH.read_text(encoding="utf-8")
+    migration = _migration_path().read_text(encoding="utf-8")
     for statement in migration.split(";"):
         statement = statement.strip()
         if statement:

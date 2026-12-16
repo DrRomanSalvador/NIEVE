@@ -138,6 +138,32 @@ sources:
     gates: ["CDSE_AUTH", "PROCESS_API_PROBE", "RASTER_QA", "PRODUCT_VERSION_PINNING", "ALGORITHM_DEPENDENCY_REVIEW"]
     use: ["display as separate satellite-derived SWE layer", "cross-product diagnostics", "regional snowpack context"]
     prohibit: ["independent field validation", "piste-level SWE claims", "substituting raster SWE for measured snow depth"]
+  - id: "COPERNICUS_CLMS_SCE_EUROPE_500M_DAILY_V1"
+    name: "CLMS Snow Cover Extent Europe 500 m daily v1"
+    provider: "Copernicus Land Monitoring Service / JRC / EEA"
+    category: ["satellite_fractional_snow_cover", "snow_remote_sensing"]
+    endpoints:
+      - "https://land.copernicus.eu/en/products/snow/snow-cover-extent-europe-v1-0-500m"
+      - "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
+    access: "Public CSV catalogue and public CloudFerro COG assets"
+    protocol: ["Public CSV catalogue", "Cloud-optimized GeoTIFF (COG)"]
+    coverage: "Continental Europe; 11°W–50°E, 35°N–72°N; daily; 2017-present"
+    resolution: "500 m; EPSG:4326; physical fractional snow cover 0–100 percent"
+    cadence: "Daily; product timeliness documented within one day"
+    license_status: "CLMS_OPEN_DATA_POLICY_ATTRIBUTION_REQUIRED_CURRENT_TERMS_CAPTURE_REQUIRED"
+    commercial_use: "Use the official CLMS data policy and preserve dataset attribution; capture the applicable terms before redistribution in a commercial product."
+    attribution: "Copernicus Land Monitoring Service; DOI 10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61"
+    limits:
+      - "Satellite-derived fractional snow cover, not snow depth, SWE, density or snowpack stability"
+      - "500 m pixel support is not individual piste support"
+      - "Product page documents DN scale 1 and offset -100; flags 20, 21, 22, 30, 251, 254 and 255 must remain distinct"
+      - "Quality documentation places the product between CEOS/LPV validation stages 1 and 2 and describes it as pre-operational"
+      - "Not independent field ground truth or a predictor-validation target"
+    formats: ["GeoTIFF COG catalogue", "NetCDF4"]
+    status: "DISCOVERED"
+    gates: ["PUBLIC_COG_ACCESS_PROBE", "RASTER_QA", "FLAG_SEMANTICS_REVIEW", "TERMS_CAPTURE"]
+    use: ["regional and resort-area fractional snow-cover context", "satellite cross-product diagnostics"]
+    prohibit: ["snow-depth inference", "SWE inference", "piste-level snow-state claims", "independent predictor validation"]
   - id: "ICEARAGON_IGEAR"
     name: "ICEARAGON / Instituto Geográfico de Aragón"
     provider: "Gobierno de Aragón / IGEAR"

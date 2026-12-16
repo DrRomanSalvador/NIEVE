@@ -42,12 +42,18 @@ def _variable_summary(values: list) -> dict:
 
 
 def _request_with_retry(requests, url: str, params: dict):
-    """Retry transient archive throttling without changing run identity or data."""
+    """Retry transient HTTP throttling and transport failures without changing run identity or data."""
     last_response = None
     for attempt in range(4):
-        response = requests.get(url, params=params, timeout=120)
+        try:
+            response = requests.get(url, params=params, timeout=120)
+        except requests.RequestException as exc:
+            if attempt == 3:
+                return None, attempt + 1, exc
+            time.sleep(2.0 ** (attempt + 1))
+            continue
         if response.status_code not in {429, 500, 502, 503, 504}:
-            return response, attempt + 1
+            return response, attempt + 1, None
         last_response = response
         if attempt < 3:
             retry_after = response.headers.get("Retry-After")
@@ -56,7 +62,7 @@ def _request_with_retry(requests, url: str, params: dict):
             except ValueError:
                 delay = 2.0 ** (attempt + 1)
             time.sleep(delay)
-    return last_response, 4
+    return last_response, 4, None
 
 
 def _post_initialization_forcing(hourly: dict, run: str) -> dict:
@@ -149,8 +155,10 @@ def main() -> None:
                 "model": "ecmwf_ifs",
             }
             try:
-                response, attempts = _request_with_retry(requests, URL, params)
+                response, attempts, request_error = _request_with_retry(requests, URL, params)
                 item["request_attempts"] = attempts
+                if request_error is not None:
+                    raise request_error
                 item["http_status"] = response.status_code
                 response.raise_for_status()
                 payload = response.json()

@@ -35,6 +35,8 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
         run: python scripts/probe_aemet_conventional_snow_depth.py
+      - name: Acquire official CNIG MDT05 5 m terrain windows for ERHIN N002/N004
+        run: python scripts/probe_cnig_mdt05_terrain.py
       - name: Probe archived run-preserving ECMWF forecasts
         run: python scripts/probe_open_meteo_single_runs.py
       - name: Optional ERA5-Land point retrieval
@@ -58,4 +60,5 @@ jobs:
             data/cdse/
             artifacts/open-meteo-single-runs-probe.json
             artifacts/aemet-conventional-snow-depth-probe.json
+            artifacts/cnig-mdt05-terrain-probe.json
           if-no-files-found: warn

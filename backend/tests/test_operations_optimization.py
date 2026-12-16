@@ -138,14 +138,12 @@ def test_snowmaking_optimizer_uses_the_stricter_water_and_energy_caps():
     assert result["total_energy_kwh"] <= 3
 
 
-def test_snowmaking_rejects_non_positive_duration_and_capacity_above_target():
-    with pytest.raises(ValidationError):
-        _slot(cap=10, target=20)
+def test_snowmaking_rejects_naive_timestamps():
     with pytest.raises(ValidationError):
         SnowmakingSlot(
-            slot_id="bad", sector="Sector A",
-            start_at=datetime(2027, 1, 1, 2, tzinfo=timezone.utc),
-            end_at=datetime(2027, 1, 1, 1, tzinfo=timezone.utc),
+            slot_id="naive", sector="Sector A",
+            start_at=datetime(2027, 1, 1, 0),
+            end_at=datetime(2027, 1, 1, 2),
             wet_bulb_c=-7, wet_bulb_source_id="src",
             production_curve_id="curve", capacity_basis="scenario",
             maximum_production_m3=10, target_production_m3=10,
@@ -154,13 +152,14 @@ def test_snowmaking_rejects_non_positive_duration_and_capacity_above_target():
         )
 
 
-
-def test_snowmaking_rejects_naive_timestamps():
+def test_snowmaking_rejects_non_positive_duration_and_capacity_above_target():
+    with pytest.raises(ValidationError):
+        _slot(cap=10, target=20)
     with pytest.raises(ValidationError):
         SnowmakingSlot(
-            slot_id="naive", sector="Sector A",
-            start_at=datetime(2027, 1, 1, 0),
-            end_at=datetime(2027, 1, 1, 2, tzinfo=timezone.utc),
+            slot_id="bad", sector="Sector A",
+            start_at=datetime(2027, 1, 1, 2, tzinfo=timezone.utc),
+            end_at=datetime(2027, 1, 1, 1, tzinfo=timezone.utc),
             wet_bulb_c=-7, wet_bulb_source_id="src",
             production_curve_id="curve", capacity_basis="scenario",
             maximum_production_m3=10, target_production_m3=10,

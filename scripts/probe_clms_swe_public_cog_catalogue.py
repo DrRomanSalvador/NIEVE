@@ -21,6 +21,12 @@ CATALOGUE_URL = (
     "swe_northernhemisphere_5km_daily_v2_cog.csv"
 )
 DOI = "10.2909/9029c361-18b7-4189-bff9-744a2821858d"
+ACCESS_NOTE = (
+    "The CSV catalogue is public metadata and does not prove pixel access. "
+    "Official CLMS documentation exposes raster access through the Sentinel Hub "
+    "BYOC Process API (OAuth); CDSE S3 access is a separate authenticated route. "
+    "This probe only inspects catalogue metadata and does not download raster pixels."
+)
 TARGET_DATES = ("2025-03-25", "2026-05-06", "2026-12-15")
 
 
@@ -149,11 +155,7 @@ def main() -> int:
         "requested_dates": list(TARGET_DATES),
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "results": [],
-        "access_note": (
-            "The public CSV catalogue exposes S3 object paths. Reading raster bytes "
-            "from the CDSE eodata bucket requires authenticated S3 credentials; "
-            "catalogue visibility is not evidence that pixel data were acquired."
-        ),
+        "access_note": ACCESS_NOTE,
     }
     try:
         response = requests.get(CATALOGUE_URL, timeout=90)

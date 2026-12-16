@@ -93,6 +93,7 @@ datasets:
     source: "Copernicus Land Monitoring Service / JRC / EEA"
     url: https://land.copernicus.eu/en/products/snow/snow-water-equivalent-v2-0-5km
     documentation_url: https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html
+    public_cog_catalogue_url: https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_water_equivalent/swe_northernhemisphere_5km_daily_v2/swe_northernhemisphere_5km_daily_v2_cog.csv
     collection_id: f38bc9f2-5a14-448f-8265-b8070fe288bb
     doi: 10.2909/9029c361-18b7-4189-bff9-744a2821858d
     license: "CLMS documentation states free of charge and use for any purpose; cite product and preserve attribution"
@@ -100,7 +101,7 @@ datasets:
     status: DISCOVERED_NOT_INGESTED
     crs: EPSG:4326
     resolution: "5 km daily; SWE mm and variance mm2"
-    coverage: "Northern Hemisphere; 2024-present; sample acquisition probe configured, no raster yet verified in repository"
+    coverage: "Northern Hemisphere; 2024-present; public COG catalogue and pixel probe configured; no raster yet verified in repository"
     sha256: null
     downloaded_at: null
     valid_at: null

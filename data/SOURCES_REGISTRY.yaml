@@ -122,8 +122,8 @@ sources:
       - "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html"
       - "https://sh.dataspace.copernicus.eu/process/v1"
       - "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_water_equivalent/swe_northernhemisphere_5km_daily_v2/swe_northernhemisphere_5km_daily_v2_cog.csv"
-    access: "Public COG catalogue and public CloudFerro COG assets; CDSE authentication required only for the optional Sentinel Hub BYOC path"
-    protocol: ["Public CSV catalogue", "Cloud-optimized GeoTIFF (COG)", "Sentinel Hub Process API (optional)"]
+    access: "Public CSV catalogue exposes metadata and object paths; official pixel-access route is Sentinel Hub BYOC Process API (OAuth). CDSE S3 is a separate authenticated access route. Anonymous direct COG pixel access has not been verified."
+    protocol: ["Public CSV metadata catalogue", "Sentinel Hub BYOC Process API (OAuth)", "Authenticated CDSE S3 object access"]
     coverage: "Northern Hemisphere; daily; 2024-present"
     resolution: "5 km raster, EPSG:4326; SWE mm and variance mm²"
     cadence: "Daily product, availability subject to source production"

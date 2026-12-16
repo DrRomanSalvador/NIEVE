@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import random
+import statistics
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -230,6 +232,104 @@ def predict_rows(train: list[dict], test: list[dict], label: str) -> dict:
     }
 
 
+def _valid(row: dict, fields: tuple[str, ...]) -> bool:
+    return all(isinstance(row.get(name), (int, float)) and math.isfinite(row[name]) for name in fields)
+
+
+def _aggregate_folds(folds: list[dict], key: str) -> dict:
+    return score([case for fold in folds for case in fold[key]["cases"]])
+
+
+def _split_groups(cases: list[dict], kind: str) -> list[tuple[str, list[dict], list[dict]]]:
+    groups = []
+    years = sorted({row["year"] for row in cases})
+    stations = sorted({row["station_id"] for row in cases})
+    if kind == "temporal":
+        for year in (2012, 2013):
+            train = [r for r in cases if r["year"] < year]
+            test = [r for r in cases if r["year"] == year]
+            groups.append((f"temporal_forward_{year}", train, test))
+    elif kind == "spatial":
+        for station in stations:
+            train = [r for r in cases if r["station_id"] != station]
+            test = [r for r in cases if r["station_id"] == station]
+            groups.append((f"spatial_leave_station_out_{station}", train, test))
+    elif kind == "combined":
+        for year in (2012, 2013):
+            for station in stations:
+                train = [r for r in cases if r["year"] < year and r["station_id"] != station]
+                test = [r for r in cases if r["year"] == year and r["station_id"] == station]
+                groups.append((f"combined_{year}_{station}", train, test))
+    else:
+        raise ValueError(f"unknown split kind: {kind}")
+    return groups
+
+
+def _evaluate_feature_set(cases: list[dict], *, kind: str, feature_set: str) -> dict:
+    coverage_names = {
+        "reanalysis_snowfall_sum_cm": "snowfall_sum",
+        "reanalysis_precipitation_sum_mm": "precipitation_sum",
+        "reanalysis_temperature_mean_c": "temperature_2m_mean",
+        "reanalysis_wind_speed_mean_kmh": "wind_speed_10m_mean",
+    }
+    if feature_set == "snowfall_only":
+        required = ("reanalysis_snowfall_sum_cm",)
+    elif feature_set == "multivariate_complete_case":
+        required = FEATURES
+    else:
+        raise ValueError(f"unknown feature set: {feature_set}")
+
+    def complete_for_features(row: dict) -> bool:
+        coverage = row.get("coverage_by_variable") or {}
+        return (_valid(row, required)
+                and all(coverage.get(coverage_names[name]) == 1.0 for name in required)
+                and isinstance(row.get("observed_accumulation_cm"), (int, float)))
+
+    eligible = [r for r in cases if complete_for_features(r)]
+    folds = []
+    for label, train_all, test_all in _split_groups(eligible, kind):
+        train = [r for r in train_all if _valid(r, required)]
+        test = [r for r in test_all if _valid(r, required)]
+        if len(train) < max(8, len(required) + 3) or not test:
+            folds.append({"split": label, "training_cases": len(train),
+                          "test_cases": len(test), "status": "INSUFFICIENT_SPLIT_DATA"})
+            continue
+        if feature_set == "snowfall_only":
+            intercept, slope = fit_linear(train)
+            raw = [{**r, "prediction_cm": r["reanalysis_snowfall_sum_cm"]} for r in test]
+            corrected = [{**r, "prediction_cm": max(
+                0.0, intercept + slope * r["reanalysis_snowfall_sum_cm"])} for r in test]
+            folds.append({
+                "split": label, "training_cases": len(train), "test_cases": len(test),
+                "training_years": sorted({r["year"] for r in train}),
+                "training_stations": sorted({r["station_id"] for r in train}),
+                "raw_cerra": {"metrics": score(raw), "cases": raw},
+                "train_only_linear_correction": {"metrics": score(corrected), "cases": corrected},
+                "status": "SCORED",
+            })
+        else:
+            result = predict_rows(train, test, label)
+            folds.append({**result, "status": "SCORED"})
+    valid_folds = [f for f in folds if f.get("status") == "SCORED"]
+    if feature_set == "snowfall_only":
+        return {
+            "eligible_cases": len(eligible),
+            "excluded_cases": len(cases) - len(eligible),
+            "raw_cerra": _aggregate_folds(valid_folds, "raw_cerra"),
+            "train_only_linear_correction": _aggregate_folds(valid_folds, "train_only_linear_correction"),
+            "folds": folds,
+        }
+    return {
+        "eligible_cases": len(eligible),
+        "excluded_cases": len(cases) - len(eligible),
+        "multivariate_ridge": {
+            "metrics": score([c for f in valid_folds for c in f["multivariate_ridge"]["cases"]]),
+            "cases": [c for f in valid_folds for c in f["multivariate_ridge"]["cases"]],
+        },
+        "folds": folds,
+    }
+
+
 def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
     by_station = {item["station_id"]: item for item in station_results if item.get("seasons")}
     cases = []
@@ -249,72 +349,273 @@ def build_cases(observations: dict, station_results: list[dict]) -> list[dict]:
                 "reanalysis_precipitation_sum_mm": reanalysis["reanalysis_precipitation_sum_mm"],
                 "reanalysis_temperature_mean_c": reanalysis["reanalysis_temperature_mean_c"],
                 "reanalysis_wind_speed_mean_kmh": reanalysis["reanalysis_wind_speed_mean_kmh"],
+                "coverage_by_variable": reanalysis["coverage_by_variable"],
+                "valid_days": reanalysis["valid_days"],
+                "missing_days": reanalysis["missing_days"],
+                "expected_days": reanalysis["expected_days"],
                 "coverage_fraction": reanalysis["coverage_fraction"],
-                "eligible": reanalysis["eligible"],
+                "snowfall_eligible": reanalysis["coverage_by_variable"]["snowfall_sum"] == 1.0,
+                "multivariate_eligible": (
+                    _valid({
+                        "reanalysis_snowfall_sum_cm": reanalysis["reanalysis_snowfall_sum_cm"],
+                        "reanalysis_precipitation_sum_mm": reanalysis["reanalysis_precipitation_sum_mm"],
+                        "reanalysis_temperature_mean_c": reanalysis["reanalysis_temperature_mean_c"],
+                        "reanalysis_wind_speed_mean_kmh": reanalysis["reanalysis_wind_speed_mean_kmh"],
+                    }, FEATURES)
+                    and all(reanalysis["coverage_by_variable"][name] == 1.0 for name in (
+                        "snowfall_sum", "precipitation_sum", "temperature_2m_mean",
+                        "wind_speed_10m_mean",
+                    ))
+                ),
             })
     return cases
 
 
-def run_splits(cases: list[dict]) -> dict:
-    eligible = [row for row in cases if row["eligible"]]
-    if len(eligible) != 60:
+
+def _station_cluster_uncertainty(improvements_by_station: dict[str, list[float]]) -> dict:
+    station_means = {
+        station_id: statistics.mean(values)
+        for station_id, values in improvements_by_station.items() if values
+    }
+    values = list(station_means.values())
+    if len(values) < 2:
         return {
-            "status": "BLOCKED_INCOMPLETE_REANALYSIS_COVERAGE",
-            "eligible_cases": len(eligible),
-            "expected_cases": 60,
-            "missing_cases": [row for row in cases if not row["eligible"]],
+            "status": "INSUFFICIENT_STATION_CLUSTERS",
+            "station_cluster_count": len(values),
         }
-    temporal = []
-    for year in (2012, 2013):
-        train = [row for row in eligible if row["year"] < year]
-        test = [row for row in eligible if row["year"] == year]
-        temporal.append(predict_rows(train, test, f"temporal_forward_{year}"))
-    spatial = []
-    for station_id in sorted({row["station_id"] for row in eligible}):
-        train = [row for row in eligible if row["station_id"] != station_id]
-        test = [row for row in eligible if row["station_id"] == station_id]
-        spatial.append(predict_rows(train, test, f"spatial_leave_station_out_{station_id}"))
-    combined = []
-    for year in (2012, 2013):
-        for station_id in sorted({row["station_id"] for row in eligible}):
-            train = [row for row in eligible if row["year"] < year and row["station_id"] != station_id]
-            test = [row for row in eligible if row["year"] == year and row["station_id"] == station_id]
-            combined.append(predict_rows(train, test, f"combined_{year}_{station_id}"))
-    def aggregate(items: list[dict], model_key: str) -> dict:
-        flat = [case for item in items for case in item[model_key]["cases"]]
-        return score(flat)
+    wins = sum(value > 0 for value in values)
+    ties = sum(value == 0 for value in values)
+    non_tied = len(values) - ties
+    if non_tied:
+        lower_tail = sum(math.comb(non_tied, i) for i in range(wins + 1)) / (2 ** non_tied)
+        upper_tail = sum(math.comb(non_tied, i) for i in range(wins, non_tied + 1)) / (2 ** non_tied)
+        sign_test_p = min(1.0, 2 * min(lower_tail, upper_tail))
+    else:
+        sign_test_p = None
+    seed = 20261216
+    replicates = 5000
+    rng = random.Random(seed)
+    bootstrap_means = sorted(
+        statistics.mean(rng.choice(values) for _ in range(len(values)))
+        for _ in range(replicates)
+    )
     return {
-        "status": "REANALYSIS_HINDCAST_OOS_COMPLETED",
+        "status": "EXPLORATORY_STATION_CLUSTER_UNCERTAINTY",
+        "station_cluster_count": len(values),
+        "stations_with_lower_absolute_error": wins,
+        "station_ties": ties,
+        "exact_two_sided_sign_test_p": round(sign_test_p, 6) if sign_test_p is not None else None,
+        "mean_station_paired_mae_improvement_cm": round(statistics.mean(values), 3),
+        "median_station_paired_mae_improvement_cm": round(statistics.median(values), 3),
+        "station_cluster_bootstrap_ci95_cm": [
+            round(bootstrap_means[int(0.025 * (replicates - 1))], 3),
+            round(bootstrap_means[int(0.975 * (replicates - 1))], 3),
+        ],
+        "bootstrap_replicates": replicates,
+        "bootstrap_seed": seed,
+        "cluster_unit": "station_id; repeated years within each station remain together",
+        "caveat": "Only ten station clusters; common year effects are not independently resampled. CI and sign test are exploratory, not confirmatory evidence.",
+    }
+
+
+def _paired_reference_comparison(model_cases: list[dict], reference_cases: list[dict], *, reference_method: str) -> dict:
+    model_by_key = {(int(row["year"]), row["station_id"]): row for row in model_cases}
+    reference_by_key = {(int(row["year"]), row["station_id"]): row for row in reference_cases}
+    common = sorted(set(model_by_key) & set(reference_by_key))
+    if not common:
+        return {
+            "status": "NO_PAIRED_CASES",
+            "reference_method": reference_method,
+            "model_case_count": len(model_cases),
+            "reference_case_count": len(reference_cases),
+            "paired_case_count": 0,
+        }
+    paired_model = []
+    paired_reference = []
+    improvements = []
+    improvements_by_station = {}
+    for key in common:
+        model = model_by_key[key]
+        reference = reference_by_key[key]
+        observed_model = float(model["observed_accumulation_cm"])
+        observed_reference = float(reference["observed_cm"])
+        if not math.isclose(observed_model, observed_reference, rel_tol=0.0, abs_tol=1e-6):
+            raise ValueError(f"paired_reference_observation_mismatch:{key}")
+        model_row = {
+            "year": key[0], "station_id": key[1],
+            "observed_accumulation_cm": observed_model,
+            "prediction_cm": float(model["prediction_cm"]),
+        }
+        reference_row = {
+            "year": key[0], "station_id": key[1],
+            "observed_accumulation_cm": observed_reference,
+            "prediction_cm": float(reference["prediction_cm"]),
+        }
+        paired_model.append(model_row)
+        paired_reference.append(reference_row)
+        improvement = (
+            abs(reference_row["prediction_cm"] - observed_reference)
+            - abs(model_row["prediction_cm"] - observed_model)
+        )
+        improvements.append(improvement)
+        improvements_by_station.setdefault(key[1], []).append(improvement)
+    model_metrics = score(paired_model)
+    reference_metrics = score(paired_reference)
+    return {
+        "status": "PAIRED_CASE_COMPARISON",
+        "reference_method": reference_method,
+        "model_case_count": len(model_cases),
+        "reference_case_count": len(reference_cases),
+        "paired_case_count": len(common),
+        "model_metrics": model_metrics,
+        "reference_metrics": reference_metrics,
+        "mae_error_reduction_fraction_vs_reference": (
+            round(1.0 - model_metrics["mae_cm"] / reference_metrics["mae_cm"], 4)
+            if reference_metrics["mae_cm"] not in (None, 0) else None
+        ),
+        "rmse_error_reduction_fraction_vs_reference": (
+            round(1.0 - model_metrics["rmse_cm"] / reference_metrics["rmse_cm"], 4)
+            if reference_metrics["rmse_cm"] not in (None, 0) else None
+        ),
+        "mean_paired_mae_improvement_cm": round(sum(improvements) / len(improvements), 3),
+        "median_paired_mae_improvement_cm": round(float(np.median(improvements)), 3),
+        "fraction_cases_model_better": round(sum(value > 0 for value in improvements) / len(improvements), 4),
+        "case_key": ["year", "station_id"],
+        "same_observation_per_pair": True,
+        "station_cluster_uncertainty": _station_cluster_uncertainty(improvements_by_station),
+    }
+
+
+def _build_reference_comparisons(
+    temporal_raw: dict, temporal_multi: dict,
+    spatial_raw: dict, spatial_multi: dict,
+    combined_raw: dict, combined_multi: dict,
+    baseline_report: dict | None,
+) -> dict:
+    if not isinstance(baseline_report, dict):
+        return {"status": "BASELINE_REFERENCE_NOT_PROVIDED"}
+    specifications = (
+        ("temporal_forward_oos", "temporal_rolling_origin",
+         temporal_raw, temporal_multi,
+         "station-specific historical mean using prior years only"),
+        ("spatial_leave_one_station_out", "spatial_leave_one_station_out",
+         spatial_raw, spatial_multi,
+         "inverse-distance interpolation from three other stations in the same year; spatial reference, not an advance forecast"),
+        ("combined_spatiotemporal_oos", "combined_spatiotemporal_holdout",
+         combined_raw, combined_multi,
+         "inverse-distance mean of three nearest stations' climatology from prior years only"),
+    )
+    comparisons = {}
+    for output_key, baseline_key, raw_result, multi_result, fallback_method in specifications:
+        reference = baseline_report.get(baseline_key, {})
+        reference_cases = reference.get("cases", [])
+        reference_method = reference.get("method", fallback_method)
+        raw_cases = [
+            case for fold in raw_result["folds"] if fold.get("status") == "SCORED"
+            for case in fold["raw_cerra"]["cases"]
+        ]
+        linear_cases = [
+            case for fold in raw_result["folds"] if fold.get("status") == "SCORED"
+            for case in fold["train_only_linear_correction"]["cases"]
+        ]
+        multi_cases = multi_result["multivariate_ridge"]["cases"]
+        multi_keys = {(int(row["year"]), row["station_id"]) for row in multi_cases}
+        common_reference_cases = [
+            row for row in reference_cases
+            if (int(row["year"]), row["station_id"]) in multi_keys
+        ]
+        raw_common = [
+            row for row in raw_cases
+            if (int(row["year"]), row["station_id"]) in multi_keys
+        ]
+        linear_common = [
+            row for row in linear_cases
+            if (int(row["year"]), row["station_id"]) in multi_keys
+        ]
+        comparisons[output_key] = {
+            "reference_method": reference_method,
+            "all_available_cases": {
+                "raw_cerra_vs_reference": _paired_reference_comparison(
+                    raw_cases, reference_cases, reference_method=reference_method),
+                "train_only_linear_correction_vs_reference": _paired_reference_comparison(
+                    linear_cases, reference_cases, reference_method=reference_method),
+                "multivariate_ridge_vs_reference": _paired_reference_comparison(
+                    multi_cases, reference_cases, reference_method=reference_method),
+            },
+            "common_multivariate_complete_cases": {
+                "case_count": len(multi_keys),
+                "raw_cerra_vs_reference": _paired_reference_comparison(
+                    raw_common, common_reference_cases, reference_method=reference_method),
+                "train_only_linear_correction_vs_reference": _paired_reference_comparison(
+                    linear_common, common_reference_cases, reference_method=reference_method),
+                "multivariate_ridge_vs_reference": _paired_reference_comparison(
+                    multi_cases, common_reference_cases, reference_method=reference_method),
+            },
+        }
+    return {
+        "status": "PAIRED_OUT_OF_SAMPLE_REFERENCE_COMPARISONS_COMPLETED",
+        "interpretation": "Retrospective CERRA reanalysis diagnostics compared with reference baselines on identical year-station cases; not archived-forecast skill.",
+        "uncertainty_note": "Each paired model/reference comparison includes an exploratory station-cluster bootstrap interval and exact sign test. Only ten station clusters are available; common year effects are not independently resampled, so these are not confirmatory inferential results and require replication on a larger independent sample.",
+        "comparisons": comparisons,
+    }
+
+
+def run_splits(cases: list[dict], baseline_report: dict | None = None) -> dict:
+    # Each benchmark uses only rows complete for its own predictors. Missing features
+    # are excluded, never imputed; one missing temperature day cannot discard a valid
+    # snowfall-only case. Scores remain reanalysis-driven, not forecast skill.
+    temporal_raw = _evaluate_feature_set(cases, kind="temporal", feature_set="snowfall_only")
+    spatial_raw = _evaluate_feature_set(cases, kind="spatial", feature_set="snowfall_only")
+    combined_raw = _evaluate_feature_set(cases, kind="combined", feature_set="snowfall_only")
+    temporal_multi = _evaluate_feature_set(cases, kind="temporal", feature_set="multivariate_complete_case")
+    spatial_multi = _evaluate_feature_set(cases, kind="spatial", feature_set="multivariate_complete_case")
+    combined_multi = _evaluate_feature_set(cases, kind="combined", feature_set="multivariate_complete_case")
+    return {
+        "status": "REANALYSIS_DIAGNOSTIC_SCORED_WITH_FEATURE_SPECIFIC_COVERAGE",
         "target": "published annual ERHIN snow-depth accumulation derived from telenivometer daily depth changes (cm)",
-        "forcing": "CERRA daily snowfall_sum reanalysis (cm)",
+        "forcing": "CERRA daily snowfall_sum reanalysis (cm); ancillary precipitation, temperature and wind are reanalysis covariates",
+        "sample_accounting": {
+            "paired_observation_reanalysis_cases": len(cases),
+            "snowfall_only_complete_cases": temporal_raw["eligible_cases"],
+            "multivariate_complete_cases": temporal_multi["eligible_cases"],
+            "missingness_policy": "complete-case per predictor set; no imputation; coverage retained per row",
+        },
         "temporal_forward_oos": {
             "test_years": [2012, 2013],
-            "raw_cerra": aggregate(temporal, "raw_cerra"),
-            "train_only_linear_correction": aggregate(temporal, "train_only_linear_correction"),
-            "multivariate_ridge": aggregate(temporal, "multivariate_ridge"),
-            "folds": temporal,
+            "raw_cerra": temporal_raw["raw_cerra"],
+            "train_only_linear_correction": temporal_raw["train_only_linear_correction"],
+            "multivariate_ridge": temporal_multi["multivariate_ridge"],
+            "folds_snowfall_only": temporal_raw["folds"],
+            "folds_multivariate": temporal_multi["folds"],
         },
         "spatial_leave_one_station_out": {
-            "station_count": len(spatial),
-            "raw_cerra": aggregate(spatial, "raw_cerra"),
-            "train_only_linear_correction": aggregate(spatial, "train_only_linear_correction"),
-            "multivariate_ridge": aggregate(spatial, "multivariate_ridge"),
-            "folds": spatial,
+            "station_count": len({r["station_id"] for r in cases}),
+            "raw_cerra": spatial_raw["raw_cerra"],
+            "train_only_linear_correction": spatial_raw["train_only_linear_correction"],
+            "multivariate_ridge": spatial_multi["multivariate_ridge"],
+            "folds_snowfall_only": spatial_raw["folds"],
+            "folds_multivariate": spatial_multi["folds"],
         },
         "combined_spatiotemporal_oos": {
             "test_years": [2012, 2013],
-            "raw_cerra": aggregate(combined, "raw_cerra"),
-            "train_only_linear_correction": aggregate(combined, "train_only_linear_correction"),
-            "multivariate_ridge": aggregate(combined, "multivariate_ridge"),
-            "folds": combined,
+            "raw_cerra": combined_raw["raw_cerra"],
+            "train_only_linear_correction": combined_raw["train_only_linear_correction"],
+            "multivariate_ridge": combined_multi["multivariate_ridge"],
+            "folds_snowfall_only": combined_raw["folds"],
+            "folds_multivariate": combined_multi["folds"],
         },
+        "reference_comparisons": _build_reference_comparisons(
+            temporal_raw, temporal_multi, spatial_raw, spatial_multi,
+            combined_raw, combined_multi, baseline_report,
+        ),
         "limitations": [
-            "CERRA is a reanalysis, not a forecast; this is a forcing-driven hindcast, not operational forecast skill.",
+            "CERRA is a reanalysis, not a forecast; this is a retrospective process diagnostic, not operational forecast skill.",
             "CERRA snowfall_sum is not identical to the paper's accumulated daily snow-depth increments; no density conversion is applied.",
             "The 0.1-degree grid is about 9-11 km and cannot resolve individual pistes or local wind redistribution.",
             "The published ERHIN target has author-filled gaps (<5%) and is an annual aggregate, not a daily SWE/depth series.",
-            "This baseline does not validate melt, compaction, liquid water, rain-on-snow or snowpack evolution.",
-            "The linear correction is a separate baseline fitted only on each training split; it is not the production snowpack model.",
+            "The linear correction and ridge are diagnostic baselines fitted only inside each training split; they are not the production snowpack model.",
+            "Multivariate complete-case scores may have smaller N than snowfall-only scores; report both sample sizes and never compare them as if they were identical paired samples.",
+            "This analysis does not validate melt, compaction, liquid water, rain-on-snow or snowpack evolution.",
         ],
     }
 
@@ -331,7 +632,9 @@ async def main() -> int:
     ) as client:
         results = await asyncio.gather(*(fetch_station(client, station, semaphore) for station in stations))
     cases = build_cases(observations, results)
-    splits = run_splits(cases)
+    baseline_path = Path("artifacts/erhin-annual-baseline-backtest.json")
+    baseline_report = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.is_file() else None
+    splits = run_splits(cases, baseline_report)
     report = {
         "source_id": "OPEN_METEO_CERRA_HISTORICAL_HINDCAST",
         "api": API,

@@ -180,3 +180,156 @@ def test_erhin_georeferenced_field_api_uses_exact_join(monkeypatch):
     assert response.status_code==200
     assert response.json()["matched_point_count"]==1
     assert response.json()["eligible_independent_point_validation_count"]==1
+
+
+def test_miteco_erhin_wms_fetch_uses_system_ssl_context(monkeypatch):
+    import asyncio
+    import ssl
+    import app.miteco_erhin_gis as gis
+
+    class FakeResponse:
+        status_code = 200
+        content = b'<WMS_Capabilities><Capability><Layer queryable="1"><Name>erhin:test</Name><Title>ERHIN test</Title><CRS>EPSG:25830</CRS></Layer></Capability></WMS_Capabilities>'
+        text = content.decode("utf-8")
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            assert isinstance(kwargs.get("verify"), ssl.SSLContext)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setattr(gis.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(gis, "_cache", None)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_layers(force_refresh=True))
+    assert result["status"] == "AVAILABLE"
+    assert len(result["services"]) == len(gis.SERVICES)
+    assert result["services"][0]["layers"][0]["queryable"] is True
+
+
+def test_miteco_erhin_wms_feature_info_uses_published_queryable_layer_and_crs84_axis_order(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_gis as gis
+
+    class FakeResponse:
+        status_code = 200
+        text = '{"features":[{"properties":{"name":"Bachimaña","code":"N004"}}]}'
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"features": [{"properties": {"name": "Bachimaña", "code": "N004"}}]}
+
+    class FakeClient:
+        last_params = None
+
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            self.last_params = params
+            return FakeResponse()
+
+    fake_client = FakeClient()
+    monkeypatch.setattr(gis.httpx, "AsyncClient", lambda **kwargs: fake_client)
+
+    async def fake_catalogue():
+        return {"services": [{
+            "service_id": "telenivometers", "status": "AVAILABLE",
+            "url": "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms",
+            "layers": [{"name": "agua:Telenivometros_Erhin", "queryable": True, "crs": ["CRS:84"]}],
+        }]}
+
+    monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_feature_info([
+        {"id": "N004", "lat": 42.79, "lon": -0.22},
+    ]))
+    assert result["status"] == "QUERIED"
+    assert result["results"][0]["feature_count"] == 1
+    assert result["results"][0]["status"] == "FEATURES_RETURNED_IN_SEARCH_WINDOW"
+    assert result["results"][0]["query_count"] == 9
+    assert fake_client.last_params["CRS"] == "CRS:84"
+    assert fake_client.last_params["BBOX"].split(",")[0:1] == ["-0.24"]
+    assert fake_client.last_params["I"] == "75"
+    assert fake_client.last_params["J"] == "75"
+    assert {(item["i"], item["j"]) for item in result["results"][0]["queries"]} == {
+        (i, j) for i in (25, 50, 75) for j in (25, 50, 75)
+    }
+
+
+def test_miteco_erhin_wms_feature_info_does_not_query_non_queryable_layer(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_gis as gis
+
+    async def fake_catalogue():
+        return {"services": [{
+            "service_id": "telenivometers", "status": "AVAILABLE",
+            "url": "https://gis.miteco.gob.es/geoserver/agua/Telenivometros_Erhin/wms",
+            "layers": [{"name": "agua:Telenivometros_Erhin", "queryable": False}],
+        }]}
+
+    monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_feature_info([
+        {"id": "N004", "lat": 42.79, "lon": -0.22},
+    ]))
+    assert result["status"] == "LAYER_NOT_QUERYABLE"
+    assert result["results"] == []
+
+
+def test_miteco_erhin_wms_feature_info_can_query_snow_stakes_layer(monkeypatch):
+    import asyncio
+    import app.miteco_erhin_gis as gis
+
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"features": [{"id": "Pertigas_Erhin.6011", "properties": {"codigo": "6011", "nombre": "Bachimaña"}}]}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setattr(gis.httpx, "AsyncClient", lambda **kwargs: FakeClient())
+
+    async def fake_catalogue():
+        return {"services": [{
+            "service_id": "snow_stakes", "status": "AVAILABLE",
+            "url": "https://gis.miteco.gob.es/geoserver/agua/Pertigas_Erhin/wms",
+            "layers": [{"name": "agua:Pertigas_Erhin", "queryable": True, "crs": ["CRS:84"]}],
+        }]}
+
+    monkeypatch.setattr(gis, "fetch_miteco_erhin_wms_layers", fake_catalogue)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_feature_info(
+        [{"id": "N004", "lat": 42.79, "lon": -0.22}],
+        service_id="snow_stakes",
+    ))
+    assert result["status"] == "QUERIED"
+    assert result["service_id"] == "snow_stakes"
+    assert result["results"][0]["service_id"] == "snow_stakes"
+    assert result["results"][0]["feature_count"] == 1

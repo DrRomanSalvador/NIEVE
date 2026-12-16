@@ -1,7 +1,7 @@
 name: phase5-public-data-discovery
 on:
   push:
-    branches: [release/v0.6.2-prep, p1/aramon-science-probes-20261215]
+    branches: [release/v0.6.2-prep, p1/aramon-science-probes-20261215, fix/scientific-demo-data-boundary-20261216]
   workflow_dispatch:
 jobs:
   public-discovery:
@@ -22,6 +22,21 @@ jobs:
           CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
           CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
         run: python scripts/fetch_cdse_sample_assets.py
+      - name: Optional CLMS daily SWE 5 km samples (derived product, not ground truth)
+        env:
+          CDSE_USERNAME: ${{ secrets.CDSE_USERNAME }}
+          CDSE_PASSWORD: ${{ secrets.CDSE_PASSWORD }}
+        run: python scripts/probe_clms_swe_byoc.py
+      - name: Public CLMS SWE v2 COG catalogue and N002/N004 pixel samples
+        run: python scripts/probe_clms_swe_public_cog_catalogue.py
+      - name: Public CLMS SCE 500 m daily snow-cover COG catalogue and pixel windows
+        run: python scripts/probe_clms_sce_public_cog_catalogue.py
+      - name: Probe AEMET conventional station observations (key optional)
+        env:
+          AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+        run: python scripts/probe_aemet_conventional_snow_depth.py
+      - name: Acquire official CNIG MDT05 5 m terrain windows for ERHIN N002/N004
+        run: python scripts/probe_cnig_mdt05_terrain.py
       - name: Probe archived run-preserving ECMWF forecasts
         run: python scripts/probe_open_meteo_single_runs.py
       - name: Optional ERA5-Land point retrieval
@@ -44,4 +59,6 @@ jobs:
             data/era5_land/
             data/cdse/
             artifacts/open-meteo-single-runs-probe.json
+            artifacts/aemet-conventional-snow-depth-probe.json
+            artifacts/cnig-mdt05-terrain-probe.json
           if-no-files-found: warn

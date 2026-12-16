@@ -64,3 +64,48 @@ def test_validation_contract_separates_depth_swe_and_fractional_cover():
     assert "fractional_snow_cover" in contract
     assert "no_reanalysis_as_archived_forecast: true" in contract
     assert "no_synthetic_observation_as_validation: true" in contract
+
+
+def test_synthetic_demo_data_cannot_satisfy_scientific_or_commercial_gates():
+    manifest = read("data/MANIFEST.yaml")
+    contract = read("docs/agent/P1_VALIDATION_CONTRACT.yaml")
+    assert "UI_DEMO_AND_ENGINEERING_FIXTURES_ONLY" in manifest
+    assert "SIMULATED_NOT_OBSERVED" in manifest
+    assert "training_labels, calibration_targets, backtest_observations" in manifest
+    assert "independent_validation" in manifest
+    assert "Synthetic fixtures never satisfy this gate" in manifest
+    assert "synthetic_data_counts_as_validation: false" in contract
+    assert "no_synthetic_observation_as_validation: true" in contract
+
+
+def test_clms_swe_product_is_never_misclassified_as_independent_ground_truth():
+    manifest = read("data/MANIFEST.yaml")
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    assert "clms_swe_northern_hemisphere_5km_daily_v2" in manifest
+    assert "remote_sensing_derived_swe" in manifest
+    assert "not field ground truth" in manifest
+    assert "COPERNICUS_CLMS_SWE_NH_5KM_V2" in registry
+    assert "independent ground truth" in registry
+    assert "predictor-validation target" in registry
+
+
+def test_miteco_reuse_permission_is_scoped_to_cartography_not_sensor_series():
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    manifest = read("data/MANIFEST.yaml")
+    assert "ERHIN_CARTOGRAPHY_FREE_REUSE_WITH_ATTRIBUTION_CONFIRMED_REPORT_TERMS_SEPARATE" in registry
+    assert "field-report tables, sensor time series and other ERHIN products retain separate terms" in registry
+    assert "miteco_erhin_geospatial_inventory" in manifest
+    assert "Free use and reuse permitted by MITECO with attribution" in manifest
+    assert "not a snow observation or piste-level measurement" in manifest
+
+
+def test_clms_sce_500m_is_fractional_cover_not_depth_or_ground_truth():
+    manifest = read("data/MANIFEST.yaml")
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    assert "clms_sce_europe_500m_daily_v1" in manifest
+    assert "satellite_fractional_snow_cover" in manifest
+    assert "not field ground truth" in manifest
+    assert "pre-operational status" in manifest
+    assert "COPERNICUS_CLMS_SCE_EUROPE_500M_DAILY_V1" in registry
+    assert "Not independent field ground truth" in registry
+    assert "piste-level snow-state claims" in registry

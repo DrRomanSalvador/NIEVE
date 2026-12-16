@@ -1,5 +1,5 @@
 version: "1.0"
-updated_at_utc: "2026-12-15"
+updated_at_utc: "2026-12-16"
 project: "NivoFusion-Pyrenees"
 scope:
   resorts: ["Formigal", "Panticosa"]
@@ -17,6 +17,7 @@ sources:
     endpoints:
       - "https://opendata.aemet.es/opendata"
       - "https://opendata.aemet.es/dist/"
+      - "https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/"
       - "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
     access: "REST API with api_key; public web/XML mountain products"
     protocol: ["REST", "JSON", "XML", "HTML"]
@@ -31,9 +32,10 @@ sources:
       - "Mountain bulletin is not a per-piste observation"
       - "Station measurements represent station location/elevation, not piste-wide snow depth"
       - "Historical climate series are not equivalent to historical snow-depth series"
+      - "Conventional observation endpoint provides recent observations, not a long-term historical snow-depth archive; snow-depth field presence must be verified per station and response schema"
     formats: ["JSON", "XML", "HTML", "CSV where offered"]
     status: "DISCOVERED"
-    gates: ["API_KEY", "TERMS_SNAPSHOT", "STATION_METADATA", "SCHEMA_VALIDATION", "TEMPORAL_COVERAGE_AUDIT"]
+    gates: ["API_KEY", "TERMS_SNAPSHOT", "STATION_METADATA", "SCHEMA_VALIDATION", "SNOW_FIELD_SCHEMA_CONFIRMATION", "TEMPORAL_COVERAGE_AUDIT"]
     use: ["weather forcing", "station observations", "mountain bulletin", "historical climate baseline"]
     prohibit: ["claiming station values as piste measurements", "interpolating station depth to all pistes without validated model"]
   - id: "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE"
@@ -66,15 +68,16 @@ sources:
     endpoints:
       - "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html"
       - "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html"
+      - "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html"
       - "https://www.chebro.es/"
     access: "Public reports, downloadable documents and cartographic data; some source tables/products need catalogue-level discovery"
     protocol: ["HTTPS", "PDF", "GIS"]
     coverage: "Ebro basin and Pyrenean snow sub-basins, including Gállego at Búbal and Gállego at Sabiñánigo"
     resolution: "Sub-basin / snow-course campaign / model grid depending on product"
     cadence: "Seasonal reports and historical campaigns; latest report cadence varies"
-    license_status: "PUBLIC_ACCESS_CONFIRMED_PRODUCT_TERMS_REVIEW_REQUIRED"
-    commercial_use: "Verify product-specific reuse and attribution conditions before commercial activation"
-    attribution: "MITECO / Confederación Hidrográfica del Ebro, Programa ERHIN"
+    license_status: "ERHIN_CARTOGRAPHY_FREE_REUSE_WITH_ATTRIBUTION_CONFIRMED_REPORT_TERMS_SEPARATE"
+    commercial_use: "MITECO ERHIN cartography page explicitly permits free use and reuse with attribution. This applies to the GIS inventory; field-report tables, sensor time series and other ERHIN products retain separate terms and access checks."
+    attribution: "MITECO / Confederación Hidrográfica del Ebro, Programa ERHIN; for MITECO cartography: © Ministerio para la Transición Ecológica y el Reto Demográfico"
     limits:
       - "ASTER outputs are modeled snow-water-equivalent estimates, not direct piste snow depth"
       - "Basin/sub-basin values cannot be assigned to resort pistes"
@@ -110,6 +113,84 @@ sources:
     gates: ["TERMS_SNAPSHOT", "ACCOUNT_OR_PUBLIC_ACCESS_PROBE", "PRODUCT_VERSION_PINNING", "PIXEL_QA", "CLOUD_AND_TERRAIN_MASKS"]
     use: ["snow cover fraction", "wet/dry snow state classification", "seasonal coverage history"]
     prohibit: ["deriving snow depth or SWE from cover fraction", "claiming continuous live data"]
+  - id: "COPERNICUS_CLMS_SWE_NH_5KM_V2"
+    name: "CLMS Northern Hemisphere daily Snow Water Equivalent v2"
+    provider: "Joint Research Centre / European Environment Agency / European Commission"
+    category: ["satellite_derived_swe", "snow_remote_sensing"]
+    endpoints:
+      - "https://land.copernicus.eu/en/products/snow/snow-water-equivalent-v2-0-5km"
+      - "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html"
+      - "https://sh.dataspace.copernicus.eu/process/v1"
+      - "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_water_equivalent/swe_northernhemisphere_5km_daily_v2/swe_northernhemisphere_5km_daily_v2_cog.csv"
+    access: "Public COG catalogue and public CloudFerro COG assets; CDSE authentication required only for the optional Sentinel Hub BYOC path"
+    protocol: ["Public CSV catalogue", "Cloud-optimized GeoTIFF (COG)", "Sentinel Hub Process API (optional)"]
+    coverage: "Northern Hemisphere; daily; 2024-present"
+    resolution: "5 km raster, EPSG:4326; SWE mm and variance mm²"
+    cadence: "Daily product, availability subject to source production"
+    license_status: "CLMS_DOCUMENTATION_STATES_FREE_FOR_ANY_PURPOSE_ATTRIBUTION_REQUIRED"
+    commercial_use: "CLMS documentation states products are free of charge and may be used for any purpose; retain product DOI and required attribution."
+    attribution: "Copernicus Land Monitoring Service; JRC/EEA on behalf of the European Commission; DOI 10.2909/9029c361-18b7-4189-bff9-744a2821858d"
+    limits:
+      - "5 km satellite-derived SWE estimate is not an in-situ snow-depth or SWE measurement"
+      - "Do not use as independent ground truth or predictor-validation target until algorithm inputs and station-data dependencies are audited"
+      - "Raster cell support is much coarser than individual pistes"
+      - "Version 2 temporal extent begins in 2024; do not merge with version 1 without version-aware bias and continuity assessment"
+    formats: ["GeoTIFF via Sentinel Hub Process API"]
+    status: "DISCOVERED"
+    gates: ["CDSE_AUTH", "PROCESS_API_PROBE", "RASTER_QA", "PRODUCT_VERSION_PINNING", "ALGORITHM_DEPENDENCY_REVIEW"]
+    use: ["display as separate satellite-derived SWE layer", "cross-product diagnostics", "regional snowpack context"]
+    prohibit: ["independent field validation", "piste-level SWE claims", "substituting raster SWE for measured snow depth"]
+  - id: "COPERNICUS_CLMS_SCE_EUROPE_500M_DAILY_V1"
+    name: "CLMS Snow Cover Extent Europe 500 m daily v1"
+    provider: "Copernicus Land Monitoring Service / JRC / EEA"
+    category: ["satellite_fractional_snow_cover", "snow_remote_sensing"]
+    endpoints:
+      - "https://land.copernicus.eu/en/products/snow/snow-cover-extent-europe-v1-0-500m"
+      - "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
+    access: "Public CSV catalogue and public CloudFerro COG assets"
+    protocol: ["Public CSV catalogue", "Cloud-optimized GeoTIFF (COG)"]
+    coverage: "Continental Europe; 11°W–50°E, 35°N–72°N; daily; 2017-present"
+    resolution: "500 m; EPSG:4326; physical fractional snow cover 0–100 percent"
+    cadence: "Daily; product timeliness documented within one day"
+    license_status: "CLMS_OPEN_DATA_POLICY_ATTRIBUTION_REQUIRED_CURRENT_TERMS_CAPTURE_REQUIRED"
+    commercial_use: "Use the official CLMS data policy and preserve dataset attribution; capture the applicable terms before redistribution in a commercial product."
+    attribution: "Copernicus Land Monitoring Service; DOI 10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61"
+    limits:
+      - "Satellite-derived fractional snow cover, not snow depth, SWE, density or snowpack stability"
+      - "500 m pixel support is not individual piste support"
+      - "Product page documents DN scale 1 and offset -100; flags 20, 21, 22, 30, 251, 254 and 255 must remain distinct"
+      - "Quality documentation places the product between CEOS/LPV validation stages 1 and 2 and describes it as pre-operational"
+      - "Not independent field ground truth or a predictor-validation target"
+    formats: ["GeoTIFF COG catalogue", "NetCDF4"]
+    status: "DISCOVERED"
+    gates: ["PUBLIC_COG_ACCESS_PROBE", "RASTER_QA", "FLAG_SEMANTICS_REVIEW", "TERMS_CAPTURE"]
+    use: ["regional and resort-area fractional snow-cover context", "satellite cross-product diagnostics"]
+    prohibit: ["snow-depth inference", "SWE inference", "piste-level snow-state claims", "independent predictor validation"]
+  - id: "CNIG_MDT05_COB1_2008_2015"
+    name: "CNIG MDT05-cob1 5 m bare-earth terrain model"
+    provider: "IGN / CNIG / Sistema Cartográfico Nacional"
+    category: ["official_topography", "bare_earth_dem", "terrain_derivatives"]
+    endpoints:
+      - "https://servicios.idee.es/wcs-inspire/mdt"
+      - "https://centrodedescargas.cnig.es/CentroDescargas/"
+    access: "Public INSPIRE WCS 2.0.1 GetCoverage"
+    protocol: ["WCS 2.0.1", "GeoTIFF"]
+    coverage: "Mainland Spain; EPSG:25830; coverage Elevacion25830_5"
+    resolution: "5 m; orthometric terrain elevation; first coverage epoch 2008-2015"
+    cadence: "Static survey epoch; not a current surface model"
+    license_status: "CC-BY-4.0"
+    commercial_use: "Reusable with CC-BY-4.0 attribution as declared by the published MDT05-cob1 service; retain source and survey epoch."
+    attribution: "MDT05-cob1 2008-2015 CC-BY 4.0 scne.es"
+    limits:
+      - "Bare-earth terrain elevation, not snow-surface elevation or snow depth"
+      - "Survey epoch 2008-2015; does not represent current snow or infrastructure changes"
+      - "No official Aramón piste geometry established by this source alone"
+      - "Terrain derivatives must exclude NoData and preserve 5 m native resolution"
+    formats: ["GeoTIFF"]
+    status: "PROBE_CONFIGURED"
+    gates: ["WCS_COVERAGE_PROBE", "CRS_VERTICAL_DATUM_AUDIT", "NODATA_AUDIT", "RASTER_CHECKSUM", "PISTE_GEOMETRY_CROSSWALK"]
+    use: ["terrain elevation bands", "terrain slope and aspect", "terrain context for snow model"]
+    prohibit: ["snow-depth inference", "snow-surface elevation claims", "piste-level claims without verified piste geometry"]
   - id: "ICEARAGON_IGEAR"
     name: "ICEARAGON / Instituto Geográfico de Aragón"
     provider: "Gobierno de Aragón / IGEAR"

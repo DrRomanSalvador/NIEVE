@@ -83,7 +83,7 @@ def test_clms_swe_product_is_never_misclassified_as_independent_ground_truth():
     registry = read("data/SOURCES_REGISTRY.yaml")
     assert "clms_swe_northern_hemisphere_5km_daily_v2" in manifest
     assert "remote_sensing_derived_swe" in manifest
-    assert "Not field ground truth" in manifest
+    assert "not field ground truth" in manifest
     assert "COPERNICUS_CLMS_SWE_NH_5KM_V2" in registry
     assert "independent ground truth" in registry
     assert "predictor-validation target" in registry

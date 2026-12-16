@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
+import re
 import sys
+import unicodedata
 from pathlib import Path
 import httpx
 import ssl
@@ -18,6 +21,88 @@ from app.miteco_erhin_gis import (
     fetch_miteco_erhin_wms_feature_info, join_erhin_field_campaigns_to_gis,
 )
 
+
+
+def _normalise_name(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", str(value or ""))
+    ascii_text = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return re.sub(r"[^A-Z0-9]", "", ascii_text.upper())
+
+
+def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6_371_000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    value = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return 2 * radius * math.atan2(math.sqrt(value), math.sqrt(1 - value))
+
+
+def build_candidate_crosswalks(observations: list[dict], stations: list[dict], wms_info: dict) -> list[dict]:
+    """Create review-only candidates; never promote them to exact GIS joins."""
+    station_by_name = {
+        _normalise_name(item["name"]): item
+        for item in stations
+    }
+    features = [
+        feature
+        for result in wms_info.get("results", [])
+        for feature in result.get("features", [])
+    ]
+    candidates = []
+    for observation in observations:
+        if observation.get("observation_status") != "MEASURED":
+            continue
+        if observation.get("instrument") != "Telenivómetro" or observation.get("name_conflict"):
+            continue
+        name = _normalise_name(observation.get("station_name", ""))
+        station = station_by_name.get(name)
+        if not station or int(observation.get("elevation_m", -9999)) != int(station.get("elevation_m", -9998)):
+            continue
+        for feature in features:
+            properties = feature.get("properties") or {}
+            raw_name = str(properties.get("Nombre del telenivómetro", ""))
+            feature_name = _normalise_name(re.sub(r"_TN$", "", raw_name, flags=re.IGNORECASE))
+            if feature_name != name:
+                continue
+            coordinates = (feature.get("geometry") or {}).get("coordinates") or []
+            if len(coordinates) < 2:
+                continue
+            first, second = float(coordinates[0]), float(coordinates[1])
+            distance_lat_lon = _haversine_m(float(station["lat"]), float(station["lon"]), first, second)
+            distance_lon_lat = _haversine_m(float(station["lat"]), float(station["lon"]), second, first)
+            if distance_lat_lon <= 1000 and distance_lon_lat > 100_000:
+                axis_order = "LATITUDE_LONGITUDE_SUPPORTED_BY_LOCAL_COORDINATE_CHECK"
+                distance_m = distance_lat_lon
+            elif distance_lon_lat <= 1000 and distance_lat_lon > 100_000:
+                axis_order = "LONGITUDE_LATITUDE_SUPPORTED_BY_LOCAL_COORDINATE_CHECK"
+                distance_m = distance_lon_lat
+            else:
+                continue
+            candidates.append({
+                "status": "CANDIDATE_CROSSWALK_REQUIRES_OFFICIAL_CODE_CONFIRMATION",
+                "campaign_id": observation["campaign_id"],
+                "measured_at": observation["measured_at"],
+                "field_station_code": observation["station_code"],
+                "field_station_name": observation["station_name"],
+                "field_elevation_m": observation["elevation_m"],
+                "measured_snow_depth_cm": observation["snow_depth_cm"],
+                "relative_density": observation.get("relative_density"),
+                "inventory_station_id": station["id"],
+                "inventory_station_name": station["name"],
+                "inventory_elevation_m": station["elevation_m"],
+                "wms_feature_id": feature.get("id"),
+                "wms_station_name": raw_name,
+                "wms_station_code": properties.get("Cód. del telenivómetro"),
+                "wms_coordinates_raw": [first, second],
+                "wms_coordinate_axis_order_candidate": axis_order,
+                "distance_from_published_station_point_m": round(distance_m, 1),
+                "field_vs_inventory_elevation_difference_m": int(observation["elevation_m"]) - int(station["elevation_m"]),
+                "field_vs_wms_code_crosswalk": "NOT_ESTABLISHED",
+                "eligible_for_independent_point_validation": False,
+                "exclusion_reason": "Station identity is plausible by name, elevation and WMS geometry, but the report station code and WMS code have no verified official crosswalk.",
+            })
+    return candidates
 
 
 async def discover_catalog_resources():
@@ -73,11 +158,16 @@ async def run():
     wms_feature_info = await fetch_miteco_erhin_wms_feature_info(wms_points)
     gis = await fetch_miteco_erhin_gis_inventory(force_refresh=True)
     joined = join_erhin_field_campaigns_to_gis(field, gis)
+    candidate_crosswalks = build_candidate_crosswalks(
+        joined.get("observations", []), station_data["stations"], wms_feature_info,
+    )
     report = {
         "field_campaign_source_id": field.get("source_id"),
         "official_open_data_catalogue": catalogue,
         "official_wms_layers": wms,
         "official_wms_feature_info": wms_feature_info,
+        "candidate_field_wms_crosswalks": candidate_crosswalks,
+        "candidate_field_wms_crosswalk_count": len(candidate_crosswalks),
         "gis_inventory_status": gis.get("status"),
         "gis_datasets": [{
             "dataset": item.get("dataset"),

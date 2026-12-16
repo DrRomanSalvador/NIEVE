@@ -75,7 +75,7 @@ sources:
     cadence: "Seasonal reports and historical campaigns; latest report cadence varies"
     license_status: "ERHIN_CARTOGRAPHY_FREE_REUSE_WITH_ATTRIBUTION_CONFIRMED_REPORT_TERMS_SEPARATE"
     commercial_use: "MITECO ERHIN cartography page explicitly permits free use and reuse with attribution. This applies to the GIS inventory; field-report tables, sensor time series and other ERHIN products retain separate terms and access checks."
-    attribution: "© Ministerio para la Transición Ecológica y el Reto Demográfico (MITECO); for ERHIN cartography"
+    attribution: "MITECO / Confederación Hidrográfica del Ebro, Programa ERHIN; for MITECO cartography: © Ministerio para la Transición Ecológica y el Reto Demográfico"
     limits:
       - "ASTER outputs are modeled snow-water-equivalent estimates, not direct piste snow depth"
       - "Basin/sub-basin values cannot be assigned to resort pistes"

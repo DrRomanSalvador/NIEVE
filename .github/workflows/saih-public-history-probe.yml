@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   discover-public-history:
-    if: contains(fromJSON('["product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216"]'), github.head_ref)
+    if: contains(fromJSON('["product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

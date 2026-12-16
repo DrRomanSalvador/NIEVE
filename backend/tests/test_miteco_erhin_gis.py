@@ -180,3 +180,36 @@ def test_erhin_georeferenced_field_api_uses_exact_join(monkeypatch):
     assert response.status_code==200
     assert response.json()["matched_point_count"]==1
     assert response.json()["eligible_independent_point_validation_count"]==1
+
+
+def test_miteco_erhin_wms_fetch_uses_system_ssl_context(monkeypatch):
+    import asyncio
+    import ssl
+    import app.miteco_erhin_gis as gis
+
+    class FakeResponse:
+        status_code = 200
+        content = b'<WMS_Capabilities><Capability><Layer><Name>erhin:test</Name><Title>ERHIN test</Title><CRS>EPSG:25830</CRS></Layer></Capability></WMS_Capabilities>'
+        text = content.decode("utf-8")
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            assert isinstance(kwargs.get("verify"), ssl.SSLContext)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, params=None):
+            return FakeResponse()
+
+    monkeypatch.setattr(gis.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(gis, "_cache", None)
+    result = asyncio.run(gis.fetch_miteco_erhin_wms_layers(force_refresh=True))
+    assert result["status"] == "AVAILABLE"
+    assert len(result["services"]) == len(gis.SERVICES)

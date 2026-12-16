@@ -8,6 +8,7 @@ crosswalk; the result is never admitted as predictor validation.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import math
 from datetime import date, datetime, timezone
@@ -34,6 +35,7 @@ def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 async def main_async() -> dict:
     station_data = json.loads(Path("data/erhin_published_annual_accumulation_2008_2013.json").read_text(encoding="utf-8"))
     station = next(item for item in station_data["stations"] if item["id"] == "N004")
+    field_payload = json.loads(Path("data/erhin_field_campaign_2013_2014.json").read_text(encoding="utf-8"))
     params = {
         "latitude": str(station["lat"]),
         "longitude": str(station["lon"]),
@@ -55,6 +57,8 @@ async def main_async() -> dict:
         "target_dates": list(TARGET_DATES),
         "data_class": "REANALYSIS_SNOW_DEPTH",
         "is_forecast": False,
+        "field_source_status": field_payload.get("source_status"),
+        "field_source_urls": field_payload.get("source_urls"),
         "field_crosswalk_status": "CANDIDATE_ONLY_OFFICIAL_CODE_CROSSWALK_NOT_ESTABLISHED",
         "eligible_for_predictor_validation": False,
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -69,6 +73,7 @@ async def main_async() -> dict:
             response = await client.get(API, params=params)
             report["http_status"] = response.status_code
             response.raise_for_status()
+            report["response_sha256"] = hashlib.sha256(response.content).hexdigest()
             payload = response.json()
         hourly = payload.get("hourly") or {}
         times = hourly.get("time")
@@ -98,10 +103,13 @@ async def main_async() -> dict:
             for timestamp, raw_value in zip(times, depths):
                 if timestamp.startswith(day) and isinstance(raw_value, (int, float)) and math.isfinite(raw_value):
                     values.append({"time_utc": timestamp, "snow_depth_m": float(raw_value), "snow_depth_cm": round(float(raw_value)*100, 1)})
-            field = next((item for item in json.loads(
-                Path("data/erhin_field_campaigns_2014.json").read_text(encoding="utf-8")
-            ).get("observations", [])
-                if item.get("station_code") == "6011" and item.get("measured_at") == day), None)
+            field = next((
+                row
+                for campaign in field_payload.get("campaigns", [])
+                if campaign.get("measured_at") == day
+                for row in campaign.get("observations", [])
+                if row.get("station_code") == "6011"
+            ), None)
             depths_cm = [item["snow_depth_cm"] for item in values]
             result = {
                 "date": day,
@@ -120,11 +128,20 @@ async def main_async() -> dict:
                     "relative_density": field.get("relative_density"),
                 } if field else None,
                 "comparison_status": "CANDIDATE_POINT_COMPARISON_ONLY" if field and values else "INSUFFICIENT_MATCHED_DATA",
+                "time_alignment_note": "Field report gives a date but no measurement time; daily CERRA min/median/max are descriptive, not an exact time-matched validation.",
             }
-            if field and result["cerra_snow_depth_cm"]["at_12z"] is not None:
-                result["absolute_error_vs_12z_cm"] = round(abs(
-                    result["cerra_snow_depth_cm"]["at_12z"] - float(field["snow_depth_cm"])
+            if field and depths_cm:
+                field_depth = float(field["snow_depth_cm"])
+                result["absolute_error_vs_daily_median_cm"] = round(abs(
+                    result["cerra_snow_depth_cm"]["median"] - field_depth
                 ), 1)
+                result["field_depth_within_cerra_daily_range"] = (
+                    result["cerra_snow_depth_cm"]["min"] <= field_depth <= result["cerra_snow_depth_cm"]["max"]
+                )
+                if result["cerra_snow_depth_cm"]["at_12z"] is not None:
+                    result["absolute_error_vs_12z_cm"] = round(abs(
+                        result["cerra_snow_depth_cm"]["at_12z"] - field_depth
+                    ), 1)
             results.append(result)
         report["results"] = results
         report["status"] = "CERRA_REANALYSIS_POINT_SAMPLES_ACQUIRED" if any(x["hourly_valid_count"] for x in results) else "NO_VALID_SNOW_DEPTH_VALUES"

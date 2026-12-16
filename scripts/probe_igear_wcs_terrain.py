@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -106,8 +107,8 @@ def main() -> int:
                 bbox = (x-HALF_WINDOW_M, y-HALF_WINDOW_M, x+HALF_WINDOW_M, y+HALF_WINDOW_M)
                 for coverage in candidate_coverages:
                     coverage_text = (coverage["name"] + " " + str(coverage.get("label") or "")).lower()
-                    native_resolution_m = 5 if "5 m" in coverage_text or "5m" in coverage_text else (
-                        20 if "20 m" in coverage_text or "20m" in coverage_text else None
+                    native_resolution_m = 5 if re.search(r"mdt0?5|5\\s*m|5m", coverage_text) else (
+                        20 if re.search(r"mdt20|20\\s*m|20m", coverage_text) else None
                     )
                     requested_width = int((2 * HALF_WINDOW_M) / native_resolution_m) if native_resolution_m else 25
                     params = {

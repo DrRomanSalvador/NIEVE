@@ -24,6 +24,7 @@ def test_clms_sce500_scale_offset_and_product_flags_are_not_conflated():
     assert MODULE._decode_sce_dn(200) == {
         "raw_dn": 200, "fractional_snow_cover_percent": 100.0, "flag": None,
     }
+    assert MODULE._decode_sce_dn(0)["flag"] == "OUTSIDE_AREA_OF_INTEREST"
     assert MODULE._decode_sce_dn(30)["flag"] == "CLOUD_MASK"
     assert MODULE._decode_sce_dn(255)["flag"] == "NO_DATA"
     assert MODULE._decode_sce_dn(99)["flag"] == "UNKNOWN_RAW_CODE"

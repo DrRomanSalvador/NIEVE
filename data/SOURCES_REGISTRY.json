@@ -1392,10 +1392,10 @@
         "REGIONAL_AVALANCHE_FORECAST",
         "EXPERT_NIVOLOGICAL_ASSESSMENT"
       ],
-      "url": "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+      "url": "https://api.avalanche.report/albina/api/bulletins/caaml",
       "public_reference": "https://aludes.aragon.es/open-data/",
       "coverage": "Regiones de predicción del Pirineo aragonés; no equivale a evaluación por pista",
-      "access": "Public XML in CAAML format",
+      "access": "Public ALBINA API; query /bulletins/latest then /bulletins/caaml?date={date}&regions=XA&lang=es",
       "resolution": "Regional expert danger ratings, elevation references, aspect references and avalanche problems",
       "cadence": "Normally daily in winter; special updates may occur",
       "license_status": "PUBLIC_ACCESS_CONFIRMED_DATA_LICENCE_SCOPE_REQUIRES_REVIEW",
@@ -1409,7 +1409,7 @@
         "Missing or out-of-season bulletins remain unavailable, never zero"
       ],
       "gates": [
-        "LIVE_FETCH_PROBE",
+        "LIVE_API_FETCH_PROBE",
         "CAAML_SCHEMA_VALIDATION",
         "REFERENCE_RESOLUTION",
         "TERMS_REVIEW",

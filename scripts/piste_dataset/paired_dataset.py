@@ -132,10 +132,15 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
             if key in ambiguous_keys:
                 raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL")
             if key in seen:
-                pairs[seen.pop(key)] = None
+                first_index, first_line = seen.pop(key)
+                pairs[first_index] = None
+                rejections.append({
+                    "line": first_line,
+                    "code": "DUPLICATE_PISTE_ISSUE_TARGET_MODEL_BOTH_ROWS_EXCLUDED",
+                })
                 ambiguous_keys.add(key)
                 raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL_BOTH_ROWS_EXCLUDED")
-            seen[key] = len(pairs)
+            seen[key] = (len(pairs), line_no)
             pairs.append({
                 "piste_id": piste_id, "resort": resort,
                 "issue_time": issue.isoformat(), "target_time": target.isoformat(),

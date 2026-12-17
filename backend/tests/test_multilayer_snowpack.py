@@ -112,3 +112,15 @@ def test_invalid_forcing_is_rejected(forcing):
     model = MultilayerSnowpackModel()
     with pytest.raises(ValueError):
         model.step(forcing)
+
+
+def test_incomplete_precipitation_phase_partition_is_rejected():
+    model = MultilayerSnowpackModel()
+    with pytest.raises(ValueError, match="must equal precipitation_mm"):
+        model.step({
+            "air_temperature_c": -2.0,
+            "precipitation_mm": 10.0,
+            "snowfall_mm": 8.0,
+            "rainfall_mm": 1.0,
+            "shortwave_wm2": 0.0,
+        })

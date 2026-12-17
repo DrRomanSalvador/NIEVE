@@ -64,7 +64,7 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
         return {"status": "REJECTED", "pairs": [], "rejections": problems,
                 "file_sha256": digest}
 
-    pairs, rejections, seen = [], [], set()
+    pairs, rejections, seen, ambiguous_keys = [], [], {}, set()
     for line_no, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
@@ -112,9 +112,13 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
             if status not in BINARY_STATUS and not include_partial:
                 raise DatasetError("LABEL_NOT_BINARY")
             key = (piste_id, issue.isoformat(), target.isoformat(), model_id)
-            if key in seen:
+            if key in ambiguous_keys:
                 raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL")
-            seen.add(key)
+            if key in seen:
+                pairs[seen.pop(key)] = None
+                ambiguous_keys.add(key)
+                raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL_BOTH_ROWS_EXCLUDED")
+            seen[key] = len(pairs)
             # Measurements are retained only when explicitly identified as
             # in-situ and timestamped no later than issue_time.
             measurements = []
@@ -144,7 +148,7 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
             rejections.append({"line": line_no, "code": code})
     return {
         "status": "READY" if pairs else "NO_EVALUABLE",
-        "pairs": pairs, "accepted": len(pairs), "rejections": rejections,
+        "pairs": [p for p in pairs if p is not None], "accepted": sum(p is not None for p in pairs), "rejections": rejections,
         "file_sha256": digest,
-        "label_counts": {s: sum(p["label"] == s for p in pairs) for s in sorted(ALLOWED_STATUS)},
+        "label_counts": {s: sum(p is not None and p["label"] == s for p in pairs) for s in sorted(ALLOWED_STATUS)},
     }

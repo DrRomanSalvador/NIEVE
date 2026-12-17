@@ -6,6 +6,7 @@ COPY backend/app ./app
 COPY data/SOURCES_REGISTRY.json /app/data/SOURCES_REGISTRY.json
 COPY data/erhin_field_campaign_2013_2014.json /app/data/erhin_field_campaign_2013_2014.json
 COPY data/saih_telenivometer_stations.json /app/data/saih_telenivometer_stations.json
+COPY data/che_erhin_weekly_2026_12_14.json /app/data/che_erhin_weekly_2026_12_14.json
 COPY config/brand.yaml /app/config/brand.yaml
 COPY database/init.sql /app/database/init.sql
 COPY database/migrations /app/database/migrations

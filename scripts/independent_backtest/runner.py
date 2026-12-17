@@ -21,6 +21,7 @@ from .schema import canonical_json, sha256_bytes
 from .splits import leave_one_station_out, rolling_origin
 
 MIN_PAIRS_DATA_READY = 30
+MIN_STATIONS_DATA_READY = 3
 
 STATE_ORDER = ["IMPLEMENTED", "DATA_READY", "PRECALIBRATION_BACKTESTED", "CALIBRATED",
                "SEALED_OOS_EVALUATED", "VALIDATED_FOR_SCOPE"]
@@ -74,18 +75,26 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
     for e in exclusions:
         excl_counts[e["code"]] = excl_counts.get(e["code"], 0) + 1
 
-    evaluable = len(pairs) >= min_pairs
-    if pairs and not evaluable:
+    pair_count_ready = len(pairs) >= min_pairs
+    n_stations = len({p.station_id for p in pairs})
+    station_count_ready = n_stations >= MIN_STATIONS_DATA_READY
+    evaluable = pair_count_ready and station_count_ready
+    if pairs and not pair_count_ready:
         blockers.append({"code": "PAIRS_BELOW_MINIMUM", "n_pairs": len(pairs), "min_pairs": min_pairs})
+    if pair_count_ready and not station_count_ready:
+        blockers.append({"code": "INSUFFICIENT_STATION_DIVERSITY", "n_stations": n_stations,
+                         "min_stations": MIN_STATIONS_DATA_READY})
     result: dict = {"status": "NO_EVALUABLE", "n_pairs": len(pairs)}
     if evaluable:
         models = sorted({p.model_id for p in pairs})
         per_model = {}
         for m in models:
             mp = [p for p in pairs if p.model_id == m]
+            temporal_folds = rolling_origin(mp)
             entry = {"overall": basic(mp), "aggregates": aggregate(mp),
                      "rolling_origin": [{"fold": f["fold"], "n_train": len(f["train"]), "metrics_test": basic(f["test"])}
-                                        for f in rolling_origin(mp)],
+                                        for f in temporal_folds],
+                     "n_rolling_origin_folds": len(temporal_folds),
                      "leave_one_station_out": [{"held_out": f["held_out_station"], "metrics_test": basic(f["test"])}
                                                for f in leave_one_station_out(mp)]}
             if baseline_model_id and m != baseline_model_id:
@@ -96,7 +105,12 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
             else:
                 entry["skill_vs_baseline"] = {"status": "NO_EVALUABLE", "reason": "no baseline_model_id declared"}
             per_model[m] = entry
-        result = {"status": "EVALUATED_PRECALIBRATION", "n_pairs": len(pairs), "per_model": per_model}
+        temporal_ready = bool(per_model) and all(e["n_rolling_origin_folds"] > 0 for e in per_model.values())
+        if temporal_ready:
+            result = {"status": "EVALUATED_PRECALIBRATION", "n_pairs": len(pairs), "per_model": per_model}
+        else:
+            blockers.append({"code": "NO_ROLLING_ORIGIN_FOLDS"})
+            result = {"status": "DESCRIPTIVE_ONLY_NO_TEMPORAL_HOLDOUT", "n_pairs": len(pairs), "per_model": per_model}
 
     prov_ok = bool(obs_res and fc_res and not obs_res.provenance_problems and not fc_res.provenance_problems)
     states = {
@@ -125,6 +139,7 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
         "join_config": vars(join_cfg) if hasattr(join_cfg, "__dict__") else {},
         "join_exclusion_counts": excl_counts,
         "min_pairs": min_pairs,
+        "min_stations_data_ready": MIN_STATIONS_DATA_READY,
         "min_n_uncertainty": MIN_N_UNCERTAINTY,
         "source_audit": source_audit,
         "notice": "Reanalysis (CERRA/ERA5), fixtures, synthetic data, annual aggregates and inventory metadata are never used as observations or forecasts.",

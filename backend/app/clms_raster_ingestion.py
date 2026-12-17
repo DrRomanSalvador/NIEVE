@@ -13,6 +13,7 @@ import hmac
 import io
 import json
 import logging
+import math
 import os
 import re
 import tempfile
@@ -158,6 +159,19 @@ def _decode_counts(values) -> tuple[int, dict[str, int], int]:
     return int(np.count_nonzero(valid)), flags, int(raw.size)
 
 
+def _complete_window_bounds(requested, raster_width: int, raster_height: int) -> tuple[int, int, int, int]:
+    """Return integer pixel bounds only when the full requested AOI is covered."""
+    col0 = math.floor(requested.col_off)
+    row0 = math.floor(requested.row_off)
+    col1 = math.ceil(requested.col_off + requested.width)
+    row1 = math.ceil(requested.row_off + requested.height)
+    if col0 < 0 or row0 < 0 or col1 > raster_width or row1 > raster_height:
+        raise ValueError("clms_sce_aoi_partial_coverage")
+    if col1 <= col0 or row1 <= row0:
+        raise ValueError("clms_sce_aoi_empty_coverage")
+    return col0, row0, col1, row1
+
+
 def _extract_station_window(url: str, station_id: str, acquired_on: date, root: Path) -> dict:
     import numpy as np
     import rasterio
@@ -205,12 +219,9 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
                 max(point[1] for point in corners),
             )
             requested = from_bounds(*bounds, transform=source.transform)
-            col0 = max(0, int(np.floor(requested.col_off)))
-            row0 = max(0, int(np.floor(requested.row_off)))
-            col1 = min(source.width, int(np.ceil(requested.col_off + requested.width)))
-            row1 = min(source.height, int(np.ceil(requested.row_off + requested.height)))
-            if col1 <= col0 or row1 <= row0:
-                raise ValueError("clms_sce_station_outside_cog_coverage")
+            col0, row0, col1, row1 = _complete_window_bounds(
+                requested, source.width, source.height,
+            )
             width, height = col1 - col0, row1 - row0
             if width * height > MAX_WINDOW_PIXELS:
                 raise ValueError("clms_sce_window_exceeds_pixel_limit")

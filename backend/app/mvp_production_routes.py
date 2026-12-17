@@ -70,11 +70,25 @@ async def ops_sector_board(resort: str = Query(default="formigal", pattern="^(fo
     pairs = []
     for piste in pistes:
         observation = sector_observation(snow_report, piste.resort, piste.sector)
-        simulation = simulate(
-            piste, weather_bundle["data"],
-            members=int(os.getenv("MONTE_CARLO_MEMBERS", "100")),
-            initial_snow_observation=observation,
-        )
+        if observation is None:
+            # The legacy engine creates a synthetic snowpack when its initial
+            # observation is absent. Never expose that prior through the
+            # operator-facing sector board as if it were a current forecast.
+            simulation = {
+                "initial_swe_status": "missing_fresh_sector_observation",
+                "horizons": {},
+                "limitations": [
+                    "fresh_sector_snow_observation_missing",
+                    "synthetic_initial_prior_not_used_for_sector_board",
+                    "model_uncalibrated_local",
+                ],
+            }
+        else:
+            simulation = simulate(
+                piste, weather_bundle["data"],
+                members=int(os.getenv("MONTE_CARLO_MEMBERS", "100")),
+                initial_snow_observation=observation,
+            )
         pairs.append((piste, simulation))
     independent = {
         "status": "ok",

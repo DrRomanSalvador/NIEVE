@@ -291,3 +291,68 @@ def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch,
     result = asyncio.run(scheduler.ingest_ecmwf())
     assert result["status"] == "UNAVAILABLE"
     assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_CONFIGURED"
+
+
+def test_ecmwf_falls_back_to_next_official_mirror_and_persists_verified_bundle(monkeypatch, tmp_path):
+    import hashlib
+    import json
+
+    mount = tmp_path / "persistent"
+    mount.mkdir()
+    archive_dir = mount / "ecmwf" / "raw"
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(mount))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(archive_dir))
+    monkeypatch.setenv("ECMWF_OPEN_DATA_MIRRORS", "google,aws")
+    monkeypatch.setattr(Path, "is_mount", lambda self: self == mount.resolve())
+
+    attempts = []
+    persisted = []
+    payload = b"verified-raw-grib-from-aws"
+    raw_name = "ifs-oper-fc-aws-2026121700-fixture.grib2"
+    raw_sha = hashlib.sha256(payload).hexdigest()
+
+    async def fake_fetch(lat, lon, *, raw_archive_dir, transport_mirror):
+        attempts.append(transport_mirror)
+        if transport_mirror == "google":
+            return {"status": "UNAVAILABLE", "persistable": False, "runs": []}
+        raw_path = raw_archive_dir / raw_name
+        raw_path.write_bytes(payload)
+        manifest = {
+            "file": raw_name,
+            "bytes": len(payload),
+            "sha256": raw_sha,
+            "transport_mirror": "aws",
+        }
+        raw_path.with_suffix(raw_path.suffix + ".json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+        return {
+            "status": "AVAILABLE",
+            "persistable": True,
+            "transport_mirror": "aws",
+            "run_issued_at_utc": "2026-12-17T00:00:00+00:00",
+            "retrieved_at_utc": "2026-12-17T01:00:00+00:00",
+            "runs": [{
+                "raw_archive_file": raw_name,
+                "raw_bytes": len(payload),
+                "raw_sha256": raw_sha,
+            }],
+        }
+
+    async def fake_persist(bundle):
+        persisted.append(bundle)
+        return {"persisted": True, "runs": 3, "values": 12}
+
+    monkeypatch.setattr(scheduler, "fetch_ecmwf_open_data", fake_fetch)
+    monkeypatch.setattr(scheduler, "persist_nwp_forecast_bundle", fake_persist)
+    scheduler._state.clear()
+
+    result = asyncio.run(scheduler.ingest_ecmwf())
+
+    assert attempts == ["google", "aws"]
+    assert result["status"] == "ONLINE"
+    assert result["persisted"] is True
+    assert result["transport_mirror"] == "aws"
+    assert persisted[0]["transport_mirror"] == "aws"
+    assert scheduler._snapshot_status()["ecmwf_open_data"]["status"] == "ONLINE"

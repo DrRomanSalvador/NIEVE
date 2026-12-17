@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import math
 import os
 import tempfile
@@ -303,15 +304,76 @@ def _retrieve_product(
         digest = _sha256_file(target)
         archive_name = None
         if raw_archive_dir is not None:
+            # Write to a temporary file on the same filesystem, fsync, then
+            # atomically replace. This prevents a crash from leaving a partial
+            # GRIB under its final name.
+            raw_archive_dir = Path(raw_archive_dir).expanduser()
             raw_archive_dir.mkdir(parents=True, exist_ok=True)
             archive_name = (
                 f"{model['model_id']}-{model['stream']}-{model['product_type']}-"
-                f"{cycle.strftime('%Y%m%d%H')}.grib2"
+                f"{cycle.strftime('%Y%m%d%H')}-{digest[:12]}.grib2"
             )
             archive_target = raw_archive_dir / archive_name
-            shutil.copyfile(target, archive_target)
-            if archive_target.stat().st_size != size or _sha256_file(archive_target) != digest:
-                raise ValueError("ecmwf_raw_archive_integrity_mismatch")
+            temporary_target = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    prefix=f".{archive_name}.", suffix=".part",
+                    dir=str(raw_archive_dir), delete=False,
+                ) as archived:
+                    temporary_target = Path(archived.name)
+                    with target.open("rb") as source:
+                        shutil.copyfileobj(source, archived, length=1024 * 1024)
+                    archived.flush()
+                    os.fsync(archived.fileno())
+                if temporary_target.stat().st_size != size or _sha256_file(temporary_target) != digest:
+                    raise ValueError("ecmwf_raw_archive_integrity_mismatch")
+                os.replace(temporary_target, archive_target)
+                directory_fd = os.open(str(raw_archive_dir), os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+                if archive_target.stat().st_size != size or _sha256_file(archive_target) != digest:
+                    raise ValueError("ecmwf_raw_archive_post_replace_integrity_mismatch")
+                manifest = {
+                    "source_id": SOURCE_ID,
+                    "model_id": model["model_id"],
+                    "model_family": model["model_family"],
+                    "stream": model["stream"],
+                    "product_type": model["product_type"],
+                    "run_issued_at_utc": cycle.isoformat(),
+                    "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "source_url": SOURCE_URL,
+                    "transport_mirror": MIRROR_SOURCE,
+                    "file": archive_name,
+                    "bytes": size,
+                    "sha256": digest,
+                    "licence_status": LICENCE_STATUS,
+                    "attribution": ATTRIBUTION,
+                }
+                manifest_target = archive_target.with_suffix(archive_target.suffix + ".json")
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", prefix=f".{manifest_target.name}.",
+                    suffix=".part", dir=str(raw_archive_dir), delete=False,
+                ) as manifest_file:
+                    manifest_temp = Path(manifest_file.name)
+                    json.dump(manifest, manifest_file, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                    manifest_file.write("\n")
+                    manifest_file.flush()
+                    os.fsync(manifest_file.fileno())
+                os.replace(manifest_temp, manifest_target)
+                directory_fd = os.open(str(raw_archive_dir), os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            finally:
+                for temporary in (temporary_target, locals().get("manifest_temp")):
+                    if temporary is not None:
+                        try:
+                            Path(temporary).unlink(missing_ok=True)
+                        except OSError:
+                            pass
         values = decoder(
             target, latitude=latitude, longitude=longitude,
             run_issued_at=cycle, model_id=model["model_id"],

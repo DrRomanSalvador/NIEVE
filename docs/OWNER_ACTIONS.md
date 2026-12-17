@@ -1,15 +1,12 @@
-# Acciones del propietario — implantación del MVP predictivo
+# Acciones del propietario — cierre de NIEVE
 
-El posicionamiento comercial es la implantación de una **plataforma predictiva de nieve preoperacional**, no un servicio de predicción ya activo en producción.
+El posicionamiento admisible sigue siendo implantación y evaluación por hitos. No se ofrece un predictor de nieve validado ni decisiones automáticas de apertura, seguridad o producción de nieve.
 
-1. **SAIH Ebro:** autorizar uso de series N003/N004 y, si procede, aportar exportación histórica validada; confirmar derechos, estado QC y condiciones de reutilización.
-2. **AEMET:** aportar/autorizar clave OpenData si se requiere histórico climatológico; nunca compartir secretos por chat.
-3. **CLMS/Copernicus:** aprobar mecanismo de acceso CDSE y licencia/atribución de cada producto SWE/FSC/WDS/SAR; acceso público no equivale a habilitación automática.
-4. **ERHIN/MITECO:** facilitar canal GIS autorizado o contacto institucional para recuperar geometrías; el sondeo actual devolvió ROBOTS_UNVERIFIED y no descargó GML.
-5. **Datos Aramón:** facilitar geometría oficial de pistas, estaciones propias, espesor/SWE/densidad, snowmaking, pisado y etiquetas históricas de apertura/cierre, con timestamps, unidades, procedencia y autorización.
-6. **Alcance científico:** aprobar variables, zonas, resoluciones, horizontes, benchmarks y criterios de aceptación antes de abrir el test final.
-7. **Previsión comercial opcional:** si se elige Open-Meteo comercial, contratar plan y configurar endpoint/clave autorizados. ECMWF Open Data ya tiene adaptador y probe de tres ciclos; requiere atribución CC BY 4.0 y evaluación de skill antes de activación operativa.
-8. **Contratación:** fijar entidad contratante, precio, impuestos, hitos, calendario, responsabilidades, SLA, soporte, propiedad intelectual y forma de pago.
-9. **Revisión jurídica:** revisar disclaimers, términos de fuentes, tratamiento de datos, licencias, redistribución y acuerdo antes de firma/cobro.
+1. **Fuentes públicas y autorizaciones:** decidir qué feeds se habilitan y aportar las autorizaciones/credenciales necesarias para AEMET, SAIH Ebro, CLMS/Copernicus y el canal GIS de ERHIN/MITECO. No enviar secretos por chat. El acceso público no acredita por sí solo derechos de reutilización comercial.
+2. **Datos operativos Aramón:** facilitar, si existe autorización, geometría oficial de pistas, estaciones propias, espesor/SWE/densidad, snowmaking, pisado y etiquetas históricas de apertura/cierre, con timestamps, unidades, QC y procedencia.
+3. **Seguridad de PostgreSQL:** habilitar un mecanismo de backup privado o aprobar un runner privado en la misma red Railway; realizar backup, hash y restore aislado. No aplicar `20261215_001_nwp_forecasts.sql` hasta superar esa verificación. El proxy TCP público permanece sin aplicar.
+4. **Licencias meteorológicas y geoespaciales:** contratar Open-Meteo comercial y configurar su endpoint/clave si se quiere usar ese proveedor en actividad empresarial/promocional, o aprobar fuentes alternativas con derechos comerciales verificados. Revisar por separado atribución y condiciones ECMWF, Sentinel-2 y CLMS.
+5. **Aceptación científica:** aprobar variables, zonas, resoluciones, horizontes, benchmarks, split temporal/espacial y métricas antes de congelar el test independiente. No se retira `UNCALIBRATED_LOCAL` hasta superar los gates.
+6. **Contratación y revisión jurídica:** fijar entidad contratante, precio, impuestos, hitos, calendario, responsabilidades, SLA, soporte, propiedad intelectual, tratamiento de datos, redistribución y forma de pago.
 
-No compartir contraseñas, claves ni URLs de bases de datos en esta conversación.
+No se necesita compartir contraseñas, claves ni URLs de bases de datos en esta conversación.

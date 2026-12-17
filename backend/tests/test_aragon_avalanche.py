@@ -46,6 +46,10 @@ def test_aragon_caaml_preserves_regional_danger_and_problem_references():
     assert problem["elevation_refs"] == ["ElevationRange_2300Hi"]
     assert problem["size"] == "2"
     assert result["bulletins"][0]["region_refs"] == ["ARAGON_REGION_01"]
+    assert result["bulletins"][0]["validity"] == {
+        "start": "2026-12-17T16:00:00Z",
+        "end": "2026-12-18T16:00:00Z",
+    }
     assert len(result["payload_sha256"]) == 64
 
 

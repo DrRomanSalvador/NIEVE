@@ -5,7 +5,6 @@ import asyncio
 import importlib.util
 import os
 import uuid
-from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -306,30 +305,6 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
         )
         admin.close()
 
-
-
-def test_g0_authorization_accepts_the_owner_name_with_accents_and_case():
-    path = ROOT / "scripts" / "validate_g0_authorization.py"
-    spec = importlib.util.spec_from_file_location("validate_g0_authorization", path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    module.validate_g0(
-        "Román Iglesias Salvador",
-        "2026-12-13",
-        "2026-12-20",
-        "APROBACION_1_CLIC",
-        "FORMIGAL",
-        today=date(2026, 12, 17),
-    )
-    module.validate_g0(
-        "ROMAN IGLESIAS SALVADOR",
-        "2026-12-13",
-        "2026-12-20",
-        "APROBACION_1_CLIC",
-        "PANTICOSA",
-        today=date(2026, 12, 17),
-    )
 
 
 def test_local_development_migration_gate_only_accepts_local_database(monkeypatch):

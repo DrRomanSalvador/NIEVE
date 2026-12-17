@@ -38,6 +38,45 @@ def _number(value: Any, name: str, *, minimum: float | None = None,
     return result
 
 
+@dataclass(frozen=True)
+class SnowPhysicsParameters:
+    """Versioned, explicit prior parameters; ranges are plausibility guards, not calibration."""
+
+    version: str = "snow-physics-priors-2026.1"
+    phase_transition_center_c: float = 1.0
+    phase_transition_slope_per_c: float = 1.55
+    fresh_snow_density_kg_m3: float = 100.0
+    liquid_retention_fraction: float = 0.05
+    compaction_rate_per_hour: float = 1.0e-5
+    compaction_overburden_scale_mm: float = 100.0
+    compaction_temperature_scale_c: float = 8.0
+    grain_growth_base_mm_per_hour: float = 0.0004
+    grain_growth_temperature_coefficient: float = 0.00015
+    albedo_decay_base_per_hour: float = 0.00018
+    albedo_grain_coefficient: float = 0.00004
+    sensible_exchange_coefficient: float = 0.0015
+
+    def validate(self) -> None:
+        if not self.version or not isinstance(self.version, str):
+            raise ValueError("physics parameter version must be a non-empty string")
+        ranges = {
+            "phase_transition_center_c": (-5.0, 5.0),
+            "phase_transition_slope_per_c": (0.1, 10.0),
+            "fresh_snow_density_kg_m3": (50.0, 250.0),
+            "liquid_retention_fraction": (0.0, 0.2),
+            "compaction_rate_per_hour": (0.0, 0.01),
+            "compaction_overburden_scale_mm": (1.0, 1000.0),
+            "compaction_temperature_scale_c": (1.0, 30.0),
+            "grain_growth_base_mm_per_hour": (0.0, 0.1),
+            "grain_growth_temperature_coefficient": (0.0, 0.01),
+            "albedo_decay_base_per_hour": (0.0, 0.01),
+            "albedo_grain_coefficient": (0.0, 0.01),
+            "sensible_exchange_coefficient": (0.0, 0.1),
+        }
+        for name, (lower, upper) in ranges.items():
+            _number(getattr(self, name), name, minimum=lower, maximum=upper)
+
+
 @dataclass
 class SnowLayer:
     """One homogeneous model layer; SWE values are kg m-2 (numerically mm)."""
@@ -143,25 +182,31 @@ class MultilayerSnowpackModel:
     """
 
     def __init__(self, state: SnowpackState | None = None, *,
-                 fresh_snow_density_kg_m3: float = 100.0,
-                 liquid_retention_fraction: float = 0.05,
+                 parameters: SnowPhysicsParameters | None = None,
+                 fresh_snow_density_kg_m3: float | None = None,
+                 liquid_retention_fraction: float | None = None,
                  maximum_layers: int = 12):
         self.state = state or SnowpackState()
-        self.fresh_snow_density_kg_m3 = _number(
-            fresh_snow_density_kg_m3, "fresh_snow_density_kg_m3",
-            minimum=50.0, maximum=250.0
+        if parameters is not None and (
+            fresh_snow_density_kg_m3 is not None or
+            liquid_retention_fraction is not None
+        ):
+            raise ValueError("use either parameters or individual parameter overrides")
+        self.parameters = parameters or SnowPhysicsParameters(
+            fresh_snow_density_kg_m3=(
+                100.0 if fresh_snow_density_kg_m3 is None else fresh_snow_density_kg_m3
+            ),
+            liquid_retention_fraction=(
+                0.05 if liquid_retention_fraction is None else liquid_retention_fraction
+            ),
         )
-        self.liquid_retention_fraction = _number(
-            liquid_retention_fraction, "liquid_retention_fraction",
-            minimum=0.0, maximum=0.2
-        )
+        self.parameters.validate()
         if not isinstance(maximum_layers, int) or maximum_layers < 2:
             raise ValueError("maximum_layers must be an integer >= 2")
         self.maximum_layers = maximum_layers
         self.state.validate()
 
-    @staticmethod
-    def _phase_partition(forcing: Mapping[str, Any], air_temp: float) -> tuple[float, float]:
+    def _phase_partition(self, forcing: Mapping[str, Any], air_temp: float) -> tuple[float, float]:
         if "snowfall_mm" in forcing or "rainfall_mm" in forcing:
             snow = _number(forcing.get("snowfall_mm", 0.0), "snowfall_mm", minimum=0.0)
             rain = _number(forcing.get("rainfall_mm", 0.0), "rainfall_mm", minimum=0.0)
@@ -173,13 +218,12 @@ class MultilayerSnowpackModel:
         total = _number(forcing.get("precipitation_mm", 0.0),
                         "precipitation_mm", minimum=0.0)
         snow_fraction = 1.0 / (1.0 + math.exp(
-            max(-30.0, min(30.0, (air_temp - 1.0) * 1.55))
+            max(-30.0, min(30.0, (air_temp - self.parameters.phase_transition_center_c) * self.parameters.phase_transition_slope_per_c))
         ))
         snow = total * snow_fraction
         return snow, total - snow
 
-    @staticmethod
-    def _energy_flux_mj_m2(forcing: Mapping[str, Any], surface: SnowLayer,
+    def _energy_flux_mj_m2(self, forcing: Mapping[str, Any], surface: SnowLayer,
                            air_temp: float, dt_h: float) -> tuple[float, float]:
         sw = _number(forcing.get("shortwave_wm2", 0.0), "shortwave_wm2", minimum=0.0)
         net_sw = sw * (1.0 - surface.albedo)
@@ -190,7 +234,7 @@ class MultilayerSnowpackModel:
         else:
             wind = _number(forcing.get("wind_speed_ms", 0.0),
                            "wind_speed_ms", minimum=0.0, maximum=60.0)
-            sensible = RHO_AIR_KG_M3 * CP_AIR_J_KG_K * 0.0015 * wind * (
+            sensible = RHO_AIR_KG_M3 * CP_AIR_J_KG_K * self.parameters.sensible_exchange_coefficient * wind * (
                 air_temp - surface.temperature_c
             )
         if "latent_heat_wm2" in forcing:
@@ -215,7 +259,7 @@ class MultilayerSnowpackModel:
             return
         layer = SnowLayer(
             ice_swe_mm=amount_mm,
-            density_kg_m3=self.fresh_snow_density_kg_m3,
+            density_kg_m3=self.parameters.fresh_snow_density_kg_m3,
             temperature_c=min(0.0, air_temp),
             grain_radius_mm=0.12,
             albedo=0.88,
@@ -252,7 +296,7 @@ class MultilayerSnowpackModel:
                                max(layer.depth_m * 1000.0, 0.05))
                 )
                 self.state.cumulative_refreezing_mm += refrozen
-            capacity = self.liquid_retention_fraction * layer.ice_swe_mm
+            capacity = self.parameters.liquid_retention_fraction * layer.ice_swe_mm
             excess = max(0.0, layer.liquid_swe_mm - capacity)
             if excess > 0:
                 layer.liquid_swe_mm -= excess
@@ -272,19 +316,25 @@ class MultilayerSnowpackModel:
             # Empirical rate prior: temperature- and overburden-dependent
             # compaction; it changes depth, never water mass.
             overburden = sum(x.ice_swe_mm for x in self.state.layers[index + 1:])
-            rate_h = 1.0e-5 * (1.0 + overburden / 100.0) * math.exp(
-                min(4.0, max(-4.0, layer.temperature_c / 8.0))
+            rate_h = self.parameters.compaction_rate_per_hour * (
+                1.0 + overburden / self.parameters.compaction_overburden_scale_mm
+            ) * math.exp(
+                min(4.0, max(-4.0,
+                    layer.temperature_c / self.parameters.compaction_temperature_scale_c))
             )
             layer.density_kg_m3 = min(
                 650.0, layer.density_kg_m3 * (1.0 + rate_h * dt_h)
             )
             layer.grain_radius_mm = min(
                 2.5, layer.grain_radius_mm + dt_h *
-                (0.0004 + 0.00015 * max(0.0, layer.temperature_c + 5.0))
+                (self.parameters.grain_growth_base_mm_per_hour +
+                 self.parameters.grain_growth_temperature_coefficient *
+                 max(0.0, layer.temperature_c + 5.0))
             )
             layer.albedo = max(
                 0.35, layer.albedo - dt_h *
-                (0.00018 + 0.00004 * layer.grain_radius_mm)
+                (self.parameters.albedo_decay_base_per_hour +
+                 self.parameters.albedo_grain_coefficient * layer.grain_radius_mm)
             )
 
     def _merge_layers(self) -> None:

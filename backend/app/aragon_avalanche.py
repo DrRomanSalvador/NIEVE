@@ -51,7 +51,7 @@ def _bulletin_record(node: ET.Element) -> dict[str, Any]:
     validity: dict[str, str | None] = {"start": None, "end": None}
     if valid_time is not None:
         validity["start"] = _first_text(valid_time, {"beginPosition", "startPosition"})
-        validity["end"] = _first_text(valid_time, {"endPosition", "endPosition"})
+        validity["end"] = _first_text(valid_time, {"endPosition"})
 
     ratings = []
     for item in node.iter():

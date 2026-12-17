@@ -139,7 +139,28 @@ async def ingest_ecmwf() -> dict:
                     detail="Explicit feature flag is false; no external request or persistence attempted.")
         return {"status": "DISABLED", "persisted": False}
     try:
-        bundle = await fetch_ecmwf_open_data(*RESORTS["formigal"])
+        raw_archive_setting = os.getenv("ECMWF_RAW_ARCHIVE_DIR", "").strip()
+        if not raw_archive_setting:
+            _set_status(
+                "ecmwf_open_data", status="UNAVAILABLE",
+                source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                detail="ECMWF_RAW_ARCHIVE_DIR is not configured; refusing download without an explicit archive target.",
+            )
+            return {"status": "UNAVAILABLE", "persisted": False,
+                    "detail": "ECMWF_RAW_ARCHIVE_DIR_NOT_CONFIGURED"}
+        raw_archive_dir = __import__("pathlib").Path(raw_archive_setting).expanduser()
+        bundle = await fetch_ecmwf_open_data(
+            *RESORTS["formigal"], raw_archive_dir=raw_archive_dir,
+        )
+        for raw_run in bundle.get("runs", []):
+            raw_name = raw_run.get("raw_archive_file")
+            if not raw_name:
+                raise RuntimeError("ecmwf_raw_archive_file_missing")
+            raw_path = raw_archive_dir / raw_name
+            if (not raw_path.is_file()
+                    or raw_path.stat().st_size != int(raw_run["raw_bytes"])
+                    or hashlib.sha256(raw_path.read_bytes()).hexdigest() != raw_run["raw_sha256"]):
+                raise RuntimeError("ecmwf_raw_archive_verification_failed")
         if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
             status = bundle.get("status", "UNAVAILABLE")
             _set_status("ecmwf_open_data", status="DEGRADED" if status in {"STALE", "CYCLE_MISMATCH"} else "UNAVAILABLE",

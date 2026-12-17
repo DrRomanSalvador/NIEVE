@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-15",
+  "updated_at_utc": "2026-12-17",
   "policy": {
     "substitute_private_data_with_public_sources": true,
     "never_relabel_public_data_as_aramon_internal": true,
@@ -1077,11 +1077,11 @@
       ],
       "url": "https://archive-api.open-meteo.com/v1/archive",
       "coverage": "10 ERHIN telenivometer station coordinates in the Spanish Pyrenees",
-      "access": "Public HTTPS API; no key for this low-volume research retrieval",
+      "access": "Free hosted Open-Meteo API endpoint; non-commercial use only. Commercial API access requires a subscription, API key and customer-api.open-meteo.com. Underlying data licence does not override the hosted API service terms.",
       "resolution": "CERRA 5 km grid; daily snowfall_sum, precipitation_sum, temperature_2m_mean and wind_speed_10m_mean",
       "cadence": "Daily; retrieved for hydrological years 2008-2013",
-      "license_status": "CC_BY_4_0",
-      "commercial_use": "Permitted with Open-Meteo and underlying Copernicus/ERA5-Land attribution; check API terms and usage limits before commercial scale",
+      "license_status": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
+      "commercial_use": "Underlying CERRA/ERA5-Land data may be reused under the applicable CC BY 4.0 terms with attribution, but the free hosted Open-Meteo API endpoint is non-commercial only. Commercial access requires the paid customer endpoint/key or direct access to the underlying data under its own licence.",
       "attribution": "Open-Meteo; CERRA, Copernicus Climate Change Service (C3S).",
       "status": "DISCOVERED",
       "limits": [
@@ -1103,11 +1103,11 @@
       ],
       "url": "https://archive-api.open-meteo.com/v1/archive",
       "coverage": "Global; candidate point series at the 10 ERHIN telenivometer coordinates",
-      "access": "Public HTTPS API; no key for low-volume retrieval",
+      "access": "Free hosted Open-Meteo API endpoint; non-commercial use only. Commercial API access requires a subscription, API key and customer-api.open-meteo.com. Underlying data licence does not override the hosted API service terms.",
       "resolution": "ERA5-Land 0.1 degree (~9-11 km); hourly snow_depth in metres",
       "cadence": "Hourly; available from 1950 to present",
-      "license_status": "CC_BY_4_0",
-      "commercial_use": "Permitted with Open-Meteo and Copernicus attribution; check API terms and usage limits before commercial scale",
+      "license_status": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
+      "commercial_use": "Underlying CERRA/ERA5-Land data may be reused under the applicable CC BY 4.0 terms with attribution, but the free hosted Open-Meteo API endpoint is non-commercial only. Commercial access requires the paid customer endpoint/key or direct access to the underlying data under its own licence.",
       "attribution": "Open-Meteo; ERA5-Land, Copernicus Climate Change Service (C3S).",
       "status": "DISCOVERED",
       "limits": [
@@ -1115,6 +1115,55 @@
         "ERA5-Land Historical Weather API does not expose snowfall or precipitation variables; do not use it as snowfall forcing",
         "Snow depth may be overestimated in complex terrain",
         "Grid resolution cannot resolve pistes or local wind redistribution"
+      ]
+    },
+    {
+      "id": "OPEN_METEO_FREE_FORECAST_API",
+      "name": "Open-Meteo Forecast API — free hosted endpoint",
+      "owner": "Open-Meteo; forecast model providers vary by selected model",
+      "class": [
+        "WEATHER_FORECAST"
+      ],
+      "url": "https://api.open-meteo.com/v1/forecast",
+      "coverage": "Global model-grid forecast; configured Formigal and Panticosa forecast points, with coordinates maintained in application configuration",
+      "access": "Free hosted endpoint api.open-meteo.com; no key; non-commercial use only. Commercial API requires subscription, API key and customer-api.open-meteo.com. Self-hosting is separate and subject to AGPL-3.0 compliance.",
+      "resolution": "Model-specific grid resolution; hourly output at a forecast point; not piste-scale",
+      "cadence": "Hourly model updates; current production request obtains a 14-day hourly bundle",
+      "license_status": "FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_REQUIRED",
+      "commercial_use": "Not permitted for commercial products, promotional activities or business operations through the free hosted endpoint. Use the paid subscription/customer endpoint or another source with verified commercial rights. CC BY 4.0 for data does not override the free hosted API service restriction.",
+      "attribution": "Open-Meteo and the underlying weather model/provider as required by the applicable terms.",
+      "status": "ACTIVE",
+      "limits": [
+        "Forecast variables are model outputs, not independent station observations.",
+        "Grid-cell values are not piste-scale measurements.",
+        "The free hosted endpoint cannot be used for commercial products, promotional activities or business operations.",
+        "Forecast snowfall or snow depth does not establish measured piste snow depth or SWE."
+      ]
+    },
+    {
+      "id": "OPEN_METEO_ARCHIVED_FORECASTS",
+      "name": "Open-Meteo Historical Forecast, Previous Runs and Single Runs APIs",
+      "owner": "Open-Meteo; forecast model providers include ECMWF, DWD, NOAA and others",
+      "class": [
+        "ARCHIVED_NUMERICAL_WEATHER_FORECAST",
+        "MULTIMODEL_FORECAST",
+        "FORECAST_VERIFICATION"
+      ],
+      "url": "https://historical-forecast-api.open-meteo.com/v1/forecast",
+      "coverage": "Historical forecast series from approximately 2021/2022; previous model runs generally from January 2024; ECMWF IFS HRES 9 km individual runs from 2024-03-14; other individual models from 2026-04-02",
+      "access": "Free hosted Open-Meteo API endpoint; non-commercial use only. Commercial API requires subscription, API key and customer-api.open-meteo.com. Self-hosting is separate and subject to AGPL-3.0 compliance.",
+      "resolution": "Model-specific; ECMWF IFS HRES 9 km hourly; other models vary by provider and domain",
+      "cadence": "Historical Forecast stitches initial forecast hours into a continuous series; Previous Runs provides fixed lead-time offsets; Single Runs preserves individual initialisation cycles and full forecast horizons",
+      "license_status": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
+      "commercial_use": "The free hosted API is restricted to non-commercial use; commercial products, promotional activities and business operations require a paid subscription and customer API endpoint. CC BY 4.0 governs data but does not override the API service restriction. Self-hosting requires separate AGPL-3.0 compliance review. Underlying ECMWF Open Data rights are separate and must be checked per product.",
+      "attribution": "Open-Meteo and the underlying weather model/provider as required by applicable terms; ECMWF attribution where applicable.",
+      "status": "DISCOVERED",
+      "limits": [
+        "Historical Forecast is stitched and must not be treated as an individual forecast run.",
+        "Single Runs is required for run-initialisation and lead-time-preserving backtests.",
+        "Model availability and variable coverage vary by model and date.",
+        "Snow depth and snowfall are model outputs, not independent observations or piste measurements.",
+        "Grid-cell elevation and representativeness must be audited against each station and piste elevation band."
       ]
     }
   ]

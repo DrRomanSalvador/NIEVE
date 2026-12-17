@@ -1,0 +1,423 @@
+"""Persistent, provenance-first CLMS SCE 500 m raster-window ingestion.
+
+This first operational connector stores small native GeoTIFF windows from the
+public CLMS SCE Europe COGs. It never labels satellite fractional snow cover as
+snow depth, SWE, ground truth, or piste-level measurement.
+"""
+from __future__ import annotations
+
+import asyncio
+import csv
+import hashlib
+import hmac
+import io
+import json
+import logging
+import os
+import re
+import tempfile
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
+
+import httpx
+from fastapi import APIRouter, Header, HTTPException
+
+from . import continuous_store
+
+logger = logging.getLogger("nivo.clms_raster")
+router = APIRouter(prefix="/api/ingestion/clms-raster", tags=["CLMS raster ingestion"])
+
+CATALOGUE_URL = (
+    "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/"
+    "snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
+)
+ALLOWED_COG_HOST = "s3.waw3-1.cloudferro.com"
+DATASET_ID = "clms_sce_europe_500m_daily_v1"
+DOI = "10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61"
+SOURCE_ID = "COPERNICUS_CLMS_SCE_EUROPE_500M"
+SOURCE_SEMANTICS = "SATELLITE_DERIVED_FRACTIONAL_SNOW_COVER"
+SCALE = 1.0
+OFFSET = -100.0
+FLAGS = {
+    0: "OUTSIDE_AREA_OF_INTEREST",
+    20: "WATER_MASK",
+    21: "LAKE_MASK",
+    22: "RIVER_MASK",
+    30: "CLOUD_MASK",
+    251: "POLAR_NIGHT",
+    254: "INPUT_DATA_ERROR",
+    255: "NO_DATA",
+}
+# These are ERHIN station coordinates, not resort boundaries or piste geometries.
+STATIONS = {
+    "N002": {"name": "Izas", "longitude": -0.43, "latitude": 42.75, "elevation_m": 2080},
+    "N004": {"name": "Bachimaña", "longitude": -0.22, "latitude": 42.79, "elevation_m": 2220},
+}
+WINDOW_HALF_WIDTH_M = 10_000.0
+MAX_WINDOW_PIXELS = 20_000
+MAX_DATES_PER_RUN = 3
+MAX_CATALOGUE_BYTES = 50 * 1024 * 1024
+_scheduler_task: asyncio.Task | None = None
+_scheduler_stop: asyncio.Event | None = None
+
+
+def _storage_root() -> Path:
+    if os.getenv("CLMS_RASTER_STORAGE_PERSISTENT", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise RuntimeError("clms_persistent_raster_storage_not_configured")
+    root = Path(os.getenv("CLMS_RASTER_ROOT", "/var/lib/nieve-raster/clms")).expanduser()
+    root.mkdir(parents=True, exist_ok=True)
+    probe = root / ".write_probe"
+    probe.write_bytes(b"ok")
+    probe.unlink()
+    return root
+
+
+def parse_catalogue(csv_text: str) -> list[dict[str, str]]:
+    header = next((line for line in csv_text.splitlines() if line.strip()), "")
+    counts = {delimiter: header.count(delimiter) for delimiter in (";", ",", "\t")}
+    delimiter = max(counts, key=counts.get)
+    if counts[delimiter] == 0:
+        delimiter = ","
+    rows = list(csv.DictReader(io.StringIO(csv_text), delimiter=delimiter))
+    if not rows:
+        raise ValueError("clms_sce_catalogue_has_no_rows")
+    return rows
+
+
+def row_date(row: dict[str, str]) -> date | None:
+    candidates: list[date] = []
+    for value in row.values():
+        raw = str(value or "")
+        for token in re.findall(r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)", raw):
+            try:
+                candidates.append(date(int(token[0]), int(token[1]), int(token[2])))
+            except ValueError:
+                continue
+    return max(candidates) if candidates else None
+
+
+def candidate_cog_urls(row: dict[str, str]) -> list[str]:
+    urls: list[str] = []
+    for value in row.values():
+        raw = str(value or "").strip()
+        if not raw:
+            continue
+        if not raw.startswith(("https://", "/")) and not raw.lower().endswith((".tif", ".tiff")):
+            continue
+        lower = raw.split("?", 1)[0].lower()
+        if not lower.endswith((".tif", ".tiff")):
+            continue
+        url = raw if raw.startswith("https://") else urljoin(CATALOGUE_URL, raw)
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname != ALLOWED_COG_HOST:
+            continue
+        urls.append(url)
+    return list(dict.fromkeys(urls))
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _decode_counts(values) -> tuple[int, dict[str, int], int]:
+    import numpy as np
+
+    raw = np.asarray(values)
+    valid = (raw >= 100) & (raw <= 200)
+    flags: dict[str, int] = {}
+    for value, label in FLAGS.items():
+        count = int(np.count_nonzero(raw == value))
+        if count:
+            flags[label] = count
+    unknown = int(np.count_nonzero(~valid & ~np.isin(raw, list(FLAGS))))
+    if unknown:
+        flags["UNKNOWN_RAW_CODE"] = unknown
+    return int(np.count_nonzero(valid)), flags, int(raw.size)
+
+
+def _extract_station_window(url: str, station_id: str, acquired_on: date, root: Path) -> dict:
+    import numpy as np
+    import rasterio
+    from pyproj import Transformer
+    from rasterio.windows import from_bounds
+
+    station = STATIONS[station_id]
+    target_dir = root / DATASET_ID / acquired_on.isoformat()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{station_id}.tif"
+    sidecar = target.with_suffix(".json")
+    if target.is_file() and sidecar.is_file():
+        try:
+            previous = json.loads(sidecar.read_text(encoding="utf-8"))
+            if previous.get("source_url") == url and previous.get("sha256") == _sha256_file(target):
+                return {**previous, "ingestion_status": "ALREADY_PRESENT"}
+        except (OSError, ValueError, TypeError):
+            pass
+
+    with rasterio.Env(
+        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+        GDAL_HTTP_MULTIRANGE="YES",
+        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
+    ):
+        with rasterio.open("/vsicurl/" + url) as source:
+            if source.crs is None or source.count != 1:
+                raise ValueError("clms_sce_cog_requires_crs_and_one_band")
+            transformer = Transformer.from_crs("EPSG:4326", source.crs, always_xy=True)
+            center_x, center_y = transformer.transform(station["longitude"], station["latitude"])
+            bounds = (
+                center_x - WINDOW_HALF_WIDTH_M,
+                center_y - WINDOW_HALF_WIDTH_M,
+                center_x + WINDOW_HALF_WIDTH_M,
+                center_y + WINDOW_HALF_WIDTH_M,
+            )
+            requested = from_bounds(*bounds, transform=source.transform)
+            col0 = max(0, int(np.floor(requested.col_off)))
+            row0 = max(0, int(np.floor(requested.row_off)))
+            col1 = min(source.width, int(np.ceil(requested.col_off + requested.width)))
+            row1 = min(source.height, int(np.ceil(requested.row_off + requested.height)))
+            if col1 <= col0 or row1 <= row0:
+                raise ValueError("clms_sce_station_outside_cog_coverage")
+            width, height = col1 - col0, row1 - row0
+            if width * height > MAX_WINDOW_PIXELS:
+                raise ValueError("clms_sce_window_exceeds_pixel_limit")
+            from rasterio.windows import Window
+            window = Window(col0, row0, width, height)
+            masked = source.read(1, window=window, masked=True)
+            mask = np.ma.getmaskarray(masked)
+            raw = np.asarray(masked.data)
+            valid_count, flag_counts, total_count = _decode_counts(raw[~mask])
+            if total_count == 0:
+                raise ValueError("clms_sce_window_contains_no_unmasked_pixels")
+            profile = source.profile.copy()
+            profile.update(
+                driver="GTiff",
+                width=width,
+                height=height,
+                count=1,
+                transform=source.window_transform(window),
+                compress="DEFLATE",
+                tiled=False,
+                BIGTIFF="IF_SAFER",
+            )
+            with tempfile.NamedTemporaryFile(
+                prefix=f".{station_id}.", suffix=".tmp.tif", dir=target_dir, delete=False
+            ) as temporary:
+                temporary_path = Path(temporary.name)
+            try:
+                with rasterio.open(temporary_path, "w", **profile) as output:
+                    output.write(raw, 1)
+                    output.write_mask((~mask).astype("uint8") * 255)
+                os.replace(temporary_path, target)
+            finally:
+                if temporary_path.exists():
+                    temporary_path.unlink()
+
+    digest = _sha256_file(target)
+    metadata = {
+        "dataset_id": DATASET_ID,
+        "source_id": SOURCE_ID,
+        "doi": DOI,
+        "source_url": url,
+        "acquired_on": acquired_on.isoformat(),
+        "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "station_id": station_id,
+        "station": station,
+        "spatial_support": "20 km x 20 km nominal window centred on an ERHIN station; not a resort boundary or piste polygon",
+        "data_semantics": SOURCE_SEMANTICS,
+        "independent_field_ground_truth": False,
+        "snow_depth_or_swe": False,
+        "crs": str(source.crs),
+        "native_resolution": list(source.res),
+        "nominal_product_resolution_m": 500,
+        "width": width,
+        "height": height,
+        "band_count": 1,
+        "dtype": str(raw.dtype),
+        "nodata": source.nodata,
+        "documented_scale": SCALE,
+        "documented_offset": OFFSET,
+        "valid_fractional_snow_cover_pixel_count": valid_count,
+        "unmasked_pixel_count": total_count,
+        "raw_flag_counts": flag_counts,
+        "sha256": digest,
+        "bytes": target.stat().st_size,
+        "path": str(target),
+        "ingestion_status": "DOWNLOADED_AND_VALIDATED",
+    }
+    sidecar_tmp = sidecar.with_suffix(".json.tmp")
+    sidecar_tmp.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(sidecar_tmp, sidecar)
+    return metadata
+
+
+async def ingest_clms_sce_rasters() -> dict:
+    root = _storage_root()
+    timeout = httpx.Timeout(90.0, connect=15.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        response = await client.get(CATALOGUE_URL)
+        response.raise_for_status()
+        if len(response.content) > MAX_CATALOGUE_BYTES:
+            raise ValueError("clms_sce_catalogue_exceeds_size_limit")
+        catalogue_bytes = response.content
+    catalogue_sha256 = hashlib.sha256(catalogue_bytes).hexdigest()
+    rows = parse_catalogue(catalogue_bytes.decode("utf-8-sig"))
+    today = date.today()
+    oldest = today - timedelta(days=14)
+    dated_rows = []
+    for row in rows:
+        day = row_date(row)
+        urls = candidate_cog_urls(row)
+        if day is not None and oldest <= day <= today and urls:
+            dated_rows.append((day, urls))
+    dates = sorted({item[0] for item in dated_rows}, reverse=True)[:MAX_DATES_PER_RUN]
+    assets: list[dict] = []
+    errors: list[dict] = []
+    for day in dates:
+        day_rows = [urls for row_day, urls in dated_rows if row_day == day]
+        candidate_urls = list(dict.fromkeys(url for urls in day_rows for url in urls))
+        for station_id in STATIONS:
+            saved = None
+            station_errors = []
+            for url in candidate_urls:
+                try:
+                    saved = await asyncio.to_thread(_extract_station_window, url, station_id, day, root)
+                    break
+                except Exception as exc:
+                    station_errors.append(type(exc).__name__)
+            if saved is not None:
+                assets.append(saved)
+            else:
+                errors.append({
+                    "date": day.isoformat(),
+                    "station_id": station_id,
+                    "attempted_cog_count": len(candidate_urls),
+                    "error_types": sorted(set(station_errors)),
+                })
+
+    fetched_at = datetime.now(timezone.utc).isoformat()
+    if not assets:
+        status = "UNAVAILABLE"
+    elif errors:
+        status = "DEGRADED"
+    else:
+        status = "ONLINE"
+    payload = {
+        "status": status,
+        "source_id": SOURCE_ID,
+        "dataset_id": DATASET_ID,
+        "catalogue_url": CATALOGUE_URL,
+        "catalogue_sha256": catalogue_sha256,
+        "catalogue_row_count": len(rows),
+        "catalogue_dates_found_last_14_days": len({item[0] for item in dated_rows}),
+        "dates_processed": [day.isoformat() for day in dates],
+        "assets_written_or_verified": len(assets),
+        "errors": errors,
+        "assets": assets,
+        "fetched_at_utc": fetched_at,
+        "storage_backend": "railway_persistent_volume",
+        "storage_root": str(root),
+        "limitations": [
+            "SCE is satellite-derived fractional snow cover at nominal 500 m, not snow depth or SWE.",
+            "Windows are centred on ERHIN stations; they do not represent full resort coverage or piste polygons.",
+            "This product is not independent in-situ ground truth for predictor validation.",
+        ],
+    }
+    continuous_store.put(
+        "clms_sce_raster_ingestion",
+        payload if assets else None,
+        status=status,
+        source_url=CATALOGUE_URL,
+        extra={
+            "dataset_id": DATASET_ID,
+            "catalogue_sha256": catalogue_sha256,
+            "asset_count": len(assets),
+            "error_count": len(errors),
+        },
+    )
+    return payload
+
+
+def _authorised(authorization: str | None) -> bool:
+    token = os.getenv("INGESTION_ADMIN_TOKEN", "")
+    return bool(token and authorization and hmac.compare_digest(authorization, f"Bearer {token}"))
+
+
+@router.get("/status")
+def clms_raster_status():
+    configured = os.getenv("CLMS_RASTER_STORAGE_PERSISTENT", "false").strip().lower() in {"1", "true", "yes", "on"}
+    try:
+        snapshot = continuous_store.get("clms_sce_raster_ingestion", allow_last_success=True)
+    except Exception as exc:
+        return {
+            "status": "DATABASE_UNAVAILABLE",
+            "storage_persistent_configured": configured,
+            "error_type": type(exc).__name__,
+        }
+    return {
+        "status": (snapshot or {}).get("status", "NOT_RUN"),
+        "storage_persistent_configured": configured,
+        "last_success_at": (snapshot or {}).get("last_success_at"),
+        "payload": (snapshot or {}).get("payload"),
+        "has_last_success": bool((snapshot or {}).get("has_last_success")),
+    }
+
+
+@router.post("/run")
+async def clms_raster_run(authorization: str | None = Header(default=None)):
+    if not _authorised(authorization):
+        raise HTTPException(status_code=403, detail="CLMS raster ingestion trigger is disabled or unauthorized.")
+    try:
+        return await ingest_clms_sce_rasters()
+    except Exception as exc:
+        logger.exception("clms_sce_raster_ingestion_failed")
+        raise HTTPException(status_code=503, detail=f"clms_sce_raster_ingestion_failed:{type(exc).__name__}") from exc
+
+
+async def _scheduler_loop() -> None:
+    global _scheduler_stop
+    if _scheduler_stop is not None:
+        try:
+            await asyncio.wait_for(_scheduler_stop.wait(), timeout=90.0)
+        except asyncio.TimeoutError:
+            pass
+    while _scheduler_stop is not None and not _scheduler_stop.is_set():
+        try:
+            await ingest_clms_sce_rasters()
+        except Exception:
+            logger.exception("clms_sce_scheduled_ingestion_failed")
+        interval = max(3600, int(os.getenv("CLMS_RASTER_INTERVAL_SECONDS", "86400")))
+        try:
+            await asyncio.wait_for(_scheduler_stop.wait(), timeout=interval)
+        except asyncio.TimeoutError:
+            pass
+
+
+async def start_clms_raster_scheduler() -> None:
+    global _scheduler_task, _scheduler_stop
+    enabled = os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    persistent = os.getenv("CLMS_RASTER_STORAGE_PERSISTENT", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if not enabled or not persistent:
+        logger.info("clms_raster_scheduler_disabled enabled=%s persistent_storage=%s", enabled, persistent)
+        return
+    if _scheduler_task is not None and not _scheduler_task.done():
+        return
+    _scheduler_stop = asyncio.Event()
+    _scheduler_task = asyncio.create_task(_scheduler_loop(), name="nivo-clms-raster-ingestion")
+
+
+async def stop_clms_raster_scheduler() -> None:
+    global _scheduler_task, _scheduler_stop
+    if _scheduler_stop is not None:
+        _scheduler_stop.set()
+    if _scheduler_task is not None:
+        try:
+            await asyncio.wait_for(_scheduler_task, timeout=5.0)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            _scheduler_task.cancel()
+    _scheduler_task = None
+    _scheduler_stop = None

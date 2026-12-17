@@ -29,7 +29,10 @@ def _row(status="OPEN", archived="2026-12-16T08:00:00Z"):
         "forecast": {
             "model_id": "ECMWF-IFS",
             "init_time": "2026-12-16T00:00:00Z",
+            "published_at": "2026-12-16T06:00:00Z",
             "archived_at": archived,
+            "source_id": "ecmwf-archive",
+            "source_record_id": "ifs-20261216-00-for001",
             "valid_time": "2026-12-16T12:00:00Z",
             "lead_hours": 12,
             "features": {"temperature_2m_c": -2.0, "precipitation_mm": 1.5},

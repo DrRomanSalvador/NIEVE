@@ -54,9 +54,22 @@ def parse_time_utc(value: Any, tz_name: Optional[str] = None) -> datetime:
         if not tz_name:
             raise SchemaError(f"TIMEZONE_MISSING:{value}")
         try:
-            dt = dt.replace(tzinfo=ZoneInfo(tz_name))
+            zone = ZoneInfo(tz_name)
         except Exception as exc:  # unknown zone
             raise SchemaError(f"TIMEZONE_UNKNOWN:{tz_name}") from exc
+        # Attaching ZoneInfo alone silently accepts nonexistent wall times and
+        # chooses fold=0 for ambiguous ones. Round-trip both folds through UTC.
+        candidates = [dt.replace(tzinfo=zone, fold=fold) for fold in (0, 1)]
+        valid = [
+            candidate for candidate in candidates
+            if candidate.astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None) == dt
+        ]
+        if not valid:
+            raise SchemaError(f"TIMEZONE_NONEXISTENT_LOCAL:{value}:{tz_name}")
+        offsets = {candidate.utcoffset() for candidate in valid}
+        if len(offsets) > 1:
+            raise SchemaError(f"TIMEZONE_AMBIGUOUS_LOCAL:{value}:{tz_name}")
+        dt = valid[0]
     return dt.astimezone(timezone.utc)
 
 

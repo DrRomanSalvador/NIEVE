@@ -17,6 +17,7 @@ RHO_ICE_KG_M3 = 917.0
 LATENT_HEAT_FUSION_MJ_KG = 0.334
 LATENT_HEAT_SUBLIMATION_MJ_KG = 2.834
 CP_ICE_MJ_KG_K = 0.0021
+CP_WATER_MJ_KG_K = 0.004186
 RHO_AIR_KG_M3 = 1.225
 CP_AIR_J_KG_K = 1005.0
 STEFAN_BOLTZMANN = 5.670374419e-8
@@ -164,6 +165,7 @@ class StepDiagnostics:
     melt_mm: float
     refreezing_mm: float
     energy_unresolved_mj_m2: float
+    rain_advective_heat_mj_m2: float = 0.0
 
 
 class MultilayerSnowpackModel:
@@ -172,8 +174,9 @@ class MultilayerSnowpackModel:
     Forcing keys:
       required: air_temperature_c, shortwave_wm2
       optional: snowfall_mm, rainfall_mm, precipitation_mm, wind_speed_ms,
-                relative_humidity_pct, longwave_net_wm2, sensible_heat_wm2,
-                latent_heat_wm2, ground_heat_wm2, timestep_hours.
+                relative_humidity_pct, rain_temperature_c, longwave_net_wm2,
+                sensible_heat_wm2, latent_heat_wm2, ground_heat_wm2,
+                timestep_hours.
 
     Positive energy flux is directed into the snowpack. Explicit turbulent
     fluxes override bulk estimates. Negative latent heat flux is paired with
@@ -382,6 +385,14 @@ class MultilayerSnowpackModel:
         mass_before = self.state.total_swe_mm
         cold_before = self.state.cold_content_mj_m2
         snow, rain = self._phase_partition(forcing, air_temp)
+        rain_temp = _number(
+            forcing.get("rain_temperature_c", air_temp), "rain_temperature_c",
+            minimum=-10.0, maximum=50.0,
+        )
+        # Sensible enthalpy carried by liquid precipitation, referenced to
+        # liquid water at 0 C. It is an energy input only while a snowpack is
+        # present; rain on bare ground leaves as immediate runoff.
+        rain_advective_heat = rain * CP_WATER_MJ_KG_K * rain_temp
         self._add_snow(snow, air_temp)
         self.state.cumulative_precipitation_mm += snow + rain
 
@@ -392,6 +403,7 @@ class MultilayerSnowpackModel:
             self.state.cumulative_runoff_mm += runoff
             net_energy = 0.0
             latent_energy = 0.0
+            rain_advective_heat = 0.0
             melt = sublimation = refreezing = 0.0
             energy_unresolved = 0.0
         else:
@@ -424,7 +436,7 @@ class MultilayerSnowpackModel:
                 # The latent flux is already accounted for by the
                 # sublimation mass transfer above. Do not apply that same
                 # energy loss a second time to the remaining snow temperature.
-                energy_available = net_energy - latent_energy
+                energy_available = net_energy - latent_energy + rain_advective_heat
                 if energy_available < 0:
                     surface.temperature_c = max(
                         -80.0,
@@ -487,6 +499,7 @@ class MultilayerSnowpackModel:
             melt_mm=melt,
             refreezing_mm=refreezing,
             energy_unresolved_mj_m2=energy_unresolved,
+            rain_advective_heat_mj_m2=rain_advective_heat,
         )
 
     def run(self, forcings: Sequence[Mapping[str, Any]]) -> list[StepDiagnostics]:

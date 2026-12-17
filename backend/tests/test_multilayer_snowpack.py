@@ -221,3 +221,23 @@ def test_parameter_object_and_individual_overrides_are_mutually_exclusive():
             parameters=SnowPhysicsParameters(),
             fresh_snow_density_kg_m3=110.0,
         )
+
+
+@pytest.mark.parametrize("initial_density", [700.0, 917.0])
+def test_compaction_never_reduces_preexisting_dense_crust(initial_density):
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=initial_density,
+                  temperature_c=-5.0)
+    ])
+    model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": -5.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+        "ground_heat_wm2": 0.0,
+    })
+    assert model.state.layers[0].density_kg_m3 >= initial_density
+    assert model.state.layers[0].density_kg_m3 <= 917.0
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)

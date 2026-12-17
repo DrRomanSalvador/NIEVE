@@ -40,7 +40,7 @@ def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrus
     ]
 
 
-def test_s3_raster_access_fails_closed_without_cdse_credentials(monkeypatch, tmp_path):
+def test_s3_raster_access_fails_closed_without_eodata_credentials(monkeypatch, tmp_path):
     monkeypatch.delenv("CLMS_S3_ACCESS_KEY_ID", raising=False)
     monkeypatch.delenv("CLMS_S3_SECRET_ACCESS_KEY", raising=False)
     station = {"id": "N002", "longitude": -0.43, "latitude": 42.75, "elevation_m": 2080.0}

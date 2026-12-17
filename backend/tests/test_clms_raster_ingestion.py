@@ -17,18 +17,24 @@ def test_catalogue_parser_supports_semicolon_delimited_clms_index():
 def test_catalogue_date_extracts_iso_and_compact_date_tokens():
     assert module.row_date({"filename": "sce_20261215_cog.tif"}) == date(2026, 12, 15)
     assert module.row_date({"datetime": "2026-12-15T00:00:00Z"}) == date(2026, 12, 15)
+    assert module.row_date({"nominal_date": "2017-12-11T00:00:00.000"}) == date(2017, 12, 11)
+    assert module.row_date({"s3_path": "s3://eodata/CLMS/2017/12/11/product_cog"}) == date(2017, 12, 11)
     assert module.row_date({"date": "2026-12-15", "publication_date": "2026-12-16"}) == date(2026, 12, 15)
     assert module.row_date({"filename": "sce_20261345_cog.tif"}) is None
 
 
-def test_candidate_cog_urls_rejects_non_https_and_untrusted_hosts():
+def test_candidate_cog_urls_translates_public_eodata_s3_paths_and_rejects_untrusted_hosts():
     urls = module.candidate_cog_urls({
-        "a": "https://s3.waw3-1.cloudferro.com/swift/v1/a.tif",
-        "b": "https://evil.example/a.tif",
-        "c": "http://s3.waw3-1.cloudferro.com/a.tif",
-        "d": "s3://eodata/a.tif",
+        "s3_path": "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog",
+        "a": "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/other.tif",
+        "b": "https://evil.example/swift/v1/eodata/a.tif",
+        "c": "http://s3.waw3-1.cloudferro.com/swift/v1/eodata/a.tif",
+        "d": "s3://other-bucket/a.tif",
     })
-    assert urls == ["https://s3.waw3-1.cloudferro.com/swift/v1/a.tif"]
+    assert urls == [
+        "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog",
+        "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/other.tif",
+    ]
 
 
 def test_sce_dn_counts_keep_fractional_snow_and_quality_flags_separate():

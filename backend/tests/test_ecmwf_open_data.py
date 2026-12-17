@@ -1,3 +1,5 @@
+import io
+import json
 import asyncio
 import importlib.util
 from pathlib import Path
@@ -483,3 +485,80 @@ def test_invalid_ecmwf_cycle_lag_is_rejected_before_provider_access():
             asyncio.run(ecmwf.fetch_ecmwf_open_data(
                 42.77, -0.36, client_factory=NeverClient, cycle_lag_hours=lag,
             ))
+
+
+def test_s3_archive_upload_and_readback_verifies_bytes_and_manifest(monkeypatch, tmp_path):
+    class FakeS3:
+        def __init__(self):
+            self.objects = {}
+            self.metadata = {}
+
+        def head_object(self, Bucket, Key):
+            if Key not in self.objects:
+                raise RuntimeError("unexpected_missing_object")
+            return {"ContentLength": len(self.objects[Key]), "Metadata": self.metadata[Key]}
+
+        def upload_file(self, filename, bucket, key, ExtraArgs):
+            self.objects[key] = Path(filename).read_bytes()
+            self.metadata[key] = ExtraArgs["Metadata"]
+
+        def put_object(self, Bucket, Key, Body, ContentType, Metadata):
+            self.objects[Key] = Body if isinstance(Body, bytes) else Body.read()
+            self.metadata[Key] = Metadata
+
+        def get_object(self, Bucket, Key):
+            return {"Body": io.BytesIO(self.objects[Key])}
+
+    client = FakeS3()
+    monkeypatch.setattr(ecmwf, "_s3_client", lambda config: client)
+    config = {"bucket": "nieve-test"}
+    raw = tmp_path / "source.grib2"
+    payload = b"immutable-grib-fixture"
+    raw.write_bytes(payload)
+    digest = __import__("hashlib").sha256(payload).hexdigest()
+    model = {"model_id": "ifs", "stream": "oper", "product_type": "fc"}
+    cycle = datetime(2026, 12, 15, 0, tzinfo=timezone.utc)
+    key, manifest_key = ecmwf._s3_archive_keys(model, cycle, digest, "aws")
+    manifest = {
+        "source_id": ecmwf.SOURCE_ID, "model_id": "ifs",
+        "model_family": "IFS", "stream": "oper", "product_type": "fc",
+        "run_issued_at_utc": cycle.isoformat(), "retrieved_at_utc": cycle.isoformat(),
+        "source_url": ecmwf.SOURCE_URL, "transport_mirror": "aws",
+        "file": key, "manifest_file": manifest_key,
+        "bytes": len(payload), "sha256": digest,
+        "grid_resolution_degrees": 0.25, "license_status": ecmwf.LICENCE_STATUS,
+        "attribution": ecmwf.ATTRIBUTION,
+    }
+    ecmwf._upload_s3_archive(
+        raw, config=config, key=key, manifest_key=manifest_key,
+        manifest=manifest, digest=digest, size=len(payload),
+    )
+    bundle = {"runs": [{
+        "raw_archive_file": key, "raw_bytes": len(payload), "raw_sha256": digest,
+        "transport_mirror": "aws",
+    }]}
+    ecmwf.verify_s3_archive_bundle(bundle, config)
+    assert client.objects[key] == payload
+    assert json.loads(client.objects[manifest_key])["sha256"] == digest
+
+
+def test_s3_archive_readback_rejects_manifest_digest_mismatch(monkeypatch):
+    class FakeS3:
+        def head_object(self, Bucket, Key):
+            return {"ContentLength": 10, "Metadata": {"sha256": "a" * 64}}
+
+        def get_object(self, Bucket, Key):
+            manifest = {
+                "file": "ecmwf/2026/12/15/ifs-oper-fc-aws-2026121500-aaaaaaaaaaaa.grib2",
+                "bytes": 10, "sha256": "b" * 64, "transport_mirror": "aws",
+            }
+            return {"Body": io.BytesIO(json.dumps(manifest).encode())}
+
+    monkeypatch.setattr(ecmwf, "_s3_client", lambda config: FakeS3())
+    key = "ecmwf/2026/12/15/ifs-oper-fc-aws-2026121500-aaaaaaaaaaaa.grib2"
+    bundle = {"runs": [{
+        "raw_archive_file": key, "raw_bytes": 10, "raw_sha256": "a" * 64,
+        "transport_mirror": "aws",
+    }]}
+    with pytest.raises(RuntimeError, match="integrity_verification_failed"):
+        ecmwf.verify_s3_archive_bundle(bundle, {"bucket": "nieve-test"})

@@ -112,13 +112,6 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
             if status not in BINARY_STATUS and not include_partial:
                 raise DatasetError("LABEL_NOT_BINARY")
             key = (piste_id, issue.isoformat(), target.isoformat(), model_id)
-            if key in ambiguous_keys:
-                raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL")
-            if key in seen:
-                pairs[seen.pop(key)] = None
-                ambiguous_keys.add(key)
-                raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL_BOTH_ROWS_EXCLUDED")
-            seen[key] = len(pairs)
             # Measurements are retained only when explicitly identified as
             # in-situ and timestamped no later than issue_time.
             measurements = []
@@ -132,6 +125,14 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
                 if not math.isfinite(value):
                     raise DatasetError("SNOW_OBSERVATION_VALUE_INVALID")
                 measurements.append({**obs, "value": value})
+            # Reserve the key only after the entire row has passed validation.
+            if key in ambiguous_keys:
+                raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL")
+            if key in seen:
+                pairs[seen.pop(key)] = None
+                ambiguous_keys.add(key)
+                raise DatasetError("DUPLICATE_PISTE_ISSUE_TARGET_MODEL_BOTH_ROWS_EXCLUDED")
+            seen[key] = len(pairs)
             pairs.append({
                 "piste_id": piste_id, "resort": resort,
                 "issue_time": issue.isoformat(), "target_time": target.isoformat(),

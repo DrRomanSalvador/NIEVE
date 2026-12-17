@@ -1,13 +1,13 @@
-state_version: "6.1"
+state_version: "6.2"
 project: "NivoFusion-Pyrenees"
 repository: "DrRomanSalvador/NIEVE"
-updated_at_utc: "2026-12-15"
+updated_at_utc: "2026-12-17"
 main:
   branch: "main"
-  current_sha: "aea74a44f9477cecf1332110381b774ca6f44d93"
+  current_sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
   latest_merge:
-    pr: 114
-    merge_sha: "aea74a44f9477cecf1332110381b774ca6f44d93"
+    pr: 134
+    merge_sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
   merged_predictive_work:
     pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
     pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
@@ -19,8 +19,8 @@ main:
     pr_114_run: 49598899797
     conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
   main_push_ci:
-    run_id: 49600895787
-    sha: "aea74a44f9477cecf1332110381b774ca6f44d93"
+    run_id: 49940825290
+    sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
     status: "SUCCESS"
     jobs:
       w42_audit: "SUCCESS"
@@ -36,18 +36,19 @@ railway:
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   latest_deployment:
-    id: "e5b27b73-9f66-4981-80d7-57e300b521f6"
-    commit_sha: "aea74a44f9477cecf1332110381b774ca6f44d93"
+    id: "1ebe35e8-2011-4a1d-9b5e-8621a645ca15"
+    commit_sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
     status: "SUCCESS"
     url: "https://nieve-production.up.railway.app"
   runtime:
     readiness: "READY; exact SHA verified by W42 audit"
-    DATA_MODE: "demo"
+    DATA_MODE: "public"
     PERSISTENCE_AUTO_INIT: false
-    INGESTION_SCHEDULER_ENABLED: false
+    INGESTION_SCHEDULER_ENABLED: true
     ENABLE_GEOPROCESSING_API: false
     commercial_forecast_configured: false
-    production_writes: false
+    production_writes: true
+    production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY"
     production_migrations: false
 product:
   release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"
@@ -125,10 +126,12 @@ issues:
   SAIH_series: 110
 commercial:
   offer: "PREDICTIVE_PLATFORM_MVP_IMPLEMENTATION"
+  weather_api_license: "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY; COMMERCIAL_LICENSE_NOT_CONFIGURED"
   price: "INDIVIDUAL_QUOTE_NOT_APPROVED"
   contract: "LEGAL_SCOPE_TAX_IP_SLA_RESPONSIBILITIES_PENDING"
 invariants:
-  production_sql_writes: false
+  production_manual_sql_writes: false
+  production_ingestion_snapshots: true
   production_fault_injection: false
   no_synthetic_observations_in_production: true
   canonical_snapshot_sha256_changed: false
@@ -136,7 +139,7 @@ invariants:
   LOW_PHYSICAL_CONTINUITY_threshold_changed: false
   protected_engine_changed_in_current_release: false
 next_gates:
-  - "Complete exact-head CI and merge documentation/tests branch after review."
+  - "Complete exact-head CI and merge PR #123 and PR #135 only after all required jobs pass."
   - "Acquire two genuinely additional ECMWF cycles and validate resort-specific coverage."
   - "Obtain authorized independent SAIH/AEMET/ERHIN observations and CLMS rasters."
   - "Build a frozen matched dataset and execute pre-calibration temporal/spatial backtests."

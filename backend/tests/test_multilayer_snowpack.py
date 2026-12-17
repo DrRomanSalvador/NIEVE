@@ -282,7 +282,8 @@ def test_cold_rain_removes_sensible_heat_from_snowpack():
         "latent_heat_wm2": 0.0,
     })
     assert result.rain_advective_heat_mj_m2 == pytest.approx(-0.2093)
-    assert model.state.layers[-1].temperature_c < 0.0
+    assert result.refreezing_mm > 0.0
+    assert model.state.layers[-1].temperature_c == pytest.approx(0.0, abs=1e-8)
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
 

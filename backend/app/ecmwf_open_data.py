@@ -466,11 +466,11 @@ async def fetch_ecmwf_open_data(
     fetched_at = _utc_datetime(now or datetime.now(timezone.utc), "now")
     run_age_hours = (fetched_at - cycle).total_seconds() / 3600
     if run_age_hours < -0.25:
-        return {"status": "FUTURE_CYCLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE, "runs": [], "persistable": False}
+        return {"status": "FUTURE_CYCLE", "source_id": SOURCE_ID, "transport_mirror": mirror, "runs": [], "persistable": False}
     age_limit_hours = MAX_PROBE_RUN_AGE_HOURS if probe_only else MAX_RUN_AGE_HOURS
     if run_age_hours > age_limit_hours:
         return {
-            "status": "STALE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+            "status": "STALE", "source_id": SOURCE_ID, "transport_mirror": mirror,
             "run_issued_at_utc": cycle.isoformat(),
             "run_age_hours": run_age_hours, "runs": [], "persistable": False,
         }
@@ -501,7 +501,7 @@ async def fetch_ecmwf_open_data(
             )
         except Exception as exc:
             return {
-                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID, "transport_mirror": mirror,
                 "selected_cycle_utc": cycle.isoformat(),
                 "latest_cycles_utc": [item.isoformat() for item in cycles],
                 "failed_product": model["model_id"],
@@ -517,7 +517,7 @@ async def fetch_ecmwf_open_data(
         expected = {(param, step) for param in DETERMINISTIC_PARAMETERS for step in DETERMINISTIC_STEPS_HOURS}
         if not expected.issubset(found):
             return {
-                "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+                "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID, "transport_mirror": mirror,
                 "model_id": run["model_id"], "missing_fields": sorted(expected - found),
                 "persistable": False, "runs": [],
             }
@@ -529,7 +529,7 @@ async def fetch_ecmwf_open_data(
         }
         if members != {str(number) for number in ENSEMBLE_MEMBERS}:
             return {
-                "status": "INCOMPLETE_ENSEMBLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+                "status": "INCOMPLETE_ENSEMBLE", "source_id": SOURCE_ID, "transport_mirror": mirror,
                 "parameter": parameter, "members_found": len(members),
                 "persistable": False, "runs": [],
             }

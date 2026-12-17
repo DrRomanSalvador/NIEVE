@@ -376,6 +376,7 @@ class MultilayerSnowpackModel:
             # Rain on bare ground is not snowpack storage and is reported as
             # immediate runoff. Snowfall, if present, has already created a layer.
             runoff = rain
+            self.state.cumulative_runoff_mm += runoff
             net_energy = 0.0
             latent_energy = 0.0
             melt = sublimation = refreezing = 0.0

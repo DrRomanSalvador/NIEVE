@@ -418,7 +418,10 @@ class MultilayerSnowpackModel:
                 # Positive latent heat flux is retained as an energy input.
                 # Vapour deposition is not represented as a mass source in v0.1.
 
-                energy_available = net_energy
+                # The latent flux is already accounted for by the
+                # sublimation mass transfer above. Do not apply that same
+                # energy loss a second time to the remaining snow temperature.
+                energy_available = net_energy - latent_energy
                 if energy_available < 0:
                     surface.temperature_c = max(
                         -80.0,
@@ -450,8 +453,9 @@ class MultilayerSnowpackModel:
                 # Unused energy is explicitly reported, not silently assigned
                 # to a fictitious physical state.
                 energy_unresolved = max(
-                    0.0, net_energy - max(0.0, cold_before - self.state.cold_content_mj_m2)
-                    - melt * LATENT_HEAT_FUSION_MJ_KG
+                    0.0, energy_available - max(
+                        0.0, cold_before - self.state.cold_content_mj_m2
+                    ) - melt * LATENT_HEAT_FUSION_MJ_KG
                 )
             else:
                 runoff = rain

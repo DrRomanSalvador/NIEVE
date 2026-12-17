@@ -29,10 +29,10 @@ jobs:
       - name: Download and inspect official MITECO ERHIN networks
         run: |
           python scripts/probe_erhin_official_network.py > erhin_gis_inventory_probe.json
-          cat erhin_network_probe.json
+          cat artifacts/erhin_gis_inventory_probe.json
       - uses: actions/upload-artifact@v4
         with:
           name: erhin-official-network-probe
-          path: erhin_network_probe.json
+          path: artifacts/erhin_gis_inventory_probe.json
           if-no-files-found: error
           retention-days: 14

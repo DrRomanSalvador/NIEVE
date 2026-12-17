@@ -19,6 +19,20 @@ Running the pipeline with the data available today returns `NO_EVALUABLE`
 (`artifacts/independent_backtest_report.json`). That is the correct output, not a failure.
 No skill, accuracy or calibration claim follows from this PR.
 
+## Source trust gate
+
+Sidecar metadata and a matching SHA-256 establish file integrity and traceability,
+not source authenticity, licence entitlement, or that records are genuinely
+operational/in-situ. Therefore an empirical claim additionally requires an exact
+match against `TRUSTED_SOURCE_REGISTRY` in `scripts/independent_backtest/schema.py`:
+source ID, exact dataset URL, exact licence and dataset kind. The registry is
+intentionally empty until each dataset has been independently reviewed and its
+reuse terms verified. A user cannot self-promote a dataset by editing its
+sidecar. Unregistered inputs may exercise the calculation path, but the result
+is labelled `UNVERIFIED_INPUTS_DESCRIPTIVE_ONLY`; `DATA_READY` and
+`PRECALIBRATION_BACKTESTED` remain blocked and empirical claims remain false.
+Synthetic tests explicitly assert this behaviour.
+
 ## Inputs accepted
 
 - Observations: official CSV/JSON export (SAIH/CHE, ERHIN) plus sidecar metadata with `source_id`, `source_url`,

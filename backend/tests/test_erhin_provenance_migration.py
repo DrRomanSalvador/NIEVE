@@ -37,10 +37,7 @@ def test_upgrade_idempotent_constrained_and_rollback():
     admin.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(name)))
     try:
         con = psycopg.connect(url)
-        con.execute("CREATE EXTENSION postgis")
-        con.commit()
-        con.commit()
-        con.execute("CREATE EXTENSION postgis")
+        con.execute("CREATE EXTENSION IF NOT EXISTS postgis")
         con.commit()
         first = migrate.apply_migrations(con)
         assert VERSION in first

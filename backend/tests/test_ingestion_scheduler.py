@@ -277,3 +277,17 @@ def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
     result = asyncio.run(scheduler.ingest_ecmwf())
     assert result["status"] == "UNAVAILABLE"
     assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"
+
+
+def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
+    monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
+    monkeypatch.setattr(
+        scheduler, "fetch_ecmwf_open_data",
+        lambda *args, **kwargs: pytest.fail("provider must not be called without mount configuration"),
+    )
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_ecmwf())
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_CONFIGURED"

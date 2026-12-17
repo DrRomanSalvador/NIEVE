@@ -348,12 +348,30 @@ def _upload_s3_archive(target: Path, *, config: dict, key: str, manifest_key: st
         metadata = existing.get("Metadata", {})
         if int(existing.get("ContentLength", -1)) != size or metadata.get("sha256") != digest:
             raise RuntimeError("ecmwf_s3_archive_immutable_object_conflict")
-    body = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    client.put_object(
-        Bucket=config["bucket"], Key=manifest_key, Body=body,
-        ContentType="application/json",
-        Metadata={"sha256": hashlib.sha256(body).hexdigest(), "source": SOURCE_ID},
-    )
+    try:
+        client.head_object(Bucket=config["bucket"], Key=manifest_key)
+        manifest_response = client.get_object(Bucket=config["bucket"], Key=manifest_key)
+        stored_manifest = json.loads(manifest_response["Body"].read().decode("utf-8"))
+        immutable_fields = (
+            "source_id", "model_id", "model_family", "stream", "product_type",
+            "run_issued_at_utc", "source_url", "transport_mirror", "file",
+            "bytes", "sha256", "grid_resolution_degrees", "license_status", "attribution",
+        )
+        if any(stored_manifest.get(field) != manifest.get(field) for field in immutable_fields):
+            raise RuntimeError("ecmwf_s3_archive_immutable_manifest_conflict")
+    except Exception as exc:
+        response = getattr(exc, "response", {})
+        code = str(response.get("Error", {}).get("Code", ""))
+        if code not in {"404", "NoSuchKey", "NotFound"}:
+            if isinstance(exc, RuntimeError) and str(exc).startswith("ecmwf_s3_archive_immutable_manifest_conflict"):
+                raise
+            raise RuntimeError("ecmwf_s3_archive_manifest_read_failed") from exc
+        body = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        client.put_object(
+            Bucket=config["bucket"], Key=manifest_key, Body=body,
+            ContentType="application/json",
+            Metadata={"sha256": hashlib.sha256(body).hexdigest(), "source": SOURCE_ID},
+        )
     head = client.head_object(Bucket=config["bucket"], Key=key)
     if int(head.get("ContentLength", -1)) != size or head.get("Metadata", {}).get("sha256") != digest:
         raise RuntimeError("ecmwf_s3_archive_post_upload_verification_failed")

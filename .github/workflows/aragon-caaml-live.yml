@@ -1,0 +1,53 @@
+name: Aragón CAAML live source probe
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/aragon_avalanche.py"
+      - "backend/tests/test_aragon_avalanche.py"
+      - ".github/workflows/aragon-caaml-live.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "23 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aragon-caaml-live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install adapter runtime dependencies
+        run: python -m pip install --disable-pip-version-check fastapi httpx
+      - name: Fetch and parse the official Aragón CAAML bulletin
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import asyncio
+          import json
+          from app.aragon_avalanche import fetch_aragon_avalanche_bulletin
+
+          result = asyncio.run(fetch_aragon_avalanche_bulletin(force_refresh=True))
+          if result["status"] == "UNAVAILABLE":
+              raise SystemExit("Official Aragón CAAML source could not be fetched or parsed")
+          if not result["bulletins"]:
+              raise SystemExit("Official XML was parsed but contains no Bulletin node")
+          print(json.dumps({
+              "source": result["source"],
+              "status": result["status"],
+              "bulletin_count": len(result["bulletins"]),
+              "fetched_at": result["fetched_at"],
+              "payload_sha256": result["payload_sha256"],
+              "danger_rating_count": sum(len(b["danger_ratings"]) for b in result["bulletins"]),
+              "avalanche_problem_count": sum(len(b["avalanche_problems"]) for b in result["bulletins"]),
+          }, ensure_ascii=False, sort_keys=True))
+          PY

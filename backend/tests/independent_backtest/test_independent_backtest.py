@@ -35,7 +35,7 @@ def _meta_for(path, **extra):
     return m
 
 
-def build_case(tmp_path, n_stations=4, n_days=12, fc_archived_offset_h=-1, model="TEST_NWP"):
+def build_case(tmp_path, n_stations=4, n_days=12, fc_archived_offset_h=2, fc_published_offset_h=1, model="TEST_NWP"):
     stations = [{"station_id": f"S{i}", "lon": -0.30 + 0.01 * i, "lat": 42.75, "crs": "EPSG:4326", "elevation_m": 1800 + 100 * i,
                  "resort": "TEST_RESORT"} for i in range(n_stations)]
     sp = _write(tmp_path, "stations.json", json.dumps(stations))
@@ -50,7 +50,8 @@ def build_case(tmp_path, n_stations=4, n_days=12, fc_archived_offset_h=-1, model
                                        "valid_time_utc": valid.isoformat(), "station_id": f"S{i}", "lat": 42.75,
                                        "lon": -0.30 + 0.01 * i, "crs": "EPSG:4326", "elevation_m": 1800 + 100 * i,
                                        "variable": "snow_depth", "unit": "cm", "member_id": "deterministic", "value": obs + 2,
-                                       "archived_at_utc": (init + timedelta(hours=fc_archived_offset_h + 1)).isoformat()}))
+                                       "published_at_utc": (init + timedelta(hours=fc_published_offset_h)).isoformat(),
+                                       "archived_at_utc": (init + timedelta(hours=fc_archived_offset_h)).isoformat()}))
     op = _write(tmp_path, "obs.csv", "\n".join(obs_rows))
     fp = _write(tmp_path, "fc.jsonl", "\n".join(fc_rows))
     om = _meta_for(op, variable="snow_depth", unit="cm", timezone="UTC", observation_kind="in_situ_observation")
@@ -128,11 +129,11 @@ def test_uncertainty_withheld_for_small_n(tmp_path):
 
 
 # ---- leakage ---------------------------------------------------------------
-def test_forecast_archived_after_valid_time_is_excluded(tmp_path):
-    sp, obs, fc = build_case(tmp_path, fc_archived_offset_h=+30)  # archived 30h after init => after valid (24h)
+def test_forecast_archive_captured_after_observation_availability_is_excluded(tmp_path):
+    sp, obs, fc = build_case(tmp_path, fc_archived_offset_h=30)  # captured after valid/observation time
     stations, _ = importers.load_stations(sp)
     pairs, excl = joins.join_pairs(importers.load_forecast_archive(*fc).records, importers.load_observations(*obs).records, stations)
-    assert pairs == [] and {e["code"] for e in excl} == {"LEAKAGE_ARCHIVED_NOT_BEFORE_VALID_TIME"}
+    assert pairs == [] and {e["code"] for e in excl} == {"ARCHIVE_NOT_CAPTURED_BEFORE_OBSERVATION"}
 
 
 def test_rolling_origin_has_no_temporal_leakage(tmp_path):
@@ -186,7 +187,7 @@ def test_reanalysis_and_non_forecast_sources_refused(tmp_path):
 def test_model_name_in_record_that_is_reanalysis_rejected(tmp_path):
     p = _write(tmp_path, "f.jsonl", json.dumps({"model_id": "ERA5", "init_time_utc": "2030-01-01T00:00:00Z", "lead_hours": 24,
                "valid_time_utc": "2030-01-02T00:00:00Z", "station_id": "S0", "lat": 1, "lon": 1, "crs": "EPSG:4326",
-               "variable": "snow_depth", "unit": "cm", "value": 1, "archived_at_utc": "2030-01-01T00:00:00Z"}))
+               "variable": "snow_depth", "unit": "cm", "value": 1, "published_at_utc": "2030-01-01T01:00:00Z", "archived_at_utc": "2030-01-01T02:00:00Z"}))
     res = importers.load_forecast_archive(p, _meta_for(p, forecast_kind="nwp_forecast"))
     assert res.records == [] and res.rejections[0]["code"].startswith("MODEL_NOT_A_FORECAST")
 
@@ -255,7 +256,7 @@ def test_qc_failures_rejected(tmp_path):
 def _fc(**kw):
     d = dict(model_id="M", source_id="S", init_time=T0, lead_hours=24.0, valid_time=T0 + timedelta(hours=24), station_id="S0",
              lat=42.75, lon=-0.3, elevation_m=1800.0, variable="snow_depth", member_id="deterministic", value=10.0,
-             archived_at=T0, record_sha256="")
+             archived_at=T0 + timedelta(hours=2), record_sha256="", published_at=T0 + timedelta(hours=1))
     d.update(kw)
     return joins.ForecastRecord(**d)
 
@@ -290,10 +291,25 @@ def test_same_value_forecast_duplicate_with_conflicting_location_is_excluded():
 
 
 def test_forecast_archived_exactly_at_valid_time_is_excluded():
-    f = _fc(archived_at=T0 + timedelta(hours=24))
+    f = _fc(published_at=T0 + timedelta(hours=24), archived_at=T0 + timedelta(hours=24))
     pairs, excl = joins.join_pairs([f], [_ob()], [_st()])
     assert pairs == []
-    assert any(e["code"] == "LEAKAGE_ARCHIVED_NOT_BEFORE_VALID_TIME" for e in excl)
+    assert any(e["code"] == "FORECAST_NOT_AVAILABLE_BEFORE_OBSERVATION" for e in excl)
+
+
+def test_delayed_observation_availability_is_used_for_leakage_gate():
+    f = _fc(published_at=T0 + timedelta(hours=1), archived_at=T0 + timedelta(hours=24, minutes=30))
+    o = _ob(available_at=T0 + timedelta(hours=25))
+    pairs, excl = joins.join_pairs([f], [o], [_st()])
+    assert len(pairs) == 1 and not excl
+
+
+def test_forecast_archive_capture_at_observation_availability_is_excluded():
+    f = _fc(published_at=T0 + timedelta(hours=1), archived_at=T0 + timedelta(hours=25))
+    o = _ob(available_at=T0 + timedelta(hours=25))
+    pairs, excl = joins.join_pairs([f], [o], [_st()])
+    assert pairs == []
+    assert any(e["code"] == "ARCHIVE_NOT_CAPTURED_BEFORE_OBSERVATION" for e in excl)
 
 
 def test_station_cluster_bootstrap_preserves_station_series_and_requires_clusters():

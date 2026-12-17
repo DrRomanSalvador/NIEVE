@@ -50,10 +50,36 @@ def main() -> int:
                 absolute = urljoin(str(page.url), item["href"])
                 parsed = urlparse(absolute)
                 if parsed.hostname == "static-aludes.aragon.es" and XML_RE.search(parsed.path):
-                    candidates.append({"url": absolute, "label": item["text"]})
+                    candidates.append({"url": absolute, "label": item["text"], "found_in": "anchor"})
+            # Also inspect inline HTML/JavaScript and same-origin script assets.
+            pattern = re.compile(r"https?://static-aludes\\.aragon\\.es/[^\\s\"'<>]+?\\.xml(?:\\?[^\\s\"'<>]*)?", re.I)
+            for match in pattern.findall(page.text):
+                candidates.append({"url": match, "label": "", "found_in": "html_or_inline_js"})
+            for item in parser.scripts:
+                script_url = urljoin(str(page.url), item)
+                if urlparse(script_url).hostname != urlparse(str(page.url)).hostname:
+                    continue
+                script_response = client.get(script_url)
+                if script_response.status_code == 200:
+                    for match in pattern.findall(script_response.text):
+                        candidates.append({"url": match, "label": "", "found_in": "script"})
+            unique = {}
+            for item in candidates:
+                unique.setdefault(item["url"], item)
+            candidates = list(unique.values())
             result["xml_links"] = candidates
             if not candidates:
-                raise ValueError("official open-data page contains no static-aludes XML links")
+                snippets = []
+                for needle in ("static-aludes", ".xml", "bulletins/latest", "ES-CT-L"):
+                    start = 0
+                    while len(snippets) < 20:
+                        pos = page.text.lower().find(needle.lower(), start)
+                        if pos < 0:
+                            break
+                        snippets.append({"needle": needle, "context": page.text[max(0, pos-120):pos+220]})
+                        start = pos + len(needle)
+                result["html_clues"] = snippets
+                raise ValueError("official open-data page contains no extractable static-aludes XML links")
             successful = 0
             for item in candidates:
                 fetch = {"url": item["url"], "label": item["label"], "status": None,

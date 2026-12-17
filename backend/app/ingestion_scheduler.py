@@ -24,7 +24,7 @@ from .continuous_ingestion import run_continuous_cycle
 from .db import (persist_weather_snapshot, persist_normalized_observations,
                  persist_nwp_forecast_bundle, nwp_persistence_status)
 from .ingestion import build_normalized_observations
-from .ecmwf_open_data import SOURCE_ID as ECMWF_SOURCE_ID, fetch_ecmwf_open_data
+from .ecmwf_open_data import (SOURCE_ID as ECMWF_SOURCE_ID, fetch_ecmwf_open_data, verify_s3_archive_bundle)
 
 logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
@@ -204,6 +204,21 @@ async def ingest_ecmwf() -> dict:
         raw_archive_dir: Path | None = None
         archive_status = "NOT_CONFIGURED"
         archive_prune: dict[str, int] | None = None
+        raw_archive_s3 = None
+        if os.getenv("ECMWF_RAW_ARCHIVE_S3_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            raw_archive_s3 = {
+                "endpoint_url": os.getenv("ECMWF_S3_ENDPOINT", "").strip(),
+                "bucket": os.getenv("ECMWF_S3_BUCKET", "").strip(),
+                "region": os.getenv("ECMWF_S3_REGION", "auto").strip() or "auto",
+                "access_key_id": os.getenv("ECMWF_S3_ACCESS_KEY_ID", "").strip(),
+                "secret_access_key": os.getenv("ECMWF_S3_SECRET_ACCESS_KEY", "").strip(),
+                "addressing_style": os.getenv("ECMWF_S3_ADDRESSING_STYLE", "virtual").strip() or "virtual",
+            }
+            if all(raw_archive_s3[key] for key in ("endpoint_url", "bucket", "access_key_id", "secret_access_key")):
+                archive_status = "S3_CONFIGURED"
+            else:
+                raw_archive_s3 = None
+                archive_status = "S3_CONFIGURATION_INCOMPLETE"
 
         if raw_archive_setting and mount_setting:
             mount_path = Path(mount_setting).expanduser().resolve()
@@ -218,8 +233,13 @@ async def ingest_ecmwf() -> dict:
                 archive_status = "MOUNT_NOT_VERIFIED"
         elif raw_archive_setting or mount_setting:
             archive_status = "MOUNT_CONFIGURATION_INCOMPLETE"
+        if raw_archive_dir is not None:
+            raw_archive_s3 = None
+            archive_status = "FILESYSTEM_CONFIGURED"
+        elif raw_archive_s3 is not None:
+            archive_status = "S3_CONFIGURED"
 
-        if require_archive and raw_archive_dir is None:
+        if require_archive and raw_archive_dir is None and raw_archive_s3 is None:
             detail = f"raw_archive_required_but_unavailable:{archive_status}"
             _set_status(
                 "ecmwf_open_data", status="UNAVAILABLE",
@@ -255,10 +275,14 @@ async def ingest_ecmwf() -> dict:
                 if raw_archive_dir is not None else set()
             )
             try:
+                fetch_options = {
+                    "raw_archive_dir": raw_archive_dir,
+                    "transport_mirror": mirror,
+                }
+                if raw_archive_s3 is not None:
+                    fetch_options["raw_archive_s3"] = raw_archive_s3
                 candidate = await fetch_ecmwf_open_data(
-                    *RESORTS["formigal"],
-                    raw_archive_dir=raw_archive_dir,
-                    transport_mirror=mirror,
+                    *RESORTS["formigal"], **fetch_options,
                 )
                 if candidate.get("status") != "AVAILABLE" or candidate.get("persistable") is not True:
                     removed_partial = (
@@ -274,7 +298,9 @@ async def ingest_ecmwf() -> dict:
                     })
                     continue
 
-                if raw_archive_dir is not None:
+                if raw_archive_s3 is not None:
+                    verify_s3_archive_bundle(candidate, raw_archive_s3)
+                elif raw_archive_dir is not None:
                     # Verify every immutable raw GRIB and sidecar before NWP persistence.
                     for raw_run in candidate.get("runs", []):
                         raw_name = raw_run.get("raw_archive_file")
@@ -353,9 +379,11 @@ async def ingest_ecmwf() -> dict:
                     "persistence": persistence, "archive_prune": archive_prune,
                     "raw_archive_persisted": False, "raw_archive_status": archive_status}
 
-        if raw_archive_dir is not None:
+        if raw_archive_dir is not None or raw_archive_s3 is not None:
             status = "ONLINE"
-            detail = f"mirror={bundle['transport_mirror']}; raw_archive=VERIFIED; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
+            archive_status = "VERIFIED"
+            archive_backend = "s3" if raw_archive_s3 is not None else "filesystem"
+            detail = f"mirror={bundle['transport_mirror']}; raw_archive=VERIFIED; archive_backend={archive_backend}; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
         else:
             status = "DEGRADED"
             detail = f"mirror={bundle['transport_mirror']}; raw_archive={archive_status}; nwp_rows_persisted=true; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
@@ -365,7 +393,7 @@ async def ingest_ecmwf() -> dict:
                     fetched_at=bundle["retrieved_at_utc"], digest=digest,
                     detail=detail, persisted_success=True)
         return {"status": status, "persisted": True, "nwp_persisted": True,
-                "raw_archive_persisted": raw_archive_dir is not None,
+                "raw_archive_persisted": raw_archive_dir is not None or raw_archive_s3 is not None,
                 "raw_archive_status": archive_status,
                 "transport_mirror": bundle["transport_mirror"],
                 "run_issued_at_utc": bundle["run_issued_at_utc"],

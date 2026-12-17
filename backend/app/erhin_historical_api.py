@@ -17,6 +17,35 @@ KNOWN_GAPS = (
 )
 
 
+def raw_archive_state(entries: list[dict]) -> dict:
+    """Check local raw-file presence; a manifest alone is not a deployed archive."""
+    data_root = _DATA.resolve()
+    acquired = [
+        item for item in entries
+        if item.get("status") == "ACQUIRED" and item.get("local_path")
+    ]
+    present = 0
+    for item in acquired:
+        relative = Path(str(item["local_path"]))
+        if relative.is_absolute() or ".." in relative.parts:
+            continue
+        path = (data_root / relative).resolve()
+        try:
+            path.relative_to(data_root)
+        except ValueError:
+            continue
+        if path.is_file():
+            present += 1
+    expected = len(acquired)
+    return {
+        "status": "NO_RAW_FILES_EXPECTED" if expected == 0 else ("FILES_PRESENT" if present == expected else "MANIFEST_ONLY"),
+        "expected_files": expected,
+        "present_files": present,
+        "missing_files": expected - present,
+        "checksum_revalidated": False,
+    }
+
+
 def historical_coverage(*, category: str | None = None, status: str | None = None, limit: int = 50, offset: int = 0) -> dict:
     try:
         manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -35,5 +64,6 @@ def historical_coverage(*, category: str | None = None, status: str | None = Non
         "coverage": coverage, "known_gaps": list(KNOWN_GAPS),
         "pagination": {"total": len(entries), "offset": offset, "limit": limit, "truncated": offset + limit < len(entries)},
         "entries": slim,
-        "semantics": "Counts are of archived documents, not observations. Modelled ASTER/VAFN output is not ground truth; inventories are not observations.",
+        "raw_archive": raw_archive_state(manifest["entries"]),
+        "semantics": "Counts are of acquired-document manifest entries, not proof that raw files are deployed. Modelled ASTER/VAFN output is not ground truth; inventories are not observations.",
     }

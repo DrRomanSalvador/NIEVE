@@ -242,6 +242,8 @@ sources:
       - "Station inventory and variable availability vary"
       - "The public historical graph UI exposes long-run daily/monthly/annual telenivometer statistics, but automated export/API endpoint and full date coverage remain to be technically mapped"
       - "The 15-minute raw series is documented as limited to the latest 365 days; older high-frequency data require a formal request"
+      - "Live automated probe 2026-12-17: public page discovery returned no parseable pages or candidate endpoints; N003 and N004 telenivometer fetches returned UNAVAILABLE with zero observations and zero historical statistics"
+      - "No SAIH Open Data API key is configured in Railway; automated API ingestion remains unverified until authorized credentials and signal IDs are supplied"
       - "Not a direct piste snow measurement network"
     formats: ["web", "historical graph UI", "data-on-request"]
     status: "DISCOVERED"

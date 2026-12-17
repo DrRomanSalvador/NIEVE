@@ -91,7 +91,7 @@ def test_rejects_naive_timestamps(tmp_path):
 def test_excludes_both_rows_when_pair_key_is_duplicated(tmp_path):
     row = _row()
     path = tmp_path / "pairs.jsonl"
-    path.write_text(json.dumps(row) + "\\n" + json.dumps(row) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(row) + "\n" + json.dumps(row) + "\n", encoding="utf-8")
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
     manifest = {
         "source_id": "operator-archive-v1", "source_url": "https://example.invalid/archive",

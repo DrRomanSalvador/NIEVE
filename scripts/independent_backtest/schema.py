@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -86,7 +87,10 @@ def to_canonical_unit(variable: str, value: Any, unit: Any) -> float:
     if number != number or number in (float("inf"), float("-inf")):
         raise SchemaError("VALUE_NOT_FINITE")
     factor, offset = table[unit]
-    return number * factor + offset
+    canonical = number * factor + offset
+    if variable in {"snow_depth", "swe", "precipitation"} and canonical < 0:
+        raise SchemaError(f"VALUE_NEGATIVE_FOR_NONNEGATIVE_VARIABLE:{variable}")
+    return canonical
 
 
 def to_wgs84(lon_or_x: float, lat_or_y: float, crs: Any) -> tuple[float, float]:
@@ -97,8 +101,16 @@ def to_wgs84(lon_or_x: float, lat_or_y: float, crs: Any) -> tuple[float, float]:
         src = CRS.from_user_input(crs)
     except Exception as exc:
         raise SchemaError(f"CRS_UNKNOWN:{crs}") from exc
-    tr = Transformer.from_crs(src, CRS.from_epsg(4326), always_xy=True)
-    lon, lat = tr.transform(float(lon_or_x), float(lat_or_y))
+    try:
+        x, y = float(lon_or_x), float(lat_or_y)
+        if not math.isfinite(x) or not math.isfinite(y):
+            raise SchemaError("COORDINATES_NOT_FINITE")
+        tr = Transformer.from_crs(src, CRS.from_epsg(4326), always_xy=True)
+        lon, lat = tr.transform(x, y)
+    except SchemaError:
+        raise
+    except Exception as exc:
+        raise SchemaError(f"COORDINATE_TRANSFORM_FAILED:{crs}") from exc
     if not (-90 <= lat <= 90 and -180 <= lon <= 180) or lat != lat or lon != lon:
         raise SchemaError(f"COORDINATES_OUT_OF_RANGE:{crs}")
     return lat, lon
@@ -129,7 +141,10 @@ class Station:
         if not d.get("station_id"):
             raise SchemaError("STATION_ID_MISSING")
         elev = d.get("elevation_m")
-        return Station(str(d["station_id"]), lat, lon, None if elev is None else float(elev), d.get("resort") or "UNASSIGNED")
+        elev = None if elev is None else float(elev)
+        if elev is not None and not math.isfinite(elev):
+            raise SchemaError("STATION_ELEVATION_NOT_FINITE")
+        return Station(str(d["station_id"]), lat, lon, elev, d.get("resort") or "UNASSIGNED")
 
 
 @dataclass(frozen=True)

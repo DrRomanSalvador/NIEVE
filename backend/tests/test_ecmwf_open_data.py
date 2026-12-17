@@ -540,8 +540,14 @@ def test_s3_archive_upload_and_readback_verifies_bytes_and_manifest(monkeypatch,
         "transport_mirror": "aws",
     }]}
     ecmwf.verify_s3_archive_bundle(bundle, config)
+    original_manifest = json.loads(client.objects[manifest_key])
+    retry_manifest = dict(manifest, retrieved_at_utc="2026-12-15T02:00:00+00:00")
+    ecmwf._upload_s3_archive(
+        raw, config=config, key=key, manifest_key=manifest_key,
+        manifest=retry_manifest, digest=digest, size=len(payload),
+    )
     assert client.objects[key] == payload
-    assert json.loads(client.objects[manifest_key])["sha256"] == digest
+    assert json.loads(client.objects[manifest_key]) == original_manifest
 
 
 def test_s3_archive_readback_rejects_manifest_digest_mismatch(monkeypatch):

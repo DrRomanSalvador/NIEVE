@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import math
+import re
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -74,6 +75,16 @@ def _asset_url(item: dict, key: str) -> str:
     if not parsed.path.casefold().endswith((".tif", ".tiff")):
         raise ValueError(f"sentinel2_asset_format_rejected:{key}")
     return href
+
+
+def _mgrs_tile_id(item: dict) -> str | None:
+    """Return the STAC MGRS tile, falling back to the canonical Sentinel item ID."""
+    properties = item.get("properties") or {}
+    declared = properties.get("s2:mgrs_tile")
+    if isinstance(declared, str) and re.fullmatch(r"\\d{2}[A-Z]{3}", declared):
+        return declared
+    match = re.search(r"_T(\\d{2}[A-Z]{3})_", str(item.get("id") or ""))
+    return match.group(1) if match else None
 
 
 def _asset_scale_offset(item: dict, key: str, dataset) -> tuple[float, float]:
@@ -225,7 +236,9 @@ def process_sentinel2_cog_item(
                     "item_url": next((link.get("href") for link in item.get("links", [])
                                       if link.get("rel") == "self"), None),
                     "platform": properties.get("platform"),
-                    "tile_id": properties.get("s2:mgrs_tile"),
+                    "tile_id": _mgrs_tile_id(item),
+                    "item_bbox_wgs84": item.get("bbox"),
+                    "selection_policy": "LATEST_ACQUISITION_AMONG_FULL_AOI_AND_CLOUD_LIMIT_CANDIDATES",
                     "acquired_at_utc": acquired_dt.astimezone(timezone.utc).isoformat(),
                     "retrieved_at_utc": now.isoformat(),
                     "age_seconds": max(0.0, (now-acquired_dt.astimezone(timezone.utc)).total_seconds()),

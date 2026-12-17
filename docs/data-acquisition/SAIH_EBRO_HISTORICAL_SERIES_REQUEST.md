@@ -66,3 +66,11 @@ Agradecería que los datos se facilitaran en CSV o en el formato tabular origina
 ## Bloqueo actual
 
 No hay ficheros históricos quinceminutales oficiales recibidos en el repositorio. Los JSON de resúmenes existentes están etiquetados como `SUMMARY_ONLY_NO_RAW_TIME_SERIES` y no sustituyen las series originales. La implementación del importador debe ajustarse al esquema real de los ficheros que entregue CHE; no se debe inventar un formato de entrada.
+
+## Automated access status (2026-12-17)
+
+A read-only GitHub Actions probe attempted the public historical graph page and the N003/N004 telenivometer pages. The page requests produced no parseable HTTP status, page title, scripts, forms or candidate historical-data endpoints. The live telenivometer probe returned `UNAVAILABLE` for both N003 and N004, with zero observations and zero historical statistics. This does not prove the portal has no historical data; it means the current automated path has not retrieved it.
+
+No `SAIH_EBRO_API_KEY` is configured in the Railway service. The SAIH Open Data API must not be called with guessed credentials or signal identifiers. Once CHE authorizes the API key, store it as a Railway secret and configure the verified signal IDs. Do not send the key in chat or commit it to GitHub.
+
+The public portal describes daily/monthly/yearly historical statistics and limits public 15-minute raw records to the latest 365 days. Older high-frequency series remain subject to the formal historical-data request described above. No historical observations have been fabricated or inferred from the annual summary file.

@@ -100,9 +100,10 @@ def load_stations(path: str | Path) -> tuple[list[Station], list[dict]]:
 def load_forecast_archive(path: str | Path, meta: dict) -> ImportResult:
     """Load a forecast archive (JSONL).
 
-    Every line: model_id, init_time_utc, lead_hours, valid_time_utc, station_id,
-    lat, lon, crs, elevation_m, variable, unit, member_id, value, archived_at_utc.
-    archived_at_utc proves the forecast existed before the verifying observation.
+    Every line: model_id, init_time_utc, published_at_utc, lead_hours,
+    valid_time_utc, station_id, lat, lon, crs, elevation_m, variable, unit,
+    member_id, value, archived_at_utc. Publication and archive capture timestamps
+    are checked independently against observation availability.
     """
     res = ImportResult()
     raw = Path(path).read_bytes()

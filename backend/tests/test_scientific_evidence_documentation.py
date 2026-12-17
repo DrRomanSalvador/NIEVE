@@ -142,6 +142,7 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "NWP_SCHEMA_MISSING" in state
     assert "NWP_SCHEMA_MISSING" in gates
     assert "NWP_SCHEMA_MISSING" in commercial
+    assert "no reemplaza el forecast basado en Open-Meteo" in commercial
 
 
 def test_production_migration_blockers_and_owner_actions_are_explicit():

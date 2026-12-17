@@ -305,6 +305,18 @@ datasets:
     valid_at: null
     required_variables: [snow_depth_cm, snow_density_kg_m3, liquid_water_content]
     required_time_fields: [observed_at, timezone]
+  - dataset_id: miteco_erhin_historical_acquisition
+    source: "MITECO Programa ERHIN (catalogue pages, reports, VAFN/ASTER, teledetección, glaciares)"
+    url: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
+    license: "MITECO public-sector information; reuse with attribution (aviso legal). Raw files NOT redistributed in repo."
+    attribution: "Fuente: MITECO, Programa ERHIN"
+    data_type: acquisition_manifest
+    status: ACQUIRED_DOCUMENTS_PARTIAL_PARSE
+    manifest: data/erhin_acquisition_manifest.json
+    sha256: null  # per-file SHA-256 are inside the manifest entries
+    downloaded_at: "2026-12-17"
+    coverage: "17 catalogue pages and 188 documents (2.24 GB) acquired; 12 gis.miteco.gob.es items blocked (robots.txt unreachable, fail-closed); 26 weekly ZIPs (2019-11..2020-06) not attempted (200-document cap). Numeric content parsed only by pre-existing parsers; 14 PDFs are graphic-only (no text layer)."
+    notes: "Discovery/acquisition only. No claim of historical completeness. ASTER/VAFN is MODEL_OUTPUT, not ground truth; cartographic items are inventory, not observations."
 
 initial_snow_anchors:
   admission_policy:

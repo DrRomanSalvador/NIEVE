@@ -86,7 +86,7 @@ async def run_probe() -> dict:
     )
     if any(url.startswith("s3://") for url in urls) and not s3_credentials_configured:
         return {
-            "probe_status": "CDSE_S3_OBJECTS_DISCOVERED_AUTH_REQUIRED",
+            "probe_status": "EODATA_S3_OBJECTS_DISCOVERED_AUTH_REQUIRED",
             "persistence_status": "NOT_TESTED_TEMPORARY_DIRECTORY_ONLY",
             "catalogue_url": clms.CATALOGUE_URL,
             "catalogue_sha256": catalogue_sha256,
@@ -98,7 +98,7 @@ async def run_probe() -> dict:
             "candidate_s3_object_sample": urls[:3],
             "s3_credentials_configured": False,
             "scientific_limitations": [
-                "The catalogue identifies S3 objects, but CDSE S3 credentials are not configured in this probe.",
+                "The catalogue identifies S3 objects, but WAW3-1 EODATA S3 credentials are not configured in this probe.",
                 "No raster pixels were downloaded or interpreted.",
                 "SCE is not snow depth or SWE and is not piste-level ground truth.",
             ],

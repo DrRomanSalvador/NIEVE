@@ -50,6 +50,8 @@ def test_load_is_idempotent_in_isolated_db():
     try:
         con = psycopg.connect(make_conninfo(**params))
         con.commit()
+        con.execute("CREATE EXTENSION postgis")
+        con.commit()
         migrate.apply_migrations(con)
         entries = [
             acq.manifest_entry(url="https://www.miteco.gob.es/a/Informesnivales20250114.zip", status="ACQUIRED",

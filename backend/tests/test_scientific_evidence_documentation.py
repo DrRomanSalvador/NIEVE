@@ -120,3 +120,37 @@ def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licens
     assert "customer-api.open-meteo.com" in section
     assert "CC BY 4.0 governs API data but does not override" in section
     assert "AGPL-3.0" in section
+
+def test_production_and_commercial_documents_preserve_open_meteo_license_boundary():
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    gates = read("docs/agent/GATES.md")
+    commercial = read("docs/COMMERCIAL_MVP_0.6.1.md")
+    sales = read("docs/SALES_DECK_8_SLIDES.md")
+    one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
+    state = read("docs/agent/STATE.yaml")
+    assert "free hosted API" in registry
+    assert "non-commercial use" in registry
+    assert "commercial_forecast_configured=false" in gates
+    assert "no existe licencia/clave comercial configurada" in commercial
+    assert "licencia comercial" in sales
+    assert "licencia comercial" in one_pager
+    assert 'DATA_MODE: "public"' in state
+    assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
+    assert "NWP_SCHEMA_MISSING" in state
+    assert "NWP_SCHEMA_MISSING" in gates
+    assert "NWP_SCHEMA_MISSING" in commercial
+
+
+def test_production_migration_blockers_and_owner_actions_are_explicit():
+    runbook = read("docs/RUNBOOK_PRODUCTION_MIGRATION.md")
+    owner_actions = read("docs/OWNER_ACTIONS.md")
+    numbered_actions = [
+        line for line in owner_actions.splitlines()
+        if len(line) > 2 and line[0].isdigit() and line[1:3] == ". "
+    ]
+    assert len(numbered_actions) == 6
+    assert "NWP_SCHEMA_MISSING" in runbook
+    assert "20261215_001_nwp_forecasts.sql" in runbook
+    assert "No ejecutar `python -m app.migrate apply`" in runbook
+    assert "proxy TCP público" in runbook
+    assert "backup privado" in owner_actions

@@ -38,7 +38,17 @@ async def _probe_dataset(client: httpx.AsyncClient, name: str, url: str) -> dict
     digest = hashlib.sha256(payload).hexdigest()
     archive_bytes = io.BytesIO(payload)
     if not zipfile.is_zipfile(archive_bytes):
-        raise RuntimeError(f"{name}: response_is_not_zip status={response.status_code} bytes={len(payload)}")
+        return {
+            "dataset": name,
+            "status": "HTTP_RESPONSE_NOT_ZIP",
+            "source_url": url,
+            "final_url": str(response.url),
+            "http_status": response.status_code,
+            "content_type": response.headers.get("content-type"),
+            "response_bytes": len(payload),
+            "response_prefix": payload[:600].decode("utf-8", errors="replace"),
+            "response_sha256": digest,
+        }
     archive_bytes.seek(0)
 
     with tempfile.TemporaryDirectory(prefix=f"erhin-{name}-") as directory:
@@ -92,7 +102,11 @@ async def main() -> None:
     async with httpx.AsyncClient(
         follow_redirects=True,
         timeout=httpx.Timeout(90.0),
-        headers={"User-Agent": "NIEVE-ERHIN-source-probe/1.0"},
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; NIEVE-ERHIN-source-probe/1.0)",
+            "Accept": "application/zip,application/octet-stream,*/*",
+            "Referer": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
+        },
     ) as client:
         results = []
         for name, url in DATASETS.items():

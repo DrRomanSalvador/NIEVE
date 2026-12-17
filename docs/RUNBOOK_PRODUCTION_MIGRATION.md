@@ -1,108 +1,58 @@
 # Runbook de migración PostgreSQL de producción
 
-**Estado: PREPARADO, NO EJECUTADO.** La migración añade tres tablas meteorológicas y schema_migrations. No modifica las cinco tablas de aplicación existentes. No debe ejecutarse hasta completar autorización, backup y restauración verificada.
+**Estado al 17-12-2026: BLOQUEADO; NO EJECUTADO.** La base de producción conserva las tablas operativas y las capturas meteorológicas, pero falta el esquema NWP: `nwp_forecast_run` y `nwp_forecast_value`. El endpoint de ingesta informa `NWP_SCHEMA_MISSING`; por ello, los GRIB descargados por ECMWF no se persisten.
 
-## 1. Precondiciones obligatorias
+## 1. Evidencia y estado actual
 
-1. Confirmar que el servicio Postgres de Railway es el destino correcto y que DATABASE_URL_PROD usa el proxy TCP público de ese servicio.
-2. Crear una copia de seguridad consistente en formato custom y calcular SHA-256.
-3. Restaurar esa copia en una instancia aislada y comprobar que la restauración termina sin errores.
-4. Comparar los recuentos de resort, piste, forecast_run, piste_prediction y normalized_observation entre producción y la restauración.
-5. Confirmar PostGIS instalado en la instancia restaurada.
-6. Ejecutar --dry-run, apply, una segunda ejecución y --verify en la instancia aislada.
-7. No continuar si falta una tabla previa, hay discrepancias de recuentos, la restauración no es íntegra o --verify no termina en ready.
+- PostgreSQL 18 / PostGIS 3.7.0; volumen de 500 MB.
+- `PERSISTENCE_AUTO_INIT=false`; no se permite que el arranque de la aplicación modifique el esquema.
+- `weather_snapshot`, `weather_snapshot_hourly`, `weather_snapshot_capture` y `continuous_feed_snapshots` existen en producción.
+- `nwp_forecast_run` y `nwp_forecast_value` faltan. La migración que los crea es `database/migrations/20261215_001_nwp_forecasts.sql`.
+- Railway no devuelve backups ni schedules; PITR está deshabilitado. La operación de backup manual del servicio no está disponible en el plan/cuenta actual.
+- El cambio staged que crearía un proxy TCP público y `DATABASE_PUBLIC_URL` no se ha aplicado. No se debe aplicar: el propietario no autorizó exponer PostgreSQL por TCP público ni contratar un runner temporal con coste.
+- El runner actual de migraciones solo descubre nombres `0000_*.sql`; omite las migraciones versionadas por fecha. La corrección está propuesta en PR #137 y debe superar CI antes de usar el runner.
 
-La copia de seguridad debe permanecer fuera del repositorio y de los artefactos públicos de CI. No se debe compartir el dump como artefacto de GitHub Actions.
+No se ejecutó SQL de producción ni se inspeccionaron filas históricas para este diagnóstico.
 
-## 2. Backup manual equivalente
+## 2. Precondiciones obligatorias
 
-En un equipo con Docker y acceso autorizado al proxy TCP:
+1. Tener un método de backup privado y autorizado que conecte a PostgreSQL sin publicar un proxy TCP.
+2. Crear un `pg_dump --format=custom` con cliente de la misma versión mayor que el servidor (PostgreSQL 18).
+3. Calcular SHA-256 del dump y conservarlo fuera del repositorio y de artefactos públicos de CI.
+4. Restaurar en una instancia PostGIS 3.7 aislada.
+5. Comparar exactamente los recuentos de `resort`, `piste`, `forecast_run`, `piste_prediction` y `normalized_observation`; comprobar también la versión de PostGIS.
+6. Ejecutar `--dry-run`, `apply` dos veces y `--verify` exclusivamente en la instancia aislada.
+7. Confirmar que el runner corregido incluye `0001_weather_snapshot_tables.sql`, `20261215_001_nwp_forecasts.sql` y `20261217_001_continuous_feed_snapshots.sql`.
 
-~~~bash
-export DATABASE_URL_PROD='postgresql://...'
-mkdir -p "$HOME/nieve-backups"
-docker run --rm --network host \
-  -v "$HOME/nieve-backups:/backup" postgres:18 \
-  pg_dump --format=custom --no-owner --no-acl \
-  --file=/backup/nieve-pre-migration.dump "$DATABASE_URL_PROD"
-sha256sum "$HOME/nieve-backups/nieve-pre-migration.dump"
-docker run --rm --network host \
-  -v "$HOME/nieve-backups:/backup" postgres:18 \
-  pg_restore --list /backup/nieve-pre-migration.dump
-~~~
+Si no se puede completar cualquiera de estos pasos, detenerse. Nunca restaurar un dump sobre el volumen de producción.
 
-La imagen cliente debe coincidir con la versión mayor devuelta por SELECT version() o SHOW server_version_num. El ejemplo postgres:18 solo es válido si el servidor es PostgreSQL 18; el workflow comprueba el major antes de descargar el cliente exacto.
+## 3. Backup y restore aislado
 
-## 3. Ensayo aislado
+El workflow `.github/workflows/production-migrate.yml` usa actualmente `DATABASE_URL_PROD` desde GitHub Actions y presupone conectividad TCP desde el runner. Esa vía requiere un endpoint accesible desde fuera y no está autorizada en el estado actual.
 
-Configurar DATABASE_URL para apuntar exclusivamente a la restauración aislada:
+No crear un proxy público ni desplegar un servicio temporal facturable para eludir este bloqueo. El procedimiento solo puede continuar cuando exista una vía privada aprobada que cumpla el mismo control de backup, SHA, restore PostGIS y comparación de recuentos. Las credenciales nunca se comparten por chat.
 
-~~~bash
-cd backend
-python -m app.migrate --dry-run
-MIGRATE_CONFIRM=I_HAVE_A_BACKUP python -m app.migrate apply
-MIGRATE_CONFIRM=I_HAVE_A_BACKUP python -m app.migrate apply
-python -m app.migrate --verify
-~~~
+## 4. Aplicación de migraciones
 
-Criterio de éxito:
-- --verify devuelve status=ready.
-- Existen weather_snapshot, weather_snapshot_hourly, weather_snapshot_capture y schema_migrations.
-- Los cinco recuentos de tablas previas coinciden con el backup.
-- La segunda ejecución no cambia esquema ni recuentos.
-- Si falta una de las tres tablas nuevas, una nueva ejecución vuelve a crearla de forma idempotente.
-- No hay DROP, TRUNCATE, DELETE ni ALTER ... DROP.
+La migración NWP es aditiva y crea dos tablas y sus índices. La migración de snapshots continuos crea `continuous_feed_snapshots`. No ejecutar `python -m app.migrate apply` en producción mientras se cumpla cualquiera de estas condiciones:
 
-## 4. Ejecución mediante GitHub Actions
+- no existe backup privado y restore aislado verificado;
+- PR #137 no está fusionada con CI exacta en verde;
+- el workflow no valida G0 correctamente;
+- no está disponible la aprobación obligatoria del environment `production`.
 
-Workflow: .github/workflows/production-migrate.yml.
+La autorización G0 vigente registrada por el propietario es: propietario `Román Iglesias Salvador`, fecha `2026-12-13`, caducidad `2026-12-20`, modo `APROBACION_1_CLIC`, estaciones FORMIGAL y PANTICOSA (una estación por ejecución). El workflow actual compara el propietario con una cadena ASCII en mayúsculas y no acepta la forma acentuada registrada; la normalización está pendiente de integrarse en el workflow. No sustituir la identidad ni inventar otra autorización.
 
-GitHub Environments requeridos:
-- production-readonly: secreto DATABASE_URL_PROD, sin permisos de escritura ni cambios de configuración. Se usa solo para backup y ensayo.
-- production: secreto DATABASE_URL_PROD y revisor obligatorio. La aprobación de este environment es la puerta previa a la migración real.
+## 5. Verificación tras una futura migración
 
-El secreto se duplica deliberadamente en ambos environments porque GitHub solo expone los secretos de un environment a los jobs que lo declaran. El dump permanece en el runner del job de backup/restauración; nunca se publica ni se pasa como artefacto. El job de producción recibe únicamente hash, versión mayor y recuentos.
+Solo después de la aplicación aprobada:
 
-El formulario del workflow valida G0 antes de leer el secreto. Cada ejecución exige una estación individual (FORMIGAL o PANTICOSA), propietario, fechas y modo sin corchetes. La autorización actual no supera esa validación y el workflow no debe ejecutarse todavía.
+- `python -m app.migrate --verify` debe devolver `status=ready`.
+- Deben existir todas las tablas y columnas de `REQUIRED_COLUMNS`, incluidos `nwp_forecast_run` y `nwp_forecast_value`.
+- `GET /ready` debe devolver HTTP 200 y `status=ready`.
+- Los recuentos de las cinco tablas heredadas deben permanecer idénticos al backup.
+- La ingesta ECMWF debe pasar de `DEGRADED / NWP_SCHEMA_MISSING` a persistencia verificada; una descarga GRIB por sí sola no acredita persistencia.
 
-## 5. Verificación tras migrar
+## 6. Rollback y respuesta ante anomalías
 
-En producción, solo después de que el job termine:
-
-~~~bash
-curl --fail --silent --show-error https://nieve-production.up.railway.app/ready
-~~~
-
-Debe devolver HTTP 200 y status=ready.
-
-Comprobar también los cinco recuentos de tablas previas. Deben coincidir exactamente con los valores obtenidos en el backup. El job publica solo recuentos, hash y estados; nunca filas ni cadenas de conexión.
-
-## 6. Poner fin a la inicialización lazy
-
-Solo después de verificar /ready=ready y los recuentos:
-
-~~~bash
-railway variable set PERSISTENCE_AUTO_INIT=false \
-  --project tranquil-wholeness \
-  --environment production \
-  --service NIEVE
-~~~
-
-Esta orden cambia únicamente PERSISTENCE_AUTO_INIT. Después, confirmar por GET:
-- /health: persistence.auto_init=false.
-- /ready: HTTP 200 y status=ready.
-
-Este cambio de Railway no forma parte del workflow actual ni se ha ejecutado.
-
-## 7. Rollback y respuesta ante anomalías
-
-La migración es aditiva. No hay rollback destructivo ni se debe restaurar el dump sobre producción.
-
-- Si el backup, restore, ensayo o comparación falla: el workflow se detiene antes de producción.
-- Si la migración de producción falla: detenerse; no ejecutar DROP, TRUNCATE, DELETE ni restaurar sobre el volumen de producción.
-- Si cambia un recuento de una tabla previa: detenerse y reportar la discrepancia. No intentar repararla automáticamente.
-- Si /ready no devuelve ready: mantener el estado, conservar logs y solicitar diagnóstico. La restauración se hace sobre una instancia nueva; la conmutación la decide el propietario.
-
-## 8. Tiempo estimado
-
-**[MODELADO]** La aplicación de tres tablas vacías e índices debería durar segundos o pocos minutos. El backup y la restauración dependen del volumen real, ancho de banda y carga; no se estima sin medir el dump. El workflow registra tiempos reales en cada ejecución.
+La migración es aditiva. No ejecutar `DROP`, `TRUNCATE`, `DELETE` ni restaurar sobre producción. Si el backup, restore, comparación, migración o readiness falla, detenerse, conservar los logs y no intentar una reparación automática. La restauración siempre se ensaya en una instancia nueva; la conmutación la decide el propietario.

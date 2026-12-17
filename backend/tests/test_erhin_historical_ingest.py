@@ -43,12 +43,17 @@ def test_rows_preserve_codes_conflicts_and_do_not_convert_density():
 def test_load_is_idempotent_in_isolated_db():
     base = os.environ["DATABASE_URL"]
     admin = psycopg.connect(base, autocommit=True)
+    if not admin.execute("SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis')").fetchone()[0]:
+        admin.close()
+        pytest.skip("PostGIS extension is required; run in the PostGIS integration job")
     name = "erhin_ing_" + uuid.uuid4().hex[:10]
     params = conninfo_to_dict(base)
     params["dbname"] = name
     admin.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(name)))
     try:
         con = psycopg.connect(make_conninfo(**params))
+        con.execute("CREATE EXTENSION postgis")
+        con.commit()
         con.commit()
         con.execute("CREATE EXTENSION postgis")
         con.commit()

@@ -1,3 +1,5 @@
+import pytest
+
 from scripts.piste_dataset.opening_evaluation import evaluate_opening_probabilities
 
 
@@ -37,7 +39,7 @@ def test_scores_binary_operator_labels_and_reports_clustered_uncertainty():
     )
     assert result["status"] == "SCORED_SEALED_OOS"
     assert result["metrics"]["n"] == 30
-    assert result["metrics"]["brier_score"] == 0.04
+    assert result["metrics"]["brier_score"] == pytest.approx(0.04)
     assert result["metrics"]["roc_auc"] == 1.0
     assert result["brier_score_cluster_bootstrap_ci"]["method"] == "piste_cluster_percentile_bootstrap"
 

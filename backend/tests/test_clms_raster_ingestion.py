@@ -17,6 +17,7 @@ def test_catalogue_parser_supports_semicolon_delimited_clms_index():
 def test_catalogue_date_extracts_iso_and_compact_date_tokens():
     assert module.row_date({"filename": "sce_20261215_cog.tif"}) == date(2026, 12, 15)
     assert module.row_date({"datetime": "2026-12-15T00:00:00Z"}) == date(2026, 12, 15)
+    assert module.row_date({"date": "2026-12-15", "publication_date": "2026-12-16"}) == date(2026, 12, 15)
     assert module.row_date({"filename": "sce_20261345_cog.tif"}) is None
 
 

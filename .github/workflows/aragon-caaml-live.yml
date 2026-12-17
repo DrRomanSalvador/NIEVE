@@ -1,0 +1,85 @@
+name: Aragón CAAML live source probe
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/aragon_avalanche.py"
+      - "backend/tests/test_aragon_avalanche.py"
+      - ".github/workflows/aragon-caaml-live.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "23 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aragon-caaml-live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install adapter runtime dependencies
+        run: python -m pip install --disable-pip-version-check fastapi httpx
+      - name: Probe official Aragón CAAML publication URLs
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          import asyncio
+          import json
+          from datetime import datetime, timezone
+          import httpx
+          from app.aragon_avalanche import parse_aragon_avalanche_caaml
+
+          urls = [
+              "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+              "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es_CAAMLv6.xml",
+          ]
+
+          async def probe():
+              results = []
+              async with httpx.AsyncClient(
+                  timeout=httpx.Timeout(15.0, connect=5.0),
+                  follow_redirects=True,
+                  headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragon avalanche bulletin)"},
+              ) as client:
+                  for url in urls:
+                      try:
+                          response = await client.get(url)
+                          item = {
+                              "url": url,
+                              "http_status": response.status_code,
+                              "content_type": response.headers.get("content-type"),
+                              "bytes": len(response.content),
+                          }
+                          if response.is_success:
+                              payload = parse_aragon_avalanche_caaml(
+                                  response.text, fetched_at=datetime.now(timezone.utc)
+                              )
+                              item.update({
+                                  "parsed_status": payload["status"],
+                                  "bulletin_count": len(payload["bulletins"]),
+                                  "payload_sha256": payload["payload_sha256"],
+                                  "danger_rating_count": sum(len(b["danger_ratings"]) for b in payload["bulletins"]),
+                                  "avalanche_problem_count": sum(len(b["avalanche_problems"]) for b in payload["bulletins"]),
+                              })
+                              if payload["bulletins"]:
+                                  results.append(item)
+                                  print(json.dumps(item, ensure_ascii=False, sort_keys=True))
+                                  return True
+                          results.append(item)
+                      except Exception as exc:
+                          results.append({"url": url, "error_type": type(exc).__name__})
+              print(json.dumps({"probes": results}, ensure_ascii=False, sort_keys=True))
+              return False
+
+          if not asyncio.run(probe()):
+              raise SystemExit("No published official Aragón CAAML XML was reachable at the documented latest URLs")
+          PY

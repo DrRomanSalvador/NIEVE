@@ -170,9 +170,20 @@ async def ingest_ecmwf() -> dict:
             if not raw_name:
                 raise RuntimeError("ecmwf_raw_archive_file_missing")
             raw_path = raw_archive_dir / raw_name
-            if (not raw_path.is_file()
-                    or raw_path.stat().st_size != int(raw_run["raw_bytes"])
-                    or hashlib.sha256(raw_path.read_bytes()).hexdigest() != raw_run["raw_sha256"]):
+            manifest_path = raw_path.with_suffix(raw_path.suffix + ".json")
+            if not raw_path.is_file() or not manifest_path.is_file():
+                raise RuntimeError("ecmwf_raw_archive_or_manifest_missing")
+            with raw_path.open("rb") as raw_handle:
+                actual_sha256 = hashlib.file_digest(raw_handle, "sha256").hexdigest()
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise RuntimeError("ecmwf_raw_archive_manifest_invalid") from exc
+            if (raw_path.stat().st_size != int(raw_run["raw_bytes"])
+                    or actual_sha256 != raw_run["raw_sha256"]
+                    or manifest.get("file") != raw_name
+                    or manifest.get("bytes") != int(raw_run["raw_bytes"])
+                    or manifest.get("sha256") != raw_run["raw_sha256"]):
                 raise RuntimeError("ecmwf_raw_archive_verification_failed")
         if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
             status = bundle.get("status", "UNAVAILABLE")

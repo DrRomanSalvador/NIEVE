@@ -133,7 +133,7 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
 
 
 async def ingest_ecmwf() -> dict:
-    """Fetch same-cycle IFS/AIFS and persist the separate 50-member IFS ensemble."""
+    """Fetch same-cycle IFS/AIFS through ordered mirrors and persist verified raw data."""
     if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status("ecmwf_open_data", status="DISABLED",
                     source_url="https://registry.opendata.aws/ecmwf-forecasts/",
@@ -162,60 +162,114 @@ async def ingest_ecmwf() -> dict:
             return {"status": "UNAVAILABLE", "persisted": False,
                     "detail": "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"}
         raw_archive_dir.mkdir(parents=True, exist_ok=True)
-        bundle = await fetch_ecmwf_open_data(
-            *RESORTS["formigal"], raw_archive_dir=raw_archive_dir,
+
+        configured_mirrors = os.getenv(
+            "ECMWF_OPEN_DATA_MIRRORS", "google,aws,azure,ecmwf"
         )
-        for raw_run in bundle.get("runs", []):
-            raw_name = raw_run.get("raw_archive_file")
-            if not raw_name:
-                raise RuntimeError("ecmwf_raw_archive_file_missing")
-            raw_path = raw_archive_dir / raw_name
-            manifest_path = raw_path.with_suffix(raw_path.suffix + ".json")
-            if not raw_path.is_file() or not manifest_path.is_file():
-                raise RuntimeError("ecmwf_raw_archive_or_manifest_missing")
-            with raw_path.open("rb") as raw_handle:
-                actual_sha256 = hashlib.file_digest(raw_handle, "sha256").hexdigest()
+        mirrors = list(dict.fromkeys(
+            item.strip().lower() for item in configured_mirrors.split(",") if item.strip()
+        ))
+        allowed_mirrors = {"google", "aws", "azure", "ecmwf"}
+        if not mirrors or any(item not in allowed_mirrors for item in mirrors):
+            _set_status(
+                "ecmwf_open_data", status="UNAVAILABLE",
+                source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
+                detail="ECMWF_OPEN_DATA_MIRRORS must be a non-empty ordered subset of google,aws,azure,ecmwf.",
+            )
+            return {"status": "UNAVAILABLE", "persisted": False,
+                    "detail": "ECMWF_OPEN_DATA_MIRRORS_INVALID"}
+
+        attempts: list[dict[str, Any]] = []
+        bundle = None
+        for mirror in mirrors:
             try:
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as exc:
-                raise RuntimeError("ecmwf_raw_archive_manifest_invalid") from exc
-            if (raw_path.stat().st_size != int(raw_run["raw_bytes"])
-                    or actual_sha256 != raw_run["raw_sha256"]
-                    or manifest.get("file") != raw_name
-                    or manifest.get("bytes") != int(raw_run["raw_bytes"])
-                    or manifest.get("sha256") != raw_run["raw_sha256"]):
-                raise RuntimeError("ecmwf_raw_archive_verification_failed")
-        if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
-            status = bundle.get("status", "UNAVAILABLE")
-            _set_status("ecmwf_open_data", status="DEGRADED" if status in {"STALE", "CYCLE_MISMATCH"} else "UNAVAILABLE",
-                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
-                        observed_at=bundle.get("run_issued_at_utc"),
-                        fetched_at=_now().isoformat(),
-                        detail=f"no persistence; provider_status={status}")
-            return {"status": status, "persisted": False, "detail": "bundle_not_persistable"}
-        digest = _fingerprint([run["raw_sha256"] for run in bundle["runs"]])
+                candidate = await fetch_ecmwf_open_data(
+                    *RESORTS["formigal"],
+                    raw_archive_dir=raw_archive_dir,
+                    transport_mirror=mirror,
+                )
+                if candidate.get("status") != "AVAILABLE" or candidate.get("persistable") is not True:
+                    attempts.append({
+                        "mirror": mirror,
+                        "status": candidate.get("status", "UNAVAILABLE"),
+                        "failed_product": candidate.get("failed_product"),
+                        "error_type": candidate.get("error_type"),
+                    })
+                    continue
+
+                # Verify each immutable raw GRIB and its sidecar before any
+                # forecast rows are allowed into PostgreSQL.
+                for raw_run in candidate.get("runs", []):
+                    raw_name = raw_run.get("raw_archive_file")
+                    if not raw_name or Path(raw_name).name != raw_name:
+                        raise RuntimeError("ecmwf_raw_archive_file_name_invalid")
+                    raw_path = raw_archive_dir / raw_name
+                    manifest_path = raw_path.with_suffix(raw_path.suffix + ".json")
+                    if not raw_path.is_file() or not manifest_path.is_file():
+                        raise RuntimeError("ecmwf_raw_archive_or_manifest_missing")
+                    with raw_path.open("rb") as raw_handle:
+                        actual_sha256 = hashlib.file_digest(raw_handle, "sha256").hexdigest()
+                    try:
+                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError) as exc:
+                        raise RuntimeError("ecmwf_raw_archive_manifest_invalid") from exc
+                    if (raw_path.stat().st_size != int(raw_run["raw_bytes"])
+                            or actual_sha256 != raw_run["raw_sha256"]
+                            or manifest.get("file") != raw_name
+                            or manifest.get("bytes") != int(raw_run["raw_bytes"])
+                            or manifest.get("sha256") != raw_run["raw_sha256"]
+                            or manifest.get("transport_mirror") != mirror):
+                        raise RuntimeError("ecmwf_raw_archive_verification_failed")
+                bundle = candidate
+                break
+            except Exception as exc:
+                attempts.append({
+                    "mirror": mirror,
+                    "status": "ARCHIVE_OR_TRANSPORT_ERROR",
+                    "error_type": type(exc).__name__,
+                })
+
+        if bundle is None:
+            previous = _state.get("ecmwf_open_data", {})
+            status = "DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE"
+            detail = "all_ecmwf_mirrors_failed; attempts=" + json.dumps(
+                attempts, sort_keys=True, separators=(",", ":")
+            )
+            _set_status(
+                "ecmwf_open_data", status=status,
+                source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
+                error="AllMirrorsUnavailable", detail=detail,
+            )
+            return {"status": status, "persisted": False, "mirror_attempts": attempts}
+
+        digest = _fingerprint({
+            "transport_mirror": bundle["transport_mirror"],
+            "raw_sha256": [run["raw_sha256"] for run in bundle["runs"]],
+        })
         persistence = await persist_nwp_forecast_bundle(bundle)
         if not persistence.get("persisted"):
             status = persistence.get("status", "PERSISTENCE_FAILED")
             _set_status("ecmwf_open_data", status="DEGRADED",
-                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                        source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
                         observed_at=bundle.get("run_issued_at_utc"),
                         fetched_at=_now().isoformat(), digest=digest,
-                        detail=f"provider_downloaded=true; persistence={status}")
+                        detail=f"mirror={bundle['transport_mirror']}; provider_downloaded=true; persistence={status}")
             return {"status": "DEGRADED", "persisted": False,
-                    "provider_status": "AVAILABLE", "persistence": persistence}
+                    "provider_status": "AVAILABLE", "transport_mirror": bundle["transport_mirror"],
+                    "persistence": persistence}
         _set_status("ecmwf_open_data", status="ONLINE",
-                    source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                    source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
                     observed_at=bundle["run_issued_at_utc"],
                     fetched_at=bundle["retrieved_at_utc"], digest=digest,
-                    detail=f"models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50")
+                    detail=f"mirror={bundle['transport_mirror']}; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50")
         return {"status": "ONLINE", "persisted": True,
+                "transport_mirror": bundle["transport_mirror"],
                 "run_issued_at_utc": bundle["run_issued_at_utc"],
-                "persistence": persistence}
+                "mirror_attempts": attempts, "persistence": persistence}
     except Exception as exc:
         previous = _state.get("ecmwf_open_data", {})
         _set_status("ecmwf_open_data", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
-                    source_url="https://registry.opendata.aws/ecmwf-forecasts/", error=type(exc).__name__)
+                    source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data", error=type(exc).__name__)
         logger.warning("ingestion_ecmwf_failed error=%s", type(exc).__name__)
         return {"status": _state["ecmwf_open_data"]["status"],
                 "persisted": False, "error_type": type(exc).__name__}

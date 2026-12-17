@@ -45,3 +45,10 @@ Hashes SHA-256 de las ventanas procesadas:
 - 29/05: `7e1bdb17200d3725721bc1fc890a6b3cdf28a6766fd0cb45dcc22f7d995d47b0`
 
 Las tres escenas pertenecen al tile 30TYN; acreditan adquisición temporal y decodificación real, no validación espacial independiente. Las dos primeras escenas presentan nubosidad alta y el resultado debe interpretarse junto a la máscara de píxeles válidos. La discrepancia NDSI/SCL se conserva, no se promedia ni se oculta. La fuente sigue DISCOVERED hasta resolver la metadata de licencia y realizar validación independiente de cobertura.
+
+
+## Control de integridad espacial — 17/12/2026
+
+La adquisición no acepta una ventana raster recortada como si cubriera el AOI solicitado. Antes de leer píxeles se comprueba que la malla B11 sea proyectada en metros, norte-arriba, sin rotación y a 20 m; además, los límites proyectados completos del AOI deben quedar dentro de la cobertura raster. Se rechazan peticiones parciales en vez de calcular fracciones sobre una subventana silenciosamente reducida. El umbral NDSI admite el dominio físico matemático [-1, 1], con valor de cribado por defecto 0,4.
+
+La prueba de regresión extiende el AOI más allá del COG y exige rechazo explícito. Esto fortalece la integridad geométrica del procesamiento; no añade escenas, mosaicos, persistencia, calibración ni validación de campo.

@@ -46,6 +46,7 @@ from .miteco_erhin_reports import fetch_miteco_erhin_ebro_weekly_reports, discov
 from .miteco_erhin_book import fetch_miteco_erhin_book_historicals
 from .miteco_erhin_national_vafn import get_miteco_erhin_national_vafn_snapshots
 from .che_erhin_weekly import che_erhin_weekly_summary
+from .erhin_historical_api import historical_coverage as erhin_historical_coverage
 from .saih_historical_summaries import saih_telenivometer_historical_summary
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 from .public_sentinel2 import fetch_public_sentinel2_snow_cover
@@ -513,6 +514,12 @@ def che_erhin_weekly_latest():
 def miteco_erhin_national_vafn():
     """Read-only national ERHIN VAFN snapshots; not Pyrenees-only or piste-level."""
     return get_miteco_erhin_national_vafn_snapshots()
+
+
+@app.get("/api/v1/observations/erhin/historical-coverage")
+def erhin_historical_coverage_endpoint(category: str | None = None, status: str | None = None, limit: int = 50, offset: int = 0):
+    """Read-only acquired-document coverage, provenance, blockers and known gaps (no synthetic completion)."""
+    return erhin_historical_coverage(category=category, status=status, limit=limit, offset=offset)
 
 
 @app.get("/api/v1/observations/erhin/field-campaigns")

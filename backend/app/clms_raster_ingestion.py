@@ -50,17 +50,58 @@ FLAGS = {
     254: "INPUT_DATA_ERROR",
     255: "NO_DATA",
 }
-# These are ERHIN station coordinates, not resort boundaries or piste geometries.
-STATIONS = {
-    "N002": {"name": "Izas", "longitude": -0.43, "latitude": 42.75, "elevation_m": 2080},
-    "N004": {"name": "Bachimaña", "longitude": -0.22, "latitude": 42.79, "elevation_m": 2220},
-}
+# Station positions are loaded from the published ERHIN source dataset at runtime.
+STATION_IDS = ("N002", "N004")
+STATION_REGISTRY_FILENAME = "erhin_published_annual_accumulation_2008_2013.json"
 WINDOW_HALF_WIDTH_M = 10_000.0
 MAX_WINDOW_PIXELS = 20_000
 MAX_DATES_PER_RUN = 3
 MAX_CATALOGUE_BYTES = 50 * 1024 * 1024
 _scheduler_task: asyncio.Task | None = None
 _scheduler_stop: asyncio.Event | None = None
+
+
+def _load_station_registry() -> dict[str, dict]:
+    configured = Path(os.getenv(
+        "ERHIN_PUBLISHED_DATASET_PATH",
+        f"/app/data/{STATION_REGISTRY_FILENAME}",
+    )).expanduser()
+    source_path = configured
+    if not source_path.is_file():
+        repository_path = Path(__file__).resolve().parents[2] / "data" / STATION_REGISTRY_FILENAME
+        if repository_path.is_file():
+            source_path = repository_path
+        else:
+            raise RuntimeError("erhin_published_station_registry_not_found")
+    try:
+        document = json.loads(source_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("erhin_published_station_registry_invalid") from exc
+    registry = {}
+    for item in document.get("stations", []):
+        station_id = str(item.get("id", ""))
+        if station_id not in STATION_IDS:
+            continue
+        try:
+            longitude = float(item["lon"])
+            latitude = float(item["lat"])
+            elevation = float(item["elevation_m"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError(f"erhin_station_coordinates_invalid:{station_id}") from exc
+        if not (math.isfinite(longitude) and math.isfinite(latitude)
+                and -180 <= longitude <= 180 and -90 <= latitude <= 90
+                and math.isfinite(elevation)):
+            raise RuntimeError(f"erhin_station_coordinates_out_of_range:{station_id}")
+        registry[station_id] = {
+            "id": station_id,
+            "name": str(item.get("name") or station_id),
+            "longitude": longitude,
+            "latitude": latitude,
+            "elevation_m": elevation,
+        }
+    if set(registry) != set(STATION_IDS):
+        raise RuntimeError("erhin_published_station_registry_missing_required_stations")
+    return registry
 
 
 def _storage_mount_verified() -> bool:
@@ -172,13 +213,13 @@ def _complete_window_bounds(requested, raster_width: int, raster_height: int) ->
     return col0, row0, col1, row1
 
 
-def _extract_station_window(url: str, station_id: str, acquired_on: date, root: Path) -> dict:
+def _extract_station_window(
+    url: str, station_id: str, acquired_on: date, root: Path, station: dict,
+) -> dict:
     import numpy as np
     import rasterio
     from pyproj import Transformer
     from rasterio.windows import from_bounds
-
-    station = STATIONS[station_id]
     target_dir = root / DATASET_ID / acquired_on.isoformat()
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / f"{station_id}.tif"
@@ -307,6 +348,7 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
 
 async def _ingest_clms_sce_rasters() -> dict:
     root = _storage_root()
+    stations = _load_station_registry()
     timeout = httpx.Timeout(90.0, connect=15.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         response = await client.get(CATALOGUE_URL)
@@ -330,12 +372,14 @@ async def _ingest_clms_sce_rasters() -> dict:
     for day in dates:
         day_rows = [urls for row_day, urls in dated_rows if row_day == day]
         candidate_urls = list(dict.fromkeys(url for urls in day_rows for url in urls))
-        for station_id in STATIONS:
+        for station_id, station in stations.items():
             saved = None
             station_errors = []
             for url in candidate_urls:
                 try:
-                    saved = await asyncio.to_thread(_extract_station_window, url, station_id, day, root)
+                    saved = await asyncio.to_thread(
+                        _extract_station_window, url, station_id, day, root, station,
+                    )
                     break
                 except Exception as exc:
                     station_errors.append(type(exc).__name__)
@@ -369,6 +413,7 @@ async def _ingest_clms_sce_rasters() -> dict:
         "errors": errors,
         "assets": assets,
         "fetched_at_utc": fetched_at,
+        "station_registry_source": STATION_REGISTRY_FILENAME,
         "storage_backend": "railway_persistent_volume",
         "storage_root": str(root),
         "limitations": [

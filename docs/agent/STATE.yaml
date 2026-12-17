@@ -51,6 +51,7 @@ railway:
     commercial_forecast_configured: false
     production_writes: true
     production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY; ECMWF_ENABLED_DEGRADED_NWP_SCHEMA_MISSING"
+    runtime_schema_autoddl: "ACTIVE_UNTIL_PR137_DEPLOYED"
     production_migrations: false
 product:
   release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"

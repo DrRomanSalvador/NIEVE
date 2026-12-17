@@ -21,7 +21,8 @@ from fastapi import APIRouter, Header, HTTPException
 
 from .weather import forecast_bundle
 from .continuous_ingestion import run_continuous_cycle
-from .db import persist_weather_snapshot, persist_normalized_observations, persist_nwp_forecast_bundle
+from .db import (persist_weather_snapshot, persist_normalized_observations,
+                 persist_nwp_forecast_bundle, nwp_persistence_status)
 from .ingestion import build_normalized_observations
 from .ecmwf_open_data import SOURCE_ID as ECMWF_SOURCE_ID, fetch_ecmwf_open_data
 
@@ -567,9 +568,12 @@ def _authorized(authorization: str | None) -> bool:
 
 @router.get("/status")
 async def ingestion_status():
+    # Report NWP persistence from PostgreSQL itself, not only in-memory scheduler state.
+    nwp_status = await nwp_persistence_status()
     return {"scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
             "interval_seconds": {"weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
             "sources": _snapshot_status(),
+            "nwp_persistence": nwp_status,
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),
             "saih_feed_configured": bool(SAIH_URL),
             "ecmwf_open_data_enabled": os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}}

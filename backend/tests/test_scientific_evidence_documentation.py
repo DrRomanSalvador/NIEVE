@@ -163,8 +163,8 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "licencia comercial" in one_pager
     assert 'DATA_MODE: "public"' in state
     assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
-    assert "/api/realtime/situation" in readme
-    assert "continuous_store_backend=postgresql" in readme
+    assert "/api/v1/sources/public" in readme
+    assert "persistencia `postgresql`" in readme
     assert "Arquitectura objetivo" in sales
     assert "Entregables tras superar los gates de validación" in sales
     assert "Arquitectura objetivo" in one_pager
@@ -172,6 +172,13 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "NWP_SCHEMA_MISSING" in state
     assert "NWP_SCHEMA_MISSING" in gates
     assert "NWP_SCHEMA_MISSING" in commercial
+    assert 'current_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"' in state
+    assert 'id: "6535a73a-45a8-4815-a4c6-08111e6c820a"' in state
+    assert "OPEN_METEO_FREE_FORECAST_API_PRESENT" in state
+    assert "FIX_PENDING_PR138" not in state
+    assert "OPEN_METEO_FREE_FORECAST_API" in readme
+    assert "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46" not in readme
+    assert "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46" not in commercial
     assert "no reemplaza el forecast basado en Open-Meteo" in commercial
 
 

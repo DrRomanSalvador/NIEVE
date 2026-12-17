@@ -1,0 +1,30 @@
+name: CLMS SCE raster live probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/app/clms_raster_ingestion.py"
+      - "scripts/probe_clms_sce_raster.py"
+      - ".github/workflows/clms-sce-live-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-cog-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial probe dependencies
+        run: python -m pip install --upgrade httpx numpy rasterio pyproj
+      - name: Read recent CLMS SCE COG windows
+        env:
+          PYTHONPATH: backend
+        run: python scripts/probe_clms_sce_raster.py

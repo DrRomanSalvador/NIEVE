@@ -387,7 +387,7 @@ class MultilayerSnowpackModel:
         snow, rain = self._phase_partition(forcing, air_temp)
         rain_temp = _number(
             forcing.get("rain_temperature_c", air_temp), "rain_temperature_c",
-            minimum=-10.0, maximum=50.0,
+            minimum=-80.0, maximum=50.0,
         )
         # Sensible enthalpy carried by liquid precipitation, referenced to
         # liquid water at 0 C. It is an energy input only while a snowpack is

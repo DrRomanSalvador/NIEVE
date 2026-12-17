@@ -1,0 +1,33 @@
+name: Sentinel-2 public COG probe
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: sentinel2-live-probe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sentinel2-live-probe:
+    if: contains(fromJSON('["p1/sentinel2-public-cog-v3-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216"]'), github.head_ref)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Query STAC and process a real Sentinel-2 L2A COG window
+        run: python scripts/probe_public_sentinel2.py --output artifacts/sentinel2-live-probes.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nieve-sentinel2-live-probe
+          path: artifacts/sentinel2-live-probes.json
+          if-no-files-found: warn

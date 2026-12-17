@@ -1,0 +1,390 @@
+# CI gates: Python tests, JavaScript syntax, Docker Compose validation and API image build.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r backend/requirements.txt
+      - run: cd backend && pytest -q
+      - name: Lint SQL migrations for destructive statements
+        run: python scripts/lint_migrations.py
+      - name: Validate frontend JavaScript syntax
+        run: node --check frontend/app.js && node --check frontend/coverage.js
+      - name: Validate Docker Compose configuration
+        run: cp .env.example .env && docker compose config --quiet
+      - name: Build API image
+        run: docker build -f backend/Dockerfile -t nivoformigal:ci .
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nivo_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nivo_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nivo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r backend/requirements.txt
+      - name: Apply standalone NWP migration to isolated PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+      - name: Run real PostgreSQL integration tests
+        run: cd backend && pytest -q -m integration
+
+
+  postgis-schema-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: nivo_postgis_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nivo_postgis_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nivo_readiness_empty
+      MIGRATION_TEST_POSTGIS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r backend/requirements.txt
+      - name: Create a fresh database without PostGIS enabled
+        run: psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_readiness_empty"
+      - name: Verify PostGIS is available but not enabled
+        env:
+          READINESS_EXPECTED_STATUS: postgis_not_enabled
+        run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
+      - name: Enable PostGIS and verify missing application schema
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+      - name: Configure a read-only role with complete SQL statement logging
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE nivo_readonly LOGIN PASSWORD 'ci_readonly_password'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE nivo_readonly SET default_transaction_read_only = on"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER ROLE nivo_readonly SET log_statement = 'all'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE nivo_readiness_empty TO nivo_readonly"
+          echo "READONLY_DATABASE_URL=postgresql://nivo_readonly:ci_readonly_password@localhost:5432/nivo_readiness_empty" >> "$GITHUB_ENV"
+      - name: Assert repeated prediction requests cannot write with auto-init disabled
+        env:
+          PERSISTENCE_AUTO_INIT: "false"
+          AUTO_INIT_EMPTY_SCHEMA_TEST: "1"
+        run: cd backend && pytest -q -m integration -k auto_init_false_empty_schema_prediction_requests_are_read_only
+      - name: Assert no DDL or DML was logged for the read-only prediction requests
+        run: |
+          container_id="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "postgis/postgis:16-3.4" {print $1; exit}')"
+          test -n "$container_id"
+          docker logs "$container_id" 2>&1 | tee /tmp/postgres-readonly.log
+          if grep -Ei '(statement|STATEMENT):[[:space:]]*(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|TRUNCATE|COPY)' /tmp/postgres-readonly.log; then
+            echo "Unexpected DDL/DML statement recorded for read-only role"
+            exit 1
+          fi
+      - name: Verify schema-missing state after extension creation
+        env:
+          READINESS_EXPECTED_STATUS: schema_missing
+        run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
+      - name: Apply the complete schema twice (idempotency gate)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
+      - name: Apply standalone NWP migration twice (isolated CI only)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN
+            IF to_regclass('public.nwp_forecast_run') IS NULL OR to_regclass('public.nwp_forecast_value') IS NULL THEN
+              RAISE EXCEPTION 'NWP tables missing after standalone migration';
+            END IF;
+            IF to_regclass('public.nwp_forecast_run_cycle_idx') IS NULL
+               OR to_regclass('public.nwp_forecast_value_valid_idx') IS NULL
+               OR to_regclass('public.nwp_forecast_value_run_idx') IS NULL THEN
+              RAISE EXCEPTION 'NWP indexes missing after standalone migration';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_fkey')
+               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_run_source_id_model_id_stream_product_type_run_key')
+               OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='nwp_forecast_value_run_id_member_id_parameter_step_start_ho_key') THEN
+              RAISE EXCEPTION 'NWP constraints missing after standalone migration';
+            END IF;
+          END \$\$;"
+      - name: Verify auto-init disabled persists against an existing schema
+        env:
+          PERSISTENCE_AUTO_INIT: "false"
+          AUTO_INIT_READY_TEST: "1"
+        run: cd backend && pytest -q -m integration -k auto_init_false_persists_when_schema_is_ready
+      - name: Create isolated empty database for auto-init true test
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_postgis_test" -v ON_ERROR_STOP=1 -c "CREATE DATABASE nivo_auto_init_true TEMPLATE template0"
+          psql "postgresql://postgres:postgres@localhost:5432/nivo_auto_init_true" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION postgis"
+      - name: Verify auto-init true initializes the empty database
+        env:
+          PERSISTENCE_AUTO_INIT: "true"
+          AUTO_INIT_TRUE_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nivo_auto_init_true"
+        run: cd backend && pytest -q -m integration -k auto_init_true_initializes_empty_postgis_database
+      - name: Verify ready state after full schema
+        env:
+          READINESS_EXPECTED_STATUS: ready
+        run: cd backend && pytest -q -m integration -k readiness_matches_ci_expected_state
+      - name: Validate tables, indexes, constraints and geometry typmod
+        run: python scripts/validate_postgis_schema.py
+      - name: Run P4 PostgreSQL integration and PostGIS readiness tests
+        run: cd backend && pytest -q -m integration
+      - name: Simulate production migration against six pre-existing tables
+        run: cd backend && pytest -q -m integration -k production_simulation_adds_weather_tables_without_changing_legacy_schema
+      - name: Verify connection_error while the PostGIS database is stopped
+        run: |
+          container_id="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "postgis/postgis:16-3.4" {print $1; exit}')"
+          test -n "$container_id"
+          docker stop "$container_id"
+          set +e
+          cd backend && READINESS_EXPECTED_STATUS=connection_error pytest -q -m integration -k readiness_matches_ci_expected_state
+          test_status=$?
+          cd ..
+          set -e
+          docker start "$container_id"
+          for i in $(seq 1 30); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nivo_postgis_test; then break; fi
+            sleep 2
+          done
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nivo_postgis_test
+          exit "$test_status"
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start clean-clone one-command demo and measure startup
+        run: scripts/demo.sh
+      - name: Verify clean-clone demo readiness
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
+          curl --fail --silent --show-error http://127.0.0.1:8000/ready
+      - name: Reconcile RC1 F1 alert projection and PostGIS fixture counts
+        run: docker compose -p nieve-demo exec -T api pytest -q -s /app/tests/test_rc1_f1_reconciliation.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test axe-core lighthouse
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Run browser E2E tests across three engines and three viewports
+        run: npx playwright test
+      - name: Stage P1 public-data screenshot for commercial package
+        run: |
+          mkdir -p artifacts/p1
+          screenshot="$(find test-results -type f -name "public-data-panel.png" -print -quit)"
+          test -n "$screenshot"
+          cp "$screenshot" artifacts/p1/public-data-panel.png
+          test -s artifacts/p1/public-data-panel.png
+      - name: Generate Lighthouse report (local CI demo only)
+        run: |
+          mkdir -p artifacts
+          export CHROME_PATH="$(find "$HOME/.cache/ms-playwright" -type f -name chrome | head -n 1)"
+          test -n "$CHROME_PATH"
+          npx lighthouse http://127.0.0.1:8000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=artifacts/lighthouse-report.json --quiet
+      - name: Upload browser screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-browser-e2e
+          path: |
+            artifacts/
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+      - name: Stop Docker Compose
+        if: always()
+        run: |
+          docker compose -p nieve-demo down -v
+          rm -f .env
+
+  commercial-package:
+    needs: browser-e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nieve-browser-e2e
+          path: release/screenshots
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install document-generation dependencies
+        run: pip install -r requirements-docs.txt
+      - name: Generate deck, one-pager and Spanish guide with Playwright evidence
+        run: python scripts/build_sales_package.py --output-dir release --screenshots-dir release/screenshots/artifacts/p1 --require-screenshots
+      - name: Verify generated deliverables
+        run: |
+          test -s release/NivoFusion-Pyrenees_Sales_Deck_8_Slides.pptx
+          test -s release/NivoFusion-Pyrenees_One_Pager.pdf
+          test -s release/NivoFusion-Pyrenees_Guia_Usuario_ES.pdf
+          test -s release/BUILD_MANIFEST.txt
+          rm -rf release/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nieve-commercial-package
+          path: release/
+          if-no-files-found: error
+
+
+  governance:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run claim, provenance, local-link and protected-file guards
+        run: |
+          python scripts/claim_lint.py
+          python scripts/provenance_lint.py
+          python scripts/check_links.py
+          python scripts/protected_files_guard.py
+          python scripts/generate_evidence_report.py --output release/evidence-report.md
+      - name: Install audit and SBOM tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt -r requirements-docs.txt
+          pip install pip-audit pip-licenses cyclonedx-bom
+      - name: Audit Python dependencies
+        run: pip-audit -r backend/requirements.txt -r requirements-docs.txt
+      - name: Generate license inventory and CycloneDX SBOM
+        run: |
+          mkdir -p release
+          pip-licenses --format=json --output-file=release/licenses.json
+          cyclonedx-py environment --output-file release/sbom.json --output-format JSON
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Enumerate tracked Markdown inputs for Lychee
+        run: |
+          mkdir -p release
+          git ls-files -z -- '*.md' '*.markdown' '*.mdx' | tr '\0' '\n' | sort > release/lychee-inputs.txt
+          test -s release/lychee-inputs.txt
+      # POST-only Overpass API is exercised by Phase 5 via POST; exclude it from GET-based link checking.
+      # HTTP 5xx and network timeouts are never accepted as valid. Lychee performs one initial request;
+      # the classifier records transient failures and rechecks with exponential backoff.
+      - name: Check external links and preserve JSON report
+        id: lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --verbose --no-progress --max-retries 0 --accept 200,206,301,302,403,429 --exclude '^https://overpass-api\.de/api/interpreter$' --files-from release/lychee-inputs.txt
+          format: json
+          output: release/lychee-results.json
+          fail: false
+      - name: Classify external transient failures as NO_VERIFICADO; fail confirmed broken links
+        run: python scripts/classify_lychee_report.py release/lychee-results.json release/LYCHEE_NO_VERIFICADO.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nieve-governance-evidence
+          path: release/
+          if-no-files-found: error
+
+  # Production GET probes are intentionally excluded from free CI.
+
+  w42-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install backend test dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Enforce guarded persistence initialization with AST
+        run: cd backend && pytest -q tests/test_no_unguarded_init.py
+      - name: Production read-only readiness and build SHA (main push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="https://nieve-production.up.railway.app"
+          expected_sha="${GITHUB_SHA}"
+          for attempt in $(seq 1 60); do
+            health="$(curl --silent --show-error --fail --max-time 10 "${base_url}/api/health" 2>/dev/null || true)"
+            ready="$(curl --silent --show-error --fail --max-time 10 "${base_url}/ready" 2>/dev/null || true)"
+            metadata="$(curl --silent --show-error --fail --max-time 10 "${base_url}/api/metadata" 2>/dev/null || true)"
+            actual_sha="$(printf '%s' "${health}" | jq -r '.build_sha // empty' 2>/dev/null || true)"
+            ready_status="$(printf '%s' "${ready}" | jq -r '.status // empty' 2>/dev/null || true)"
+            auto_init="$(printf '%s' "${health}" | jq -r 'if .persistence.auto_init == null then "missing" else (.persistence.auto_init | tostring) end' 2>/dev/null || true)"
+            forecast_mode="$(printf '%s' "${metadata}" | jq -r '.forecast_mode // empty' 2>/dev/null || true)"
+            scheduler_enabled="$(printf '%s' "${metadata}" | jq -r 'if .ingestion_scheduler_enabled == null then "missing" else (.ingestion_scheduler_enabled | tostring) end' 2>/dev/null || true)"
+            geospatial_enabled="$(printf '%s' "${metadata}" | jq -r 'if .geoprocessing_api_enabled == null then "missing" else (.geoprocessing_api_enabled | tostring) end' 2>/dev/null || true)"
+            commercial_configured="$(printf '%s' "${metadata}" | jq -r 'if .commercial_forecast_configured == null then "false" else (.commercial_forecast_configured | tostring) end' 2>/dev/null || true)"
+            if [ "${actual_sha}" = "${expected_sha}" ] && [ "${ready_status}" = "ready" ] && [ "${auto_init}" = "false" ] && [ "${forecast_mode}" = "public" ] && [ "${commercial_configured}" = "false" ] && [ "${scheduler_enabled}" = "true" ] && [ "${geospatial_enabled}" = "false" ]; then
+              echo "production_readiness=ready"
+              echo "production_build_sha=${actual_sha}"
+              echo "persistence_auto_init=${auto_init}"
+              echo "forecast_mode=${forecast_mode}"
+              echo "ingestion_scheduler_enabled=${scheduler_enabled}"
+              echo "geoprocessing_api_enabled=${geospatial_enabled}"
+              echo "commercial_forecast_configured=${commercial_configured}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "production_readiness_or_release_scope_not_verified" >&2
+          echo "expected_sha=${expected_sha}" >&2
+          echo "actual_sha=${actual_sha:-missing}" >&2
+          echo "ready_status=${ready_status:-missing}" >&2
+          echo "persistence_auto_init=${auto_init:-missing}" >&2
+          echo "forecast_mode=${forecast_mode:-missing}" >&2
+          echo "ingestion_scheduler_enabled=${scheduler_enabled:-missing}" >&2
+          echo "geoprocessing_api_enabled=${geospatial_enabled:-missing}" >&2
+          echo "commercial_forecast_configured=${commercial_configured:-missing}" >&2
+          exit 1
+
+  ecmwf-live-probe:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/ecmwf-open-data-nwp-20261215'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ECMWF_OPEN_DATA_SOURCE: google
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned ECMWF and backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run one complete live ECMWF same-cycle bundle (read-only, no persistence)
+        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json --raw-dir artifacts/raw-grib
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nieve-ecmwf-live-probe
+          path: artifacts/
+          if-no-files-found: warn

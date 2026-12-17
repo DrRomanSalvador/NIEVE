@@ -1,0 +1,6 @@
+title = "NIEVE secret scanning policy"
+
+[allowlist]
+description = "Fixed local-only development placeholders, not production credentials"
+regexTarget = "match"
+regexes = ["nivo_dev_password", "restore-ci-password", "readonly-ci-password"]

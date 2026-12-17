@@ -1,0 +1,41 @@
+name: ERHIN field measurements georeferencing probe
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: erhin-georeferenced-field-probe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  erhin-georeferenced-field-probe:
+    if: contains(fromJSON('["p1/erhin-georeferenced-field-v3-20261215", "product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216"]'), github.head_ref)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run temporal and spatial OOS observational baselines (not forecast skill)
+        run: python scripts/backtest_erhin_annual_accumulation_baseline.py
+      - name: Retrieve CERRA 5 km snowfall reanalysis and run OOS annual accumulation hindcast
+        run: python scripts/backtest_cerra_erhin.py
+      - name: Probe CERRA hourly snow depth at exact-name/elevation ERHIN candidate field sites
+        if: always()
+        run: python scripts/probe_cerra_bachimana_2014_snow_depth.py
+      - name: Verify robots and download official ERHIN GML inventories
+        if: always()
+        run: python scripts/probe_erhin_georeferenced_field.py --output artifacts/erhin-georeferenced-field-probe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nieve-erhin-georeferenced-field-probe
+          path: artifacts/*.json
+          if-no-files-found: warn

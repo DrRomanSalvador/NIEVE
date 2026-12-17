@@ -1,36 +1,84 @@
 #!/usr/bin/env python3
-"""Read-only live probe for the official Aragón CAAML avalanche bulletin."""
+"""Read-only discovery and fetch of official Aragón CAAML XML links."""
 from __future__ import annotations
 import json
+import re
 import sys
 from datetime import datetime, timezone
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlparse
 from xml.etree import ElementTree as ET
 import httpx
 
-URL = "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+PAGE_URL = "https://aludes.aragon.es/open-data/"
+TIMEOUT = httpx.Timeout(25.0, connect=10.0)
+XML_RE = re.compile(r"\\.xml(?:$|[?#])", re.I)
+
+class LinkParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[dict] = []
+        self._href: str | None = None
+        self._text: list[str] = []
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            values = dict(attrs)
+            self._href = values.get("href")
+            self._text = []
+    def handle_data(self, data):
+        if self._href is not None:
+            self._text.append(data)
+    def handle_endtag(self, tag):
+        if tag == "a" and self._href is not None:
+            self.links.append({"href": self._href, "text": " ".join(" ".join(self._text).split())})
+            self._href = None
+            self._text = []
 
 def main() -> int:
-    result = {"source_url": URL, "checked_at": datetime.now(timezone.utc).isoformat(),
-              "status": None, "content_type": None, "bytes": 0, "root": None,
-              "bulletin_elements": 0, "danger_rating_elements": 0, "error": None}
+    result = {"source_page": PAGE_URL, "checked_at": datetime.now(timezone.utc).isoformat(),
+              "page_status": None, "page_bytes": 0, "xml_links": [], "fetches": [], "error": None}
     try:
-        response = httpx.get(URL, timeout=httpx.Timeout(25.0, connect=10.0),
-                             follow_redirects=True,
-                             headers={"User-Agent": "NIEVE-public-data-probe/1.0"})
-        result.update(status=response.status_code,
-                      content_type=response.headers.get("content-type"),
-                      bytes=len(response.content))
-        response.raise_for_status()
-        root = ET.fromstring(response.content)
-        result["root"] = root.tag
-        result["bulletin_elements"] = sum(1 for e in root.iter() if e.tag.lower().endswith("bulletin"))
-        result["danger_rating_elements"] = sum(1 for e in root.iter() if "dangerrating" in e.tag.lower())
-        if result["bulletin_elements"] == 0:
-            raise ValueError("valid XML but no Bulletin elements found")
-    except (httpx.HTTPError, ET.ParseError, ValueError) as exc:
+        with httpx.Client(timeout=TIMEOUT, follow_redirects=True,
+                          headers={"User-Agent":"NIEVE-public-data-probe/1.0"}) as client:
+            page = client.get(PAGE_URL)
+            result.update(page_status=page.status_code, page_bytes=len(page.content))
+            page.raise_for_status()
+            parser = LinkParser()
+            parser.feed(page.text)
+            candidates = []
+            for item in parser.links:
+                absolute = urljoin(str(page.url), item["href"])
+                parsed = urlparse(absolute)
+                if parsed.hostname == "static-aludes.aragon.es" and XML_RE.search(parsed.path):
+                    candidates.append({"url": absolute, "label": item["text"]})
+            result["xml_links"] = candidates
+            if not candidates:
+                raise ValueError("official open-data page contains no static-aludes XML links")
+            successful = 0
+            for item in candidates:
+                fetch = {"url": item["url"], "label": item["label"], "status": None,
+                         "content_type": None, "bytes": 0, "root": None,
+                         "bulletin_elements": 0, "danger_rating_elements": 0, "error": None}
+                try:
+                    response = client.get(item["url"])
+                    fetch.update(status=response.status_code,
+                                 content_type=response.headers.get("content-type"),
+                                 bytes=len(response.content))
+                    response.raise_for_status()
+                    root = ET.fromstring(response.content)
+                    fetch["root"] = root.tag
+                    fetch["bulletin_elements"] = sum(1 for e in root.iter() if e.tag.lower().endswith("bulletin"))
+                    fetch["danger_rating_elements"] = sum(1 for e in root.iter() if "dangerrating" in e.tag.lower())
+                    successful += 1
+                except (httpx.HTTPError, ET.ParseError, ValueError) as exc:
+                    fetch["error"] = type(exc).__name__ + ": " + str(exc)[:180]
+                result["fetches"].append(fetch)
+            if successful == 0:
+                raise ValueError("official XML links were discovered but none could be fetched and parsed")
+    except (httpx.HTTPError, ValueError) as exc:
         result["error"] = type(exc).__name__ + ": " + str(exc)[:180]
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-        print("ARAGON_CAAML_LIVE_PROBE_FAILED", file=sys.stderr)
+        print("ARAGON_CAAML_LIVE_PROBE_INCOMPLETE", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0

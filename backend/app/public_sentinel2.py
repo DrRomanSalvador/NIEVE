@@ -81,7 +81,7 @@ def _mgrs_tile_id(item: dict) -> str | None:
     """Return the STAC MGRS tile, falling back to the canonical Sentinel item ID."""
     properties = item.get("properties") or {}
     declared = properties.get("s2:mgrs_tile")
-    if isinstance(declared, str) and re.fullmatch(r"\\d{2}[A-Z]{3}", declared):
+    if isinstance(declared, str) and re.fullmatch(r"\d{2}[A-Z]{3}", declared):
         return declared
     match = re.search(r"_T(\\d{2}[A-Z]{3})_", str(item.get("id") or ""))
     return match.group(1) if match else None

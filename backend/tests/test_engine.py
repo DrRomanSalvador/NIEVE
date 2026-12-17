@@ -642,7 +642,10 @@ def test_railway_production_abstains_without_fresh_real_snow_observation(monkeyp
         for horizon in result["horizons"].values()
     )
     assert all(
-        "swe_mm" not in horizon and "snow_depth_cm" not in horizon
+        horizon["swe_mm"] == {"p10": None, "p50": None, "p90": None}
+        and horizon["snow_depth_cm"] == {"p10": None, "p50": None, "p90": None}
+        and horizon["physical_continuity_probability"] is None
+        and horizon["ros_risk_probability"] is None
         for horizon in result["horizons"].values()
     )
 

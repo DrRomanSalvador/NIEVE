@@ -34,6 +34,8 @@ CATALOGUE_URL = (
     "snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
 )
 ALLOWED_COG_HOST = "s3.waw3-1.cloudferro.com"
+CDSE_S3_ENDPOINT = "eodata.dataspace.copernicus.eu"
+CDSE_S3_BUCKET = "eodata"
 DATASET_ID = "clms_sce_europe_500m_daily_v1"
 DOI = "10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61"
 SOURCE_ID = "COPERNICUS_CLMS_SCE_EUROPE_500M"
@@ -167,8 +169,9 @@ def candidate_cog_urls(row: dict[str, str]) -> list[str]:
             object_key = raw.removeprefix("s3://eodata/")
             if not object_key or ".." in object_key.split("/") or "\\" in object_key:
                 continue
-            url = f"https://{ALLOWED_COG_HOST}/swift/v1/eodata/{object_key}"
-        elif raw.startswith("https://"):
+            urls.append(raw)
+            continue
+        if raw.startswith("https://"):
             url = raw
         elif raw.startswith("/"):
             url = urljoin(CATALOGUE_URL, raw)
@@ -241,12 +244,31 @@ def _extract_station_window(
         except (OSError, ValueError, TypeError):
             pass
 
-    with rasterio.Env(
-        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
-        GDAL_HTTP_MULTIRANGE="YES",
-        GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
-    ):
-        with rasterio.open("/vsicurl/" + url) as source:
+    source_path = "/vsicurl/" + url
+    raster_env = {
+        "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+        "GDAL_HTTP_MULTIRANGE": "YES",
+        "GDAL_HTTP_MERGE_CONSECUTIVE_RANGES": "YES",
+    }
+    if url.startswith("s3://"):
+        parsed_s3 = urlparse(url)
+        access_key = os.getenv("CLMS_S3_ACCESS_KEY_ID", "").strip()
+        secret_key = os.getenv("CLMS_S3_SECRET_ACCESS_KEY", "").strip()
+        if parsed_s3.netloc != CDSE_S3_BUCKET:
+            raise ValueError("clms_s3_bucket_not_allowed")
+        if not access_key or not secret_key:
+            raise RuntimeError("clms_s3_credentials_not_configured")
+        source_path = "/vsis3/" + parsed_s3.netloc + parsed_s3.path
+        raster_env.update({
+            "AWS_ACCESS_KEY_ID": access_key,
+            "AWS_SECRET_ACCESS_KEY": secret_key,
+            "AWS_S3_ENDPOINT": CDSE_S3_ENDPOINT,
+            "AWS_REGION": "default",
+            "AWS_VIRTUAL_HOSTING": "FALSE",
+            "AWS_HTTPS": "YES",
+        })
+    with rasterio.Env(**raster_env):
+        with rasterio.open(source_path) as source:
             if source.crs is None or source.count != 1:
                 raise ValueError("clms_sce_cog_requires_crs_and_one_band")
             to_metric = Transformer.from_crs("EPSG:4326", "EPSG:25830", always_xy=True)

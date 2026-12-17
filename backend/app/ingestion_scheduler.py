@@ -13,6 +13,7 @@ import logging
 import os
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -22,7 +23,7 @@ from .weather import forecast_bundle
 from .continuous_ingestion import run_continuous_cycle
 from .db import persist_weather_snapshot, persist_normalized_observations, persist_nwp_forecast_bundle
 from .ingestion import build_normalized_observations
-from .ecmwf_open_data import fetch_ecmwf_open_data
+from .ecmwf_open_data import SOURCE_ID as ECMWF_SOURCE_ID, fetch_ecmwf_open_data
 
 logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
@@ -52,18 +53,70 @@ def _fingerprint(value: Any) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _prune_ecmwf_raw_archive(root: Path) -> dict[str, int]:
+    """Remove only expired GRIB files with a valid NIEVE ECMWF sidecar."""
+    retention_days = int(os.getenv("ECMWF_RAW_ARCHIVE_RETENTION_DAYS", "5"))
+    if not 1 <= retention_days <= 90:
+        raise ValueError("ecmwf_raw_archive_retention_days_out_of_bounds")
+    cutoff = _now() - timedelta(days=retention_days)
+    removed_files = 0
+    removed_bytes = 0
+    for manifest_path in root.glob("*.grib2.json"):
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if manifest.get("source_id") != ECMWF_SOURCE_ID:
+                continue
+            raw_name = manifest.get("file")
+            if not isinstance(raw_name, str) or Path(raw_name).name != raw_name:
+                continue
+            retrieved = datetime.fromisoformat(
+                str(manifest["retrieved_at_utc"]).replace("Z", "+00:00")
+            )
+            if retrieved.tzinfo is None or retrieved >= cutoff:
+                continue
+            raw_path = root / raw_name
+            if raw_path.is_file():
+                removed_bytes += raw_path.stat().st_size
+                raw_path.unlink()
+            manifest_path.unlink()
+            removed_files += 1
+        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+            # Unknown or malformed files are retained for manual inspection.
+            continue
+    return {"removed_files": removed_files, "removed_bytes": removed_bytes}
+
+
+def _cleanup_new_ecmwf_archives(root: Path, before_names: set[str]) -> int:
+    """Remove only GRIBs created by a mirror attempt that did not yield a bundle."""
+    removed = 0
+    for raw_path in root.glob("*.grib2"):
+        if raw_path.name in before_names:
+            continue
+        manifest_path = raw_path.with_suffix(raw_path.suffix + ".json")
+        try:
+            raw_path.unlink()
+            if manifest_path.exists():
+                manifest_path.unlink()
+            removed += 1
+        except OSError:
+            logger.warning("ecmwf_partial_archive_cleanup_failed file=%s", raw_path.name)
+    return removed
+
+
 def _set_status(name: str, *, status: str, source_url: str | None = None,
                 product_id: str | None = None, observed_at: str | None = None,
                 fetched_at: str | None = None, digest: str | None = None,
-                error: str | None = None, detail: str | None = None) -> None:
+                error: str | None = None, detail: str | None = None,
+                persisted_success: bool | None = None) -> None:
     old = _state.get(name, {})
     retained_observed = observed_at or old.get("observed_at")
+    is_success = status in {"ONLINE", "NO_NEW_SCENE"} if persisted_success is None else persisted_success
     _state[name] = {
         "source": name,
         "status": status,
         "source_url": source_url or old.get("source_url"),
         "product_id": product_id or old.get("product_id"),
-        "last_success_at": fetched_at if status in {"ONLINE", "NO_NEW_SCENE"} else old.get("last_success_at"),
+        "last_success_at": fetched_at if is_success else old.get("last_success_at"),
         "observed_at": retained_observed,
         "fetched_at": fetched_at or old.get("fetched_at"),
         "staleness_seconds": None if not retained_observed else max(0, int((_now() - datetime.fromisoformat(retained_observed.replace("Z", "+00:00"))).total_seconds())),
@@ -132,48 +185,199 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
 
 
 async def ingest_ecmwf() -> dict:
-    """Fetch same-cycle IFS/AIFS and persist the separate 50-member IFS ensemble."""
+    """Fetch same-cycle IFS/AIFS/ENS via ordered mirrors and persist NWP values.
+
+    Raw GRIB archiving is enabled only on a verified persistent mount. Until
+    that mount is configured, NWP rows continue to persist in PostgreSQL and
+    the source is explicitly marked DEGRADED (no raw archive retained).
+    """
     if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status("ecmwf_open_data", status="DISABLED",
                     source_url="https://registry.opendata.aws/ecmwf-forecasts/",
                     detail="Explicit feature flag is false; no external request or persistence attempted.")
         return {"status": "DISABLED", "persisted": False}
     try:
-        bundle = await fetch_ecmwf_open_data(*RESORTS["formigal"])
-        if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
-            status = bundle.get("status", "UNAVAILABLE")
-            _set_status("ecmwf_open_data", status="DEGRADED" if status in {"STALE", "CYCLE_MISMATCH"} else "UNAVAILABLE",
-                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
-                        observed_at=bundle.get("run_issued_at_utc"),
-                        fetched_at=_now().isoformat(),
-                        detail=f"no persistence; provider_status={status}")
-            return {"status": status, "persisted": False, "detail": "bundle_not_persistable"}
-        digest = _fingerprint([run["raw_sha256"] for run in bundle["runs"]])
+        raw_archive_setting = os.getenv("ECMWF_RAW_ARCHIVE_DIR", "").strip()
+        mount_setting = os.getenv("ECMWF_RAW_ARCHIVE_MOUNT", "").strip()
+        require_archive = os.getenv("ECMWF_REQUIRE_RAW_ARCHIVE", "false").strip().lower() in {"1", "true", "yes", "on"}
+        raw_archive_dir: Path | None = None
+        archive_status = "NOT_CONFIGURED"
+        archive_prune: dict[str, int] | None = None
+
+        if raw_archive_setting and mount_setting:
+            mount_path = Path(mount_setting).expanduser().resolve()
+            candidate_dir = Path(raw_archive_setting).expanduser().resolve()
+            if (mount_path.is_mount()
+                    and (candidate_dir == mount_path or mount_path in candidate_dir.parents)):
+                candidate_dir.mkdir(parents=True, exist_ok=True)
+                raw_archive_dir = candidate_dir
+                archive_status = "VERIFIED"
+                archive_prune = _prune_ecmwf_raw_archive(raw_archive_dir)
+            else:
+                archive_status = "MOUNT_NOT_VERIFIED"
+        elif raw_archive_setting or mount_setting:
+            archive_status = "MOUNT_CONFIGURATION_INCOMPLETE"
+
+        if require_archive and raw_archive_dir is None:
+            detail = f"raw_archive_required_but_unavailable:{archive_status}"
+            _set_status(
+                "ecmwf_open_data", status="UNAVAILABLE",
+                source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
+                error="PersistentArchiveUnavailable", detail=detail,
+            )
+            return {"status": "UNAVAILABLE", "persisted": False,
+                    "nwp_persisted": False, "raw_archive_persisted": False,
+                    "raw_archive_status": archive_status, "detail": detail}
+
+        configured_mirrors = os.getenv(
+            "ECMWF_OPEN_DATA_MIRRORS", "google,aws,azure,ecmwf"
+        )
+        mirrors = list(dict.fromkeys(
+            item.strip().lower() for item in configured_mirrors.split(",") if item.strip()
+        ))
+        allowed_mirrors = {"google", "aws", "azure", "ecmwf"}
+        if not mirrors or any(item not in allowed_mirrors for item in mirrors):
+            _set_status(
+                "ecmwf_open_data", status="UNAVAILABLE",
+                source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
+                detail="ECMWF_OPEN_DATA_MIRRORS must be a non-empty ordered subset of google,aws,azure,ecmwf.",
+            )
+            return {"status": "UNAVAILABLE", "persisted": False,
+                    "detail": "ECMWF_OPEN_DATA_MIRRORS_INVALID",
+                    "raw_archive_persisted": False, "raw_archive_status": archive_status}
+
+        attempts: list[dict[str, Any]] = []
+        bundle = None
+        for mirror in mirrors:
+            before_names = (
+                {path.name for path in raw_archive_dir.glob("*.grib2")}
+                if raw_archive_dir is not None else set()
+            )
+            try:
+                candidate = await fetch_ecmwf_open_data(
+                    *RESORTS["formigal"],
+                    raw_archive_dir=raw_archive_dir,
+                    transport_mirror=mirror,
+                )
+                if candidate.get("status") != "AVAILABLE" or candidate.get("persistable") is not True:
+                    removed_partial = (
+                        _cleanup_new_ecmwf_archives(raw_archive_dir, before_names)
+                        if raw_archive_dir is not None else 0
+                    )
+                    attempts.append({
+                        "mirror": mirror,
+                        "status": candidate.get("status", "UNAVAILABLE"),
+                        "failed_product": candidate.get("failed_product"),
+                        "error_type": candidate.get("error_type"),
+                        "removed_partial_archives": removed_partial,
+                    })
+                    continue
+
+                if raw_archive_dir is not None:
+                    # Verify every immutable raw GRIB and sidecar before NWP persistence.
+                    for raw_run in candidate.get("runs", []):
+                        raw_name = raw_run.get("raw_archive_file")
+                        if not raw_name or Path(raw_name).name != raw_name:
+                            raise RuntimeError("ecmwf_raw_archive_file_name_invalid")
+                        raw_path = raw_archive_dir / raw_name
+                        manifest_path = raw_path.with_suffix(raw_path.suffix + ".json")
+                        if not raw_path.is_file() or not manifest_path.is_file():
+                            raise RuntimeError("ecmwf_raw_archive_or_manifest_missing")
+                        with raw_path.open("rb") as raw_handle:
+                            actual_sha256 = hashlib.file_digest(raw_handle, "sha256").hexdigest()
+                        try:
+                            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                        except (OSError, json.JSONDecodeError) as exc:
+                            raise RuntimeError("ecmwf_raw_archive_manifest_invalid") from exc
+                        if (raw_path.stat().st_size != int(raw_run["raw_bytes"])
+                                or actual_sha256 != raw_run["raw_sha256"]
+                                or manifest.get("file") != raw_name
+                                or manifest.get("bytes") != int(raw_run["raw_bytes"])
+                                or manifest.get("sha256") != raw_run["raw_sha256"]
+                                or manifest.get("transport_mirror") != mirror):
+                            raise RuntimeError("ecmwf_raw_archive_verification_failed")
+                else:
+                    # Even without a raw archive, require complete source-file digests
+                    # before allowing decoded values into the NWP tables.
+                    runs = candidate.get("runs", [])
+                    if not runs or any(
+                        len(str(run.get("raw_sha256", ""))) != 64
+                        or int(run.get("raw_bytes", 0)) <= 0
+                        for run in runs
+                    ):
+                        raise RuntimeError("ecmwf_temporary_raw_integrity_metadata_missing")
+                bundle = candidate
+                break
+            except Exception as exc:
+                removed_partial = (
+                    _cleanup_new_ecmwf_archives(raw_archive_dir, before_names)
+                    if raw_archive_dir is not None else 0
+                )
+                attempts.append({
+                    "mirror": mirror,
+                    "status": "ARCHIVE_OR_TRANSPORT_ERROR",
+                    "error_type": type(exc).__name__,
+                    "removed_partial_archives": removed_partial,
+                })
+
+        if bundle is None:
+            previous = _state.get("ecmwf_open_data", {})
+            status = "DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE"
+            detail = "all_ecmwf_mirrors_failed; attempts=" + json.dumps(
+                attempts, sort_keys=True, separators=(",", ":")
+            )
+            _set_status(
+                "ecmwf_open_data", status=status,
+                source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
+                error="AllMirrorsUnavailable", detail=detail,
+            )
+            return {"status": status, "persisted": False, "nwp_persisted": False,
+                    "mirror_attempts": attempts, "archive_prune": archive_prune,
+                    "raw_archive_persisted": False, "raw_archive_status": archive_status}
+
+        digest = _fingerprint({
+            "transport_mirror": bundle["transport_mirror"],
+            "raw_sha256": [run["raw_sha256"] for run in bundle["runs"]],
+        })
         persistence = await persist_nwp_forecast_bundle(bundle)
         if not persistence.get("persisted"):
             status = persistence.get("status", "PERSISTENCE_FAILED")
             _set_status("ecmwf_open_data", status="DEGRADED",
-                        source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                        source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
                         observed_at=bundle.get("run_issued_at_utc"),
                         fetched_at=_now().isoformat(), digest=digest,
-                        detail=f"provider_downloaded=true; persistence={status}")
-            return {"status": "DEGRADED", "persisted": False,
-                    "provider_status": "AVAILABLE", "persistence": persistence}
-        _set_status("ecmwf_open_data", status="ONLINE",
-                    source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                        detail=f"mirror={bundle['transport_mirror']}; provider_downloaded=true; persistence={status}")
+            return {"status": "DEGRADED", "persisted": False, "nwp_persisted": False,
+                    "provider_status": "AVAILABLE", "transport_mirror": bundle["transport_mirror"],
+                    "persistence": persistence, "archive_prune": archive_prune,
+                    "raw_archive_persisted": False, "raw_archive_status": archive_status}
+
+        if raw_archive_dir is not None:
+            status = "ONLINE"
+            detail = f"mirror={bundle['transport_mirror']}; raw_archive=VERIFIED; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
+        else:
+            status = "DEGRADED"
+            detail = f"mirror={bundle['transport_mirror']}; raw_archive={archive_status}; nwp_rows_persisted=true; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
+        _set_status("ecmwf_open_data", status=status,
+                    source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
                     observed_at=bundle["run_issued_at_utc"],
                     fetched_at=bundle["retrieved_at_utc"], digest=digest,
-                    detail=f"models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50")
-        return {"status": "ONLINE", "persisted": True,
+                    detail=detail, persisted_success=True)
+        return {"status": status, "persisted": True, "nwp_persisted": True,
+                "raw_archive_persisted": raw_archive_dir is not None,
+                "raw_archive_status": archive_status,
+                "transport_mirror": bundle["transport_mirror"],
                 "run_issued_at_utc": bundle["run_issued_at_utc"],
-                "persistence": persistence}
+                "mirror_attempts": attempts, "persistence": persistence,
+                "archive_prune": archive_prune}
     except Exception as exc:
         previous = _state.get("ecmwf_open_data", {})
         _set_status("ecmwf_open_data", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
-                    source_url="https://registry.opendata.aws/ecmwf-forecasts/", error=type(exc).__name__)
+                    source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data", error=type(exc).__name__)
         logger.warning("ingestion_ecmwf_failed error=%s", type(exc).__name__)
         return {"status": _state["ecmwf_open_data"]["status"],
-                "persisted": False, "error_type": type(exc).__name__}
+                "persisted": False, "nwp_persisted": False,
+                "raw_archive_persisted": False, "error_type": type(exc).__name__}
 
 
 async def _aemet_get_json(client: httpx.AsyncClient, path: str, api_key: str) -> Any:

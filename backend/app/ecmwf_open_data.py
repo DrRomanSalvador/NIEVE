@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import math
 import os
 import tempfile
@@ -19,8 +20,9 @@ from typing import Callable
 SOURCE_ID = "ECMWF_OPEN_DATA"
 PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
 SOURCE_URL = PRODUCER_URL
+VALID_MIRRORS = frozenset({"aws", "google", "azure", "ecmwf"})
 MIRROR_SOURCE = os.getenv("ECMWF_OPEN_DATA_SOURCE", "google").strip().lower()
-if MIRROR_SOURCE not in {"aws", "google", "azure", "ecmwf"}:
+if MIRROR_SOURCE not in VALID_MIRRORS:
     raise RuntimeError("ecmwf_open_data_source_invalid")
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 LICENCE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
@@ -276,13 +278,16 @@ def validate_ecmwf_bundle(bundle: dict, *, allow_probe_only: bool = False) -> di
         raise ValueError("ecmwf_expected_products_missing")
     return bundle
 
-def _default_client_factory(model_id: str):
+def _default_client_factory(model_id: str, *, source: str | None = None):
     try:
         from ecmwf.opendata import Client
     except ImportError as exc:
         raise RuntimeError("ecmwf_opendata_dependency_unavailable") from exc
+    selected_source = (source or MIRROR_SOURCE).strip().lower()
+    if selected_source not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
     return Client(
-        source=MIRROR_SOURCE, model=model_id, resol="0p25",
+        source=selected_source, model=model_id, resol="0p25",
         maximum_retries=3, retry_after=(5, 30, 2), use_server_retry_after=True,
     )
 
@@ -291,7 +296,11 @@ def _retrieve_product(
     client, *, request: dict, model: dict, cycle: datetime,
     latitude: float, longitude: float, decoder: Callable = decode_grib_nearest,
     raw_archive_dir: Path | None = None,
+    transport_mirror: str | None = None,
 ) -> dict:
+    selected_mirror = (transport_mirror or MIRROR_SOURCE).strip().lower()
+    if selected_mirror not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
     with tempfile.TemporaryDirectory(prefix="nivo-ecmwf-") as directory:
         target = Path(directory) / "forecast.grib2"
         client.retrieve(**request, target=str(target))
@@ -303,15 +312,76 @@ def _retrieve_product(
         digest = _sha256_file(target)
         archive_name = None
         if raw_archive_dir is not None:
+            # Write to a temporary file on the same filesystem, fsync, then
+            # atomically replace. This prevents a crash from leaving a partial
+            # GRIB under its final name.
+            raw_archive_dir = Path(raw_archive_dir).expanduser()
             raw_archive_dir.mkdir(parents=True, exist_ok=True)
             archive_name = (
                 f"{model['model_id']}-{model['stream']}-{model['product_type']}-"
-                f"{cycle.strftime('%Y%m%d%H')}.grib2"
+                f"{selected_mirror}-{cycle.strftime('%Y%m%d%H')}-{digest[:12]}.grib2"
             )
             archive_target = raw_archive_dir / archive_name
-            shutil.copyfile(target, archive_target)
-            if archive_target.stat().st_size != size or _sha256_file(archive_target) != digest:
-                raise ValueError("ecmwf_raw_archive_integrity_mismatch")
+            temporary_target = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    prefix=f".{archive_name}.", suffix=".part",
+                    dir=str(raw_archive_dir), delete=False,
+                ) as archived:
+                    temporary_target = Path(archived.name)
+                    with target.open("rb") as source:
+                        shutil.copyfileobj(source, archived, length=1024 * 1024)
+                    archived.flush()
+                    os.fsync(archived.fileno())
+                if temporary_target.stat().st_size != size or _sha256_file(temporary_target) != digest:
+                    raise ValueError("ecmwf_raw_archive_integrity_mismatch")
+                os.replace(temporary_target, archive_target)
+                directory_fd = os.open(str(raw_archive_dir), os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+                if archive_target.stat().st_size != size or _sha256_file(archive_target) != digest:
+                    raise ValueError("ecmwf_raw_archive_post_replace_integrity_mismatch")
+                manifest = {
+                    "source_id": SOURCE_ID,
+                    "model_id": model["model_id"],
+                    "model_family": model["model_family"],
+                    "stream": model["stream"],
+                    "product_type": model["product_type"],
+                    "run_issued_at_utc": cycle.isoformat(),
+                    "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "source_url": SOURCE_URL,
+                    "transport_mirror": selected_mirror,
+                    "file": archive_name,
+                    "bytes": size,
+                    "sha256": digest,
+                    "licence_status": LICENCE_STATUS,
+                    "attribution": ATTRIBUTION,
+                }
+                manifest_target = archive_target.with_suffix(archive_target.suffix + ".json")
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", prefix=f".{manifest_target.name}.",
+                    suffix=".part", dir=str(raw_archive_dir), delete=False,
+                ) as manifest_file:
+                    manifest_temp = Path(manifest_file.name)
+                    json.dump(manifest, manifest_file, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                    manifest_file.write("\n")
+                    manifest_file.flush()
+                    os.fsync(manifest_file.fileno())
+                os.replace(manifest_temp, manifest_target)
+                directory_fd = os.open(str(raw_archive_dir), os.O_RDONLY)
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            finally:
+                for temporary in (temporary_target, locals().get("manifest_temp")):
+                    if temporary is not None:
+                        try:
+                            Path(temporary).unlink(missing_ok=True)
+                        except OSError:
+                            pass
         values = decoder(
             target, latitude=latitude, longitude=longitude,
             run_issued_at=cycle, model_id=model["model_id"],
@@ -331,7 +401,7 @@ def _retrieve_product(
         "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION,
         "dependence_group": "ECMWF",
-        "transport_mirror": MIRROR_SOURCE,
+        "transport_mirror": selected_mirror,
         "values": values,
     }
 
@@ -344,6 +414,7 @@ async def fetch_ecmwf_open_data(
     raw_archive_dir: Path | None = None,
     cycle_lag_hours: int = 0,
     probe_only: bool = False,
+    transport_mirror: str | None = None,
 ) -> dict:
     """Fetch same-cycle IFS control, AIFS Single and IFS 50-member ensemble.
 
@@ -367,7 +438,10 @@ async def fetch_ecmwf_open_data(
         raise ValueError("ecmwf_cycle_lag_hours_must_be_non_negative_six_hour_multiple_within_probe_age_limit")
     if cycle_lag_hours > 0 and not probe_only:
         raise ValueError("ecmwf_older_cycle_selection_requires_probe_only")
-    factory = client_factory or _default_client_factory
+    mirror = (transport_mirror or MIRROR_SOURCE).strip().lower()
+    if mirror not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
+    factory = client_factory or (lambda model_id: _default_client_factory(model_id, source=mirror))
     models = [*DETERMINISTIC_MODELS, ENSEMBLE_MODEL]
     clients = [factory(model["model_id"]) for model in models]
     latest_requests = (
@@ -381,7 +455,7 @@ async def fetch_ecmwf_open_data(
         cycles.append(_utc_datetime(latest, "latest_cycle"))
     if any(cycle.minute != 0 or cycle.hour not in {0, 6, 12, 18} for cycle in cycles):
         return {
-            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID, "transport_mirror": mirror,
             "cycles_utc": [cycle.isoformat() for cycle in cycles],
             "persistable": False, "runs": [],
         }
@@ -392,11 +466,11 @@ async def fetch_ecmwf_open_data(
     fetched_at = _utc_datetime(now or datetime.now(timezone.utc), "now")
     run_age_hours = (fetched_at - cycle).total_seconds() / 3600
     if run_age_hours < -0.25:
-        return {"status": "FUTURE_CYCLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE, "runs": [], "persistable": False}
+        return {"status": "FUTURE_CYCLE", "source_id": SOURCE_ID, "transport_mirror": mirror, "runs": [], "persistable": False}
     age_limit_hours = MAX_PROBE_RUN_AGE_HOURS if probe_only else MAX_RUN_AGE_HOURS
     if run_age_hours > age_limit_hours:
         return {
-            "status": "STALE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+            "status": "STALE", "source_id": SOURCE_ID, "transport_mirror": mirror,
             "run_issued_at_utc": cycle.isoformat(),
             "run_age_hours": run_age_hours, "runs": [], "persistable": False,
         }
@@ -423,11 +497,11 @@ async def fetch_ecmwf_open_data(
             run = await asyncio.to_thread(
                 _retrieve_product, client, request=request, model=model, cycle=cycle,
                 latitude=latitude, longitude=longitude, decoder=decoder,
-                raw_archive_dir=raw_archive_dir,
+                raw_archive_dir=raw_archive_dir, transport_mirror=mirror,
             )
         except Exception as exc:
             return {
-                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+                "status": "COMMON_CYCLE_UNAVAILABLE", "source_id": SOURCE_ID, "transport_mirror": mirror,
                 "selected_cycle_utc": cycle.isoformat(),
                 "latest_cycles_utc": [item.isoformat() for item in cycles],
                 "failed_product": model["model_id"],
@@ -443,7 +517,7 @@ async def fetch_ecmwf_open_data(
         expected = {(param, step) for param in DETERMINISTIC_PARAMETERS for step in DETERMINISTIC_STEPS_HOURS}
         if not expected.issubset(found):
             return {
-                "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+                "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID, "transport_mirror": mirror,
                 "model_id": run["model_id"], "missing_fields": sorted(expected - found),
                 "persistable": False, "runs": [],
             }
@@ -455,7 +529,7 @@ async def fetch_ecmwf_open_data(
         }
         if members != {str(number) for number in ENSEMBLE_MEMBERS}:
             return {
-                "status": "INCOMPLETE_ENSEMBLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+                "status": "INCOMPLETE_ENSEMBLE", "source_id": SOURCE_ID, "transport_mirror": mirror,
                 "parameter": parameter, "members_found": len(members),
                 "persistable": False, "runs": [],
             }
@@ -463,7 +537,7 @@ async def fetch_ecmwf_open_data(
     bundle = {
         "status": "AVAILABLE", "source_id": SOURCE_ID,
         "provider": "European Centre for Medium-Range Weather Forecasts",
-        "source_url": SOURCE_URL, "transport_mirror": MIRROR_SOURCE, "license_status": LICENCE_STATUS,
+        "source_url": SOURCE_URL, "transport_mirror": mirror, "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION, "dependence_group": "ECMWF",
         "coordinates": {"latitude": latitude, "longitude": longitude},
         "run_issued_at_utc": cycle.isoformat(),

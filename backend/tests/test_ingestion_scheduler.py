@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -243,3 +244,206 @@ def test_public_open_meteo_cycle_persists_336_real_rows(monkeypatch):
     assert result["persisted"] is True
     assert len(persisted[0]["data"]) == 336
     assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "ONLINE"
+
+
+def test_ecmwf_refuses_archive_when_configured_mount_is_not_mounted(monkeypatch, tmp_path):
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(tmp_path))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
+    monkeypatch.setattr(Path, "is_mount", lambda self: False)
+    monkeypatch.setattr(
+        scheduler, "fetch_ecmwf_open_data",
+        lambda *args, **kwargs: pytest.fail("provider must not be called for ephemeral storage"),
+    )
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_ecmwf())
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "raw_archive_required_but_unavailable:MOUNT_NOT_VERIFIED"
+
+
+def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
+    mount = tmp_path / "mounted"
+    mount.mkdir()
+    outside = tmp_path / "outside" / "ecmwf"
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(mount))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(outside))
+    monkeypatch.setattr(Path, "is_mount", lambda self: self == mount.resolve())
+    monkeypatch.setattr(
+        scheduler, "fetch_ecmwf_open_data",
+        lambda *args, **kwargs: pytest.fail("provider must not be called outside the mounted volume"),
+    )
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_ecmwf())
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "raw_archive_required_but_unavailable:MOUNT_NOT_VERIFIED"
+
+
+def test_ecmwf_archive_pruning_removes_only_expired_nieve_files(monkeypatch, tmp_path):
+    import json
+    from datetime import timedelta
+
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_RETENTION_DAYS", "5")
+    old_name = "ifs-oper-fc-google-2026120100-old.grib2"
+    fresh_name = "ifs-oper-fc-google-2026121700-fresh.grib2"
+    foreign_name = "foreign-source-file.grib2"
+    old_path = tmp_path / old_name
+    fresh_path = tmp_path / fresh_name
+    foreign_path = tmp_path / foreign_name
+    old_path.write_bytes(b"old")
+    fresh_path.write_bytes(b"fresh")
+    foreign_path.write_bytes(b"foreign")
+
+    def write_manifest(raw_name, retrieved_at, source_id="ECMWF_OPEN_DATA"):
+        manifest_path = (tmp_path / raw_name).with_suffix(".grib2.json")
+        manifest_path.write_text(json.dumps({
+            "source_id": source_id,
+            "file": raw_name,
+            "retrieved_at_utc": retrieved_at.isoformat(),
+            "bytes": (tmp_path / raw_name).stat().st_size,
+            "sha256": "0" * 64,
+        }), encoding="utf-8")
+        return manifest_path
+
+    old_manifest = write_manifest(old_name, datetime.now(timezone.utc) - timedelta(days=10))
+    fresh_manifest = write_manifest(fresh_name, datetime.now(timezone.utc))
+    foreign_manifest = write_manifest(
+        foreign_name, datetime.now(timezone.utc) - timedelta(days=20), source_id="OTHER"
+    )
+
+    result = scheduler._prune_ecmwf_raw_archive(tmp_path)
+
+    assert result["removed_files"] == 1
+    assert result["removed_bytes"] == 3
+    assert not old_path.exists() and not old_manifest.exists()
+    assert fresh_path.exists() and fresh_manifest.exists()
+    assert foreign_path.exists() and foreign_manifest.exists()
+
+
+def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
+    monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
+    monkeypatch.setattr(
+        scheduler, "fetch_ecmwf_open_data",
+        lambda *args, **kwargs: pytest.fail("provider must not be called without mount configuration"),
+    )
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_ecmwf())
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "raw_archive_required_but_unavailable:MOUNT_CONFIGURATION_INCOMPLETE"
+
+
+def test_ecmwf_persists_nwp_values_in_degraded_mode_without_raw_archive(monkeypatch):
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_OPEN_DATA_MIRRORS", "google")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "false")
+    monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
+    monkeypatch.delenv("ECMWF_RAW_ARCHIVE_DIR", raising=False)
+    fetched = []
+    persisted = []
+
+    async def fake_fetch(lat, lon, *, raw_archive_dir, transport_mirror):
+        fetched.append((raw_archive_dir, transport_mirror))
+        return {
+            "status": "AVAILABLE",
+            "persistable": True,
+            "transport_mirror": "google",
+            "run_issued_at_utc": "2026-12-17T00:00:00+00:00",
+            "retrieved_at_utc": "2026-12-17T01:00:00+00:00",
+            "runs": [{"raw_bytes": 100, "raw_sha256": "a" * 64}],
+        }
+
+    async def fake_persist(bundle):
+        persisted.append(bundle)
+        return {"persisted": True, "runs": 3, "values": 12}
+
+    monkeypatch.setattr(scheduler, "fetch_ecmwf_open_data", fake_fetch)
+    monkeypatch.setattr(scheduler, "persist_nwp_forecast_bundle", fake_persist)
+    scheduler._state.clear()
+
+    result = asyncio.run(scheduler.ingest_ecmwf())
+
+    assert fetched == [(None, "google")]
+    assert len(persisted) == 1
+    assert result["status"] == "DEGRADED"
+    assert result["persisted"] is True
+    assert result["nwp_persisted"] is True
+    assert result["raw_archive_persisted"] is False
+    assert result["raw_archive_status"] == "NOT_CONFIGURED"
+    assert scheduler._snapshot_status()["ecmwf_open_data"]["last_success_at"] is not None
+
+
+def test_ecmwf_falls_back_to_next_official_mirror_and_persists_verified_bundle(monkeypatch, tmp_path):
+    import hashlib
+    import json
+
+    mount = tmp_path / "persistent"
+    mount.mkdir()
+    archive_dir = mount / "ecmwf" / "raw"
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(mount))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(archive_dir))
+    monkeypatch.setenv("ECMWF_OPEN_DATA_MIRRORS", "google,aws")
+    monkeypatch.setattr(Path, "is_mount", lambda self: self == mount.resolve())
+
+    attempts = []
+    persisted = []
+    payload = b"verified-raw-grib-from-aws"
+    raw_name = "ifs-oper-fc-aws-2026121700-fixture.grib2"
+    raw_sha = hashlib.sha256(payload).hexdigest()
+
+    async def fake_fetch(lat, lon, *, raw_archive_dir, transport_mirror):
+        attempts.append(transport_mirror)
+        if transport_mirror == "google":
+            partial = raw_archive_dir / "ifs-oper-fc-google-partial.grib2"
+            partial.write_bytes(b"partial-google-download")
+            partial.with_suffix(partial.suffix + ".json").write_text(
+                json.dumps({"file": partial.name, "transport_mirror": "google"}),
+                encoding="utf-8",
+            )
+            return {"status": "UNAVAILABLE", "persistable": False, "runs": []}
+        raw_path = raw_archive_dir / raw_name
+        raw_path.write_bytes(payload)
+        manifest = {
+            "file": raw_name,
+            "bytes": len(payload),
+            "sha256": raw_sha,
+            "transport_mirror": "aws",
+        }
+        raw_path.with_suffix(raw_path.suffix + ".json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+        return {
+            "status": "AVAILABLE",
+            "persistable": True,
+            "transport_mirror": "aws",
+            "run_issued_at_utc": "2026-12-17T00:00:00+00:00",
+            "retrieved_at_utc": "2026-12-17T01:00:00+00:00",
+            "runs": [{
+                "raw_archive_file": raw_name,
+                "raw_bytes": len(payload),
+                "raw_sha256": raw_sha,
+            }],
+        }
+
+    async def fake_persist(bundle):
+        persisted.append(bundle)
+        return {"persisted": True, "runs": 3, "values": 12}
+
+    monkeypatch.setattr(scheduler, "fetch_ecmwf_open_data", fake_fetch)
+    monkeypatch.setattr(scheduler, "persist_nwp_forecast_bundle", fake_persist)
+    scheduler._state.clear()
+
+    result = asyncio.run(scheduler.ingest_ecmwf())
+
+    assert attempts == ["google", "aws"]
+    assert not (archive_dir / "ifs-oper-fc-google-partial.grib2").exists()
+    assert result["status"] == "ONLINE"
+    assert result["persisted"] is True
+    assert result["transport_mirror"] == "aws"
+    assert persisted[0]["transport_mirror"] == "aws"
+    assert scheduler._snapshot_status()["ecmwf_open_data"]["status"] == "ONLINE"

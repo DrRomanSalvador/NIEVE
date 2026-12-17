@@ -103,3 +103,21 @@ def test_window_coverage_accepts_only_complete_integer_pixel_bounds():
 
     requested = SimpleNamespace(col_off=10.2, row_off=20.1, width=30.2, height=40.2)
     assert module._complete_window_bounds(requested, 100, 100) == (10, 20, 41, 61)
+
+def test_station_registry_uses_published_erhin_dataset_coordinates(monkeypatch):
+    monkeypatch.delenv("ERHIN_PUBLISHED_DATASET_PATH", raising=False)
+    stations = module._load_station_registry()
+    assert stations["N002"] == {
+        "id": "N002",
+        "name": "Izas",
+        "longitude": -0.43,
+        "latitude": 42.75,
+        "elevation_m": 2080.0,
+    }
+    assert stations["N004"] == {
+        "id": "N004",
+        "name": "Bachimaña",
+        "longitude": -0.22,
+        "latitude": 42.79,
+        "elevation_m": 2220.0,
+    }

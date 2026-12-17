@@ -32,7 +32,7 @@ def test_scientific_gate_checkpoint_keeps_unmet_gates_explicit():
 def test_ecmwf_cycles_are_not_misrepresented_as_additional():
     status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
     readme = read("README.md")
-    sales_deck = read("docs/SALES_DECK_8_SLIDES.md")
+    sales = read("docs/SALES_DECK_8_SLIDES.md")
     one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
     for text in (status, readme):
         assert "14-12 18Z" in text
@@ -165,8 +165,8 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
     assert "/api/realtime/situation" in readme
     assert "continuous_store_backend=postgresql" in readme
-    assert "Arquitectura objetivo" in sales_deck
-    assert "Entregables tras superar los gates de validación" in sales_deck
+    assert "Arquitectura objetivo" in sales
+    assert "Entregables tras superar los gates de validación" in sales
     assert "Arquitectura objetivo" in one_pager
     assert "Entregables tras superar los gates de validación" in one_pager
     assert "NWP_SCHEMA_MISSING" in state

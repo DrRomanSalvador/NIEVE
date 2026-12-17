@@ -5,7 +5,7 @@ La nieve cambia por cota, orientación, radiación, viento, precipitación, comp
 ## 2. Qué es NIEVE
 Una plataforma preoperacional para integrar evidencia meteorológica/nival y desarrollar apoyo analítico. El predictor de evolución del manto aún no está calibrado ni validado con evaluación independiente; no se ofrece como forecast operativo.
 
-## 3. Arquitectura de cinco capas
+## 3. Arquitectura objetivo de cinco capas
 - Observaciones meteorológicas/nivológicas: AEMET, SAIH Ebro, ERHIN.
 - Previsión multimodelo: ECMWF IFS/AIFS/ENS y ensembles.
 - Satélite: Sentinel-1/2 y Copernicus CLMS.

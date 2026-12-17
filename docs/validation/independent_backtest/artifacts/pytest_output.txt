@@ -1,1 +1,7 @@
-28 passed in 0.26s
+Command: cd backend && pytest -q
+GitHub Actions run: 50048480309
+Tested merge commit: 358d8b79112f2d04ac9309bbffc9cd38208aa8b2
+PR head at test time: 503ba88667bbd6d5b3f5543d1ba7d35e75ca466b
+Result: 581 passed, 13 skipped, 12 warnings in 9.13s
+The full backend suite passed. Skips are reported by pytest; warnings are existing FastAPI/Rasterio deprecations.
+Independent backtest module contains 37 test functions, including DST folds/gaps, forecast publication/archive availability, duplicate metadata conflicts, non-finite/negative values, invalid tolerances, leakage and station-cluster uncertainty.

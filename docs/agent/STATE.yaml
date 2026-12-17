@@ -4,40 +4,42 @@ repository: "DrRomanSalvador/NIEVE"
 updated_at_utc: "2026-12-17"
 main:
   branch: "main"
-  current_sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
+  current_sha: "ac92635595712de0647d58f5f84a34b507521fb2"
   latest_merge:
-    pr: 134
-    merge_sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
+    pr: 135
+    merge_sha: "ac92635595712de0647d58f5f84a34b507521fb2"
   merged_predictive_work:
     pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
     pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
     pr_95: "probabilistic metrics, PAVA and stratified residual calibrators; fixtures only"
     pr_106: "Lychee transient network status-0 classification fix"
     pr_108: "ERHIN field-to-GIS exact matching route and tests; live GIS remains robots-blocked"
+    pr_123: "CLMS SWE-NH 5km v2 excluded from Formigal/Panticosa mountain-domain use"
+    pr_135: "Open-Meteo free hosted API classified non-commercial only; paid commercial endpoint required"
   exact_head_ci:
     pr_114_head_sha: "dd8af405e68e61a7851534c65523ced5cb0ce93c"
     pr_114_run: 49598899797
     conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
   main_push_ci:
-    run_id: 49940825290
-    sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
-    status: "SUCCESS"
+    run_id: 49943260876
+    sha: "ac92635595712de0647d58f5f84a34b507521fb2"
+    status: "IN_PROGRESS"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
       test: "SUCCESS"
       postgis_schema_integration: "SUCCESS"
-      governance: "SUCCESS"
-      browser_e2e: "SUCCESS"
-      commercial_package: "SUCCESS"
+      governance: "IN_PROGRESS"
+      browser_e2e: "IN_PROGRESS"
+      free_execution: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
 railway:
   project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   latest_deployment:
-    id: "1ebe35e8-2011-4a1d-9b5e-8621a645ca15"
-    commit_sha: "850fed2b491a7a302b0123d05eca12c16bfe1463"
+    id: "15555d53-8fe0-469b-a093-7d04a7d2449a"
+    commit_sha: "ac92635595712de0647d58f5f84a34b507521fb2"
     status: "SUCCESS"
     url: "https://nieve-production.up.railway.app"
   runtime:

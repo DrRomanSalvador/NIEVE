@@ -64,10 +64,10 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
     monkeypatch.setattr(rasterio, "open", fake_open)
     to_wgs84 = Transformer.from_crs("EPSG:32630", "EPSG:4326", always_xy=True)
     corners = [
-        to_wgs84.transform(700000, 4700000),
-        to_wgs84.transform(700000, 4700080),
-        to_wgs84.transform(700080, 4700000),
-        to_wgs84.transform(700080, 4700080),
+        to_wgs84.transform(700001, 4700001),
+        to_wgs84.transform(700001, 4700079),
+        to_wgs84.transform(700079, 4700001),
+        to_wgs84.transform(700079, 4700079),
     ]
     west, east = min(x for x, _ in corners), max(x for x, _ in corners)
     south, north = min(y for _, y in corners), max(y for _, y in corners)

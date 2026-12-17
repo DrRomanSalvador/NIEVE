@@ -84,3 +84,30 @@ def test_retrieve_product_without_archive_target_does_not_claim_archive(tmp_path
     )
     assert run["raw_archive_file"] is None
     assert list(tmp_path.iterdir()) == []
+
+
+def test_scheduler_refuses_ecmwf_download_without_verified_volume_mount(monkeypatch, tmp_path):
+    import asyncio
+    from app import ingestion_scheduler as scheduler
+
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(tmp_path))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
+    monkeypatch.setattr(scheduler.Path, "is_mount", lambda self: False)
+
+    status_updates = []
+    monkeypatch.setattr(
+        scheduler, "_set_status",
+        lambda name, **kwargs: status_updates.append((name, kwargs)),
+    )
+
+    async def forbidden_download(*args, **kwargs):
+        raise AssertionError("ECMWF download must not run without a verified volume")
+
+    monkeypatch.setattr(scheduler, "fetch_ecmwf_open_data", forbidden_download)
+    result = asyncio.run(scheduler.ingest_ecmwf())
+
+    assert result["status"] == "UNAVAILABLE"
+    assert result["persisted"] is False
+    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"
+    assert status_updates[-1][1]["status"] == "UNAVAILABLE"

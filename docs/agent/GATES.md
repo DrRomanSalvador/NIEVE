@@ -91,7 +91,7 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 - `docs/agent/INCIDENT-001.md` permanece en main con ventana histórica, evidencias y límites.
 - README explica que `PERSISTENCE_AUTO_INIT=false` es el default del código.
 - El valor efectivo de runtime solo se declara si se lee de Railway o de la aplicación desplegada. El GET de health de main push debe exigir persistence.auto_init=false, además de SHA exacto y /ready=ready.
-- Estado observado 17-12-2026: `ECMWF_OPEN_DATA_ENABLED=true`, pero `/api/ingestion/status` informa `DEGRADED` y `NWP_SCHEMA_MISSING`; las descargas ECMWF no están persistidas. `database/migrations/20261215_001_nwp_forecasts.sql` requiere backup privado y restore de prueba antes de su aplicación. No habilitar escrituras NWP en producción antes de ese control.
+- Estado observado 17-12-2026: `ECMWF_OPEN_DATA_ENABLED=true`, pero `/api/ingestion/status` informa `DEGRADED` y `NWP_SCHEMA_MISSING`; las descargas ECMWF no están persistidas. `database/migrations/20261215_001_nwp_forecasts.sql` requiere backup privado y restore de prueba antes de su aplicación. No habilitar escrituras NWP en producción antes de ese control. El runner de migraciones actual solo descubre prefijos de cuatro dígitos y omite los ficheros versionados por fecha; PR #137 propone corregirlo y ampliar `verify_schema`.
 - No inspeccionar filas históricas ni ejecutar SQL de producción sin una autorización y un procedimiento explícitos.
 
 ## T12 — Acciones finales del propietario

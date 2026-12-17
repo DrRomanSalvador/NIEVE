@@ -84,3 +84,22 @@ def test_storage_fails_closed_when_persistent_flag_is_set_without_a_mounted_volu
     monkeypatch.setattr(Path, "is_mount", lambda self: False)
     with pytest.raises(RuntimeError, match="persistent_volume_mount_not_verified"):
         module._storage_root()
+
+
+def test_window_coverage_rejects_partial_aoi_when_station_centre_is_inside():
+    from types import SimpleNamespace
+
+    # Station centre can be inside the raster while the requested 20 km AOI
+    # crosses its left edge. The window must not be clipped and called complete.
+    centre_col = 2
+    assert 0 <= centre_col < 100
+    requested = SimpleNamespace(col_off=-8.0, row_off=20.0, width=20.0, height=20.0)
+    with pytest.raises(ValueError, match="clms_sce_aoi_partial_coverage"):
+        module._complete_window_bounds(requested, raster_width=100, raster_height=100)
+
+
+def test_window_coverage_accepts_only_complete_integer_pixel_bounds():
+    from types import SimpleNamespace
+
+    requested = SimpleNamespace(col_off=10.2, row_off=20.1, width=30.2, height=40.2)
+    assert module._complete_window_bounds(requested, 100, 100) == (10, 20, 41, 61)

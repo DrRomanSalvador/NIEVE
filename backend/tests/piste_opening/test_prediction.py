@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.catalog import PISTES
 from app.piste_opening.prediction import (
     CalibratedOpeningArtifact,
     PisteForecastInput,
@@ -133,3 +134,26 @@ def test_batch_keeps_one_result_per_piste():
     assert [row["piste_id"] for row in result] == ["for-001", "for-002"]
     assert result[0]["status"] == "PREDICTION_AVAILABLE"
     assert result[1]["status"] == "NOT_EVALUABLE"
+
+
+def test_catalogue_batch_returns_one_abstention_for_each_of_147_pistes():
+    forecasts = [
+        PisteForecastInput(
+            piste_id=piste.id,
+            resort=piste.resort,
+            issued_at=ISSUED,
+            valid_at=ISSUED + timedelta(hours=24),
+            feature_cutoff_at=ISSUED,
+            latest_feature_at=ISSUED,
+            raw_open_score=None,
+            source_manifest_sha256=None,
+            feature_status="MISSING",
+        )
+        for piste in PISTES
+    ]
+    results = predict_piste_openings(forecasts, None)
+    assert len(PISTES) == 147
+    assert len(results) == 147
+    assert {row["piste_id"] for row in results} == {piste.id for piste in PISTES}
+    assert all(row["status"] == "NOT_EVALUABLE" for row in results)
+    assert all(row["probability_open"] is None for row in results)

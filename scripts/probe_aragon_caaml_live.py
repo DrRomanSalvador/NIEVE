@@ -12,7 +12,7 @@ import httpx
 
 PAGE_URL = "https://aludes.aragon.es/open-data/"
 TIMEOUT = httpx.Timeout(25.0, connect=10.0)
-XML_RE = re.compile(r"\\.xml(?:$|[?#])", re.I)
+XML_RE = re.compile(r"\.xml(?:$|[?#])", re.I)
 
 class LinkParser(HTMLParser):
     def __init__(self) -> None:
@@ -52,8 +52,8 @@ def main() -> int:
                 if parsed.hostname == "static-aludes.aragon.es" and XML_RE.search(parsed.path):
                     candidates.append({"url": absolute, "label": item["text"], "found_in": "anchor"})
             # Also inspect inline HTML/JavaScript and same-origin script assets.
-            pattern = re.compile(r"https?://static-aludes\\.aragon\\.es/[^\\s\"'<>]+?\\.xml(?:\\?[^\\s\"'<>]*)?", re.I)
-            relative_pattern = re.compile(r"/bulletins/latest/[^\\s\"'<>]+?\\.xml", re.I)
+            pattern = re.compile(r"https?://static-aludes\.aragon\.es/[^\s\"'<>]+?\.xml(?:\?[^\s\"'<>]*)?", re.I)
+            relative_pattern = re.compile(r"/bulletins/latest/[^\s\"'<>]+?\.xml", re.I)
             for match in pattern.findall(page.text):
                 candidates.append({"url": match, "label": "", "found_in": "html_or_inline_js"})
             for match in relative_pattern.findall(page.text):

@@ -57,6 +57,31 @@ def test_negative_energy_cools_surface_without_creating_mass():
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
 
+def test_positive_latent_flux_is_rejected_before_state_mutation():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=50.0, density_kg_m3=200.0, temperature_c=-3.0)
+    ])
+    model = MultilayerSnowpackModel(state)
+    before = (
+        model.state.total_swe_mm,
+        model.state.cumulative_precipitation_mm,
+        model.state.cumulative_runoff_mm,
+    )
+    with pytest.raises(ValueError, match="vapour-deposition mass source"):
+        model.step({
+            "air_temperature_c": -2.0,
+            "snowfall_mm": 4.0,
+            "rainfall_mm": 0.0,
+            "shortwave_wm2": 0.0,
+            "latent_heat_wm2": 5.0,
+        })
+    assert (
+        model.state.total_swe_mm,
+        model.state.cumulative_precipitation_mm,
+        model.state.cumulative_runoff_mm,
+    ) == before
+
+
 def test_rain_on_bare_ground_is_not_added_to_snowpack():
     model = MultilayerSnowpackModel()
     result = model.step({

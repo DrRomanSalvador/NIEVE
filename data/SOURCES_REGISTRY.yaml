@@ -132,7 +132,7 @@ sources:
     attribution: "Copernicus Land Monitoring Service; JRC/EEA on behalf of the European Commission; DOI 10.2909/9029c361-18b7-4189-bff9-744a2821858d"
     limits:
       - "The official product specification explicitly excludes mountainous regions because of coarse microwave resolution and high SWE variability; it is not eligible for Formigal or Panticosa."
-      - "The algorithm assimilates synoptic in-situ snow-depth observations; the output is not independent field ground truth."
+      - "The algorithm assimilates synoptic in-situ snow-depth observations; the output is not independent ground truth or a predictor-validation target, and is not field ground truth."
       - "5 km satellite-derived SWE estimate is not an in-situ snow-depth or SWE measurement"
       - "Raster cell support is much coarser than individual pistes"
       - "Version 2 temporal extent begins in 2024; do not merge with version 1 without version-aware bias and continuity assessment"

@@ -52,6 +52,13 @@ Synthetic tests explicitly assert this behaviour.
 - Metrics: MAE, RMSE, bias, always with N; 95% MAE interval only when N >= 30 and at least 10 station clusters, using station-cluster bootstrap (retains within-station temporal dependence; assumes independent station clusters). Otherwise the interval is withheld. Skill vs a declared baseline model only on identical keys with N >= 30.
 - Aggregation: resort, station, 500 m altitude band, lead, variable, season.
 
+The 30-pair/3-station readiness gate, 10-pair/3-station test-fold gate and
+10-pair training minimum are conservative engineering admission rules for
+this implementation, not a formal power calculation. They do not establish
+that the sample is adequate for all resorts, variables, seasons, leads or
+operational decisions; those scopes require predeclared study-specific design
+and independent review.
+
 ## Reproduce
 
 ```

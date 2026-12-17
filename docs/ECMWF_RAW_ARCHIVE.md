@@ -33,13 +33,20 @@ Required environment:
 - `ECMWF_RAW_ARCHIVE_RETENTION_DAYS=5`
 - `ECMWF_OPEN_DATA_MIRRORS=google,aws,azure,ecmwf`
 
-The scheduler refuses to download if the configured mount is not an actual
-mounted filesystem or if the archive directory is outside it. The default
-five-day retention is configurable from 1 to 90 days. Pruning only removes
-files with a valid NIEVE ECMWF sidecar and an expired retrieval timestamp;
-unknown or malformed files are retained for inspection. This retention applies
-to raw GRIB copies only. Forecast rows persisted in the NWP tables are not
-deleted by this process.
+The scheduler writes raw GRIB files only when the configured mount is an
+actual mounted filesystem and the archive directory is inside it. If the mount
+is absent or invalid, the default `ECMWF_REQUIRE_RAW_ARCHIVE=false` preserves
+forecast ingestion: the provider files are decoded in temporary storage and
+the normalized forecast values are persisted to PostgreSQL, but the source is
+reported as `DEGRADED` with `raw_archive_persisted=false`. No ephemeral path
+is presented as durable storage. Set `ECMWF_REQUIRE_RAW_ARCHIVE=true` to
+refuse downloads unless the raw archive mount is verified.
+
+The default five-day retention is configurable from 1 to 90 days. Pruning only
+removes files with a valid NIEVE ECMWF sidecar and an expired retrieval
+timestamp; unknown or malformed files are retained for inspection. This
+retention applies to raw GRIB copies only. Forecast rows persisted in the NWP
+tables are not deleted by this process.
 
 ## Scientific boundaries
 

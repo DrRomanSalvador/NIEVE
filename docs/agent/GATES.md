@@ -41,7 +41,8 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 - Estado inicial sintético: no mostrar SWE, espesor ni agua absolutos; solo evolución relativa cuando exista.
 - P10–P90 se describe como dispersión, no como intervalo calibrado.
 - No convertir ausencia en cero ni confundir previsión con observación.
-- Open-Meteo solo se usa con plan comercial, clave y endpoint `customer-api.open-meteo.com`; el endpoint gratuito se rechaza. Sin credenciales comerciales, el modo por defecto es demo sintético y debe quedar etiquetado como tal.
+- El endpoint gratuito alojado de Open-Meteo (`api.open-meteo.com` y APIs gratuitas equivalentes) solo admite uso no comercial. La licencia CC BY 4.0 de los datos no sustituye los términos de acceso al servicio. Los productos comerciales, la actividad promocional y las operaciones empresariales requieren suscripción comercial, clave y endpoint `customer-api.open-meteo.com`, o una fuente alternativa con derechos comerciales comprobados.
+- `DATA_MODE=public` identifica una ruta técnica con fuentes públicas; no implica licencia comercial. En la producción observada el 17-12-2026: `forecast_mode=public`, `commercial_forecast_configured=false`, `INGESTION_SCHEDULER_ENABLED=true` y `PERSISTENCE_AUTO_INIT=false`. Ese despliegue no está habilitado para uso comercial basado en el endpoint gratuito de Open-Meteo.
 
 ## T6 — Cartografía offline y licencia
 
@@ -58,7 +59,7 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 - Geometría, longitud y cota individual permanecen no verificadas.
 - Panticosa no se incluye mientras no existan cotas individuales verificadas y configuración meteorológica admitida para ese ámbito.
 - No mostrar tarjetas de Fase 5, FIXTURE, Sentinel o DEM en la interfaz principal.
-- `INGESTION_SCHEDULER_ENABLED=false` por defecto; no hay ingesta automática ni escrituras periódicas en el piloto sombra.
+- Estado efectivo observado el 17-12-2026: `INGESTION_SCHEDULER_ENABLED=true`; la ingesta pública se ejecuta y persiste snapshots en PostgreSQL. No inferir de ello disponibilidad de fuentes privadas, validación científica ni permiso comercial del proveedor. Cualquier uso comercial queda sujeto a la licencia de cada fuente.
 
 ## T8 — Idioma, hora y glosario
 
@@ -90,6 +91,7 @@ Cada T1–T12 se marca PASS únicamente con evidencia del SHA exacto y del artef
 - `docs/agent/INCIDENT-001.md` permanece en main con ventana histórica, evidencias y límites.
 - README explica que `PERSISTENCE_AUTO_INIT=false` es el default del código.
 - El valor efectivo de runtime solo se declara si se lee de Railway o de la aplicación desplegada. El GET de health de main push debe exigir persistence.auto_init=false, además de SHA exacto y /ready=ready.
+- Estado observado 17-12-2026: `ECMWF_OPEN_DATA_ENABLED=true`, pero `/api/ingestion/status` informa `DEGRADED` y `NWP_SCHEMA_MISSING`; las descargas ECMWF no están persistidas. `database/migrations/20261215_001_nwp_forecasts.sql` requiere backup privado y restore de prueba antes de su aplicación. No habilitar escrituras NWP en producción antes de ese control. El runner de migraciones actual solo descubre prefijos de cuatro dígitos y omite los ficheros versionados por fecha; PR #137 propone corregirlo y ampliar `verify_schema`.
 - No inspeccionar filas históricas ni ejecutar SQL de producción sin una autorización y un procedimiento explícitos.
 
 ## T12 — Acciones finales del propietario

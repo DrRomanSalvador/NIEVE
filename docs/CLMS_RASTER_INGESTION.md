@@ -32,16 +32,18 @@ snow-depth observations.
    PostgreSQL continuous_feed_snapshots under
    clms_sce_raster_ingestion.
 
-The storage path is configured by CLMS_RASTER_ROOT, which must be inside an
-attached Railway volume. The code refuses to ingest unless
-CLMS_RASTER_STORAGE_PERSISTENT=true; this prevents accidental success on
-Railway's ephemeral container filesystem.
+The volume mount is configured by CLMS_RASTER_VOLUME_MOUNT and must be an actual
+mounted filesystem path. CLMS_RASTER_ROOT must be a child of that mount.
+The code checks the operating system mount table and refuses to ingest if the
+path is only an ordinary container directory, even when the persistent flag
+has been set.
 
 ## Runtime configuration
 
 Required Railway configuration after the persistent volume is attached:
 
 - CLMS_RASTER_STORAGE_PERSISTENT=true
+- CLMS_RASTER_VOLUME_MOUNT=/var/lib/nieve-raster
 - CLMS_RASTER_ROOT=/var/lib/nieve-raster/clms
 - CLMS_RASTER_INGESTION_ENABLED=true
 - CLMS_RASTER_INTERVAL_SECONDS=86400
@@ -58,7 +60,7 @@ Read status at GET /api/ingestion/clms-raster/status.
 Do not mark this connector operational until all of the following are observed
 in the deployed environment:
 
-- The Railway volume is mounted at the configured root.
+- The Railway volume is mounted at CLMS_RASTER_VOLUME_MOUNT and the runtime mount check returns true.
 - The scheduler reports enabled and persistent storage configured.
 - A real catalogue fetch and at least one real COG window read succeed.
 - At least one GeoTIFF and sidecar exist on the mounted volume.
@@ -66,6 +68,8 @@ in the deployed environment:
 - PostgreSQL contains the corresponding successful snapshot.
 - A second run is idempotent and reports existing assets without duplicating
   them.
+- The status endpoint verifies that each persisted file exists and its SHA-256
+  still matches the sidecar metadata.
 - HTTP status and manual-trigger authorization behave as specified.
 
 CI unit tests prove contracts only; they do not prove provider availability,

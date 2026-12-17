@@ -3,6 +3,16 @@ name: ERHIN field measurements georeferencing probe
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/erhin-georeferenced-field-probe.yml"
+      - "scripts/probe_erhin_georeferenced_field.py"
+      - "backend/app/miteco_erhin_gis.py"
+      - "backend/app/erhin_field_campaigns.py"
+      - "data/erhin_field_campaign_2013_2014.json"
+      - "data/erhin_published_annual_accumulation_2008_2013.json"
+  workflow_dispatch:
 
 concurrency:
   group: erhin-georeferenced-field-probe-${{ github.event.pull_request.number || github.ref }}
@@ -13,7 +23,7 @@ permissions:
 
 jobs:
   erhin-georeferenced-field-probe:
-    if: contains(fromJSON('["p1/erhin-georeferenced-field-v3-20261215", "product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216"]'), github.head_ref)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(fromJSON('["p1/erhin-georeferenced-field-v3-20261215", "product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216", "ci/erhin-georeferenced-field-probe-main-20261217"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

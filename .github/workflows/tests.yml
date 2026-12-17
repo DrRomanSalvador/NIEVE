@@ -388,3 +388,16 @@ jobs:
           name: nieve-ecmwf-live-probe
           path: artifacts/
           if-no-files-found: warn
+  aragon-caaml-live-probe:
+    if: github.event_name == 'pull_request' && github.head_ref == 'chore/aragon-caaml-live-probe-ci-20261217'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx
+      - name: Fetch official Aragón CAAML XML (read-only)
+        continue-on-error: true
+        run: python scripts/probe_aragon_caaml_live.py

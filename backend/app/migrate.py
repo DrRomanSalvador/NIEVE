@@ -46,11 +46,40 @@ REQUIRED_COLUMNS = {
         "synthetic", "served_from_cache", "fallback_reason", "source_payload",
         "source_payload_bytes", "source_payload_sha256",
     },
+    "nwp_forecast_run": {
+        "id", "source_id", "model_id", "model_family", "stream", "product_type",
+        "dependence_group", "transport_mirror", "run_issued_at", "retrieved_at",
+        "grid_resolution_degrees", "source_url", "raw_sha256", "raw_bytes",
+        "license_status", "attribution",
+    },
+    "nwp_forecast_value": {
+        "id", "run_id", "member_id", "parameter", "step_start_hours",
+        "step_end_hours", "step_range", "valid_at", "value", "units",
+        "grid_latitude", "grid_longitude", "grid_distance_km",
+        "spatial_support", "level_type",
+    },
+    "continuous_feed_snapshots": {
+        "source", "status", "fetched_at", "source_url", "extra_json",
+        "payload_json", "last_success_at", "last_success_payload_json",
+        "last_success_status", "updated_at",
+    },
+    "schema_migrations": {"version", "checksum", "applied_at"},
 }
 
 
 def migration_files() -> list[Path]:
-    return sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))
+    """Return every SQL migration whose filename starts with a numeric version prefix.
+
+    Historical migrations use a four-digit prefix (0001_...). Later migrations
+    use calendar versions (20261215_001_...). A four-digit-only glob silently
+    skipped those newer files, leaving production tables such as NWP absent.
+    """
+    files = []
+    for path in MIGRATIONS_DIR.glob("*.sql"):
+        prefix = path.name.split("_", 1)[0]
+        if prefix.isdigit():
+            files.append(path)
+    return sorted(files, key=lambda path: path.name)
 
 
 def _load_migrations() -> list[dict]:

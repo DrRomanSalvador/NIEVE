@@ -22,6 +22,9 @@ from .splits import leave_one_station_out, rolling_origin
 
 MIN_PAIRS_DATA_READY = 30
 MIN_STATIONS_DATA_READY = 3
+MIN_TRAIN_PAIRS = 10
+MIN_TEST_PAIRS = 10
+MIN_TEST_STATIONS = 3
 
 STATE_ORDER = ["IMPLEMENTED", "DATA_READY", "PRECALIBRATION_BACKTESTED", "CALIBRATED",
                "SEALED_OOS_EVALUATED", "VALIDATED_FOR_SCOPE"]
@@ -104,7 +107,9 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
         per_model = {}
         for m in models:
             mp = [p for p in pairs if p.model_id == m]
-            temporal_folds = rolling_origin(mp)
+            temporal_folds = rolling_origin(mp, min_train_pairs=MIN_TRAIN_PAIRS,
+                                             min_test_pairs=MIN_TEST_PAIRS,
+                                             min_test_stations=MIN_TEST_STATIONS)
             entry = {"overall": basic(mp), "aggregates": aggregate(mp),
                      "rolling_origin": [{"fold": f["fold"], "n_train": len(f["train"]), "metrics_test": basic(f["test"])}
                                         for f in temporal_folds],
@@ -160,6 +165,9 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
         "join_exclusion_counts": excl_counts,
         "min_pairs": min_pairs,
         "min_stations_data_ready": MIN_STATIONS_DATA_READY,
+        "min_train_pairs_per_fold": MIN_TRAIN_PAIRS,
+        "min_test_pairs_per_fold": MIN_TEST_PAIRS,
+        "min_test_stations_per_fold": MIN_TEST_STATIONS,
         "min_n_uncertainty": MIN_N_UNCERTAINTY,
         "source_audit": source_audit,
         "notice": "Reanalysis (CERRA/ERA5), fixtures, synthetic data, annual aggregates and inventory metadata are never used as observations or forecasts.",

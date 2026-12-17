@@ -23,14 +23,14 @@ main:
   main_push_ci:
     run_id: 49943260876
     sha: "ac92635595712de0647d58f5f84a34b507521fb2"
-    status: "IN_PROGRESS"
+    status: "SUCCESS"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
       test: "SUCCESS"
       postgis_schema_integration: "SUCCESS"
-      governance: "IN_PROGRESS"
-      browser_e2e: "IN_PROGRESS"
+      governance: "SUCCESS"
+      browser_e2e: "SUCCESS"
       free_execution: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
 railway:

@@ -51,14 +51,15 @@ async def run_probe() -> dict:
     ))
     results = []
     errors = []
+    stations = clms._load_station_registry()
     with tempfile.TemporaryDirectory(prefix="clms-sce-live-probe-") as directory:
         root = Path(directory)
-        for station_id in clms.STATIONS:
+        for station_id, station in stations.items():
             saved = None
             for url in urls:
                 try:
                     saved = await asyncio.to_thread(
-                        clms._extract_station_window, url, station_id, acquired_on, root
+                        clms._extract_station_window, url, station_id, acquired_on, root, station
                     )
                     break
                 except Exception as exc:  # provider assets can have different footprints
@@ -89,6 +90,7 @@ async def run_probe() -> dict:
                 raise RuntimeError(f"clms_sce_probe_sidecar_mismatch_for_{station_id}")
             results.append({
                 "station_id": station_id,
+                "station": station,
                 "acquired_on": saved["acquired_on"],
                 "source_url": saved["source_url"],
                 "crs": saved["crs"],

@@ -332,13 +332,15 @@ sources:
       - "https://open-meteo.com/en/docs/historical-forecast-api"
       - "https://open-meteo.com/en/docs/previous-runs-api"
       - "https://open-meteo.com/en/docs/single-runs-api"
-    access: "Public HTTP APIs; usage tier, attribution and commercial-use conditions depend on deployment and licence"
+      - "https://open-meteo.com/en/terms"
+      - "https://open-meteo.com/en/pricing"
+    access: "Free hosted API at api.open-meteo.com is non-commercial only; commercial API requires subscription, API key and customer-api.open-meteo.com. Self-hosting is a separate option subject to AGPL-3.0 compliance."
     protocol: ["HTTPS", "JSON"]
     coverage: "Historical forecast series from approximately 2021/2022; previous model runs generally from January 2024; ECMWF IFS HRES 9 km individual runs from 2024-03-14; other individual models from 2026-04-02"
     resolution: "Model-specific; ECMWF IFS HRES 9 km hourly; other models vary by provider and domain"
     cadence: "Historical Forecast stitches initial forecast hours into a continuous series; Previous Runs provides fixed lead-time offsets; Single Runs preserves individual initialisation cycles and full forecast horizons"
-    license_status: "CC_BY_4_0_PUBLIC_API_TERMS_CAPTURE_REQUIRED"
-    commercial_use: "Open-Meteo documents its public JSON API as CC BY 4.0 and no-authentication for the free API. Commercial use is supported under that licence with attribution; verify whether the selected API mode, usage tier or self-hosted arrangement adds separate service terms before production activation. Underlying ECMWF Open Data also carries CC BY 4.0 where applicable."
+    license_status: "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED"
+    commercial_use: "The free hosted API is restricted to non-commercial use; Open-Meteo explicitly classifies commercial products, promotional activities and business operations as commercial, including products offered without end-user payment. A paid subscription grants the commercial-use licence and customer API endpoint. CC BY 4.0 governs API data but does not override the free hosted API service restriction. Self-hosting is documented for commercial use but the server software is AGPL-3.0 and requires separate licence-compliance review. Underlying ECMWF Open Data rights are separate and must be checked per product."
     attribution: "Open-Meteo and the underlying weather model/provider as required by the applicable terms; ECMWF attribution where applicable."
     limits:
       - "Historical Forecast is stitched and must not be treated as an individual forecast run."

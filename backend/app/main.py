@@ -48,6 +48,11 @@ from .che_erhin_weekly import che_erhin_weekly_summary
 from .saih_historical_summaries import saih_telenivometer_historical_summary
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 from .public_sentinel2 import fetch_public_sentinel2_snow_cover
+from .clms_raster_ingestion import (
+    router as clms_raster_ingestion_router,
+    start_clms_raster_scheduler,
+    stop_clms_raster_scheduler,
+)
 
 BRAND_CONFIG_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "config" / "brand.yaml",
@@ -82,17 +87,20 @@ app.include_router(operations_planning_router)
 if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"}:
     app.include_router(geospatial_pipeline_router)
 app.include_router(ingestion_scheduler_router)
+app.include_router(clms_raster_ingestion_router)
 app.include_router(mvp_production_router)
 
 
 @app.on_event('startup')
 async def _start_official_ingestion_scheduler():
     await start_scheduler()
+    await start_clms_raster_scheduler()
 
 
 @app.on_event('shutdown')
 async def _stop_official_ingestion_scheduler():
     await stop_scheduler()
+    await stop_clms_raster_scheduler()
 MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))

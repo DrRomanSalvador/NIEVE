@@ -75,9 +75,22 @@ with region `default`. The current Railway environment has neither key.
 
 The volume is shared with the ECMWF raw archive. CLMS writes only under the
 clms subdirectory; ECMWF uses ecmwf/raw. Do not provision a second volume.
+
+The WAW3-1 EODATA access transition introduced authenticated access through
+eodata.cloudferro.com. The previous unauthenticated/legacy endpoint is not a
+valid production path after the announced early-October 2026 transition.
+GDAL uses AWS S3 path-style addressing with region us-east-1.
 - CLMS_RASTER_INGESTION_ENABLED=true
 - CLMS_RASTER_INTERVAL_SECONDS=86400
+- CLMS_S3_ACCESS_KEY_ID
+- CLMS_S3_SECRET_ACCESS_KEY
+- CLMS_S3_SESSION_TOKEN (only if the issued credentials are temporary)
 - INGESTION_ADMIN_TOKEN must already contain a strong secret.
+
+The same three CLMS_S3_* values must be added as GitHub Actions repository
+secrets to enable the live COG probe. The values are never committed or printed.
+Without both access key and secret key, the scheduler remains disabled and
+manual/status responses report AUTH_REQUIRED.
 
 The CLMS scheduler is independent of INGESTION_SCHEDULER_ENABLED. It waits
 90 seconds after application startup, then ingests and repeats at the configured
@@ -106,8 +119,8 @@ Do not mark this connector operational until all of the following are observed
 in the deployed environment:
 
 - The Railway volume is mounted at CLMS_RASTER_VOLUME_MOUNT and the runtime mount check returns true.
-- The scheduler reports enabled and persistent storage configured.
-- A real catalogue fetch and at least one real COG window read succeed.
+- The scheduler reports enabled, persistent storage configured and EODATA credentials configured.
+- A real catalogue fetch and at least one authenticated COG window read succeed.
 - At least one GeoTIFF and sidecar exist on the mounted volume.
 - The SHA-256 in the sidecar matches the persisted GeoTIFF.
 - PostgreSQL contains the corresponding successful snapshot.
@@ -132,3 +145,7 @@ No CLMS product is admitted as independent ground truth or converted into
 piste-level snow depth/SWE by this connector. Commercial redistribution remains
 blocked until current product-specific terms and attribution have been reviewed
 and recorded.
+
+References: [WAW3-1 EODATA transition](https://creodias.eu/announcements/important-waw3-1-eodata-transition/);
+[CloudFerro S3 access configuration](https://creodias.docs.cloudferro.com/en/latest/eodata/How-to-access-EODATA-using-s3cmd-on-Creodias.html);
+[GDAL /vsis3 configuration](https://gdal.org/en/stable/user/virtual_file_systems.html).

@@ -57,6 +57,28 @@ def test_negative_energy_cools_surface_without_creating_mass():
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
 
+def test_sublimation_energy_is_not_applied_twice_to_snow_temperature():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=-1.0, albedo=0.85)
+    ])
+    model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": -1.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": -100.0,
+    })
+    expected_sublimation = 100.0 * 3600.0 / 1_000_000.0 / 2.834
+    assert result.sublimation_mm == pytest.approx(expected_sublimation)
+    assert model.state.layers[-1].temperature_c == pytest.approx(-1.0)
+    assert result.mass_after_mm == pytest.approx(
+        100.0 - expected_sublimation - result.runoff_mm
+    )
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
 def test_positive_latent_flux_is_rejected_before_state_mutation():
     state = SnowpackState(layers=[
         SnowLayer(ice_swe_mm=50.0, density_kg_m3=200.0, temperature_c=-3.0)

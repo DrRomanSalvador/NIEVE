@@ -9,8 +9,8 @@ Artifacts: `docs/validation/independent_backtest/artifacts/`.
 | Level | Meaning | State now |
 |---|---|---|
 | Pipeline implemented | Code, schemas, joins, splits, metrics, report, tests exist and pass | IMPLEMENTED = achieved |
-| Real data ready | Real in-situ observations and an archived forecast set, with provenance, give at least 30 compatible pairs | DATA_READY = BLOCKED |
-| Empirical pre-calibration backtest | Raw archived forecasts scored against later observations | PRECALIBRATION_BACKTESTED = BLOCKED |
+| Real data ready | Real in-situ observations and an archived forecast set, with provenance, give at least 30 compatible pairs across at least 3 distinct stations | DATA_READY = BLOCKED |
+| Empirical pre-calibration backtest | Raw archived forecasts scored against later observations with at least one valid rolling-origin temporal holdout | PRECALIBRATION_BACKTESTED = BLOCKED |
 | Calibration | A correction fitted on a frozen train split | CALIBRATED = BLOCKED (not performed) |
 | Sealed out-of-sample | Hold-out frozen before calibration, scored once | SEALED_OOS_EVALUATED = BLOCKED |
 | Validated for scope | Sealed OOS evidence for a declared scope | VALIDATED_FOR_SCOPE = BLOCKED |
@@ -34,7 +34,7 @@ No skill, accuracy or calibration claim follows from this PR.
 - `valid_time = init + lead` exactly; the observation time must equal `valid_time` (tolerance 0 s by default).
 - A forecast record must have `published_at_utc` between initialization and valid time. The independent archive capture `archived_at_utc` must be no earlier than publication and strictly earlier than observation availability. The observation adapter accepts an `available_at` column; if absent, `valid_time` is used as a conservative proxy. Equality is excluded. Publication time and archive-capture time are distinct and both are retained.
 - Forecast duplicates collapse only when value, valid time, coordinates, elevation, archive time and source all agree; conflicting metadata/values and duplicate station IDs are excluded as ambiguous. Identical observation duplicates collapse; conflicting observation values are excluded.
-- Rolling-origin folds train only on pairs verifying before the first test init; leave-one-station-out and a hash-frozen spatial holdout assert train/test station disjointness.
+- DATA_READY requires at least 30 compatible pairs across at least 3 distinct stations. PRECALIBRATION_BACKTESTED additionally requires at least one valid rolling-origin temporal holdout; otherwise results are labelled `DESCRIPTIVE_ONLY_NO_TEMPORAL_HOLDOUT`, not a backtest. Rolling-origin folds train only on pairs verifying before the first test init; leave-one-station-out and a hash-frozen spatial holdout assert train/test station disjointness.
 - Metrics: MAE, RMSE, bias, always with N; 95% MAE interval only when N >= 30 and at least 10 station clusters, using station-cluster bootstrap (retains within-station temporal dependence; assumes independent station clusters). Otherwise the interval is withheld. Skill vs a declared baseline model only on identical keys with N >= 30.
 - Aggregation: resort, station, 500 m altitude band, lead, variable, season.
 

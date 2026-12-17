@@ -20,9 +20,11 @@ snow-depth observations.
 
 1. Download the public SCE COG catalogue and retain its SHA-256 digest.
 2. Select catalogue rows with a valid acquisition date in the previous 14 days.
-3. Translate the catalogue's s3://eodata object keys to the public CloudFerro
-   HTTPS endpoint; accept only the eodata container on s3.waw3-1.cloudferro.com.
-4. Open source COGs with GDAL/rasterio range reads; transform the station-centred
+3. Preserve the catalogue's s3://eodata object keys and access them through
+   the authenticated CDSE S3 endpoint (eodata.dataspace.copernicus.eu).
+   Anonymous CloudFerro HTTPS access to the mapped object path returned HTTP 401
+   in the live probe and must not be used as an acquisition path.
+4. Open source COGs with GDAL/rasterio /vsis3 range reads; transform the station-centred
    20 km window from metric EPSG:25830 coordinates into the source raster CRS.
 5. Validate CRS, single-band structure, window dimensions and pixel availability.
 6. Preserve original digital numbers and the internal validity mask. Record
@@ -46,6 +48,13 @@ Required Railway configuration after the persistent volume is attached:
 - CLMS_RASTER_STORAGE_PERSISTENT=true
 - CLMS_RASTER_VOLUME_MOUNT=/var/lib/nieve-raster
 - CLMS_RASTER_ROOT=/var/lib/nieve-raster/clms
+- CLMS_S3_ACCESS_KEY_ID=<CDSE-generated S3 access key>
+- CLMS_S3_SECRET_ACCESS_KEY=<CDSE-generated S3 secret key>
+
+Generate the S3 key pair from a registered Copernicus Data Space Ecosystem
+account. Store both values only as Railway secrets; never commit them to GitHub
+or print them in logs. The endpoint is https://eodata.dataspace.copernicus.eu
+with region `default`. The current Railway environment has neither key.
 
 The volume is shared with the ECMWF raw archive. CLMS writes only under the
 clms subdirectory; ECMWF uses ecmwf/raw. Do not provision a second volume.
@@ -58,6 +67,21 @@ The CLMS scheduler is independent of INGESTION_SCHEDULER_ENABLED. It waits
 interval (minimum one hour). A manual run is available at
 POST /api/ingestion/clms-raster/run with Authorization: Bearer <INGESTION_ADMIN_TOKEN>.
 Read status at GET /api/ingestion/clms-raster/status.
+
+## Current provider evidence (2026-12-17)
+
+The public catalogue fetch succeeded (3,882 rows; SHA-256
+`3bf13a99a2360b7e2a9ded7fc2906d6ed1b104e917a7fc2812e8de6a3757e5f1`). The
+latest SCE Europe 500 m COG in that catalogue was dated 2026-10-02 (VIIRS and
+MODIS variants); no candidate was found in the preceding 14 days. The two
+anonymous CloudFerro object reads returned HTTP 401. This catalogue is therefore
+not evidence of a current SCE feed, and the raster object cannot be read until
+CDSE S3 credentials are configured.
+
+The official HR-WSI alternatives are FSC Europe 20 m, GFSC Europe 60 m, SWS
+60 m and WDS 60 m. They are not integrated by this connector. They require
+their own OData/Sentinel Hub collection queries, product-specific bands and
+quality interpretation; do not silently substitute one product for another.
 
 ## Acceptance evidence
 

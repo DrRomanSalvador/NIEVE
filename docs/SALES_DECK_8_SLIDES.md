@@ -24,7 +24,7 @@ Una plataforma preoperacional para integrar evidencia meteorológica/nival y des
 ## 5. Motor físico y calibración
 El motor objetivo representa el manto por capas, conserva masa y energía, resuelve fase hielo/líquido, fusión, recongelación, percolación y evolución de densidad. La asimilación utiliza operadores y errores específicos por observación. Los parámetros físicos se ajustan solo en train; una corrección residual jerárquica y calibración probabilística se evalúan sin leakage.
 
-## 6. Qué recibe Aramón
+## 6. Entregables tras superar los gates de validación
 Previsión por cota/sector y por tramo solo con geometría autorizada y resolución suficiente; estado observado frente a estimado; SWE, espesor, densidad y cobertura cuando cada variable tenga soporte; escenarios, cuantiles, intervalos calibrados solo tras validación; explicación de factores y registro de decisiones.
 
 ## 7. Cómo se valida

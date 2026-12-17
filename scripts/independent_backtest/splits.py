@@ -11,7 +11,9 @@ class LeakageError(AssertionError):
     pass
 
 
-def rolling_origin(pairs: list[Pair], n_folds: int = 3, min_train_pairs: int = 10, embargo_hours: float = 0.0):
+def rolling_origin(pairs: list[Pair], n_folds: int = 3, min_train_pairs: int = 10,
+                   embargo_hours: float = 0.0, min_test_pairs: int = 10,
+                   min_test_stations: int = 3):
     """Expanding-window folds over forecast init dates.
 
     Test fold k contains pairs whose init_time is in the k-th later block; the
@@ -19,6 +21,10 @@ def rolling_origin(pairs: list[Pair], n_folds: int = 3, min_train_pairs: int = 1
     init_time minus the embargo (so no verifying observation of the training
     set post-dates the test forecast issue time).
     """
+    if n_folds < 1 or min_train_pairs < 1 or min_test_pairs < 1 or min_test_stations < 1:
+        raise ValueError("fold and sample thresholds must be positive integers")
+    if not isinstance(embargo_hours, (int, float)) or not 0 <= embargo_hours < float("inf"):
+        raise ValueError("embargo_hours must be finite and non-negative")
     if not pairs:
         return []
     inits = sorted({p.init_time for p in pairs})
@@ -32,7 +38,9 @@ def rolling_origin(pairs: list[Pair], n_folds: int = 3, min_train_pairs: int = 1
         test = [p for p in pairs if p.init_time >= start and (end is None or p.init_time < end)]
         cutoff = start - timedelta(hours=embargo_hours)
         train = [p for p in pairs if p.valid_time < cutoff]
-        if len(train) < min_train_pairs or not test:
+        test_stations = len({p.station_id for p in test})
+        if (len(train) < min_train_pairs or len(test) < min_test_pairs
+                or test_stations < min_test_stations):
             continue
         assert_no_temporal_leakage(train, test, embargo_hours)
         folds.append({"fold": k, "train": train, "test": test, "test_init_start": start})

@@ -111,11 +111,6 @@ def join_pairs(forecasts: list[ForecastRecord], observations: list[Observation],
         # Leakage guards
         if r.init_time >= r.valid_time:
             exclusions.append({"code": "LEAKAGE_INIT_NOT_BEFORE_VALID", "station_id": r.station_id}); continue
-        # Strict inequality: equality at timestamp resolution cannot prove
-        # the forecast was archived before the verifying observation time.
-        if r.archived_at >= r.valid_time:
-            exclusions.append({"code": "LEAKAGE_ARCHIVED_NOT_BEFORE_VALID_TIME", "station_id": r.station_id,
-                               "archived_at": r.archived_at.isoformat(), "valid_time": r.valid_time.isoformat()}); continue
         dist = geodesic_m(r.lat, r.lon, st.lat, st.lon)
         if dist > cfg.max_distance_m:
             exclusions.append({"code": "SPATIAL_TOLERANCE_EXCEEDED", "station_id": r.station_id, "distance_m": round(dist, 1)}); continue
@@ -131,7 +126,19 @@ def join_pairs(forecasts: list[ForecastRecord], observations: list[Observation],
             exclusions.append({"code": "NO_OBSERVATION_AT_VALID_TIME", "station_id": r.station_id}); continue
         if len(cands) > 1:
             exclusions.append({"code": "AMBIGUOUS_MULTIPLE_OBSERVATIONS_IN_TOLERANCE", "station_id": r.station_id}); continue
-        members[(r.model_id, r.station_id, r.variable, r.init_time, r.lead_hours)].append((r, cands[0], dist, st))
+        observation = cands[0]
+        if r.published_at is None:
+            exclusions.append({"code": "FORECAST_PUBLICATION_TIME_MISSING", "station_id": r.station_id}); continue
+        # Publication, not later archive ingestion, determines whether the
+        # forecast was available before the verifying observation was available.
+        observation_available = observation.available_at or observation.valid_time
+        if r.published_at >= observation_available:
+            exclusions.append({"code": "FORECAST_NOT_AVAILABLE_BEFORE_OBSERVATION", "station_id": r.station_id,
+                               "published_at": r.published_at.isoformat(),
+                               "observation_available_at": observation_available.isoformat()}); continue
+        if r.archived_at < r.published_at:
+            exclusions.append({"code": "ARCHIVE_CAPTURED_BEFORE_PUBLICATION", "station_id": r.station_id}); continue
+        members[(r.model_id, r.station_id, r.variable, r.init_time, r.lead_hours)].append((r, observation, dist, st))
 
     pairs = []
     for key, items in members.items():

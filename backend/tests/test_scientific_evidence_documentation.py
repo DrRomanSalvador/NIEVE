@@ -141,6 +141,8 @@ def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licens
     for source_id in ("OPEN_METEO_CERRA_HISTORICAL_HINDCAST", "OPEN_METEO_ERA5_LAND_SNOW_DEPTH"):
         assert "NONCOMMERCIAL_ONLY" in sources[source_id]["license_status"]
         assert "free hosted Open-Meteo API endpoint is non-commercial only" in sources[source_id]["commercial_use"]
+    assert "Underlying CERRA data" in sources["OPEN_METEO_CERRA_HISTORICAL_HINDCAST"]["commercial_use"]
+    assert "Underlying ERA5-Land data" in sources["OPEN_METEO_ERA5_LAND_SNOW_DEPTH"]["commercial_use"]
 
 def test_production_and_commercial_documents_preserve_open_meteo_license_boundary():
     registry = read("data/SOURCES_REGISTRY.yaml")

@@ -31,6 +31,17 @@ def test_dry_run_prints_additive_plan_without_connecting(monkeypatch, capsys):
     assert "CREATE TABLE IF NOT EXISTS weather_snapshot" in output
     assert "CREATE TABLE IF NOT EXISTS weather_snapshot_hourly" in output
     assert "CREATE TABLE IF NOT EXISTS weather_snapshot_capture" in output
+    assert "CREATE TABLE IF NOT EXISTS nwp_forecast_run" in output
+    assert "CREATE TABLE IF NOT EXISTS nwp_forecast_value" in output
+    assert "CREATE TABLE IF NOT EXISTS continuous_feed_snapshots" in output
+
+
+def test_migration_discovery_includes_legacy_and_calendar_versioned_files():
+    assert [path.name for path in migrate.migration_files()] == [
+        "0001_weather_snapshot_tables.sql",
+        "20261215_001_nwp_forecasts.sql",
+        "20261217_001_continuous_feed_snapshots.sql",
+    ]
 
 
 def test_apply_requires_explicit_confirmation_before_connecting(monkeypatch, capsys):
@@ -221,7 +232,11 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
         assert before["counts"]["spatial_ref_sys"] > 0
 
         versions = migrate.apply_migrations(connection)
-        assert versions == ["0001_weather_snapshot_tables"]
+        assert versions == [
+            "0001_weather_snapshot_tables",
+            "20261215_001_nwp_forecasts",
+            "20261217_001_continuous_feed_snapshots",
+        ]
         after = _legacy_snapshot(connection)
         assert after == before
 
@@ -239,6 +254,7 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
 
         new_tables = (
             "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
+            "nwp_forecast_run", "nwp_forecast_value", "continuous_feed_snapshots",
             "schema_migrations",
         )
         def new_snapshot():
@@ -274,6 +290,12 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
         assert connection.execute(
             "SELECT to_regclass('public.weather_snapshot_capture')"
         ).fetchone()[0] == "weather_snapshot_capture"
+        connection.execute("DROP TABLE nwp_forecast_value")
+        connection.commit()
+        migrate.apply_migrations(connection)
+        assert connection.execute(
+            "SELECT to_regclass('public.nwp_forecast_value')"
+        ).fetchone()[0] == "nwp_forecast_value"
         assert _legacy_snapshot(connection) == before
     finally:
         if connection is not None:

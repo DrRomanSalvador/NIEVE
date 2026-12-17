@@ -275,10 +275,14 @@ async def ingest_ecmwf() -> dict:
                 if raw_archive_dir is not None else set()
             )
             try:
+                fetch_options = {
+                    "raw_archive_dir": raw_archive_dir,
+                    "transport_mirror": mirror,
+                }
+                if raw_archive_s3 is not None:
+                    fetch_options["raw_archive_s3"] = raw_archive_s3
                 candidate = await fetch_ecmwf_open_data(
-                    *RESORTS["formigal"],
-                    raw_archive_dir=raw_archive_dir, raw_archive_s3=raw_archive_s3,
-                    transport_mirror=mirror,
+                    *RESORTS["formigal"], **fetch_options,
                 )
                 if candidate.get("status") != "AVAILABLE" or candidate.get("persistable") is not True:
                     removed_partial = (

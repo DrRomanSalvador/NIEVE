@@ -124,6 +124,8 @@ def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licens
     assert "AGPL-3.0" in section
 
     sources = {source["id"]: source for source in runtime_registry["sources"]}
+    assert runtime_registry["policy"]["open_meteo_free_hosted_api_noncommercial_only"] is True
+    assert runtime_registry["policy"]["commercial_use_requires_verified_provider_terms"] is True
     live = sources["OPEN_METEO_FREE_FORECAST_API"]
     assert live["status"] == "ACTIVE"
     assert "NONCOMMERCIAL_ONLY" in live["license_status"]

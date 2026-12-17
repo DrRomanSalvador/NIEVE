@@ -324,8 +324,11 @@ class MultilayerSnowpackModel:
                 min(4.0, max(-4.0,
                     layer.temperature_c / self.parameters.compaction_temperature_scale_c))
             )
+            compacted_density = layer.density_kg_m3 * (1.0 + rate_h * dt_h)
+            # Compaction may densify ordinary snow toward 650 kg m-3, but it
+            # must never reduce an already denser refrozen crust.
             layer.density_kg_m3 = min(
-                650.0, layer.density_kg_m3 * (1.0 + rate_h * dt_h)
+                917.0, max(layer.density_kg_m3, min(650.0, compacted_density))
             )
             layer.grain_radius_mm = min(
                 2.5, layer.grain_radius_mm + dt_h *

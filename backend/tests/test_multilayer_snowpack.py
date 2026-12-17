@@ -1,7 +1,7 @@
 import pytest
 
 from app.multilayer_snowpack import (
-    MultilayerSnowpackModel, SnowLayer, SnowpackState,
+    MultilayerSnowpackModel, SnowLayer, SnowpackState, SnowPhysicsParameters,
 )
 
 
@@ -145,3 +145,30 @@ def test_refreezing_consumes_cold_content_by_latent_heat():
     assert result.refreezing_mm > 0.0
     assert cold_before - cold_after == pytest.approx(latent_released, abs=1e-8)
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_physics_parameters_are_versioned_and_exposed():
+    params = SnowPhysicsParameters(version="test-prior-v1",
+                                   fresh_snow_density_kg_m3=120.0)
+    model = MultilayerSnowpackModel(parameters=params)
+    model.step({
+        "air_temperature_c": -8.0,
+        "snowfall_mm": 4.0,
+        "rainfall_mm": 0.0,
+        "shortwave_wm2": 0.0,
+    })
+    assert model.parameters.version == "test-prior-v1"
+    assert model.state.layers[-1].density_kg_m3 == pytest.approx(120.0)
+
+
+def test_physics_parameter_ranges_are_enforced():
+    with pytest.raises(ValueError, match="phase_transition_slope_per_c"):
+        SnowPhysicsParameters(phase_transition_slope_per_c=0.0).validate()
+
+
+def test_parameter_object_and_individual_overrides_are_mutually_exclusive():
+    with pytest.raises(ValueError, match="either parameters"):
+        MultilayerSnowpackModel(
+            parameters=SnowPhysicsParameters(),
+            fresh_snow_density_kg_m3=110.0,
+        )

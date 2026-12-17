@@ -495,7 +495,9 @@ def test_s3_archive_upload_and_readback_verifies_bytes_and_manifest(monkeypatch,
 
         def head_object(self, Bucket, Key):
             if Key not in self.objects:
-                raise RuntimeError("unexpected_missing_object")
+                error = RuntimeError("missing_object")
+                error.response = {"Error": {"Code": "404"}}
+                raise error
             return {"ContentLength": len(self.objects[Key]), "Metadata": self.metadata[Key]}
 
         def upload_file(self, filename, bucket, key, ExtraArgs):

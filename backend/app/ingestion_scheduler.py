@@ -38,6 +38,7 @@ TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 
 _state: dict[str, dict[str, Any]] = {}
 _cycle_lock = asyncio.Lock()
+_mvp_cycle_lock = asyncio.Lock()
 _worker_task: asyncio.Task | None = None
 _stop_event: asyncio.Event | None = None
 
@@ -295,14 +296,15 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
 
 
 async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
-    """Run the established official feeds and persist realtime source snapshots to PostgreSQL."""
-    official = await run_ingestion_cycle(include_satellite=include_satellite)
-    try:
-        continuous = await run_continuous_cycle(include_satellite=include_satellite)
-    except Exception as exc:
-        logger.exception("continuous_ingestion_cycle_unexpected_failure")
-        continuous = {"status": "ERROR", "error": type(exc).__name__}
-    return {"official": official, "continuous": continuous}
+    """Run the full official + continuous ingestion pipeline as one serialized cycle."""
+    async with _mvp_cycle_lock:
+        official = await run_ingestion_cycle(include_satellite=include_satellite)
+        try:
+            continuous = await run_continuous_cycle(include_satellite=include_satellite)
+        except Exception as exc:
+            logger.exception("continuous_ingestion_cycle_unexpected_failure")
+            continuous = {"status": "ERROR", "error": type(exc).__name__}
+        return {"official": official, "continuous": continuous}
 
 
 async def _worker_loop() -> None:
@@ -373,4 +375,4 @@ async def ingestion_status():
 async def ingestion_run(authorization: str | None = Header(default=None)):
     if not _authorized(authorization):
         raise HTTPException(status_code=403, detail="Ingestion trigger is disabled or unauthorized.")
-    return await run_ingestion_cycle(include_satellite=True)
+    return await run_mvp_ingestion_cycle(include_satellite=True)

@@ -45,10 +45,21 @@ async function loadBrand() {
     if (heading) heading.textContent = "Marca no disponible";
   }
 }
-function configureRuntimeMode() {
+async function configureRuntimeMode() {
   const requestedMode = new URLSearchParams(window.location.search).get("mode");
-  const demo = requestedMode !== "open_meteo";
-  const pilot = requestedMode === "pilot" || requestedMode === "demo";
+  const validModes = new Set(["demo", "open_meteo", "public"]);
+  let runtimeMode = validModes.has(requestedMode) ? requestedMode : null;
+  if (!runtimeMode) {
+    try {
+      const response = await fetch("/api/health", { cache: "no-store" });
+      if (!response.ok) throw new Error("health unavailable");
+      const health = await response.json();
+      runtimeMode = validModes.has(health.mode) ? health.mode : "demo";
+    } catch {
+      runtimeMode = "demo";
+    }
+  }
+  const pilot = requestedMode === "pilot";
   const demoControls = document.querySelector("#geo-demo-controls");
   if (demoControls) demoControls.hidden = true;
   const demoStatus = document.querySelector("#geospatial-demo-status");
@@ -62,9 +73,14 @@ function configureRuntimeMode() {
     demoOption.hidden = false;
     demoOption.disabled = false;
   }
+  const publicOption = document.querySelector('#source option[value="public"]');
+  if (publicOption) {
+    publicOption.hidden = false;
+    publicOption.disabled = false;
+  }
   const commercialOption = document.querySelector('#source option[value="open_meteo"]');
   if (commercialOption) commercialOption.disabled = true;
-  $("#source").value = requestedMode === "open_meteo" ? "open_meteo" : "demo";
+  $("#source").value = runtimeMode;
 }
 async function loadCommercialSourceStatus() {
   const option = document.querySelector('#source option[value="open_meteo"]');
@@ -78,11 +94,11 @@ async function loadCommercialSourceStatus() {
     option.textContent = enabled
       ? "Open-Meteo comercial · plan configurado"
       : "Open-Meteo comercial · requiere plan y clave";
-    if (!enabled && $("#source").value === "open_meteo") $("#source").value = "demo";
+    if (!enabled && $("#source").value === "open_meteo") $("#source").value = "public";
   } catch {
     option.disabled = true;
     option.textContent = "Open-Meteo comercial · estado no verificado";
-    if ($("#source").value === "open_meteo") $("#source").value = "demo";
+    if ($("#source").value === "open_meteo") $("#source").value = "public";
   }
 }
 function newCycleId() {
@@ -144,7 +160,7 @@ function persistenceFailureText() {
 function provenance(meta) {
   if (!meta) return "Procedencia meteorológica no informada.";
   if (meta.synthetic || meta.source === "synthetic_demo") return "Datos sintéticos de demostración; no son observaciones reales.";
-  const source = meta.source === "open_meteo" ? "Open-Meteo · previsión horaria" : "Proveedor meteorológico";
+  const source = meta.source === "open_meteo_public" ? "Open-Meteo público · previsión horaria" : (meta.source === "open_meteo" ? "Open-Meteo comercial · previsión horaria" : "Proveedor meteorológico no identificado");
   const freshness = meta.stale ? "caché desactualizada" : meta.served_from_cache ? "caché reciente" : "consulta al proveedor";
   return source + " · " + freshness + (meta.fetched_at ? " · " + formatLocalInstant(meta.fetched_at) : "");
 }
@@ -1013,9 +1029,9 @@ function renderPrediction(payload) {
       '<div class="metric-line"><span>Indicador ROS modelado</span><b>' + escapeHTML(rosLabel) + '</b></div>' +
       '<p class="uncertainty">Dispersión de simulaciones · incertidumbre: ' + escapeHTML(value.uncertainty || "no informada") + ' · ' + escapeHTML(value.ensemble_members ?? "—") + ' miembros</p></article>';
   }).join("");
-  const modeText = payload.mode === "demo" ? "Modo demo" : "Modo meteorológico";
+  const modeText = payload.mode === "demo" ? "Modo demo" : (payload.mode === "public" ? "Modo público" : "Modo meteorológico comercial");
   const meta = payload.weather_provenance || {};
-  $("#source-label").textContent = meta.synthetic ? "Fuente sintética" : (meta.source === "open_meteo" ? "Open-Meteo" : "Fuente no identificada");
+  $("#source-label").textContent = meta.synthetic ? "Fuente sintética" : (meta.source === "open_meteo_public" ? "Open-Meteo público" : (meta.source === "open_meteo" ? "Open-Meteo comercial" : "Fuente no identificada"));
   $("#horizon").value = state.selectedHorizon;
   $("#horizon-scrubber").value = String(horizonKeys().indexOf(state.selectedHorizon));
   $("#horizon-label").textContent = horizonLabels[state.selectedHorizon] || state.selectedHorizon;
@@ -1181,7 +1197,7 @@ async function load() {
   const mapTitle = $("#map-title");
   if (mapTitle) mapTitle.textContent = "Sectores de " + (resort === "panticosa" ? "Panticosa" : "Formigal");
   const cycleId = newCycleId();
-  setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : "Open-Meteo");
+  setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : (mode === "public" ? "Open-Meteo público" : "Open-Meteo comercial"));
 
   try {
     // Catalog transport failures are isolated from prediction/alert failures.
@@ -1252,10 +1268,8 @@ $("#poll-interval").addEventListener("change", configurePolling);
 $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
 window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
-configureRuntimeMode();
 loadBrand();
 loadBuildInfo();
-loadCommercialSourceStatus();
 restorePreferences();
 $("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
 ["#resort","#sector","#filter","#catalog-difficulty","#catalog-alert-state","#horizon"].forEach(selector => {
@@ -1263,6 +1277,7 @@ $("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
   $(selector).addEventListener("input", persistPreferences);
 });
 configurePolling();
+configureRuntimeMode().then(loadCommercialSourceStatus).then(load).catch(() => load());
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {
     state.alertFilter = button.dataset.alertFilter;
@@ -1274,4 +1289,3 @@ document.querySelectorAll("[data-alert-filter]").forEach(button => {
     renderAlertRows();
   });
 });
-load();

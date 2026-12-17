@@ -34,11 +34,17 @@ async def realtime_refresh(
     authorization: str | None = Header(default=None),
 ):
     _require_admin(authorization)
-    from .continuous_ingestion import run_continuous_cycle
+    from .ingestion_scheduler import run_mvp_ingestion_cycle
     from .realtime_situation import build_realtime_situation
-    cycle = await run_continuous_cycle(include_satellite=include_satellite)
+    cycle = await run_mvp_ingestion_cycle(include_satellite=include_satellite)
     return _no_store({
-        "cycle": {"results": cycle.get("results"), "finished_at": cycle.get("finished_at")},
+        "cycle": {
+            "official": cycle.get("official"),
+            "continuous": {
+                "results": (cycle.get("continuous") or {}).get("results"),
+                "finished_at": (cycle.get("continuous") or {}).get("finished_at"),
+            },
+        },
         "situation": build_realtime_situation(),
     })
 

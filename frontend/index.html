@@ -14,7 +14,7 @@
 </head>
 <body>
   <div id="persistence-banner" class="persistence-banner" role="status" aria-live="polite" hidden>
-    <strong>Modo demostración: los resultados no se guardan</strong>
+    <strong>Persistencia PostgreSQL no disponible: no se ejecutan predicciones ni se confirman resultados</strong>
     <span id="persistence-banner-detail">Estado: verificando /ready</span>
   </div>
   <header class="app-header">
@@ -56,7 +56,8 @@
       </label>
       <label>Datos
         <select id="source">
-          <option value="demo" selected>Demostración sintética · datos ilustrativos</option>
+          <option value="public">Open-Meteo público · previsión horaria sin clave</option>
+          <option value="demo">Demostración sintética · datos ilustrativos</option>
           <option value="open_meteo" disabled>Open-Meteo comercial · requiere plan y clave</option>
         </select>
       </label>

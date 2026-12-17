@@ -204,25 +204,26 @@ def _safe_weather_exception_detail(exc):
 
 async def _weather_uncached(resort, mode):
     started = time.perf_counter()
-    if mode not in ("demo", "open_meteo"):
-        raise HTTPException(422, "mode must be demo or open_meteo")
+    if mode not in ("demo", "open_meteo", "public"):
+        raise HTTPException(422, "mode must be demo, open_meteo or public")
     try:
         result = await forecast_bundle(*RESORTS[resort], mode)
     except Exception as exc:
-        if mode == "open_meteo":
-            logger.error("commercial_weather_unavailable resort=%s error=%s; synthetic fallback disabled", resort, type(exc).__name__)
+        if mode in {"open_meteo", "public"}:
+            logger.error("live_weather_unavailable mode=%s resort=%s error=%s; synthetic fallback disabled", mode, resort, type(exc).__name__)
             raise HTTPException(
                 status_code=503,
-                detail="Commercial weather source unavailable or invalid; synthetic fallback is disabled.",
+                detail="Live weather source unavailable or invalid; synthetic fallback is disabled.",
             ) from exc
         logger.warning("weather_fallback_unexpected resort=%s error=%s", resort, type(exc).__name__)
         from .weather import _synthetic, _attach_snapshot
         result = _attach_snapshot(
             _synthetic(*RESORTS[resort], reason=type(exc).__name__), *RESORTS[resort]
         )
-    if mode == "open_meteo" and (
+    expected_source = {"open_meteo": "open_meteo", "public": "open_meteo_public"}.get(mode)
+    if expected_source and (
         result.get("metadata", {}).get("synthetic") is True
-        or result.get("metadata", {}).get("source") != "open_meteo"
+        or result.get("metadata", {}).get("source") != expected_source
     ):
         raise HTTPException(
             status_code=503,
@@ -823,7 +824,7 @@ def _build_explanatory_factors(weather_bundle, piste, geospatial=None):
 @app.get("/api/predictions/{piste_id}")
 async def prediction(
     piste_id: str,
-    mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):
     piste = _piste(piste_id)
@@ -842,8 +843,8 @@ async def prediction(
         "model": BRAND_NAME,
         "model_version": MODEL_VERSION,
         "forecast_provider": (
-            "Open-Meteo" if weather_bundle["metadata"].get("source") == "open_meteo"
-            else "synthetic_demo"
+            "Open-Meteo public API" if weather_bundle["metadata"].get("source") == "open_meteo_public"
+            else ("Open-Meteo commercial API" if weather_bundle["metadata"].get("source") == "open_meteo" else "synthetic_demo")
         ),
         "piste_geospatial": {
             "cota_max_m": geo.get("cota_max_m"), "cota_min_m": geo.get("cota_min_m"),
@@ -895,7 +896,7 @@ async def prediction(
 @app.get("/api/predictions")
 async def all_predictions(
     resort: str = Query(pattern="^formigal$"),
-    mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):
     selected_mode = mode or MODE
@@ -1097,7 +1098,7 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
 @app.get("/api/alerts")
 async def alerts(
     resort: str = Query(pattern="^formigal$"),
-    mode: str | None = Query(default=None, pattern="^(demo|open_meteo)$"),
+    mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):
     selected_mode = mode or MODE

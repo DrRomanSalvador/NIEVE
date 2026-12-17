@@ -176,9 +176,11 @@ class MultilayerSnowpackModel:
                 latent_heat_wm2, ground_heat_wm2, timestep_hours.
 
     Positive energy flux is directed into the snowpack. Explicit turbulent
-    fluxes override bulk estimates. If precipitation_mm is supplied without
-    phase components, a smooth temperature partition is used; it is a prior,
-    not an observed phase measurement.
+    fluxes override bulk estimates. Negative latent heat flux is paired with
+    sublimation mass loss; positive vapour-deposition flux is rejected until
+    its corresponding mass source is implemented. If precipitation_mm is
+    supplied without phase components, a smooth temperature partition is
+    used; it is a prior, not an observed phase measurement.
     """
 
     def __init__(self, state: SnowpackState | None = None, *,
@@ -366,6 +368,14 @@ class MultilayerSnowpackModel:
         # Validate radiative forcing independently of snow presence: invalid
         # shortwave values must not bypass validation over bare ground.
         _number(forcing.get("shortwave_wm2", 0.0), "shortwave_wm2", minimum=0.0)
+        # Positive latent heat flux represents vapour deposition. Until its
+        # water-mass source is represented, reject it before mutating state.
+        if "latent_heat_wm2" in forcing and _number(
+            forcing["latent_heat_wm2"], "latent_heat_wm2"
+        ) > 0.0:
+            raise ValueError(
+                "positive latent_heat_wm2 requires an implemented vapour-deposition mass source"
+            )
         mass_before = self.state.total_swe_mm
         cold_before = self.state.cold_content_mj_m2
         snow, rain = self._phase_partition(forcing, air_temp)

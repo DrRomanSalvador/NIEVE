@@ -20,7 +20,8 @@ snow-depth observations.
 
 1. Download the public SCE COG catalogue and retain its SHA-256 digest.
 2. Select catalogue rows with a valid acquisition date in the previous 14 days.
-3. Accept COG URLs only from s3.waw3-1.cloudferro.com over HTTPS.
+3. Translate the catalogue's s3://eodata object keys to the public CloudFerro
+   HTTPS endpoint; accept only the eodata container on s3.waw3-1.cloudferro.com.
 4. Open source COGs with GDAL/rasterio range reads; transform the station-centred
    20 km window from metric EPSG:25830 coordinates into the source raster CRS.
 5. Validate CRS, single-band structure, window dimensions and pixel availability.

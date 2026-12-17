@@ -620,3 +620,50 @@ def test_p2_metrics_are_reproducible_with_fixed_seed():
             "physical_continuity_counts",
         ):
             assert first["horizons"][horizon][key] == second["horizons"][horizon][key]
+
+
+
+def test_railway_production_abstains_without_fresh_real_snow_observation(monkeypatch):
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+
+    result = simulate(PISTES[0], _weather(), members=40)
+
+    assert result["status"] == "NOT_EVALUABLE"
+    assert result["estimate_status"] == "MISSING"
+    assert result["abstention_reason"] == "fresh_sector_snow_observation_missing"
+    assert result["initial_swe_status"] == "missing_fresh_sector_observation"
+    assert result["initial_snow_depth_cm"] is None
+    assert result["initial_snow_observation"] is None
+    assert set(result["horizons"]) == set(HORIZONS)
+    assert all(
+        horizon["status"] == "NOT_EVALUABLE"
+        and horizon["estimate_status"] == "MISSING"
+        and horizon["abstention_reason"] == "fresh_sector_snow_observation_missing"
+        for horizon in result["horizons"].values()
+    )
+    assert all(
+        "swe_mm" not in horizon and "snow_depth_cm" not in horizon
+        for horizon in result["horizons"].values()
+    )
+
+
+def test_railway_production_keeps_modelled_output_when_fresh_sector_observation_exists(monkeypatch):
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+    observation = {
+        "resort": PISTES[0].resort,
+        "sector": PISTES[0].sector,
+        "depth_min_cm": 30.0,
+        "depth_max_cm": 50.0,
+        "source_id": "test_official_sector_report",
+        "source_url": "https://example.invalid/report",
+        "observed_at": "2026-12-17T10:00:00+01:00",
+    }
+
+    result = simulate(
+        PISTES[0], _weather(), members=40,
+        initial_snow_observation=observation,
+    )
+
+    assert result["initial_swe_status"] == "derived_from_fresh_aramon_sector_depth_range"
+    assert result["initial_snow_observation"]["spatial_scope"] == "sector_report_not_individual_piste"
+    assert result["horizons"]["24h"]["snow_depth_cm"]["p50"] is not None

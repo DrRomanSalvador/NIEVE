@@ -5,7 +5,9 @@
     "substitute_private_data_with_public_sources": true,
     "never_relabel_public_data_as_aramon_internal": true,
     "never_infer_piste_snow_depth_from_satellite_or_basin_data": true,
-    "activation_requires_license_technical_quality_and_value_gates": true
+    "activation_requires_license_technical_quality_and_value_gates": true,
+    "open_meteo_free_hosted_api_noncommercial_only": true,
+    "commercial_use_requires_verified_provider_terms": true
   },
   "sources": [
     {

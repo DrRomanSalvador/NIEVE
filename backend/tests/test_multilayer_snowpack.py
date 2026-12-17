@@ -124,3 +124,24 @@ def test_incomplete_precipitation_phase_partition_is_rejected():
             "rainfall_mm": 1.0,
             "shortwave_wm2": 0.0,
         })
+
+
+def test_refreezing_consumes_cold_content_by_latent_heat():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, liquid_swe_mm=10.0,
+                  density_kg_m3=250.0, temperature_c=-5.0)
+    ])
+    model = MultilayerSnowpackModel(state, liquid_retention_fraction=0.2)
+    cold_before = model.state.cold_content_mj_m2
+    result = model.step({
+        "air_temperature_c": -5.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    latent_released = result.refreezing_mm * 0.334
+    cold_after = model.state.cold_content_mj_m2
+    assert result.refreezing_mm > 0.0
+    assert cold_before - cold_after == pytest.approx(latent_released, abs=1e-8)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)

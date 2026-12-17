@@ -52,3 +52,6 @@ Las tres escenas pertenecen al tile 30TYN; acreditan adquisición temporal y dec
 La adquisición no acepta una ventana raster recortada como si cubriera el AOI solicitado. Antes de leer píxeles se comprueba que la malla B11 sea proyectada en metros, norte-arriba, sin rotación y a 20 m; además, los límites proyectados completos del AOI deben quedar dentro de la cobertura raster. Se rechazan peticiones parciales en vez de calcular fracciones sobre una subventana silenciosamente reducida. El umbral NDSI admite el dominio físico matemático [-1, 1], con valor de cribado por defecto 0,4.
 
 La prueba de regresión extiende el AOI más allá del COG y exige rechazo explícito. Esto fortalece la integridad geométrica del procesamiento; no añade escenas, mosaicos, persistencia, calibración ni validación de campo.
+
+
+El sondeo reproducible también registra el tile MGRS. Cuando el proveedor omite `s2:mgrs_tile` en las propiedades STAC, se recupera exclusivamente del identificador canónico del producto Sentinel; si tampoco está presente, queda nulo. La respuesta conserva el bbox del Item y declara que la selección actual escoge la adquisición más reciente entre los candidatos que cumplen cobertura completa del AOI y límite de nubosidad de escena. La nubosidad del Item es metadato de escena, no una estimación de nubosidad específica del AOI.

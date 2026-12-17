@@ -82,6 +82,10 @@ sources:
       - "ASTER outputs are modeled snow-water-equivalent estimates, not direct piste snow depth"
       - "Basin/sub-basin values cannot be assigned to resort pistes"
       - "Field campaign observations have campaign dates and spatial sampling limits"
+      - "Live GIS probe 2026-12-17: 3 WMS services available; GetFeatureInfo returned 2 features; 0 exact station matches; 44 candidate points unmatched or excluded; GML inventory was not downloaded because robots.txt could not be verified"
+      - "CERRA annual-accumulation OOS benchmark 2008-2013: 10 stations, 60 station-year cases; temporal multivariate n=20 MAE 148.941 cm and RMSE 176.627 cm; combined multivariate n=20 MAE 166.212 cm and RMSE 197.342 cm; spatial multivariate n=50 MAE 120.140 cm and RMSE 150.846 cm"
+      - "CERRA scores are retrospective annual-accumulation diagnostics under temporal/spatial splits, not snow-depth, SWE evolution, operational forecast, or piste-opening validation"
+      - "The public ERHIN campaign database and 1987-2021 VAFN historical series have not yet been imported as machine-readable observations; the current local annual-accumulation benchmark covers only 2008-2013"
     formats: ["PDF", "GIS", "reports"]
     status: "DISCOVERED"
     gates: ["PRODUCT_CATALOGUE", "TERMS_REVIEW", "SPATIAL_SUPPORT_AUDIT", "OBSERVATION_MODEL_SEPARATION"]

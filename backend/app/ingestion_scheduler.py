@@ -23,7 +23,7 @@ from .weather import forecast_bundle
 from .continuous_ingestion import run_continuous_cycle
 from .db import persist_weather_snapshot, persist_normalized_observations, persist_nwp_forecast_bundle
 from .ingestion import build_normalized_observations
-from .ecmwf_open_data import fetch_ecmwf_open_data
+from .ecmwf_open_data import SOURCE_ID as ECMWF_SOURCE_ID, fetch_ecmwf_open_data
 
 logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
@@ -51,6 +51,56 @@ def _now() -> datetime:
 def _fingerprint(value: Any) -> str:
     payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
+
+
+def _prune_ecmwf_raw_archive(root: Path) -> dict[str, int]:
+    """Remove only expired GRIB files with a valid NIEVE ECMWF sidecar."""
+    retention_days = int(os.getenv("ECMWF_RAW_ARCHIVE_RETENTION_DAYS", "5"))
+    if not 1 <= retention_days <= 90:
+        raise ValueError("ecmwf_raw_archive_retention_days_out_of_bounds")
+    cutoff = _now() - timedelta(days=retention_days)
+    removed_files = 0
+    removed_bytes = 0
+    for manifest_path in root.glob("*.grib2.json"):
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if manifest.get("source_id") != ECMWF_SOURCE_ID:
+                continue
+            raw_name = manifest.get("file")
+            if not isinstance(raw_name, str) or Path(raw_name).name != raw_name:
+                continue
+            retrieved = datetime.fromisoformat(
+                str(manifest["retrieved_at_utc"]).replace("Z", "+00:00")
+            )
+            if retrieved.tzinfo is None or retrieved >= cutoff:
+                continue
+            raw_path = root / raw_name
+            if raw_path.is_file():
+                removed_bytes += raw_path.stat().st_size
+                raw_path.unlink()
+            manifest_path.unlink()
+            removed_files += 1
+        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+            # Unknown or malformed files are retained for manual inspection.
+            continue
+    return {"removed_files": removed_files, "removed_bytes": removed_bytes}
+
+
+def _cleanup_new_ecmwf_archives(root: Path, before_names: set[str]) -> int:
+    """Remove only GRIBs created by a mirror attempt that did not yield a bundle."""
+    removed = 0
+    for raw_path in root.glob("*.grib2"):
+        if raw_path.name in before_names:
+            continue
+        manifest_path = raw_path.with_suffix(raw_path.suffix + ".json")
+        try:
+            raw_path.unlink()
+            if manifest_path.exists():
+                manifest_path.unlink()
+            removed += 1
+        except OSError:
+            logger.warning("ecmwf_partial_archive_cleanup_failed file=%s", raw_path.name)
+    return removed
 
 
 def _set_status(name: str, *, status: str, source_url: str | None = None,
@@ -162,6 +212,7 @@ async def ingest_ecmwf() -> dict:
             return {"status": "UNAVAILABLE", "persisted": False,
                     "detail": "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"}
         raw_archive_dir.mkdir(parents=True, exist_ok=True)
+        archive_prune = _prune_ecmwf_raw_archive(raw_archive_dir)
 
         configured_mirrors = os.getenv(
             "ECMWF_OPEN_DATA_MIRRORS", "google,aws,azure,ecmwf"
@@ -182,6 +233,7 @@ async def ingest_ecmwf() -> dict:
         attempts: list[dict[str, Any]] = []
         bundle = None
         for mirror in mirrors:
+            before_names = {path.name for path in raw_archive_dir.glob("*.grib2")}
             try:
                 candidate = await fetch_ecmwf_open_data(
                     *RESORTS["formigal"],
@@ -189,11 +241,13 @@ async def ingest_ecmwf() -> dict:
                     transport_mirror=mirror,
                 )
                 if candidate.get("status") != "AVAILABLE" or candidate.get("persistable") is not True:
+                    removed_partial = _cleanup_new_ecmwf_archives(raw_archive_dir, before_names)
                     attempts.append({
                         "mirror": mirror,
                         "status": candidate.get("status", "UNAVAILABLE"),
                         "failed_product": candidate.get("failed_product"),
                         "error_type": candidate.get("error_type"),
+                        "removed_partial_archives": removed_partial,
                     })
                     continue
 
@@ -223,10 +277,12 @@ async def ingest_ecmwf() -> dict:
                 bundle = candidate
                 break
             except Exception as exc:
+                removed_partial = _cleanup_new_ecmwf_archives(raw_archive_dir, before_names)
                 attempts.append({
                     "mirror": mirror,
                     "status": "ARCHIVE_OR_TRANSPORT_ERROR",
                     "error_type": type(exc).__name__,
+                    "removed_partial_archives": removed_partial,
                 })
 
         if bundle is None:
@@ -240,7 +296,8 @@ async def ingest_ecmwf() -> dict:
                 source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
                 error="AllMirrorsUnavailable", detail=detail,
             )
-            return {"status": status, "persisted": False, "mirror_attempts": attempts}
+            return {"status": status, "persisted": False, "mirror_attempts": attempts,
+                    "archive_prune": archive_prune}
 
         digest = _fingerprint({
             "transport_mirror": bundle["transport_mirror"],
@@ -256,7 +313,7 @@ async def ingest_ecmwf() -> dict:
                         detail=f"mirror={bundle['transport_mirror']}; provider_downloaded=true; persistence={status}")
             return {"status": "DEGRADED", "persisted": False,
                     "provider_status": "AVAILABLE", "transport_mirror": bundle["transport_mirror"],
-                    "persistence": persistence}
+                    "persistence": persistence, "archive_prune": archive_prune}
         _set_status("ecmwf_open_data", status="ONLINE",
                     source_url="https://www.ecmwf.int/en/forecasts/datasets/open-data",
                     observed_at=bundle["run_issued_at_utc"],
@@ -265,7 +322,8 @@ async def ingest_ecmwf() -> dict:
         return {"status": "ONLINE", "persisted": True,
                 "transport_mirror": bundle["transport_mirror"],
                 "run_issued_at_utc": bundle["run_issued_at_utc"],
-                "mirror_attempts": attempts, "persistence": persistence}
+                "mirror_attempts": attempts, "persistence": persistence,
+                "archive_prune": archive_prune}
     except Exception as exc:
         previous = _state.get("ecmwf_open_data", {})
         _set_status("ecmwf_open_data", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",

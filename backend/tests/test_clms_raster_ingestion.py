@@ -43,7 +43,7 @@ def test_sce_dn_counts_keep_fractional_snow_and_quality_flags_separate():
 def test_storage_fails_closed_without_a_persistent_volume(monkeypatch, tmp_path):
     monkeypatch.setenv("CLMS_RASTER_STORAGE_PERSISTENT", "false")
     monkeypatch.setenv("CLMS_RASTER_ROOT", str(tmp_path))
-    with pytest.raises(RuntimeError, match="persistent_raster_storage_not_configured"):
+    with pytest.raises(RuntimeError, match="persistent_volume_mount_not_verified"):
         module._storage_root()
 
 
@@ -74,3 +74,13 @@ def test_manual_clms_raster_endpoint_runs_with_authorized_token(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["assets_written_or_verified"] == 2
+
+def test_storage_fails_closed_when_persistent_flag_is_set_without_a_mounted_volume(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    monkeypatch.setenv("CLMS_RASTER_STORAGE_PERSISTENT", "true")
+    monkeypatch.setenv("CLMS_RASTER_VOLUME_MOUNT", str(tmp_path))
+    monkeypatch.setenv("CLMS_RASTER_ROOT", str(tmp_path / "clms"))
+    monkeypatch.setattr(Path, "is_mount", lambda self: False)
+    with pytest.raises(RuntimeError, match="persistent_volume_mount_not_verified"):
+        module._storage_root()

@@ -121,3 +121,7 @@ def test_station_registry_uses_published_erhin_dataset_coordinates(monkeypatch):
         "latitude": 42.79,
         "elevation_m": 2220.0,
     }
+
+
+def test_catalogue_date_parser_accepts_slash_delimited_dates():
+    assert module.row_date({"filename": "sce_2026/12/15_cog.tif"}) == date(2026, 12, 15)

@@ -167,8 +167,8 @@ class MultilayerSnowpackModel:
             rain = _number(forcing.get("rainfall_mm", 0.0), "rainfall_mm", minimum=0.0)
             if "precipitation_mm" in forcing:
                 total = _number(forcing["precipitation_mm"], "precipitation_mm", minimum=0.0)
-                if snow + rain > total + MASS_TOL_MM:
-                    raise ValueError("snowfall_mm + rainfall_mm cannot exceed precipitation_mm")
+                if abs((snow + rain) - total) > MASS_TOL_MM:
+                    raise ValueError("snowfall_mm + rainfall_mm must equal precipitation_mm")
             return snow, rain
         total = _number(forcing.get("precipitation_mm", 0.0),
                         "precipitation_mm", minimum=0.0)

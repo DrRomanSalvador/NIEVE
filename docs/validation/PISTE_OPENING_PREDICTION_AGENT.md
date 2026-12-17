@@ -25,7 +25,7 @@ The repository's current evidence does not establish a validated opening model. 
 
 ## Tests
 
-The tests in tests/piste_opening/test_prediction.py cover calibrated mapping, abstention, validation/holdout gates, scope and horizon restrictions, timezone and leakage checks, manifest hashes, monotonicity, probability bounds, duplicate IDs and batch cardinality.
+The tests in backend/tests/piste_opening/test_prediction.py cover calibrated mapping, abstention, validation/holdout gates, scope and horizon restrictions, timezone and leakage checks, manifest hashes, monotonicity, probability bounds, duplicate IDs and batch cardinality.
 
 ## Integration boundary
 

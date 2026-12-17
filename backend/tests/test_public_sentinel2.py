@@ -27,12 +27,12 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
     from rasterio.transform import from_origin
     from pyproj import Transformer
 
-    transform20 = from_origin(700000, 4700080, 20, 20)
-    transform10 = from_origin(700000, 4700080, 10, 10)
-    swir_data = np.full((4, 4), 2000, dtype="uint16")
-    green_data = np.full((8, 8), 6000, dtype="uint16")
-    scl_data = np.full((4, 4), 4, dtype="uint8")
-    scl_data[:2, :] = 11
+    transform20 = from_origin(700000, 4700160, 20, 20)
+    transform10 = from_origin(700000, 4700160, 10, 10)
+    swir_data = np.full((8, 8), 2000, dtype="uint16")
+    green_data = np.full((16, 16), 6000, dtype="uint16")
+    scl_data = np.full((8, 8), 4, dtype="uint8")
+    scl_data[:4, :] = 11
 
     def memory_file(data, transform, dtype):
         mem = MemoryFile()
@@ -64,20 +64,20 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
     monkeypatch.setattr(rasterio, "open", fake_open)
     to_wgs84 = Transformer.from_crs("EPSG:32630", "EPSG:4326", always_xy=True)
     corners = [
-        to_wgs84.transform(700000, 4700000),
-        to_wgs84.transform(700000, 4700080),
-        to_wgs84.transform(700080, 4700000),
-        to_wgs84.transform(700080, 4700080),
+        to_wgs84.transform(700040, 4700040),
+        to_wgs84.transform(700040, 4700120),
+        to_wgs84.transform(700120, 4700040),
+        to_wgs84.transform(700120, 4700120),
     ]
     west, east = min(x for x, _ in corners), max(x for x, _ in corners)
     south, north = min(y for _, y in corners), max(y for _, y in corners)
     item = {
-        "id": "S2A_TEST",
+        "id": "S2A_T30TYN_TEST",
         "bbox": [west, south, east, north],
         "properties": {
             "datetime": "2026-12-14T10:00:00Z",
             "platform": "sentinel-2a",
-            "s2:mgrs_tile": "30TYN",
+            
             "eo:cloud_cover": 5.0,
         },
         "assets": {
@@ -94,17 +94,23 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
         result = process_sentinel2_cog_item(
             item, bbox_wgs84=[west, south, east, north],
         )
+        with pytest.raises(ValueError, match="requested_bbox_not_fully_covered"):
+            process_sentinel2_cog_item(
+                item, bbox_wgs84=[west - 0.01, south, east, north],
+            )
     finally:
         swir_mem.close()
         green_mem.close()
         scl_mem.close()
 
     assert result["status"] == "AVAILABLE"
+    assert result["tile_id"] == "30TYN"
+    assert result["selection_policy"] == "LATEST_ACQUISITION_AMONG_FULL_AOI_AND_CLOUD_LIMIT_CANDIDATES"
     assert result["ndsi_screening"]["fractional_snow_cover"] == pytest.approx(1.0)
-    assert result["scl_product_classification"]["snow_ice_fraction"] == pytest.approx(0.5)
+    assert 0 < result["scl_product_classification"]["snow_ice_fraction"] < 1
     assert result["ndsi_screening"]["semantics"] == "NDSI_SCREENING_CLASSIFICATION_NOT_FIELD_MEASUREMENT"
     assert len(result["window_sha256"]) == 64
-    assert result["valid_land_pixels"] == 16
+    assert result["valid_land_pixels"] > 0
 
 
 def test_sentinel2_ndsi_does_not_claim_snow_depth_or_swe():

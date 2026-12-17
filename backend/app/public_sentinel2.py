@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import math
+import re
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -76,6 +77,16 @@ def _asset_url(item: dict, key: str) -> str:
     return href
 
 
+def _mgrs_tile_id(item: dict) -> str | None:
+    """Return the STAC MGRS tile, falling back to the canonical Sentinel item ID."""
+    properties = item.get("properties") or {}
+    declared = properties.get("s2:mgrs_tile")
+    if isinstance(declared, str) and re.fullmatch(r"\d{2}[A-Z]{3}", declared):
+        return declared
+    match = re.search(r"_T(\d{2}[A-Z]{3})_", str(item.get("id") or ""))
+    return match.group(1) if match else None
+
+
 def _asset_scale_offset(item: dict, key: str, dataset) -> tuple[float, float]:
     asset = item.get("assets", {}).get(key, {})
     bands = asset.get("raster:bands") or []
@@ -95,7 +106,14 @@ def process_sentinel2_cog_item(
     """Read a bounded 20 m COG window and compute NDSI/SCL snow-cover summaries."""
     if not isinstance(item, dict) or not item.get("id"):
         raise ValueError("sentinel2_stac_item_identity_missing")
-    if not 0 <= ndsi_threshold <= 1:
+    if not isinstance(bbox_wgs84, (list, tuple)) or len(bbox_wgs84) != 4:
+        raise ValueError("sentinel2_processing_bbox_invalid")
+    if not all(math.isfinite(float(value)) for value in bbox_wgs84):
+        raise ValueError("sentinel2_processing_bbox_invalid")
+    west, south, east, north = map(float, bbox_wgs84)
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise ValueError("sentinel2_processing_bbox_invalid")
+    if not math.isfinite(float(ndsi_threshold)) or not -1 <= ndsi_threshold <= 1:
         raise ValueError("sentinel2_ndsi_threshold_invalid")
     try:
         import rasterio
@@ -111,7 +129,14 @@ def process_sentinel2_cog_item(
             with rasterio.open(urls["swir16"]) as swir_ds:
                 if swir_ds.crs is None or swir_ds.count != 1:
                     raise ValueError("sentinel2_swir_asset_crs_or_band_invalid")
-                if abs(float(swir_ds.transform.a)) != 20.0 or abs(float(swir_ds.transform.e)) != 20.0:
+                if not swir_ds.crs.is_projected or swir_ds.crs.linear_units.casefold() not in ("metre", "meter"):
+                    raise ValueError("sentinel2_swir_crs_must_be_projected_metres")
+                transform = swir_ds.transform
+                if (abs(float(transform.b)) > 1e-9 or abs(float(transform.d)) > 1e-9
+                        or float(transform.a) <= 0 or float(transform.e) >= 0):
+                    raise ValueError("sentinel2_swir_grid_must_be_north_up")
+                if (not math.isclose(abs(float(transform.a)), 20.0, abs_tol=1e-6)
+                        or not math.isclose(abs(float(transform.e)), 20.0, abs_tol=1e-6)):
                     raise ValueError("sentinel2_swir_resolution_must_be_20")
                 from pyproj import Transformer
                 transformer = Transformer.from_crs("EPSG:4326", swir_ds.crs, always_xy=True)
@@ -120,14 +145,21 @@ def process_sentinel2_cog_item(
                     transformer.transform(west, south), transformer.transform(west, north),
                     transformer.transform(east, south), transformer.transform(east, north),
                 ]
+                if not all(math.isfinite(float(value)) for pair in corners for value in pair):
+                    raise ValueError("sentinel2_bbox_projection_failed")
                 xs, ys = zip(*corners)
                 bounds = (min(xs), min(ys), max(xs), max(ys))
-                window = from_bounds(*bounds, transform=swir_ds.transform)
-                col0, row0 = math.floor(window.col_off), math.floor(window.row_off)
-                col1 = math.ceil(window.col_off + window.width)
-                row1 = math.ceil(window.row_off + window.height)
-                col0, row0 = max(0, col0), max(0, row0)
-                col1, row1 = min(swir_ds.width, col1), min(swir_ds.height, row1)
+                requested_window = from_bounds(*bounds, transform=swir_ds.transform)
+                # Never clip an out-of-scene request and then report the smaller
+                # raster fragment as if it represented the complete requested AOI.
+                epsilon = 1e-6
+                if (requested_window.col_off < -epsilon or requested_window.row_off < -epsilon
+                        or requested_window.col_off + requested_window.width > swir_ds.width + epsilon
+                        or requested_window.row_off + requested_window.height > swir_ds.height + epsilon):
+                    raise ValueError("sentinel2_requested_bbox_not_fully_covered_by_swir_asset")
+                col0, row0 = math.floor(max(0.0, requested_window.col_off)), math.floor(max(0.0, requested_window.row_off))
+                col1 = math.ceil(min(float(swir_ds.width), requested_window.col_off + requested_window.width))
+                row1 = math.ceil(min(float(swir_ds.height), requested_window.row_off + requested_window.height))
                 if col1 <= col0 or row1 <= row0:
                     raise ValueError("sentinel2_scene_does_not_intersect_requested_bbox")
                 window = Window(col0, row0, col1-col0, row1-row0)
@@ -204,7 +236,9 @@ def process_sentinel2_cog_item(
                     "item_url": next((link.get("href") for link in item.get("links", [])
                                       if link.get("rel") == "self"), None),
                     "platform": properties.get("platform"),
-                    "tile_id": properties.get("s2:mgrs_tile"),
+                    "tile_id": _mgrs_tile_id(item),
+                    "item_bbox_wgs84": item.get("bbox"),
+                    "selection_policy": "LATEST_ACQUISITION_AMONG_FULL_AOI_AND_CLOUD_LIMIT_CANDIDATES",
                     "acquired_at_utc": acquired_dt.astimezone(timezone.utc).isoformat(),
                     "retrieved_at_utc": now.isoformat(),
                     "age_seconds": max(0.0, (now-acquired_dt.astimezone(timezone.utc)).total_seconds()),

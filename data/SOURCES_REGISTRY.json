@@ -1167,6 +1167,222 @@
         "Snow depth and snowfall are model outputs, not independent observations or piste measurements.",
         "Grid-cell elevation and representativeness must be audited against each station and piste elevation band."
       ]
+    },
+    {
+      "id": "AEMET_AVALANCHE_BULLETIN_ARAGON",
+      "name": "Boletín de Peligro de Aludes del Pirineo Aragonés",
+      "owner": "AEMET / Gobierno de Aragón – Protección Civil 112",
+      "class": [
+        "AVALANCHE_FORECAST",
+        "EXPERT_NIVOLOGICAL_ASSESSMENT",
+        "MOUNTAIN_WEATHER_CONTEXT"
+      ],
+      "url": "https://aludes.aragon.es/",
+      "public_reference": "https://www.aemet.es/documentos/es/eltiempo/prediccion/montana/boletin_peligro_aludes/BPA_PirineoAragones.pdf",
+      "coverage": "Regional avalanche forecast for the Aragonese Pyrenees; includes danger regions, avalanche problems, aspect/elevation bands, snowpack narrative and weather by elevation bands where stated.",
+      "access": "Public bulletin website and PDF; no API credential assumed. Capture the original PDF and metadata per issue date.",
+      "resolution": "Regional/microregional danger assessment with stated elevation/aspect bands; not a piste snow-depth observation or resort operational status.",
+      "cadence": "Bulletin issue/update cadence; validity interval must be read from each bulletin.",
+      "license_status": "PUBLIC_ACCESS_ATTRIBUTION_AND_REUSE_TERMS_TO_BE_RECORDED_PER_ASSET",
+      "commercial_use": "Do not redistribute extracted bulletin content commercially until applicable terms and map credits are reviewed. Map credit in the published PDF includes avalanche.report.",
+      "attribution": "AEMET; Gobierno de Aragón / Protección Civil 112; preserve map credit to avalanche.report where applicable.",
+      "status": "DISCOVERED",
+      "limits": [
+        "Danger level is regional and must not be assigned to an individual piste as a precise local hazard rating.",
+        "Elevation/aspect bands are expert bulletin descriptors, not point sensor measurements.",
+        "Bulletin validity and issue time must be preserved; stale bulletins are not current conditions.",
+        "Do not use as a substitute for official operational safety procedures or field assessment."
+      ],
+      "use": [
+        "Regional avalanche context and expert problem/elevation-band descriptors for Formigal/Panticosa catchments after spatial mapping.",
+        "Cross-check of weather-forcing scenarios against expert snowpack narrative."
+      ],
+      "gates": [
+        "PDF_DOWNLOAD_AND_SHA256",
+        "ISSUE_AND_VALIDITY_EXTRACTION",
+        "REGION_GEOMETRY_MATCH",
+        "STRUCTURED_TEXT_AND_MAP_QA",
+        "ATTRIBUTION_AND_REUSE_REVIEW"
+      ]
+    },
+    {
+      "id": "METEOFRANCE_BRA_PYRENEES",
+      "name": "Météo-France Bulletin d'estimation du Risque d'Avalanche (BRA)",
+      "owner": "Météo-France",
+      "class": [
+        "AVALANCHE_FORECAST",
+        "EXPERT_NIVOLOGICAL_ASSESSMENT"
+      ],
+      "url": "https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesBRA",
+      "public_reference": "https://www.data.gouv.fr/dataservices/api-bulletin-avalanche",
+      "coverage": "French Pyrenean massifs; use only for the corresponding French massif polygons and as regional cross-border context where scientifically justified.",
+      "access": "Official API requires an account and access token; API documentation advertises XML and PDF products. No account or credentials are assumed.",
+      "resolution": "Massif-level danger rating and avalanche-problem descriptors; not piste-level snow depth.",
+      "cadence": "Daily in the winter season, subject to bulletin publication.",
+      "license_status": "API_ACCESS_AND_PRODUCT_TERMS_REVIEW_REQUIRED",
+      "commercial_use": "Confirm API terms, reuse and attribution for each product before commercial use.",
+      "attribution": "Météo-France; preserve bulletin issue, validity, massif, and source URL.",
+      "status": "DISCOVERED",
+      "limits": [
+        "French massif danger ratings cannot be transferred directly to the Aragonese side of the range.",
+        "Regional expert assessment, not an instrumental measurement.",
+        "Credentials are required for API access."
+      ],
+      "use": [
+        "Independent expert regional comparison for French Pyrenean massifs adjacent to the target area when geography matches."
+      ],
+      "gates": [
+        "OWNER_API_CREDENTIALS",
+        "MASSIF_CODE_AND_GEOMETRY_MAPPING",
+        "LIVE_XML_PDF_PROBE",
+        "ISSUE_VALIDITY_QA",
+        "LICENSE_REVIEW"
+      ]
+    },
+    {
+      "id": "METEOFRANCE_AROME",
+      "name": "Météo-France AROME high-resolution NWP",
+      "owner": "Météo-France",
+      "class": [
+        "NUMERICAL_WEATHER_FORECAST",
+        "HIGH_RESOLUTION_REGIONAL_MODEL"
+      ],
+      "url": "https://portail-api.meteofrance.fr/web/fr/api/AROME",
+      "public_reference": "https://www.data.gouv.fr/dataservices/api-modele-arome",
+      "coverage": "Metropolitan France model domain; French Pyrenees coverage must be verified against each grid/product. Do not assume complete coverage of Formigal/Panticosa.",
+      "access": "Official targeted API requires an account/token; downloadable GRIB2/GeoTIFF products are documented.",
+      "resolution": "Documented AROME products at 0.025° (~2.5 km) and 0.01° (~1.3 km); product/domain/variable-specific.",
+      "cadence": "Operational model cycles and lead times are product-specific; store exact initialization and lead time.",
+      "license_status": "OPEN_ETALAB_LICENSE_REPORTED_API_ACCESS_REQUIRED_TERMS_SNAPSHOT_REQUIRED",
+      "commercial_use": "Open Licence Etalab is reported for public model datasets; confirm the selected API/product terms and attribution before use.",
+      "attribution": "Météo-France.",
+      "status": "DISCOVERED",
+      "limits": [
+        "Fine grid spacing does not guarantee local forecast skill or full target-resort coverage.",
+        "Only use native model levels and documented surface/pressure/height fields; do not fabricate piste-level vertical profiles.",
+        "French-domain coverage must be checked spatially for each station/piste coordinate."
+      ],
+      "use": [
+        "High-resolution regional weather forcing candidate for French Pyrenees and border areas where actual grid coverage exists.",
+        "Comparison against ECMWF, DWD and station observations."
+      ],
+      "gates": [
+        "OWNER_API_CREDENTIALS",
+        "PRODUCT_DOMAIN_AND_VARIABLE_CATALOGUE",
+        "LIVE_GRIB_PROBE",
+        "GRID_COVERAGE_FOR_EACH_TARGET_COORDINATE",
+        "CYCLE_LEAD_TIME_AND_LEVEL_QA",
+        "LICENSE_REVIEW",
+        "MATCHED_OBSERVATION_BACKTEST"
+      ]
+    },
+    {
+      "id": "DWD_ICON_EU_GLOBAL",
+      "name": "DWD ICON Global and ICON-EU operational forecasts",
+      "owner": "Deutscher Wetterdienst (DWD)",
+      "class": [
+        "NUMERICAL_WEATHER_FORECAST",
+        "DETERMINISTIC_FORECAST"
+      ],
+      "url": "https://opendata.dwd.de/weather/nwp/",
+      "public_reference": "https://www.dwd.de/EN/ourservices/nwp_forecast_data/nwp_forecast_data.html",
+      "coverage": "ICON Global and ICON-EU; target Pyrenees grid coverage must be confirmed from native-grid geometry for each cycle.",
+      "access": "DWD Open Data server; public download, no account assumed. Prefer only required variables and bounded spatial subsets.",
+      "resolution": "Approximate model grid spacing: ICON Global ~13 km; ICON-EU ~6.5 km. Preserve native grid and projection metadata.",
+      "cadence": "ICON Global typically 00/06/12/18 UTC; ICON-EU cycles more frequent; verify actual available cycle and file inventory at acquisition time.",
+      "license_status": "OPEN_DATA_TERMS_AND_ATTRIBUTION_SNAPSHOT_REQUIRED",
+      "commercial_use": "Review current DWD Open Data licence/attribution for each dataset before commercial activation.",
+      "attribution": "Deutscher Wetterdienst (DWD).",
+      "status": "DISCOVERED",
+      "limits": [
+        "ICON-D2 is not a suitable source for the Spanish Pyrenees unless a specific file proves spatial coverage; do not use it merely because its grid is finer.",
+        "Native grid transition and product changes require version-aware decoding.",
+        "A model grid value is not a piste measurement."
+      ],
+      "use": [
+        "Independent NWP model family for multi-model weather comparison and ensemble forcing where available."
+      ],
+      "gates": [
+        "LIVE_NATIVE_GRID_PROBE",
+        "CYCLE_AND_LEAD_TIME_AUDIT",
+        "VARIABLE_AND_LEVEL_SCHEMA",
+        "TARGET_DOMAIN_COVERAGE",
+        "GRIB_CHECKSUM_AND_DECODE_QA",
+        "LICENSE_REVIEW",
+        "DEPENDENCE_AND_SKILL_EVALUATION"
+      ]
+    },
+    {
+      "id": "NOAA_GFS_GEFS",
+      "name": "NOAA/NCEP GFS deterministic and GEFS ensemble",
+      "owner": "NOAA / National Centers for Environmental Prediction",
+      "class": [
+        "NUMERICAL_WEATHER_FORECAST",
+        "DETERMINISTIC_FORECAST",
+        "ENSEMBLE_FORECAST"
+      ],
+      "url": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/",
+      "public_reference": "https://www.nco.ncep.noaa.gov/pmb/products/gens/",
+      "coverage": "Global forecast domain including the Pyrenees.",
+      "access": "Public GRIB2 files via NOAA/NCEP HTTPS/FTP/NOMADS services; no API key assumed.",
+      "resolution": "GFS 0.25° global grid; GEFS 0.25° control and perturbed ensemble products as documented in NCEP inventory.",
+      "cadence": "GFS four synoptic cycles daily; GEFS cycle and member availability must be recorded per run.",
+      "license_status": "NOAA_PUBLIC_DATA_TERMS_AND_ATTRIBUTION_REVIEW_REQUIRED",
+      "commercial_use": "Confirm current NOAA/NCEP data-use terms and any redistribution conditions before commercial activation.",
+      "attribution": "NOAA/NCEP.",
+      "status": "DISCOVERED",
+      "limits": [
+        "Coarser grid than high-resolution regional models; not a piste-scale source.",
+        "Keep GFS deterministic and GEFS members distinct; do not count ensemble members as independent model families.",
+        "Preserve forecast initialization and lead time; analyses are not forecast verification."
+      ],
+      "use": [
+        "Independent global NWP comparison and ensemble uncertainty context."
+      ],
+      "gates": [
+        "LIVE_GRIB2_ACQUISITION",
+        "CYCLE_MEMBER_COMPLETENESS",
+        "VARIABLE_LEVEL_AND_UNIT_QA",
+        "TARGET_GRID_COVERAGE",
+        "LICENSE_REVIEW",
+        "DEPENDENCE_AND_SKILL_EVALUATION"
+      ]
+    },
+    {
+      "id": "METEOCAT_PIRINEU_COTES",
+      "name": "Meteocat Pirineu and high-mountain peak forecast by elevation",
+      "owner": "Servei Meteorològic de Catalunya",
+      "class": [
+        "EXPERT_MOUNTAIN_WEATHER_FORECAST",
+        "ELEVATION_BAND_FORECAST"
+      ],
+      "url": "https://api.meteo.cat/pronostic/v1",
+      "public_reference": "https://apidocs.meteocat.gencat.cat/documentacio/prediccio/",
+      "coverage": "Catalan Pyrenees and named Catalan Pyrenean peaks/refuges; not a direct forecast for Formigal/Panticosa. Use only for geographically matched Catalan resorts/peaks or broad regional context.",
+      "access": "Meteocat API; API credential requirements and quotas must be confirmed for the selected endpoint.",
+      "resolution": "Peak forecast exposes cotes (e.g. 1500–3000 m in documented examples), temperature, humidity, wind direction/speed and freezing-level indicators; exact available bands are endpoint-specific.",
+      "cadence": "Mountain forecast updated daily; peak forecast has sub-daily valid times as documented.",
+      "license_status": "CC0_DATASET_REPORTED_API_TERMS_AND_CREDENTIALS_TO_CONFIRM",
+      "commercial_use": "Open-data catalogue reports CC0 for Pirineu forecast dataset; verify endpoint terms and attribution for API use.",
+      "attribution": "Servei Meteorològic de Catalunya (Meteocat).",
+      "status": "DISCOVERED",
+      "limits": [
+        "Elevation-band forecasts are model/forecaster products for named peaks, not point observations or universal lapse-rate corrections.",
+        "Do not extrapolate Catalan peak forecasts to Formigal/Panticosa.",
+        "Coordinate and elevation metadata for each named peak must be matched before use."
+      ],
+      "use": [
+        "High-mountain expert forecast by elevation for Catalan Pyrenees coverage.",
+        "Benchmark for vertical weather representation in matching geography."
+      ],
+      "gates": [
+        "API_ACCESS_AND_QUOTA",
+        "PEAK_METADATA_AND_COORDINATE_MATCH",
+        "ELEVATION_BAND_SCHEMA",
+        "VALID_TIME_AND_UPDATE_QA",
+        "GEOGRAPHIC_SCOPE_GATE",
+        "LICENSE_REVIEW"
+      ]
     }
   ]
 }

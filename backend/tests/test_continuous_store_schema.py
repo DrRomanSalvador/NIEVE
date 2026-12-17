@@ -46,8 +46,8 @@ def test_ensure_schema_fails_closed_when_migration_is_missing():
 def test_runtime_modules_do_not_embed_schema_ddl_outside_gated_migration_modules():
     app_dir = Path(__file__).resolve().parents[1] / "app"
     ddl_pattern = re.compile(
-        r"\\b(?:CREATE|ALTER|DROP|TRUNCATE)\\s+"
-        r"(?:TABLE|INDEX|EXTENSION|SCHEMA|VIEW)\\b",
+        r"\b(?:CREATE|ALTER|DROP|TRUNCATE)\s+"
+        r"(?:TABLE|INDEX|EXTENSION|SCHEMA|VIEW)\b",
         re.IGNORECASE,
     )
     allowed = {"db.py", "migrate.py"}

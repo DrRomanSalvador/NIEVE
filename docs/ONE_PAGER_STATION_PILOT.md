@@ -21,7 +21,7 @@ Una plataforma preoperacional para integrar datos meteorológicos/nivológicos y
 - CNIG MDT05: derivados de elevación, pendiente y orientación integrados.
 - Aramón: estados operativos individuales de pistas; espesores comunicados por sector.
 
-## Qué recibe Aramón
+## Entregables tras superar los gates de validación
 - Integración de fuentes con licencia, procedencia, frescura y QC.
 - Motor físico multicapa con balance conservativo de masa/energía.
 - Asimilación de estaciones y satélite respetando soporte y errores.

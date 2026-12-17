@@ -292,10 +292,100 @@ def _default_client_factory(model_id: str, *, source: str | None = None):
     )
 
 
+def _s3_client(config: dict):
+    """Create an S3-compatible client without logging or exposing credentials."""
+    try:
+        import boto3
+        from botocore.config import Config
+    except ImportError as exc:
+        raise RuntimeError("ecmwf_s3_archive_dependency_unavailable") from exc
+    required = ("endpoint_url", "bucket", "access_key_id", "secret_access_key")
+    if any(not str(config.get(key, "")).strip() for key in required):
+        raise ValueError("ecmwf_s3_archive_configuration_incomplete")
+    return boto3.client(
+        "s3",
+        endpoint_url=config["endpoint_url"],
+        region_name=config.get("region") or "auto",
+        aws_access_key_id=config["access_key_id"],
+        aws_secret_access_key=config["secret_access_key"],
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": config.get("addressing_style", "virtual")},
+            retries={"max_attempts": 3, "mode": "standard"},
+        ),
+    )
+
+
+def _s3_archive_keys(model: dict, cycle: datetime, digest: str, mirror: str) -> tuple[str, str]:
+    archive_name = (
+        f"ecmwf/{cycle:%Y/%m/%d}/"
+        f"{model['model_id']}-{model['stream']}-{model['product_type']}-"
+        f"{mirror}-{cycle:%Y%m%d%H}-{digest[:12]}.grib2"
+    )
+    return archive_name, archive_name + ".json"
+
+
+def _upload_s3_archive(target: Path, *, config: dict, key: str, manifest_key: str,
+                       manifest: dict, digest: str, size: int) -> None:
+    client = _s3_client(config)
+    try:
+        existing = client.head_object(Bucket=config["bucket"], Key=key)
+    except Exception as exc:
+        response = getattr(exc, "response", {})
+        code = str(response.get("Error", {}).get("Code", ""))
+        if code not in {"404", "NoSuchKey", "NotFound"}:
+            raise RuntimeError("ecmwf_s3_archive_head_failed") from exc
+        existing = None
+    if existing is None:
+        client.upload_file(
+            str(target), config["bucket"], key,
+            ExtraArgs={
+                "ContentType": "application/x-grib",
+                "Metadata": {"sha256": digest, "source": SOURCE_ID},
+            },
+        )
+    else:
+        metadata = existing.get("Metadata", {})
+        if int(existing.get("ContentLength", -1)) != size or metadata.get("sha256") != digest:
+            raise RuntimeError("ecmwf_s3_archive_immutable_object_conflict")
+    body = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    client.put_object(
+        Bucket=config["bucket"], Key=manifest_key, Body=body,
+        ContentType="application/json",
+        Metadata={"sha256": hashlib.sha256(body).hexdigest(), "source": SOURCE_ID},
+    )
+    head = client.head_object(Bucket=config["bucket"], Key=key)
+    if int(head.get("ContentLength", -1)) != size or head.get("Metadata", {}).get("sha256") != digest:
+        raise RuntimeError("ecmwf_s3_archive_post_upload_verification_failed")
+
+
+def verify_s3_archive_bundle(bundle: dict, config: dict) -> None:
+    """Verify every archived GRIB and its JSON provenance manifest from object storage."""
+    client = _s3_client(config)
+    for run in bundle.get("runs", []):
+        key = run.get("raw_archive_file")
+        if not isinstance(key, str) or not key.startswith("ecmwf/") or ".." in Path(key).parts:
+            raise RuntimeError("ecmwf_s3_archive_key_invalid")
+        try:
+            head = client.head_object(Bucket=config["bucket"], Key=key)
+            response = client.get_object(Bucket=config["bucket"], Key=key + ".json")
+            manifest = json.loads(response["Body"].read().decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError("ecmwf_s3_archive_object_or_manifest_missing") from exc
+        if (int(head.get("ContentLength", -1)) != int(run["raw_bytes"])
+                or head.get("Metadata", {}).get("sha256") != run["raw_sha256"]
+                or manifest.get("file") != key
+                or int(manifest.get("bytes", -1)) != int(run["raw_bytes"])
+                or manifest.get("sha256") != run["raw_sha256"]
+                or manifest.get("transport_mirror") != run["transport_mirror"]):
+            raise RuntimeError("ecmwf_s3_archive_integrity_verification_failed")
+
+
 def _retrieve_product(
     client, *, request: dict, model: dict, cycle: datetime,
     latitude: float, longitude: float, decoder: Callable = decode_grib_nearest,
     raw_archive_dir: Path | None = None,
+    raw_archive_s3: dict | None = None,
     transport_mirror: str | None = None,
 ) -> dict:
     selected_mirror = (transport_mirror or MIRROR_SOURCE).strip().lower()
@@ -382,6 +472,22 @@ def _retrieve_product(
                             Path(temporary).unlink(missing_ok=True)
                         except OSError:
                             pass
+        if raw_archive_s3 is not None:
+            archive_name, manifest_key = _s3_archive_keys(model, cycle, digest, selected_mirror)
+            manifest = {
+                "source_id": SOURCE_ID, "model_id": model["model_id"],
+                "model_family": model["model_family"], "stream": model["stream"],
+                "product_type": model["product_type"], "run_issued_at_utc": cycle.isoformat(),
+                "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+                "source_url": SOURCE_URL, "transport_mirror": selected_mirror,
+                "file": archive_name, "manifest_file": manifest_key,
+                "bytes": size, "sha256": digest, "grid_resolution_degrees": GRID_RESOLUTION_DEGREES,
+                "license_status": LICENCE_STATUS, "attribution": ATTRIBUTION,
+            }
+            _upload_s3_archive(
+                target, config=raw_archive_s3, key=archive_name,
+                manifest_key=manifest_key, manifest=manifest, digest=digest, size=size,
+            )
         values = decoder(
             target, latitude=latitude, longitude=longitude,
             run_issued_at=cycle, model_id=model["model_id"],
@@ -398,6 +504,7 @@ def _retrieve_product(
         "raw_sha256": digest,
         "raw_bytes": size,
         "raw_archive_file": archive_name,
+        "raw_archive_backend": "s3" if raw_archive_s3 is not None else ("filesystem" if raw_archive_dir is not None else None),
         "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION,
         "dependence_group": "ECMWF",
@@ -412,6 +519,7 @@ async def fetch_ecmwf_open_data(
     decoder: Callable = decode_grib_nearest,
     now: datetime | None = None,
     raw_archive_dir: Path | None = None,
+    raw_archive_s3: dict | None = None,
     cycle_lag_hours: int = 0,
     probe_only: bool = False,
     transport_mirror: str | None = None,
@@ -497,7 +605,8 @@ async def fetch_ecmwf_open_data(
             run = await asyncio.to_thread(
                 _retrieve_product, client, request=request, model=model, cycle=cycle,
                 latitude=latitude, longitude=longitude, decoder=decoder,
-                raw_archive_dir=raw_archive_dir, transport_mirror=mirror,
+                raw_archive_dir=raw_archive_dir, raw_archive_s3=raw_archive_s3,
+                transport_mirror=mirror,
             )
         except Exception as exc:
             return {

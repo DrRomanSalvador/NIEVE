@@ -460,3 +460,28 @@ sources:
         - "7e1bdb17200d3725721bc1fc890a6b3cdf28a6766fd0cb45dcc22f7d995d47b0"
       note: "All three scenes are tile 30TYN; technical acquisition gate passes, but this is not spatially independent validation and does not resolve licensing metadata conflict."
 
+  - id: "ARAGON_AVALANCHE_BULLETIN"
+    name: "Boletín oficial de peligro de aludes de Aragón"
+    provider: "Gobierno de Aragón / Centro de Aludes de Aragón"
+    category: ["regional_avalanche_forecast", "expert_nivological_assessment"]
+    endpoints:
+      - "https://aludes.aragon.es/open-data/"
+      - "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+    access: "Public XML; CAAML profile"
+    protocol: ["HTTPS", "XML", "CAAML"]
+    coverage: "Regiones de predicción del Pirineo aragonés; no equivale a evaluación por pista"
+    resolution: "Regional expert danger ratings, elevation references, aspect references and avalanche problems"
+    cadence: "Normally daily in winter; special updates may occur"
+    license_status: "PUBLIC_ACCESS_CONFIRMED_DATA_LICENCE_SCOPE_REQUIRES_REVIEW"
+    commercial_use: "Open-data page states data are freely available; verify product-specific reuse and attribution terms before commercial activation"
+    attribution: "Gobierno de Aragón / Centro de Aludes de Aragón"
+    limits:
+      - "Danger level applies to a regional area, not an individual slope or piste"
+      - "CAAML elevation/aspect references must be resolved from the bulletin definitions; do not infer bands"
+      - "No snow depth, SWE, or piste-opening status is provided by danger ratings"
+      - "Missing or out-of-season bulletins remain unavailable, never zero"
+    formats: ["CAAML XML"]
+    status: "DISCOVERED"
+    gates: ["LIVE_FETCH_PROBE", "CAAML_SCHEMA_VALIDATION", "REFERENCE_RESOLUTION", "TERMS_REVIEW", "PERSISTENCE_INTEGRATION"]
+    use: ["regional expert avalanche context", "avalanche problem and elevation/aspect reference display"]
+    prohibit: ["assigning regional danger ratings to individual pistes", "blending avalanche danger with snow-depth forecasts", "claiming a piste-level hazard score"]

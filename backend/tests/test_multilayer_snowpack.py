@@ -67,6 +67,7 @@ def test_rain_on_bare_ground_is_not_added_to_snowpack():
     })
     assert model.state.total_swe_mm == 0.0
     assert result.runoff_mm == pytest.approx(7.0)
+    assert model.state.cumulative_runoff_mm == pytest.approx(7.0)
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
 

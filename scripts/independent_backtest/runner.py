@@ -116,10 +116,14 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
     states = {
         "IMPLEMENTED": _state(True, "pipeline code and tests present in scripts/independent_backtest"),
         "DATA_READY": _state(evaluable and prov_ok,
-                             f"{len(pairs)} compatible pairs (min {min_pairs}); provenance ok={prov_ok}", blocked=not (evaluable and prov_ok)),
-        "PRECALIBRATION_BACKTESTED": _state(result["status"] == "EVALUATED_PRECALIBRATION" and prov_ok,
-                                            "metrics computed on real paired data" if evaluable and prov_ok else "no real paired data",
-                                            blocked=True),
+                             f"{len(pairs)} compatible pairs (min {min_pairs}) across {n_stations} stations (min {MIN_STATIONS_DATA_READY}); provenance ok={prov_ok}",
+                             blocked=not (evaluable and prov_ok)),
+        "PRECALIBRATION_BACKTESTED": _state(
+            result["status"] == "EVALUATED_PRECALIBRATION" and prov_ok,
+            "metrics evaluated on a valid rolling-origin temporal holdout"
+            if result["status"] == "EVALUATED_PRECALIBRATION" and prov_ok
+            else ("no valid rolling-origin temporal holdout" if evaluable and prov_ok else "insufficient paired data or provenance"),
+            blocked=True),
         "CALIBRATED": _state(False, "no calibration fit performed by this pipeline; requires frozen train split and separate approval", blocked=True),
         "SEALED_OOS_EVALUATED": _state(False, "requires a sealed hold-out frozen before calibration; none exists", blocked=True),
         "VALIDATED_FOR_SCOPE": _state(False, "requires SEALED_OOS_EVALUATED and a declared scope; blocked", blocked=True),

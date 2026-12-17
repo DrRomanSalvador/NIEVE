@@ -363,6 +363,9 @@ class MultilayerSnowpackModel:
                            minimum=-80.0, maximum=50.0)
         dt_h = _number(forcing.get("timestep_hours", 1.0), "timestep_hours",
                        minimum=1e-6, maximum=24.0)
+        # Validate radiative forcing independently of snow presence: invalid
+        # shortwave values must not bypass validation over bare ground.
+        _number(forcing.get("shortwave_wm2", 0.0), "shortwave_wm2", minimum=0.0)
         mass_before = self.state.total_swe_mm
         cold_before = self.state.cold_content_mj_m2
         snow, rain = self._phase_partition(forcing, air_temp)

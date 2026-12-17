@@ -116,12 +116,15 @@ def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licens
     registry = read("data/SOURCES_REGISTRY.yaml")
     runtime_registry = json.loads(read("data/SOURCES_REGISTRY.json"))
     section = registry.split('id: "OPEN_METEO_ARCHIVED_FORECASTS"', 1)[1].split('  - id:', 1)[0]
+    live_yaml = registry.split('id: "OPEN_METEO_FREE_FORECAST_API"', 1)[1].split('  - id:', 1)[0]
     assert "free hosted API" in section
     assert "non-commercial use" in section
     assert "paid subscription" in section
     assert "customer-api.open-meteo.com" in section
     assert "CC BY 4.0 governs API data but does not override" in section
     assert "AGPL-3.0" in section
+    assert "non-commercial use only" in live_yaml
+    assert "customer-api.open-meteo.com" in live_yaml
 
     sources = {source["id"]: source for source in runtime_registry["sources"]}
     assert runtime_registry["policy"]["open_meteo_free_hosted_api_noncommercial_only"] is True

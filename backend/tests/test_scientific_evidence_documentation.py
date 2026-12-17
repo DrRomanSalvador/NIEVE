@@ -3,6 +3,7 @@
 These tests protect documentation semantics only. They do not establish DATA_READY,
 forecast skill, calibration, or scientific validation.
 """
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -113,6 +114,7 @@ def test_clms_sce_500m_is_fractional_cover_not_depth_or_ground_truth():
 
 def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licensed():
     registry = read("data/SOURCES_REGISTRY.yaml")
+    runtime_registry = json.loads(read("data/SOURCES_REGISTRY.json"))
     section = registry.split('id: "OPEN_METEO_ARCHIVED_FORECASTS"', 1)[1].split('  - id:', 1)[0]
     assert "free hosted API" in section
     assert "non-commercial use" in section
@@ -120,6 +122,16 @@ def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licens
     assert "customer-api.open-meteo.com" in section
     assert "CC BY 4.0 governs API data but does not override" in section
     assert "AGPL-3.0" in section
+
+    sources = {source["id"]: source for source in runtime_registry["sources"]}
+    live = sources["OPEN_METEO_FREE_FORECAST_API"]
+    assert live["status"] == "ACTIVE"
+    assert "NONCOMMERCIAL_ONLY" in live["license_status"]
+    assert "non-commercial" in live["commercial_use"]
+    assert "customer-api.open-meteo.com" in live["access"]
+    for source_id in ("OPEN_METEO_CERRA_HISTORICAL_HINDCAST", "OPEN_METEO_ERA5_LAND_SNOW_DEPTH"):
+        assert "NONCOMMERCIAL_ONLY" in sources[source_id]["license_status"]
+        assert "free hosted Open-Meteo API endpoint is non-commercial only" in sources[source_id]["commercial_use"]
 
 def test_production_and_commercial_documents_preserve_open_meteo_license_boundary():
     registry = read("data/SOURCES_REGISTRY.yaml")

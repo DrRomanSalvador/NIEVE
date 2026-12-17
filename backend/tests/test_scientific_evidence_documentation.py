@@ -163,8 +163,8 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "licencia comercial" in one_pager
     assert 'DATA_MODE: "public"' in state
     assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
-    assert "/api/realtime/situation" in readme
-    assert "continuous_store_backend=postgresql" in readme
+    assert "/api/v1/sources/public" in readme
+    assert "persistencia `postgresql`" in readme
     assert "Arquitectura objetivo" in sales
     assert "Entregables tras superar los gates de validación" in sales
     assert "Arquitectura objetivo" in one_pager

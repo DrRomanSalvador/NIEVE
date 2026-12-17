@@ -241,3 +241,60 @@ def test_compaction_never_reduces_preexisting_dense_crust(initial_density):
     assert model.state.layers[0].density_kg_m3 >= initial_density
     assert model.state.layers[0].density_kg_m3 <= 917.0
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_warm_rain_advects_sensible_heat_into_snowpack_and_melts_ice():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=20.0, density_kg_m3=250.0,
+                  temperature_c=0.0, albedo=0.85)
+    ])
+    model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": 2.0,
+        "rain_temperature_c": 10.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 10.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    expected_heat = 10.0 * 0.004186 * 10.0
+    assert result.rain_advective_heat_mj_m2 == pytest.approx(expected_heat)
+    assert result.melt_mm == pytest.approx(expected_heat / 0.334)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_cold_rain_removes_sensible_heat_from_snowpack():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=0.0, albedo=0.85)
+    ])
+    model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": -1.0,
+        "rain_temperature_c": -5.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 10.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    assert result.rain_advective_heat_mj_m2 == pytest.approx(-0.2093)
+    assert model.state.layers[-1].temperature_c < 0.0
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_rain_on_bare_ground_does_not_transfer_heat_to_snowpack():
+    model = MultilayerSnowpackModel()
+    result = model.step({
+        "air_temperature_c": 5.0,
+        "rain_temperature_c": 12.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 7.0,
+        "shortwave_wm2": 0.0,
+    })
+    assert result.rain_advective_heat_mj_m2 == 0.0
+    assert model.state.total_swe_mm == 0.0
+    assert result.runoff_mm == pytest.approx(7.0)

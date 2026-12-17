@@ -77,7 +77,7 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
         "properties": {
             "datetime": "2026-12-14T10:00:00Z",
             "platform": "sentinel-2a",
-            "s2:mgrs_tile": "30TYN",
+            
             "eo:cloud_cover": 5.0,
         },
         "assets": {
@@ -104,6 +104,8 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
         scl_mem.close()
 
     assert result["status"] == "AVAILABLE"
+    assert result["tile_id"] == "30TYN"
+    assert result["selection_policy"] == "LATEST_ACQUISITION_AMONG_FULL_AOI_AND_CLOUD_LIMIT_CANDIDATES"
     assert result["ndsi_screening"]["fractional_snow_cover"] == pytest.approx(1.0)
     assert result["scl_product_classification"]["snow_ice_fraction"] == pytest.approx(0.5)
     assert result["ndsi_screening"]["semantics"] == "NDSI_SCREENING_CLASSIFICATION_NOT_FIELD_MEASUREMENT"

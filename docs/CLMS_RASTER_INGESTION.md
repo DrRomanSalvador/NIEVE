@@ -41,6 +41,23 @@ The code checks the operating system mount table and refuses to ingest if the
 path is only an ordinary container directory, even when the persistent flag
 has been set.
 
+## CDSE S3 authentication and observed freshness
+
+The public catalogue is discoverable without credentials, but its `s3://eodata`
+COG objects require Copernicus Data Space Ecosystem S3 access keys. Configure
+both `CLMS_S3_ACCESS_KEY_ID` and `CLMS_S3_SECRET_ACCESS_KEY` as Railway
+secrets. Generate them in the CDSE account's S3 credentials page; the secret is
+shown only once. Do not commit these values or send them in chat. The runtime
+uses the official `https://eodata.dataspace.copernicus.eu/` S3 endpoint.
+
+A live catalogue probe on 2026-12-17 found 3,882 catalogue rows and a latest
+acquisition date of 2026-10-02. No COG fell within the connector's 14-day
+operational window. Without S3 credentials, pixel retrieval returned an
+explicit authentication-required status. Therefore catalogue discovery is
+verified, but authenticated raster reads and current operational ingestion
+are not yet verified. A historical COG must never be exposed as current
+conditions.
+
 ## Runtime configuration
 
 Required Railway configuration after the persistent volume is attached:

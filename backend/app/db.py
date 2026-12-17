@@ -157,6 +157,94 @@ async def persistence_readiness() -> dict:
     return dict(result)
 
 
+
+async def nwp_persistence_status() -> dict:
+    """Return read-only, database-backed status and row counts for ECMWF NWP."""
+    checked_at = _utc_now()
+    if not _DATABASE_URL:
+        return {
+            "status": "not_configured",
+            "detail": "database_url_not_configured",
+            "checked_at": checked_at,
+            "runs_count": None,
+            "values_count": None,
+            "latest_run_issued_at": None,
+            "latest_valid_at": None,
+        }
+
+    connection = None
+    try:
+        async with asyncio.timeout(2.5):
+            connection = await psycopg.AsyncConnection.connect(
+                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=True,
+            )
+            await connection.execute("BEGIN READ ONLY")
+            await connection.execute("SET LOCAL statement_timeout = '1000ms'")
+            cursor = await connection.execute(
+                "SELECT to_regclass('public.nwp_forecast_run'), "
+                "to_regclass('public.nwp_forecast_value')"
+            )
+            run_table, value_table = await cursor.fetchone()
+            if run_table is None or value_table is None:
+                missing = [
+                    name for name, present in (
+                        ("nwp_forecast_run", run_table),
+                        ("nwp_forecast_value", value_table),
+                    ) if present is None
+                ]
+                return {
+                    "status": "schema_missing",
+                    "detail": "nwp_migration_not_applied",
+                    "checked_at": checked_at,
+                    "missing_tables": missing,
+                    "runs_count": None,
+                    "values_count": None,
+                    "latest_run_issued_at": None,
+                    "latest_valid_at": None,
+                }
+
+            cursor = await connection.execute(
+                "SELECT COUNT(*)::bigint, MAX(run_issued_at) FROM public.nwp_forecast_run"
+            )
+            runs_count, latest_run = await cursor.fetchone()
+            cursor = await connection.execute(
+                "SELECT COUNT(*)::bigint, MAX(valid_at) FROM public.nwp_forecast_value"
+            )
+            values_count, latest_valid = await cursor.fetchone()
+            return {
+                "status": "ready" if runs_count and values_count else "schema_ready_no_data",
+                "detail": "nwp_tables_present",
+                "checked_at": checked_at,
+                "missing_tables": [],
+                "runs_count": int(runs_count),
+                "values_count": int(values_count),
+                "latest_run_issued_at": latest_run.isoformat() if latest_run else None,
+                "latest_valid_at": latest_valid.isoformat() if latest_valid else None,
+            }
+    except Exception as exc:
+        logger.warning("nwp_persistence_status_failed error=%s", type(exc).__name__)
+        return {
+            "status": "unavailable",
+            "detail": "database_probe_failed",
+            "error_type": type(exc).__name__,
+            "checked_at": checked_at,
+            "runs_count": None,
+            "values_count": None,
+            "latest_run_issued_at": None,
+            "latest_valid_at": None,
+        }
+    finally:
+        if connection is not None:
+            try:
+                await connection.rollback()
+            except Exception:
+                pass
+            try:
+                await connection.close()
+            except Exception:
+                pass
+
+
 def persistence_status() -> dict:
     connected = (
         _STATE == "connected"

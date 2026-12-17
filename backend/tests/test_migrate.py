@@ -41,6 +41,7 @@ def test_migration_discovery_includes_legacy_and_calendar_versioned_files():
         "0001_weather_snapshot_tables.sql",
         "20261215_001_nwp_forecasts.sql",
         "20261217_001_continuous_feed_snapshots.sql",
+        "20261217_002_erhin_historical_provenance.sql",
     ]
 
 
@@ -236,6 +237,7 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
             "0001_weather_snapshot_tables",
             "20261215_001_nwp_forecasts",
             "20261217_001_continuous_feed_snapshots",
+            "20261217_002_erhin_historical_provenance",
         ]
         after = _legacy_snapshot(connection)
         assert after == before

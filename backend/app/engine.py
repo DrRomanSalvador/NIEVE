@@ -5,6 +5,7 @@ Solid snow volume is an explicit ensemble state; density is derived from solid
 SWE and that volume. This remains a deliberately simple, uncalibrated model.
 """
 from collections.abc import Mapping, Sequence
+import os
 
 import numpy as np
 
@@ -174,6 +175,46 @@ def _physical_continuity_metrics(
     }
 
 
+
+def _production_missing_observation_result(piste):
+    """Fail closed instead of inventing an initial snowpack in Railway production."""
+    reason = "fresh_sector_snow_observation_missing"
+    horizons = {
+        name: {
+            "status": "NOT_EVALUABLE",
+            "estimate_status": "MISSING",
+            "abstention_reason": reason,
+        }
+        for name in HORIZONS
+    }
+    return {
+        "status": "NOT_EVALUABLE",
+        "estimate_status": "MISSING",
+        "abstention_reason": reason,
+        "piste_id": piste.id,
+        "piste_name": piste.name,
+        "resort": piste.resort,
+        "sector": piste.sector,
+        "difficulty": piste.difficulty,
+        "geometry_status": "not_available",
+        "elevation_status": "unverified_sector_proxy_not_piste_survey",
+        "model_version": MODEL_VERSION,
+        "initial_swe_status": "missing_fresh_sector_observation",
+        "initial_snow_depth_cm": None,
+        "initial_snow_observation": None,
+        "horizons": horizons,
+        "skiability": {"physical": "not_evaluable", "operational": "unknown"},
+        "operational_open_probability": None,
+        "operational_status": "unknown_no_official_feed",
+        "confidence": "not_evaluable",
+        "limitations": [
+            "fresh_sector_snow_observation_missing",
+            "synthetic_initial_prior_disabled_in_railway_production",
+            "no_independent_predictive_validation",
+        ],
+    }
+
+
 def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None):
     """Simulate hourly ensemble trajectories and return physical, not operational, metrics.
 
@@ -199,6 +240,10 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         seed = int(seed)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("seed must be an integer") from exc
+
+    railway_environment = os.getenv("RAILWAY_ENVIRONMENT_NAME", "").strip().casefold()
+    if railway_environment == "production" and initial_snow_observation is None:
+        return _production_missing_observation_result(piste)
 
     rng = np.random.default_rng(seed + sum(map(ord, piste.id)))
     altitude = (float(piste.upper_m) + float(piste.lower_m)) / 2.0

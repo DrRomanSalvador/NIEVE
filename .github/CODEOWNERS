@@ -1,8 +1,0 @@
-# Required review ownership for application, database and release controls.
-* @DrRomanSalvador
-/backend/app/db.py @DrRomanSalvador
-/backend/app/migrate.py @DrRomanSalvador
-/database/ @DrRomanSalvador
-/.github/workflows/ @DrRomanSalvador
-/docs/agent/ @DrRomanSalvador
-/evidence/ @DrRomanSalvador

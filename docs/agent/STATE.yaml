@@ -48,7 +48,7 @@ railway:
     ENABLE_GEOPROCESSING_API: false
     commercial_forecast_configured: false
     production_writes: true
-    production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY"
+    production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY; ECMWF_ENABLED_DEGRADED_NWP_SCHEMA_MISSING"
     production_migrations: false
 product:
   release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"
@@ -101,6 +101,9 @@ public_data_evidence:
     two_additional_cycles_vs_pr_93: false
     cycle_spacing_hours: 6
     production_activation: false
+    runtime_flag_enabled: true
+    runtime_status: "DEGRADED_NWP_SCHEMA_MISSING"
+    persistence_migration: "20261215_001_NWP_FORECASTS_PENDING_BACKUP_AND_RESTORE"
   Sentinel2:
     real_scenes_processed: 3
     spatial_scope: "single tile"
@@ -140,11 +143,11 @@ invariants:
   protected_engine_changed_in_current_release: false
 next_gates:
   - "Complete exact-head CI and merge PR #123 and PR #135 only after all required jobs pass."
+  - "Create a private production backup and restore-test it; then apply NWP migration 20261215_001 under the approved owner procedure."
   - "Acquire two genuinely additional ECMWF cycles and validate resort-specific coverage."
   - "Obtain authorized independent SAIH/AEMET/ERHIN observations and CLMS rasters."
   - "Build a frozen matched dataset and execute pre-calibration temporal/spatial backtests."
   - "Implement/calibrate the multilayer model only after DATA_READY and PRECALIBRATION_BACKTESTED."
-  - "Merge docs/commercial positioning only after exact-head CI success."
   - "Implement CLMS SWE/FSC raster ingestion under issue #98."
   - "Recover SAIH N003/N004 validated historical series under issue #110."
   - "Resolve ERHIN GIS access through an authorized official channel; do not bypass robots."

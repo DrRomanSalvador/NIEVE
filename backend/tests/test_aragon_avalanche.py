@@ -155,7 +155,7 @@ def test_fetch_fails_closed_when_albina_latest_has_no_date(monkeypatch):
 
 CAAML_V6_FIXTURE = """<?xml version="1.0" encoding="UTF-8"?>
 <bulletins xmlns="http://caaml.org/Schemas/V6.0/Profiles/BulletinEAWS">
-  <Bulletin>
+  <bulletin>
     <validTime>
       <startTime>2026-12-17T16:00:00Z</startTime>
       <endTime>2026-12-18T16:00:00Z</endTime>
@@ -175,7 +175,7 @@ CAAML_V6_FIXTURE = """<?xml version="1.0" encoding="UTF-8"?>
       <avalancheSize>2</avalancheSize>
       <validTimePeriod>all_day</validTimePeriod>
     </avalancheProblem>
-  </Bulletin>
+  </bulletin>
 </bulletins>
 """
 

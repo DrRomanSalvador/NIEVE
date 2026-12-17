@@ -233,6 +233,11 @@ async def ingest_ecmwf() -> dict:
                 archive_status = "MOUNT_NOT_VERIFIED"
         elif raw_archive_setting or mount_setting:
             archive_status = "MOUNT_CONFIGURATION_INCOMPLETE"
+        if raw_archive_dir is not None:
+            raw_archive_s3 = None
+            archive_status = "FILESYSTEM_CONFIGURED"
+        elif raw_archive_s3 is not None:
+            archive_status = "S3_CONFIGURED"
 
         if require_archive and raw_archive_dir is None and raw_archive_s3 is None:
             detail = f"raw_archive_required_but_unavailable:{archive_status}"
@@ -374,7 +379,7 @@ async def ingest_ecmwf() -> dict:
             status = "ONLINE"
             archive_status = "VERIFIED"
             archive_backend = "s3" if raw_archive_s3 is not None else "filesystem"
-            detail = f"mirror={bundle['transport_mirror']}; raw_archive=VERIFIED; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
+            detail = f"mirror={bundle['transport_mirror']}; raw_archive=VERIFIED; archive_backend={archive_backend}; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"
         else:
             status = "DEGRADED"
             detail = f"mirror={bundle['transport_mirror']}; raw_archive={archive_status}; nwp_rows_persisted=true; models=IFS,AIFS_SINGLE,IFS_ENSEMBLE; runs={persistence['runs']}; values={persistence['values']}; ensemble_members=50"

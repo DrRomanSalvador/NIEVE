@@ -36,7 +36,9 @@ La oferta comercial es la **implantación y puesta en servicio de un MVP predict
 5. **Backtest temporal y espacial:** temporadas y estaciones holdout, nested CV, benchmarks, ablaciones y métricas por variable, cota, orientación, horizonte y temporada.
 6. **Producto y despliegue:** panel/API con previsión, observación, estimación, incertidumbre, cobertura, procedencia, frescura, abstención, registro de decisiones y monitorización.
 
-## Validación y aceptación\n\nLa matriz de gates vigente y el detalle de evidencia se mantienen en [docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md). A 15-12-2026: DATA_READY, PRECALIBRATION_BACKTESTED, CALIBRATED, SEALED_OOS_EVALUATED y VALIDATED_FOR_SCOPE = NO. Panticosa = NOT EVALUABLE como holdout predictivo. La mera existencia de sensores AEMET o de enlaces GIS MITECO no acredita series descargadas.
+## Validación y aceptación
+
+La matriz de gates vigente y el detalle de evidencia se mantienen en [docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md). A 15-12-2026: DATA_READY, PRECALIBRATION_BACKTESTED, CALIBRATED, SEALED_OOS_EVALUATED y VALIDATED_FOR_SCOPE = NO. Panticosa = NOT EVALUABLE como holdout predictivo. La mera existencia de sensores AEMET o de enlaces GIS MITECO no acredita series descargadas.
 No se declara predictor validado hasta disponer de observaciones independientes de espesor/SWE con coordenadas, fecha, unidad, instrumento y QC; split temporal por temporada y espacial por estación/sector congelados; comparación con persistencia, climatología, ERA5-Land, ASTER/VAFN y NWP sin calibrar; métricas MAE, RMSE, bias, CRPS, Brier/BSS, fiabilidad, cobertura de intervalos y skill; y artefactos reproducibles con hashes.
 
 ## Límites actuales
@@ -53,6 +55,8 @@ No se declara predictor validado hasta disponer de observaciones independientes 
 
 Contrato de implantación del MVP predictivo, con alcance, hitos y aceptación definidos en propuesta específica. Precio, calendario, impuestos, responsabilidades, SLA, tratamiento de datos, propiedad intelectual y soporte requieren aprobación y revisión jurídica; no existe tarifa aprobada en el repositorio. Derechos revisados por producto/proveedor.
 
-## Línea de producto NieveOps\n\n**Release:** PR #114 fusionada en `aea74a44f9477cecf1332110381b774ca6f44d93`; Railway deployment `e5b27b73-9f66-4981-80d7-57e300b521f6` SUCCESS y servicio online según lectura del entorno 15-12-2026. Esto acredita despliegue técnico, no aceptación científica.
+## Línea de producto NieveOps
+
+**Release:** PR #114 fusionada en `aea74a44f9477cecf1332110381b774ca6f44d93`; Railway deployment `e5b27b73-9f66-4981-80d7-57e300b521f6` SUCCESS y servicio online según lectura del entorno 15-12-2026. Esto acredita despliegue técnico, no aceptación científica.
 
 Se añade una línea de planificación operativa de demanda y recursos, diferenciada del motor nivológico. La rama de desarrollo incorpora un baseline histórico de mismo día de semana, cálculo de dotación/coste con estándares aportados por el cliente, prevalidación CSV sin persistencia, perfil de calidad de históricos y backtest cronológico expanding-window sin fuga temporal. La planificación excluye registros de la misma fecha o posteriores; el backtest está limitado a 5.000 filas por ejecución. No existe todavía forecast entrenado de afluencia, integración de datos privados Aramón, optimizador matemático de turnos ni optimizador de producción de nieve. La oferta piloto debe condicionarse a datos autorizados, validación temporal fuera de muestra, revisión de restricciones laborales y aprobación humana. No se afirma ahorro ni rendimiento específico de Aramón sin evaluación con sus datos.

@@ -1,5 +1,5 @@
 version: "1.0"
-updated_at_utc: "2026-12-16"
+updated_at_utc: "2026-12-17"
 project: "NivoFusion-Pyrenees"
 scope:
   resorts: ["Formigal", "Panticosa"]
@@ -323,6 +323,32 @@ sources:
     gates: ["AEMET_STATION_ID_CROSSWALK", "THIRD_PARTY_TERMS_REVIEW", "DIRECT_SOURCE_ACCESS", "FULL_TEMPORAL_COVERAGE_AUDIT", "SENSOR_QC", "RAW_VALUE_HASHES", "SPATIAL_SUPPORT_REVIEW"]
     use: ["candidate independent point snow-depth observations after provenance and QC validation"]
     prohibit: ["claiming station readings as piste depth", "treating indexed examples as a complete time series", "using Tutiempo as the data origin", "merging Panticosa Petrosos and PanticosaIa without identity proof"]
+  - id: "OPEN_METEO_FREE_FORECAST_API"
+    name: "Open-Meteo Forecast API — free hosted endpoint"
+    provider: "Open-Meteo; forecast model providers vary by selected model"
+    category: ["weather_forecast", "forecast_forcing"]
+    endpoints:
+      - "https://api.open-meteo.com/v1/forecast"
+      - "https://open-meteo.com/en/terms"
+      - "https://open-meteo.com/en/pricing"
+    access: "Free hosted endpoint api.open-meteo.com; no key; non-commercial use only. Commercial API requires subscription, API key and customer-api.open-meteo.com. Self-hosting is separate and subject to AGPL-3.0 compliance."
+    protocol: ["HTTPS", "JSON"]
+    coverage: "Global model-grid forecast; configured Formigal and Panticosa forecast points, with coordinates maintained in application configuration"
+    resolution: "Model-specific grid resolution; hourly output at a forecast point; not piste-scale"
+    cadence: "Hourly model updates; current production request obtains a 14-day hourly bundle"
+    license_status: "FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_REQUIRED"
+    commercial_use: "Not permitted for commercial products, promotional activities or business operations through the free hosted endpoint. Use the paid subscription/customer endpoint or another source with verified commercial rights. CC BY 4.0 for data does not override the free hosted API service restriction."
+    attribution: "Open-Meteo and the underlying weather model/provider as required by the applicable terms."
+    limits:
+      - "Forecast variables are model outputs, not independent station observations."
+      - "Grid-cell values are not piste-scale measurements."
+      - "The free hosted endpoint cannot be used for commercial products, promotional activities or business operations."
+      - "Forecast snowfall or snow depth does not establish measured piste snow depth or SWE."
+    formats: ["JSON"]
+    status: "ACTIVE"
+    gates: ["NON_COMMERCIAL_ONLY", "PAID_LICENSE_REQUIRED_FOR_COMMERCIAL_USE", "MODEL_GRID_REPRESENTATIVENESS", "FORECAST_QUALITY_VALIDATION"]
+    use: ["non-commercial technical evaluation in public mode"]
+    prohibit: ["commercial products on free endpoint", "promotional activities on free endpoint", "treating model outputs as independent observations"]
   - id: "OPEN_METEO_ARCHIVED_FORECASTS"
     name: "Open-Meteo Historical Forecast, Previous Runs and Single Runs APIs"
     provider: "Open-Meteo; forecast model providers include ECMWF, DWD, NOAA and others"

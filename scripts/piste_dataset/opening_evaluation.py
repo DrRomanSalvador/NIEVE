@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import random
+from datetime import datetime
 from collections import defaultdict
 from typing import Any
 
@@ -147,12 +148,20 @@ def evaluate_opening_probabilities(records: list[dict], *, sealed_oos: bool,
             resort = str(row["resort"]).strip()
             issue = str(row["issue_time"])
             target = str(row["target_time"])
+            issue_dt = datetime.fromisoformat(issue.replace("Z", "+00:00"))
+            target_dt = datetime.fromisoformat(target.replace("Z", "+00:00"))
+            if issue_dt.tzinfo is None or target_dt.tzinfo is None:
+                raise EvaluationError("TIMEZONE_REQUIRED")
+            if target_dt <= issue_dt:
+                raise EvaluationError("TARGET_MUST_FOLLOW_ISSUE")
             horizon = float(row["horizon_hours"])
             p = float(row["probability_open"])
             label = str(row["label"]).upper()
-            if not piste or not resort or not issue or not target:
+            if not piste or not resort:
                 raise EvaluationError("IDENTITY_OR_TIME_MISSING")
-            if not math.isfinite(horizon) or horizon != expected_horizon_hours:
+            actual_horizon = (target_dt - issue_dt).total_seconds() / 3600.0
+            if (not math.isfinite(horizon) or horizon != expected_horizon_hours
+                    or actual_horizon != expected_horizon_hours):
                 raise EvaluationError("HORIZON_OUTSIDE_SCOPE")
             if not math.isfinite(p) or not 0.0 <= p <= 1.0:
                 raise EvaluationError("PROBABILITY_INVALID")

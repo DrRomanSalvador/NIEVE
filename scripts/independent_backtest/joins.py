@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
+import math
 
 from pyproj import Geod
 
@@ -17,6 +18,14 @@ class JoinConfig:
     max_distance_m: float = 1000.0      # explicit geodesic tolerance forecast point <-> station
     max_elevation_diff_m: float = 150.0  # explicit; both elevations required
     time_tolerance_s: int = 0            # valid_time must equal observation time within this
+
+    def __post_init__(self):
+        if not math.isfinite(self.max_distance_m) or self.max_distance_m <= 0:
+            raise ValueError("max_distance_m must be finite and positive")
+        if not math.isfinite(self.max_elevation_diff_m) or self.max_elevation_diff_m < 0:
+            raise ValueError("max_elevation_diff_m must be finite and non-negative")
+        if self.time_tolerance_s < 0:
+            raise ValueError("time_tolerance_s must be non-negative")
 
 
 @dataclass(frozen=True)

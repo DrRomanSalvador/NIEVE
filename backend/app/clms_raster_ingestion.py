@@ -519,6 +519,9 @@ def clms_raster_status():
             "error_type": type(exc).__name__,
         }
     payload = (snapshot or {}).get("payload") or (snapshot or {}).get("last_success_payload")
+    current_status = (snapshot or {}).get("status")
+    if not current_status:
+        current_status = "AUTH_REQUIRED" if not _eodata_credentials_configured() else "NOT_RUN"
     integrity = []
     for asset in (payload or {}).get("assets", []):
         path = Path(str(asset.get("path") or ""))
@@ -531,7 +534,7 @@ def clms_raster_status():
             "checksum_matches": bool(exists and actual_sha256 == asset.get("sha256")),
         })
     return {
-        "status": (snapshot or {}).get("status", "NOT_RUN"),
+        "status": current_status,
         "storage_persistent_configured": mount_verified,
         "storage_mount_verified": mount_verified,
         "scheduler_enabled": os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},

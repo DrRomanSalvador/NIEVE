@@ -86,15 +86,25 @@ def parse_catalogue(csv_text: str) -> list[dict[str, str]]:
 
 
 def row_date(row: dict[str, str]) -> date | None:
-    candidates: list[date] = []
-    for value in row.values():
-        raw = str(value or "")
-        for token in re.findall(r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)", raw):
-            try:
-                candidates.append(date(int(token[0]), int(token[1]), int(token[2])))
-            except ValueError:
+    priority_groups = (
+        {"date", "datetime", "acquisition_date", "contentdate", "content_date", "valid_date"},
+        {"filename", "file_name", "s3_path", "path", "url", "name"},
+        set(row),
+    )
+    for keys in priority_groups:
+        candidates: list[date] = []
+        for key, value in row.items():
+            if key.casefold() not in keys and keys != set(row):
                 continue
-    return max(candidates) if candidates else None
+            raw = str(value or "")
+            for token in re.findall(r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)", raw):
+                try:
+                    candidates.append(date(int(token[0]), int(token[1]), int(token[2])))
+                except ValueError:
+                    continue
+        if candidates:
+            return max(candidates)
+    return None
 
 
 def candidate_cog_urls(row: dict[str, str]) -> list[str]:
@@ -170,6 +180,10 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
             to_metric = Transformer.from_crs("EPSG:4326", "EPSG:25830", always_xy=True)
             to_source = Transformer.from_crs("EPSG:25830", source.crs, always_xy=True)
             center_x, center_y = to_metric.transform(station["longitude"], station["latitude"])
+            center_source_x, center_source_y = to_source.transform(center_x, center_y)
+            center_row, center_col = source.index(center_source_x, center_source_y)
+            if not (0 <= center_row < source.height and 0 <= center_col < source.width):
+                raise ValueError("clms_sce_station_outside_cog_coverage")
             corners = [
                 to_source.transform(center_x - WINDOW_HALF_WIDTH_M, center_y - WINDOW_HALF_WIDTH_M),
                 to_source.transform(center_x - WINDOW_HALF_WIDTH_M, center_y + WINDOW_HALF_WIDTH_M),

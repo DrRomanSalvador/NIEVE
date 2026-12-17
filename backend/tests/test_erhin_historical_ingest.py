@@ -49,7 +49,6 @@ def test_load_is_idempotent_in_isolated_db():
     admin.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(name)))
     try:
         con = psycopg.connect(make_conninfo(**params))
-        con.execute("CREATE EXTENSION postgis")
         con.commit()
         migrate.apply_migrations(con)
         entries = [

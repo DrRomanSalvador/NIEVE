@@ -78,6 +78,7 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
             target = _time(row["target_time"], "target_time")
             forecast = row["forecast"]
             init = _time(forecast["init_time"], "forecast.init_time")
+            published = _time(forecast["published_at"], "forecast.published_at")
             archived = _time(forecast["archived_at"], "forecast.archived_at")
             valid = _time(forecast["valid_time"], "forecast.valid_time")
             lead = float(forecast["lead_hours"])
@@ -85,8 +86,10 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
                 raise DatasetError("FORECAST_LEAD_INVALID")
             if valid != target or valid - init != __import__("datetime").timedelta(hours=lead):
                 raise DatasetError("FORECAST_VALID_TIME_OR_LEAD_MISMATCH")
-            if init > issue or archived > issue or issue >= target:
+            if init > published or published > archived or archived > issue or issue >= target:
                 raise DatasetError("FORECAST_NOT_AVAILABLE_AT_ISSUE_OR_INVALID_HORIZON")
+            if not forecast.get("source_id") or not forecast.get("source_record_id"):
+                raise DatasetError("FORECAST_PROVENANCE_MISSING")
             model_id = str(forecast["model_id"]).strip()
             if not model_id or any(x in model_id.lower() for x in
                                    ("era5", "cerra", "reanalysis", "synthetic", "fixture", "demo")):
@@ -137,7 +140,7 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
                 "piste_id": piste_id, "resort": resort,
                 "issue_time": issue.isoformat(), "target_time": target.isoformat(),
                 "horizon_hours": (target - issue).total_seconds() / 3600,
-                "model_id": model_id, "forecast_features": features,
+                "model_id": model_id, "forecast_source_id": forecast["source_id"],\n                "forecast_source_record_id": forecast["source_record_id"],\n                "forecast_published_at": published.isoformat(), "forecast_features": features,
                 "snow_observations": measurements,
                 "label": status, "label_source_id": label["source_id"],
                 "label_source_record_id": label["source_record_id"],

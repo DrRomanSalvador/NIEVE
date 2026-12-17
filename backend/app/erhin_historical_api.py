@@ -5,7 +5,11 @@ import json
 import os
 from pathlib import Path
 
-_DATA = Path(__file__).resolve().parents[2] / "data"
+_DEFAULT_DATA_DIR = next(
+    (parent / "data" for parent in Path(__file__).resolve().parents if (parent / "data").is_dir()),
+    Path(__file__).resolve().parents[2] / "data",
+)
+_DATA = Path(os.getenv("ERHIN_HISTORICAL_DATA_DIR", str(_DEFAULT_DATA_DIR))).resolve()
 MANIFEST_PATH = Path(os.getenv("ERHIN_HISTORICAL_MANIFEST_PATH", str(_DATA / "erhin_historical_acquisition_manifest.json")))
 COVERAGE_PATH = Path(os.getenv("ERHIN_HISTORICAL_COVERAGE_PATH", str(_DATA / "erhin_historical_coverage.json")))
 MAX_LIMIT = 200

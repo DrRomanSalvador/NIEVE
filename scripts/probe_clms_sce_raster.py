@@ -35,15 +35,41 @@ async def run_probe() -> dict:
     rows = clms.parse_catalogue(catalogue_bytes.decode("utf-8-sig"))
     today = datetime.now(timezone.utc).date()
     oldest = today - timedelta(days=14)
+    stations = clms._load_station_registry()
     dated_rows = []
+    all_candidates = []
     for row in rows:
         acquired_on = clms.row_date(row)
         urls = clms.candidate_cog_urls(row)
+        if acquired_on is not None and urls:
+            all_candidates.append((acquired_on, urls))
         if acquired_on is not None and oldest <= acquired_on <= today and urls:
             dated_rows.append((acquired_on, urls))
     dates = sorted({item[0] for item in dated_rows}, reverse=True)
     if not dates:
-        raise RuntimeError("no_recent_clms_sce_cog_found_in_14_day_window")
+        latest_available = max((item[0] for item in all_candidates), default=None)
+        latest_urls = list(dict.fromkeys(
+            url for day, candidates in all_candidates if day == latest_available
+            for url in candidates
+        ))
+        return {
+            "probe_status": "CATALOGUE_AVAILABLE_NO_RECENT_COG",
+            "persistence_status": "NOT_TESTED_TEMPORARY_DIRECTORY_ONLY",
+            "catalogue_url": clms.CATALOGUE_URL,
+            "catalogue_sha256": catalogue_sha256,
+            "catalogue_row_count": len(rows),
+            "catalogue_columns": list(rows[0].keys())[:50],
+            "lookback_days": 14,
+            "latest_catalogue_cog_date": latest_available.isoformat() if latest_available else None,
+            "latest_candidate_cog_count": len(latest_urls),
+            "latest_candidate_cog_sample": latest_urls[:3],
+            "sample_catalogue_rows": rows[:2] if not all_candidates else [],
+            "scientific_limitations": [
+                "No COG candidate with a parsed acquisition date was found in the last 14 days.",
+                "No raster pixels were downloaded or interpreted by this probe.",
+                "SCE is not snow depth or SWE and is not piste-level ground truth.",
+            ],
+        }
 
     acquired_on = dates[0]
     urls = list(dict.fromkeys(

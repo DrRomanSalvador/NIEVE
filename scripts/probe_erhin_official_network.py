@@ -46,7 +46,7 @@ async def _probe_dataset(client: httpx.AsyncClient, name: str, url: str) -> dict
             "http_status": response.status_code,
             "content_type": response.headers.get("content-type"),
             "response_bytes": len(payload),
-            "response_prefix": payload[:600].decode("utf-8", errors="replace"),
+            "response_prefix": payload[:5000].decode("utf-8", errors="replace"),
             "response_sha256": digest,
         }
     archive_bytes.seek(0)

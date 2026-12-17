@@ -299,3 +299,35 @@ def test_rain_on_bare_ground_does_not_transfer_heat_to_snowpack():
     assert result.rain_advective_heat_mj_m2 == 0.0
     assert model.state.total_swe_mm == 0.0
     assert result.runoff_mm == pytest.approx(7.0)
+
+
+def test_interlayer_conduction_redistributes_heat_without_changing_cold_content():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=-10.0, albedo=0.85),
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=-1.0, albedo=0.85),
+    ])
+    model = MultilayerSnowpackModel(state)
+    cold_before = model.state.cold_content_mj_m2
+    total_mass_before = model.state.total_swe_mm
+    result = model.step({
+        "air_temperature_c": -5.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+        "ground_heat_wm2": 0.0,
+    })
+    lower, upper = model.state.layers
+    assert lower.temperature_c > -10.0
+    assert upper.temperature_c < -1.0
+    assert model.state.cold_content_mj_m2 == pytest.approx(cold_before, abs=1e-8)
+    assert model.state.total_swe_mm == pytest.approx(total_mass_before)
+    assert result.net_energy_mj_m2 == pytest.approx(0.0)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_thermal_conductivity_prior_is_range_checked():
+    with pytest.raises(ValueError, match="snow_thermal_conductivity_w_m_k"):
+        SnowPhysicsParameters(snow_thermal_conductivity_w_m_k=0.0).validate()

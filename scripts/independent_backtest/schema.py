@@ -140,6 +140,7 @@ class Observation:
     value: float  # canonical unit
     qc_flag: str
     source_id: str
+    available_at: Optional[datetime] = None  # when this observation became available to forecasters
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,7 @@ class ForecastRecord:
     value: float
     archived_at: datetime
     record_sha256: str = field(default="")
+    published_at: Optional[datetime] = None  # when this forecast became publicly available
 
 
 QC_OK = {"OK", "GOOD", "0", "VALID"}

@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+import rasterio
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app import clms_raster_ingestion as clms  # noqa: E402
@@ -72,9 +73,16 @@ async def run_probe() -> dict:
             sidecar_path = raster_path.with_suffix(".json")
             if not raster_path.is_file() or not sidecar_path.is_file():
                 raise RuntimeError(f"clms_sce_probe_output_missing_for_{station_id}")
-            actual_sha = hashlib.sha256(raster_path.read_bytes()).hexdigest()
+            actual_sha = clms._sha256_file(raster_path)
             if actual_sha != saved["sha256"]:
                 raise RuntimeError(f"clms_sce_probe_checksum_mismatch_for_{station_id}")
+            with rasterio.open(raster_path) as dataset:
+                if dataset.count != 1 or dataset.crs is None:
+                    raise RuntimeError(f"clms_sce_probe_geotiff_structure_invalid_for_{station_id}")
+                if dataset.width != saved["width"] or dataset.height != saved["height"]:
+                    raise RuntimeError(f"clms_sce_probe_geotiff_dimensions_mismatch_for_{station_id}")
+                if dataset.read_masks(1).size != dataset.width * dataset.height:
+                    raise RuntimeError(f"clms_sce_probe_geotiff_mask_invalid_for_{station_id}")
             with sidecar_path.open(encoding="utf-8") as sidecar_file:
                 sidecar = json.load(sidecar_file)
             if sidecar.get("sha256") != actual_sha:

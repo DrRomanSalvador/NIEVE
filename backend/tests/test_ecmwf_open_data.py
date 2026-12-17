@@ -341,6 +341,7 @@ def test_lychee_confirmed_http_404_remains_fatal():
 
 def test_retrieve_product_archives_raw_grib_with_matching_size_and_sha(tmp_path):
     import hashlib
+    import json
 
     cycle = datetime(2026, 12, 15, 6, tzinfo=timezone.utc)
     payload = b"actual-grib-payload-for-archive-integrity"
@@ -362,12 +363,20 @@ def test_retrieve_product_archives_raw_grib_with_matching_size_and_sha(tmp_path)
         latitude=42.77, longitude=-0.36, decoder=decoder,
         raw_archive_dir=tmp_path / "raw",
     )
-    archived = tmp_path / "raw" / "ifs-oper-fc-2026121506.grib2"
+    archived_files = list((tmp_path / "raw").glob("ifs-oper-fc-2026121506-*.grib2"))
+    assert len(archived_files) == 1
+    archived = archived_files[0]
     assert archived.is_file()
     assert archived.read_bytes() == payload
     assert run["raw_archive_file"] == archived.name
     assert run["raw_bytes"] == len(payload)
-    assert run["raw_sha256"] == hashlib.sha256(payload).hexdigest()
+    expected_sha = hashlib.sha256(payload).hexdigest()
+    assert run["raw_sha256"] == expected_sha
+    manifest_path = archived.with_suffix(archived.suffix + ".json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["file"] == archived.name
+    assert manifest["bytes"] == len(payload)
+    assert manifest["sha256"] == expected_sha
 
 def test_cycle_lag_hours_selects_older_exact_common_cycle():
     newest = datetime(2026, 12, 15, 0, tzinfo=timezone.utc)

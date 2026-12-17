@@ -1083,7 +1083,7 @@
       "resolution": "CERRA 5 km grid; daily snowfall_sum, precipitation_sum, temperature_2m_mean and wind_speed_10m_mean",
       "cadence": "Daily; retrieved for hydrological years 2008-2013",
       "license_status": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
-      "commercial_use": "Underlying CERRA/ERA5-Land data may be reused under the applicable CC BY 4.0 terms with attribution, but the free hosted Open-Meteo API endpoint is non-commercial only. Commercial access requires the paid customer endpoint/key or direct access to the underlying data under its own licence.",
+      "commercial_use": "Underlying CERRA data may be reused under the applicable CC BY 4.0 terms with attribution, but the free hosted Open-Meteo API endpoint is non-commercial only. Commercial access requires the paid customer endpoint/key or direct access to the underlying CERRA data under its own licence.",
       "attribution": "Open-Meteo; CERRA, Copernicus Climate Change Service (C3S).",
       "status": "DISCOVERED",
       "limits": [
@@ -1109,7 +1109,7 @@
       "resolution": "ERA5-Land 0.1 degree (~9-11 km); hourly snow_depth in metres",
       "cadence": "Hourly; available from 1950 to present",
       "license_status": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
-      "commercial_use": "Underlying CERRA/ERA5-Land data may be reused under the applicable CC BY 4.0 terms with attribution, but the free hosted Open-Meteo API endpoint is non-commercial only. Commercial access requires the paid customer endpoint/key or direct access to the underlying data under its own licence.",
+      "commercial_use": "Underlying ERA5-Land data may be reused under the applicable CC BY 4.0 terms with attribution, but the free hosted Open-Meteo API endpoint is non-commercial only. Commercial access requires the paid customer endpoint/key or direct access to the underlying ERA5-Land data under its own licence.",
       "attribution": "Open-Meteo; ERA5-Land, Copernicus Climate Change Service (C3S).",
       "status": "DISCOVERED",
       "limits": [

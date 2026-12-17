@@ -23,18 +23,31 @@ def test_catalogue_date_extracts_iso_and_compact_date_tokens():
     assert module.row_date({"filename": "sce_20261345_cog.tif"}) is None
 
 
-def test_candidate_cog_urls_translates_public_eodata_s3_paths_and_rejects_untrusted_hosts():
+def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrusted_hosts():
+    s3_path = "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog"
     urls = module.candidate_cog_urls({
-        "s3_path": "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog",
+        "s3_path": s3_path,
         "a": "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/other.tif",
         "b": "https://evil.example/swift/v1/eodata/a.tif",
         "c": "http://s3.waw3-1.cloudferro.com/swift/v1/eodata/a.tif",
         "d": "s3://other-bucket/a.tif",
+        "e": "s3://eodata/CLMS/../private/object",
     })
     assert urls == [
-        "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog",
+        s3_path,
         "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/other.tif",
     ]
+
+
+def test_s3_raster_access_fails_closed_without_cdse_credentials(monkeypatch, tmp_path):
+    monkeypatch.delenv("CLMS_S3_ACCESS_KEY_ID", raising=False)
+    monkeypatch.delenv("CLMS_S3_SECRET_ACCESS_KEY", raising=False)
+    station = {"id": "N002", "longitude": -0.43, "latitude": 42.75, "elevation_m": 2080.0}
+    with pytest.raises(RuntimeError, match="clms_s3_credentials_not_configured"):
+        module._extract_station_window(
+            "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog",
+            "N002", date(2026, 12, 15), tmp_path, station,
+        )
 
 
 def test_sce_dn_counts_keep_fractional_snow_and_quality_flags_separate():

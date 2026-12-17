@@ -174,6 +174,30 @@ def test_ingestion_scope_is_formigal_only():
     assert set(scheduler.RESORTS) == {"formigal"}
 
 
+def test_status_endpoint_includes_database_backed_nwp_persistence(monkeypatch):
+    from fastapi.testclient import TestClient
+    from fastapi import FastAPI
+
+    async def fake_nwp_status():
+        return {
+            "status": "schema_missing",
+            "detail": "nwp_migration_not_applied",
+            "missing_tables": ["nwp_forecast_run", "nwp_forecast_value"],
+            "runs_count": None,
+            "values_count": None,
+        }
+
+    monkeypatch.setattr(scheduler, "nwp_persistence_status", fake_nwp_status)
+    app = FastAPI()
+    app.include_router(scheduler.router)
+    response = TestClient(app).get("/api/ingestion/status")
+    assert response.status_code == 200
+    assert response.json()["nwp_persistence"]["status"] == "schema_missing"
+    assert response.json()["nwp_persistence"]["missing_tables"] == [
+        "nwp_forecast_run", "nwp_forecast_value"
+    ]
+
+
 def test_status_endpoint_reports_scheduler_disabled_by_default(monkeypatch):
     from fastapi.testclient import TestClient
     from fastapi import FastAPI

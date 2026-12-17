@@ -1,5 +1,8 @@
 import os
 import uuid
+from pathlib import Path
+
+import psycopg
 
 import pytest
 
@@ -9,6 +12,17 @@ from app import continuous_store
 @pytest.mark.integration
 @pytest.mark.skipif(not os.getenv("DATABASE_URL"), reason="requires PostgreSQL integration database")
 def test_continuous_store_persists_last_known_good_in_postgres(monkeypatch):
+    migration = (
+        Path(__file__).resolve().parents[2]
+        / "database"
+        / "migrations"
+        / "20261217_001_continuous_feed_snapshots.sql"
+    )
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        for statement in migration.read_text(encoding="utf-8").split(";"):
+            if statement.strip():
+                connection.execute(statement)
+
     source = f"ci_test_{uuid.uuid4().hex}"
     first = {"depth_cm": 42, "provider": "fixture"}
     continuous_store.put(source, first, status="ONLINE", source_url="https://example.invalid/feed")

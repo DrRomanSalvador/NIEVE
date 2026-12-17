@@ -11,7 +11,6 @@ import json
 import os
 from datetime import datetime, timezone
 from typing import Any
-from pathlib import Path
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -30,20 +29,15 @@ def _connect():
     return psycopg.connect(_database_url(), connect_timeout=3)
 
 
-def _migration_path() -> Path:
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "database" / "migrations" / "20261217_001_continuous_feed_snapshots.sql"
-        if candidate.is_file():
-            return candidate
-    raise FileNotFoundError("continuous feed PostgreSQL migration is not packaged")
-
-
 def _ensure_schema(conn) -> None:
-    migration = _migration_path().read_text(encoding="utf-8")
-    for statement in migration.split(";"):
-        statement = statement.strip()
-        if statement:
-            conn.execute(statement)
+    """Verify the versioned schema exists; never apply DDL during application requests."""
+    row = conn.execute(
+        "SELECT to_regclass('public.continuous_feed_snapshots')"
+    ).fetchone()
+    if not row or row[0] is None:
+        raise RuntimeError(
+            "continuous_feed_snapshots_schema_missing; apply the versioned migration explicitly"
+        )
 
 
 def _iso(value):

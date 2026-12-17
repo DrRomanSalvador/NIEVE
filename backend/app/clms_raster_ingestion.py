@@ -147,7 +147,7 @@ def row_date(row: dict[str, str]) -> date | None:
             if key.casefold() not in keys and keys != set(row):
                 continue
             raw = str(value or "")
-            for token in re.findall(r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)", raw):
+            for token in re.findall(r"(?<!\d)(20\d{2})[-_/]?(\d{2})[-_/]?(\d{2})(?!\d)", raw):
                 try:
                     candidates.append(date(int(token[0]), int(token[1]), int(token[2])))
                 except ValueError:

@@ -137,7 +137,7 @@ def parse_catalogue(csv_text: str) -> list[dict[str, str]]:
 
 def row_date(row: dict[str, str]) -> date | None:
     priority_groups = (
-        {"date", "datetime", "acquisition_date", "contentdate", "content_date", "valid_date"},
+        {"nominal_date", "date", "datetime", "acquisition_date", "contentdate", "content_date", "content_date_start", "valid_date"},
         {"filename", "file_name", "s3_path", "path", "url", "name"},
         set(row),
     )
@@ -163,14 +163,23 @@ def candidate_cog_urls(row: dict[str, str]) -> list[str]:
         raw = str(value or "").strip()
         if not raw:
             continue
-        if not raw.startswith(("https://", "/")) and not raw.lower().endswith((".tif", ".tiff")):
+        if raw.startswith("s3://eodata/"):
+            object_key = raw.removeprefix("s3://eodata/")
+            if not object_key or ".." in object_key.split("/") or "\\" in object_key:
+                continue
+            url = f"https://{ALLOWED_COG_HOST}/swift/v1/eodata/{object_key}"
+        elif raw.startswith("https://"):
+            url = raw
+        elif raw.startswith("/"):
+            url = urljoin(CATALOGUE_URL, raw)
+        elif raw.lower().split("?", 1)[0].endswith((".tif", ".tiff")):
+            url = urljoin(CATALOGUE_URL, raw)
+        else:
             continue
-        lower = raw.split("?", 1)[0].lower()
-        if not lower.endswith((".tif", ".tiff")):
-            continue
-        url = raw if raw.startswith("https://") else urljoin(CATALOGUE_URL, raw)
         parsed = urlparse(url)
         if parsed.scheme != "https" or parsed.hostname != ALLOWED_COG_HOST:
+            continue
+        if not parsed.path.startswith("/swift/v1/eodata/"):
             continue
         urls.append(url)
     return list(dict.fromkeys(urls))

@@ -36,6 +36,8 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
         join_cfg: JoinConfig = JoinConfig(), source_audit=None, min_pairs: int = MIN_PAIRS_DATA_READY,
         generated_at: str | None = None) -> dict:
     """observations / forecasts: (path, meta_dict) tuples or None."""
+    if isinstance(min_pairs, bool) or not isinstance(min_pairs, int) or min_pairs < 1:
+        raise ValueError("min_pairs must be a positive integer")
     blockers: list[dict] = []
     inputs: dict = {}
     stations, st_rej = ([], [])

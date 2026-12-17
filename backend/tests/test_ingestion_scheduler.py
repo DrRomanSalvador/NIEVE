@@ -334,7 +334,7 @@ def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch,
     scheduler._state.clear()
     result = asyncio.run(scheduler.ingest_ecmwf())
     assert result["status"] == "UNAVAILABLE"
-    assert result["detail"] == "raw_archive_required_but_unavailable:NOT_CONFIGURED"
+    assert result["detail"] == "raw_archive_required_but_unavailable:MOUNT_CONFIGURATION_INCOMPLETE"
 
 
 def test_ecmwf_persists_nwp_values_in_degraded_mode_without_raw_archive(monkeypatch):

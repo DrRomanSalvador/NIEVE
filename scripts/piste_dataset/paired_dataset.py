@@ -55,7 +55,11 @@ def load_paired_dataset(path: str | Path, manifest: dict, *,
         problems.append("RECORD_KIND_INVALID")
     if manifest.get("sha256") != digest:
         problems.append("FILE_SHA256_MISMATCH")
-    _time(manifest.get("retrieved_at_utc"), "retrieved_at_utc")
+    if manifest.get("retrieved_at_utc"):
+        try:
+            _time(manifest["retrieved_at_utc"], "retrieved_at_utc")
+        except DatasetError as exc:
+            problems.append(str(exc))
     if problems:
         return {"status": "REJECTED", "pairs": [], "rejections": problems,
                 "file_sha256": digest}

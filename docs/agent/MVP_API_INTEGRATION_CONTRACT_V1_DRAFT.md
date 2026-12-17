@@ -1,8 +1,8 @@
 # NIEVE MVP — API and Integration Contract v1 (DRAFT)
 
-**Status: DRAFT — NOT APPROVED. No implementation may start until the owner approves this contract.**  
+**Status: APPROVED FOR IMPLEMENTATION — owner instruction “Finaliza”, 2026-12-17.**  
 **Contract owner:** Agent A / Integration Architect.  
-**Baseline repository:** `DrRomanSalvador/NIEVE`; expected base `37c6e4d166a569867cc36db2e160c0b051ab9079`.  
+**Baseline repository:** `DrRomanSalvador/NIEVE`; historical post-PR-140 baseline `37c6e4d166a569867cc36db2e160c0b051ab9079`; PR #148 was opened against `de758e18873f48e677e0edbc30b2739d21cfd23c`.  
 **Production URL:** https://nieve-production.up.railway.app  
 **Scope:** Formigal and Panticosa; only verified target coordinates, piste geometry and terrain elevations may enter spatially resolved products.
 
@@ -237,13 +237,20 @@ The unauthenticated refresh call above is a security-negative test and is expect
 - If the live deployment SHA or environment mode differs from the stated baseline, stop deployment changes and reconcile with Agent A/G.
 - If any source returns an unknown schema, missing units, out-of-domain coordinates, invalid time, failed QC or unclear reuse rights, quarantine it and report `MISSING`/ `DEGRADED`; do not infer or silently coerce.
 
-## 9. Approval
+## 9. Approval and execution decision
 
-**This document is a proposed contract, not approval.** The owner must approve or amend:
-1. the response schema and HTTP status policy in §1;
-2. the minimum source IDs and status semantics in §1.1–2;
-3. the proposed persistence tables in §4;
-4. the environment names and ownership in §3;
-5. the acceptance gates in §6.
+**Approved by owner instruction “Finaliza” on 2026-12-17.** This approval adopts the response schemas, source IDs/status semantics, persistence design targets (subject to Agent D schema reconciliation), environment-variable names/ownership and global acceptance gates in this document.
 
-No implementation agent starts until approval is recorded in this document and in the integration board.
+Security decision: `POST /api/realtime/refresh` remains protected by Bearer `INGESTION_ADMIN_TOKEN`. Unauthenticated calls MUST return 401; only an authenticated completed refresh that confirms durable persistence may return 200. This is the required secure interpretation of the HTTP acceptance criterion.
+
+Approval does not grant permission to invent or inject credentials, bypass source licences, apply migrations without a verified backup/restore, or deploy without the DevOps owner and project access. Missing provider credentials remain explicit `DISABLED`/`MISSING` states. The owner instruction authorizes implementation planning and code work within the stated ownership boundaries; it does not waive evidence gates.
+
+## 10. Current integration blockers (must be updated with evidence)
+
+- Railway linked accounts available to the current integration session returned no accessible projects; project/environment/service identifiers and deployment access are unavailable. Agent G cannot yet be run.
+- The connected tool surface in this session exposes cloud-agent status/transcript operations but no cloud-agent task-launch operation. No independent Railway agents have been started; do not report parallel agent activity.
+- Credentials for authenticated AEMET OpenData, Météo-France AROME/BRA and any gated feeds have not been supplied/verified in this session.
+- Official piste geometry, validated DEM coverage and a restorable production PostgreSQL backup have not been evidenced here.
+- Consequently no migration, Railway variable, scheduler, provider activation or production deployment is authorized/performed by this session.
+
+These are execution blockers, not grounds to fabricate data or weaken acceptance criteria.

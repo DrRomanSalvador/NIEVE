@@ -35,6 +35,8 @@ def test_upgrade_idempotent_constrained_and_rollback():
     try:
         con = psycopg.connect(url)
         con.commit()
+        con.execute("CREATE EXTENSION postgis")
+        con.commit()
         first = migrate.apply_migrations(con)
         assert VERSION in first
         migrate.apply_migrations(con)  # re-apply must not raise (idempotent DDL)

@@ -279,6 +279,47 @@ def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
     assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"
 
 
+def test_ecmwf_archive_pruning_removes_only_expired_nieve_files(monkeypatch, tmp_path):
+    import json
+    from datetime import timedelta
+
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_RETENTION_DAYS", "5")
+    old_name = "ifs-oper-fc-google-2026120100-old.grib2"
+    fresh_name = "ifs-oper-fc-google-2026121700-fresh.grib2"
+    foreign_name = "foreign-source-file.grib2"
+    old_path = tmp_path / old_name
+    fresh_path = tmp_path / fresh_name
+    foreign_path = tmp_path / foreign_name
+    old_path.write_bytes(b"old")
+    fresh_path.write_bytes(b"fresh")
+    foreign_path.write_bytes(b"foreign")
+
+    def write_manifest(raw_name, retrieved_at, source_id="ECMWF_OPEN_DATA"):
+        manifest_path = (tmp_path / raw_name).with_suffix(".grib2.json")
+        manifest_path.write_text(json.dumps({
+            "source_id": source_id,
+            "file": raw_name,
+            "retrieved_at_utc": retrieved_at.isoformat(),
+            "bytes": (tmp_path / raw_name).stat().st_size,
+            "sha256": "0" * 64,
+        }), encoding="utf-8")
+        return manifest_path
+
+    old_manifest = write_manifest(old_name, datetime.now(timezone.utc) - timedelta(days=10))
+    fresh_manifest = write_manifest(fresh_name, datetime.now(timezone.utc))
+    foreign_manifest = write_manifest(
+        foreign_name, datetime.now(timezone.utc) - timedelta(days=20), source_id="OTHER"
+    )
+
+    result = scheduler._prune_ecmwf_raw_archive(tmp_path)
+
+    assert result["removed_files"] == 1
+    assert result["removed_bytes"] == 3
+    assert not old_path.exists() and not old_manifest.exists()
+    assert fresh_path.exists() and fresh_manifest.exists()
+    assert foreign_path.exists() and foreign_manifest.exists()
+
+
 def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch, tmp_path):
     monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
     monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))

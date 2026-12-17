@@ -34,3 +34,29 @@ def test_coverage_counts_match_manifest():
     c = json.loads(api.COVERAGE_PATH.read_text())
     acquired = sum(1 for e in m["entries"] if e["status"] == "ACQUIRED")
     assert sum(c["acquired_by_category"].values()) == acquired
+
+
+
+def test_raw_archive_state_requires_files_not_just_manifest_entries(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "_DATA", tmp_path)
+    entries = [
+        {"status": "ACQUIRED", "local_path": "raw/erhin/a.zip"},
+        {"status": "ACQUIRED", "local_path": "raw/erhin/b.pdf"},
+        {"status": "BLOCKED", "local_path": None},
+        {"status": "ACQUIRED", "local_path": "../outside.txt"},
+    ]
+    state = api.raw_archive_state(entries)
+    assert state == {
+        "status": "MANIFEST_ONLY",
+        "expected_files": 3,
+        "present_files": 0,
+        "missing_files": 3,
+        "checksum_revalidated": False,
+    }
+    target = tmp_path / "raw/erhin/a.zip"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"archive")
+    state = api.raw_archive_state(entries)
+    assert state["present_files"] == 1
+    assert state["missing_files"] == 2
+    assert state["status"] == "MANIFEST_ONLY"

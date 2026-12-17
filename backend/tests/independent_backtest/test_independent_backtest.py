@@ -327,6 +327,39 @@ def test_station_cluster_bootstrap_preserves_station_series_and_requires_cluster
     withheld = metrics.basic(pairs[:6], n_boot=100)
     assert withheld["mae_ci95"] is None
 
+
+def test_invalid_join_tolerances_are_rejected():
+    with pytest.raises(ValueError, match="max_distance_m"):
+        joins.JoinConfig(max_distance_m=0)
+    with pytest.raises(ValueError, match="max_elevation_diff_m"):
+        joins.JoinConfig(max_elevation_diff_m=-1)
+    with pytest.raises(ValueError, match="time_tolerance_s"):
+        joins.JoinConfig(time_tolerance_s=-1)
+
+
+def test_same_value_observation_duplicate_with_conflicting_provenance_is_ambiguous():
+    pairs, excl = joins.join_pairs([_fc()], [_ob(), _ob(source_id="OTHER")], [_st()])
+    assert pairs == []
+    assert any(e["code"] == "AMBIGUOUS_OBSERVATION" for e in excl)
+
+
+def test_observation_availability_before_valid_time_is_rejected(tmp_path):
+    p = _write(tmp_path, "obs.csv", "station_id,timestamp,value,qc,available_at\\n"
+               "S0,2030-01-02T00:00:00Z,5,OK,2030-01-01T23:00:00Z\\n")
+    meta = _meta_for(p, variable="snow_depth", unit="cm", timezone="UTC", observation_kind="in_situ_observation")
+    res = importers.load_observations(p, meta)
+    assert res.records == []
+    assert res.rejections[0]["code"] == "OBSERVATION_AVAILABLE_BEFORE_VALID_TIME"
+
+
+def test_negative_snow_and_precipitation_values_are_rejected():
+    with pytest.raises(SchemaError, match="VALUE_NEGATIVE_FOR_NONNEGATIVE_VARIABLE"):
+        to_canonical_unit("snow_depth", -0.1, "cm")
+    with pytest.raises(SchemaError, match="VALUE_NEGATIVE_FOR_NONNEGATIVE_VARIABLE"):
+        to_canonical_unit("swe", -1, "mm")
+    with pytest.raises(SchemaError, match="VALUE_NEGATIVE_FOR_NONNEGATIVE_VARIABLE"):
+        to_canonical_unit("precipitation", -1, "mm")
+
 def test_duplicate_station_registry_is_ambiguous():
     pairs, excl = joins.join_pairs([_fc()], [_ob()], [_st(), _st(lat=42.8)])
     assert pairs == [] and any(e["code"] == "AMBIGUOUS_STATION_REGISTRY_DUPLICATE_ID" for e in excl)

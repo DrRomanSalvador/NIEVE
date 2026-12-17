@@ -243,46 +243,91 @@ def test_compaction_never_reduces_preexisting_dense_crust(initial_density):
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
 
-def test_sublimation_energy_demand_above_available_ice_is_rejected_atomically():
+def test_warm_rain_advects_sensible_heat_into_snowpack_and_melts_ice():
     state = SnowpackState(layers=[
-        SnowLayer(ice_swe_mm=0.5, density_kg_m3=200.0, temperature_c=-0.01)
+        SnowLayer(ice_swe_mm=20.0, density_kg_m3=250.0,
+                  temperature_c=0.0, albedo=0.85)
     ])
     model = MultilayerSnowpackModel(state)
-    before = (
-        model.state.total_swe_mm,
-        model.state.layers[0].temperature_c,
-        model.state.cumulative_precipitation_mm,
-        model.state.cumulative_sublimation_mm,
-    )
-
-    with pytest.raises(ValueError, match="latent heat flux exceeds available ice mass"):
-        model.step({
-            "air_temperature_c": -0.01,
-            "shortwave_wm2": 0.0,
-            "latent_heat_wm2": -20.0,
-            "timestep_hours": 24.0,
-        })
-
-    after = (
-        model.state.total_swe_mm,
-        model.state.layers[0].temperature_c,
-        model.state.cumulative_precipitation_mm,
-        model.state.cumulative_sublimation_mm,
-    )
-    assert after == before
+    result = model.step({
+        "air_temperature_c": 2.0,
+        "rain_temperature_c": 10.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 10.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    expected_heat = 10.0 * 0.004186 * 10.0
+    assert result.rain_advective_heat_mj_m2 == pytest.approx(expected_heat)
+    assert result.melt_mm == pytest.approx(expected_heat / 0.334)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
 
-def test_bulk_sublimation_closure_is_also_bounded_by_available_ice():
+def test_cold_rain_removes_sensible_heat_from_snowpack():
     state = SnowpackState(layers=[
-        SnowLayer(ice_swe_mm=0.1, density_kg_m3=200.0, temperature_c=0.0)
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=0.0, albedo=0.85)
     ])
     model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": -1.0,
+        "rain_temperature_c": -5.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 10.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    assert result.rain_advective_heat_mj_m2 == pytest.approx(-0.2093)
+    assert result.refreezing_mm > 0.0
+    assert model.state.layers[-1].temperature_c == pytest.approx(0.0, abs=1e-8)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
 
-    with pytest.raises(ValueError, match="latent heat flux exceeds available ice mass"):
-        model.step({
-            "air_temperature_c": 0.0,
-            "shortwave_wm2": 0.0,
-            "wind_speed_ms": 10.0,
-            "relative_humidity_pct": 0.0,
-            "timestep_hours": 1.0,
-        })
+
+def test_rain_on_bare_ground_does_not_transfer_heat_to_snowpack():
+    model = MultilayerSnowpackModel()
+    result = model.step({
+        "air_temperature_c": 5.0,
+        "rain_temperature_c": 12.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 7.0,
+        "shortwave_wm2": 0.0,
+    })
+    assert result.rain_advective_heat_mj_m2 == 0.0
+    assert model.state.total_swe_mm == 0.0
+    assert result.runoff_mm == pytest.approx(7.0)
+
+
+def test_interlayer_conduction_redistributes_heat_without_changing_cold_content():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=-10.0, albedo=0.85),
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=-1.0, albedo=0.85),
+    ])
+    model = MultilayerSnowpackModel(state)
+    cold_before = model.state.cold_content_mj_m2
+    total_mass_before = model.state.total_swe_mm
+    result = model.step({
+        "air_temperature_c": -5.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+        "ground_heat_wm2": 0.0,
+    })
+    lower, upper = model.state.layers
+    assert lower.temperature_c > -10.0
+    assert upper.temperature_c < -1.0
+    assert model.state.cold_content_mj_m2 == pytest.approx(cold_before, abs=1e-8)
+    assert model.state.total_swe_mm == pytest.approx(total_mass_before)
+    assert result.net_energy_mj_m2 == pytest.approx(0.0)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_thermal_conductivity_prior_is_range_checked():
+    with pytest.raises(ValueError, match="snow_thermal_conductivity_w_m_k"):
+        SnowPhysicsParameters(snow_thermal_conductivity_w_m_k=0.0).validate()

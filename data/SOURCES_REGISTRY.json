@@ -1167,6 +1167,33 @@
         "Snow depth and snowfall are model outputs, not independent observations or piste measurements.",
         "Grid-cell elevation and representativeness must be audited against each station and piste elevation band."
       ]
+    },
+    {
+      "id": "MITECO_ERHIN_HISTORICAL_ACQUISITION_2026_12_17",
+      "name": "ERHIN/MITECO acquired historical documents (manifest with SHA-256)",
+      "owner": "Ministerio para la Transición Ecológica y el Reto Demográfico",
+      "class": [
+        "DERIVED_REPORT_ARCHIVE",
+        "HISTORICAL_BASIN_SNOW_MODEL_OUTPUT",
+        "SATELLITE_REMOTE_SENSING_DOCUMENTS"
+      ],
+      "url": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
+      "public_reference": "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html",
+      "coverage": "Weekly report archives 2019-2020 to 2025-2026 (7 basin groups), ASTER/VAFN documents, remote-sensing memoirs; counts in data/erhin_historical_coverage.json",
+      "access": "Public PDF/ZIP; robots.txt honoured (Crawl-delay 10 s)",
+      "resolution": "Basin/mountain-system aggregate documents",
+      "cadence": "Weekly in season",
+      "license_status": "MITECO_AVISO_LEGAL_REUSE_WITH_CITATION_THIRD_PARTY_IP_EXCLUDED",
+      "commercial_use": "Reuse with source citation per aviso legal; raw files not redistributed in this repository",
+      "attribution": "Fuente: MITECO, programa ERHIN",
+      "status": "DISCOVERED",
+      "limits": [
+        "Archived documents are counted, not observations",
+        "Weekly ASTER reports are modelled output, not ground truth",
+        "VAFN series PDFs are image-only, no numeric series extracted",
+        "gis.miteco.gob.es downloads blocked: robots.txt unverifiable (fail-closed)",
+        "No coordinates are inferred for field campaigns"
+      ]
     }
   ]
 }

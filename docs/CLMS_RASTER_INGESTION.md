@@ -45,6 +45,9 @@ Required Railway configuration after the persistent volume is attached:
 - CLMS_RASTER_STORAGE_PERSISTENT=true
 - CLMS_RASTER_VOLUME_MOUNT=/var/lib/nieve-raster
 - CLMS_RASTER_ROOT=/var/lib/nieve-raster/clms
+
+The volume is shared with the ECMWF raw archive. CLMS writes only under the
+clms subdirectory; ECMWF uses ecmwf/raw. Do not provision a second volume.
 - CLMS_RASTER_INGESTION_ENABLED=true
 - CLMS_RASTER_INTERVAL_SECONDS=86400
 - INGESTION_ADMIN_TOKEN must already contain a strong secret.

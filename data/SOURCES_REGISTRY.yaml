@@ -466,9 +466,10 @@ sources:
     category: ["regional_avalanche_forecast", "expert_nivological_assessment"]
     endpoints:
       - "https://aludes.aragon.es/open-data/"
-      - "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
-    access: "Public XML; CAAML profile"
-    protocol: ["HTTPS", "XML", "CAAML"]
+      - "https://api.avalanche.report/albina/api/bulletins/latest"
+      - "https://api.avalanche.report/albina/api/bulletins/caaml?date={date}&regions=XA&lang=es"
+    access: "Public ALBINA API; latest-date endpoint followed by published CAAML v6 XML for parent region XA (all configured Aragón subregions)"
+    protocol: ["HTTPS", "JSON", "XML", "CAAML v6"]
     coverage: "Regiones de predicción del Pirineo aragonés; no equivale a evaluación por pista"
     resolution: "Regional expert danger ratings, elevation references, aspect references and avalanche problems"
     cadence: "Normally daily in winter; special updates may occur"

@@ -20,8 +20,9 @@ from typing import Callable
 SOURCE_ID = "ECMWF_OPEN_DATA"
 PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
 SOURCE_URL = PRODUCER_URL
+VALID_MIRRORS = frozenset({"aws", "google", "azure", "ecmwf"})
 MIRROR_SOURCE = os.getenv("ECMWF_OPEN_DATA_SOURCE", "google").strip().lower()
-if MIRROR_SOURCE not in {"aws", "google", "azure", "ecmwf"}:
+if MIRROR_SOURCE not in VALID_MIRRORS:
     raise RuntimeError("ecmwf_open_data_source_invalid")
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 LICENCE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
@@ -277,13 +278,16 @@ def validate_ecmwf_bundle(bundle: dict, *, allow_probe_only: bool = False) -> di
         raise ValueError("ecmwf_expected_products_missing")
     return bundle
 
-def _default_client_factory(model_id: str):
+def _default_client_factory(model_id: str, *, source: str | None = None):
     try:
         from ecmwf.opendata import Client
     except ImportError as exc:
         raise RuntimeError("ecmwf_opendata_dependency_unavailable") from exc
+    selected_source = (source or MIRROR_SOURCE).strip().lower()
+    if selected_source not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
     return Client(
-        source=MIRROR_SOURCE, model=model_id, resol="0p25",
+        source=selected_source, model=model_id, resol="0p25",
         maximum_retries=3, retry_after=(5, 30, 2), use_server_retry_after=True,
     )
 
@@ -292,7 +296,11 @@ def _retrieve_product(
     client, *, request: dict, model: dict, cycle: datetime,
     latitude: float, longitude: float, decoder: Callable = decode_grib_nearest,
     raw_archive_dir: Path | None = None,
+    transport_mirror: str | None = None,
 ) -> dict:
+    selected_mirror = (transport_mirror or MIRROR_SOURCE).strip().lower()
+    if selected_mirror not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
     with tempfile.TemporaryDirectory(prefix="nivo-ecmwf-") as directory:
         target = Path(directory) / "forecast.grib2"
         client.retrieve(**request, target=str(target))
@@ -311,7 +319,7 @@ def _retrieve_product(
             raw_archive_dir.mkdir(parents=True, exist_ok=True)
             archive_name = (
                 f"{model['model_id']}-{model['stream']}-{model['product_type']}-"
-                f"{cycle.strftime('%Y%m%d%H')}-{digest[:12]}.grib2"
+                f"{selected_mirror}-{cycle.strftime('%Y%m%d%H')}-{digest[:12]}.grib2"
             )
             archive_target = raw_archive_dir / archive_name
             temporary_target = None
@@ -344,7 +352,7 @@ def _retrieve_product(
                     "run_issued_at_utc": cycle.isoformat(),
                     "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
                     "source_url": SOURCE_URL,
-                    "transport_mirror": MIRROR_SOURCE,
+                    "transport_mirror": selected_mirror,
                     "file": archive_name,
                     "bytes": size,
                     "sha256": digest,
@@ -393,7 +401,7 @@ def _retrieve_product(
         "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION,
         "dependence_group": "ECMWF",
-        "transport_mirror": MIRROR_SOURCE,
+        "transport_mirror": selected_mirror,
         "values": values,
     }
 
@@ -406,6 +414,7 @@ async def fetch_ecmwf_open_data(
     raw_archive_dir: Path | None = None,
     cycle_lag_hours: int = 0,
     probe_only: bool = False,
+    transport_mirror: str | None = None,
 ) -> dict:
     """Fetch same-cycle IFS control, AIFS Single and IFS 50-member ensemble.
 
@@ -429,7 +438,10 @@ async def fetch_ecmwf_open_data(
         raise ValueError("ecmwf_cycle_lag_hours_must_be_non_negative_six_hour_multiple_within_probe_age_limit")
     if cycle_lag_hours > 0 and not probe_only:
         raise ValueError("ecmwf_older_cycle_selection_requires_probe_only")
-    factory = client_factory or _default_client_factory
+    mirror = (transport_mirror or MIRROR_SOURCE).strip().lower()
+    if mirror not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
+    factory = client_factory or (lambda model_id: _default_client_factory(model_id, source=mirror))
     models = [*DETERMINISTIC_MODELS, ENSEMBLE_MODEL]
     clients = [factory(model["model_id"]) for model in models]
     latest_requests = (
@@ -443,7 +455,7 @@ async def fetch_ecmwf_open_data(
         cycles.append(_utc_datetime(latest, "latest_cycle"))
     if any(cycle.minute != 0 or cycle.hour not in {0, 6, 12, 18} for cycle in cycles):
         return {
-            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID, "transport_mirror": MIRROR_SOURCE,
+            "status": "INVALID_PROVIDER_CYCLE", "source_id": SOURCE_ID, "transport_mirror": mirror,
             "cycles_utc": [cycle.isoformat() for cycle in cycles],
             "persistable": False, "runs": [],
         }
@@ -485,7 +497,7 @@ async def fetch_ecmwf_open_data(
             run = await asyncio.to_thread(
                 _retrieve_product, client, request=request, model=model, cycle=cycle,
                 latitude=latitude, longitude=longitude, decoder=decoder,
-                raw_archive_dir=raw_archive_dir,
+                raw_archive_dir=raw_archive_dir, transport_mirror=mirror,
             )
         except Exception as exc:
             return {
@@ -525,7 +537,7 @@ async def fetch_ecmwf_open_data(
     bundle = {
         "status": "AVAILABLE", "source_id": SOURCE_ID,
         "provider": "European Centre for Medium-Range Weather Forecasts",
-        "source_url": SOURCE_URL, "transport_mirror": MIRROR_SOURCE, "license_status": LICENCE_STATUS,
+        "source_url": SOURCE_URL, "transport_mirror": mirror, "license_status": LICENCE_STATUS,
         "attribution": ATTRIBUTION, "dependence_group": "ECMWF",
         "coordinates": {"latitude": latitude, "longitude": longitude},
         "run_issued_at_utc": cycle.isoformat(),

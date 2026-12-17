@@ -129,3 +129,18 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "NWP_SCHEMA_MISSING" in state
     assert "NWP_SCHEMA_MISSING" in gates
     assert "NWP_SCHEMA_MISSING" in commercial
+
+
+def test_production_migration_blockers_and_owner_actions_are_explicit():
+    runbook = read("docs/RUNBOOK_PRODUCTION_MIGRATION.md")
+    owner_actions = read("docs/OWNER_ACTIONS.md")
+    numbered_actions = [
+        line for line in owner_actions.splitlines()
+        if len(line) > 2 and line[0].isdigit() and line[1:3] == ". "
+    ]
+    assert len(numbered_actions) == 6
+    assert "NWP_SCHEMA_MISSING" in runbook
+    assert "20261215_001_nwp_forecasts.sql" in runbook
+    assert "no se debe aplicar" in runbook
+    assert "proxy TCP público" in runbook
+    assert "backup privado" in owner_actions

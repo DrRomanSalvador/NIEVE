@@ -45,14 +45,20 @@ async def _probe_dataset(client: httpx.AsyncClient, name: str, url: str) -> dict
         root = Path(directory)
         with zipfile.ZipFile(archive_bytes) as archive:
             members = archive.namelist()
-            archive.extractall(root)
+            for member in archive.infolist():
+                target = (root / member.filename).resolve()
+                if root.resolve() not in target.parents and target != root.resolve():
+                    raise RuntimeError(f"{name}: unsafe_zip_member")
+                archive.extract(member, root)
         shapefiles = list(root.rglob("*.shp"))
         if len(shapefiles) != 1:
             raise RuntimeError(f"{name}: expected_one_shapefile found={len(shapefiles)} members={members}")
         shp_path = shapefiles[0]
         prj_path = shp_path.with_suffix(".prj")
         crs_wkt = prj_path.read_text(encoding="utf-8", errors="replace") if prj_path.exists() else None
-        reader = shapefile.Reader(str(shp_path), encoding="utf-8")
+        cpg_path = shp_path.with_suffix(".cpg")
+        encoding = cpg_path.read_text(encoding="ascii", errors="ignore").strip() if cpg_path.exists() else "latin1"
+        reader = shapefile.Reader(str(shp_path), encoding=encoding)
         field_names = [field[0] for field in reader.fields[1:]]
         features = []
         for record, shape in zip(reader.records(), reader.shapes()):

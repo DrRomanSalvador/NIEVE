@@ -126,6 +126,27 @@ def parse_aragon_avalanche_caaml(
     }
 
 
+def _source_error_code(exc: Exception) -> tuple[str, int | None]:
+    """Return a bounded diagnostic without exposing request headers or credentials."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"SOURCE_HTTP_{exc.response.status_code}", exc.response.status_code
+    if isinstance(exc, httpx.TimeoutException):
+        return "SOURCE_TIMEOUT", None
+    if isinstance(exc, httpx.RequestError):
+        return "SOURCE_TRANSPORT_ERROR", None
+    if isinstance(exc, UnicodeError):
+        return "SOURCE_ENCODING_ERROR", None
+    if isinstance(exc, ValueError):
+        code = str(exc)
+        if code in {
+            "aragon_caaml_payload_size_invalid",
+            "aragon_caaml_dtd_not_allowed",
+            "aragon_caaml_xml_invalid",
+        }:
+            return code.upper(), None
+    return "SOURCE_FETCH_OR_PARSE_ERROR", None
+
+
 async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dict[str, Any]:
     del force_refresh  # The endpoint is fetched on demand; persistence/cache belongs to ingestion orchestration.
     try:
@@ -138,13 +159,16 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             payload = parse_aragon_avalanche_caaml(response.text)
             payload["http_status"] = response.status_code
             return payload
-    except (httpx.HTTPError, UnicodeError, ValueError):
+    except (httpx.HTTPError, UnicodeError, ValueError) as exc:
+        error_code, http_status = _source_error_code(exc)
         return {
             "source": SOURCE_ID,
             "source_url": SOURCE_URL,
             "format": "CAAML_XML",
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "status": "UNAVAILABLE",
+            "error_code": error_code,
+            "http_status": http_status,
             "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
             "bulletins": [],
             "limitations": ["official bulletin fetch or CAAML parsing failed; no fallback values are synthesized"],

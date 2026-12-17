@@ -67,3 +67,27 @@ def test_aragon_caaml_rejects_malformed_or_entity_payload(payload):
 def test_aragon_caaml_rejects_naive_fetch_timestamp():
     with pytest.raises(ValueError, match="timezone"):
         parse_aragon_avalanche_caaml("<observations/>", fetched_at=datetime(2026, 12, 17))
+
+
+from httpx import ConnectError, Request, Response, TimeoutException, HTTPStatusError
+from app.aragon_avalanche import _source_error_code
+
+
+@pytest.mark.parametrize(("exc", "expected", "http_status"), [
+    (TimeoutException("timed out"), "SOURCE_TIMEOUT", None),
+    (ConnectError("connection reset"), "SOURCE_TRANSPORT_ERROR", None),
+    (HTTPStatusError("unauthorized", request=Request("GET", "https://example.test"),
+                     response=Response(401, request=Request("GET", "https://example.test"))),
+     "SOURCE_HTTP_401", 401),
+    (UnicodeDecodeError("utf-8", b"\\xff", 0, 1, "invalid start byte"),
+     "SOURCE_ENCODING_ERROR", None),
+    (ValueError("aragon_caaml_xml_invalid"), "ARAGON_CAAML_XML_INVALID", None),
+])
+def test_source_failure_diagnostics_are_bounded(exc, expected, http_status):
+    assert _source_error_code(exc) == (expected, http_status)
+
+
+def test_unknown_source_exception_does_not_leak_details():
+    assert _source_error_code(RuntimeError("secret header=value")) == (
+        "SOURCE_FETCH_OR_PARSE_ERROR", None
+    )

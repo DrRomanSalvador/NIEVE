@@ -990,22 +990,22 @@ function renderPrediction(payload) {
     anchor_date: payload.snow_initial_state?.observed_at || null
   };
   const syntheticStart = initialState.kind !== "anchored";
-  const initialDepthP50 = Number(data.initial_snow_depth_cm?.p50);
+  const initialDepthP50 = data.initial_snow_depth_cm?.p50 == null ? NaN : Number(data.initial_snow_depth_cm.p50);
   const anchorText = initialState.kind === "anchored"
     ? "Anclaje sectorial: " + (initialState.anchor_source || "fuente no identificada") +
       " · " + formatLocalInstant(initialState.anchor_date) +
       ". No es una medición individual de pista; el SWE se deriva con un prior de densidad."
     : "Sin observaciones que fijen el manto de partida: no se muestran valores absolutos";
   const cards = entries.map(([key, value]) => {
-    const continuityValue = Number(value.physical_continuity_probability);
+    const continuityValue = value.physical_continuity_probability == null ? NaN : Number(value.physical_continuity_probability);
     const continuity = Number.isFinite(continuityValue) ? continuityValue : null;
-    const ros = Number(value.ros_risk_probability);
+    const ros = value.ros_risk_probability == null ? NaN : Number(value.ros_risk_probability);
     const swe = value.swe_mm || {}, depth = value.snow_depth_cm || {}, drain = value.liquid_water_drainage_mm || {};
-    const range = (metric, digits, unit) => metric && Number.isFinite(Number(metric.p10)) && Number.isFinite(Number(metric.p90))
+    const range = (metric, digits, unit) => metric && metric.p10 != null && metric.p90 != null && Number.isFinite(Number(metric.p10)) && Number.isFinite(Number(metric.p90))
       ? Number(metric.p10).toFixed(digits) + "–" + Number(metric.p90).toFixed(digits) + " " + unit : "No disponible";
     const drainage = drain.p50 != null && Number.isFinite(Number(drain.p50))
       ? Number(drain.p50).toFixed(1) + " mm" : "No disponible";
-    const deltaDepth = Number.isFinite(initialDepthP50) && Number.isFinite(Number(depth.p50))
+    const deltaDepth = depth.p50 != null && Number.isFinite(initialDepthP50) && Number.isFinite(Number(depth.p50))
       ? ((Number(depth.p50) - initialDepthP50) > 0 ? "+" : "") + (Number(depth.p50) - initialDepthP50).toFixed(1) + " cm"
       : "No disponible";
     const continuityLabel = continuity == null ? "Sin indicador" :

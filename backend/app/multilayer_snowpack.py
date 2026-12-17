@@ -8,6 +8,7 @@ are a documented bulk closure, not a full SNOWPACK/Crocus solver.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from math import isfinite
 from typing import Any, Mapping, Sequence
 
@@ -171,7 +172,7 @@ class MultilayerSnowpackModel:
             return snow, rain
         total = _number(forcing.get("precipitation_mm", 0.0),
                         "precipitation_mm", minimum=0.0)
-        snow_fraction = 1.0 / (1.0 + __import__("math").exp(
+        snow_fraction = 1.0 / (1.0 + math.exp(
             max(-30.0, min(30.0, (air_temp - 1.0) * 1.55))
         ))
         snow = total * snow_fraction
@@ -249,17 +250,19 @@ class MultilayerSnowpackModel:
                     self.state.layers[index - 1].liquid_swe_mm += excess
                 else:
                     runoff += excess
+        self.state.layers = [
+            layer for layer in self.state.layers
+            if layer.ice_swe_mm + layer.liquid_swe_mm > MASS_TOL_MM
+        ]
         return runoff
 
     def _compact_and_age(self, dt_h: float) -> None:
-        for layer in self.state.layers:
+        for index, layer in enumerate(self.state.layers):
             layer.age_hours += dt_h
             # Empirical rate prior: temperature- and overburden-dependent
             # compaction; it changes depth, never water mass.
-            overburden = sum(x.ice_swe_mm for x in self.state.layers[
-                self.state.layers.index(layer) + 1:
-            ])
-            rate_h = 1.0e-5 * (1.0 + overburden / 100.0) * __import__("math").exp(
+            overburden = sum(x.ice_swe_mm for x in self.state.layers[index + 1:])
+            rate_h = 1.0e-5 * (1.0 + overburden / 100.0) * math.exp(
                 min(4.0, max(-4.0, layer.temperature_c / 8.0))
             )
             layer.density_kg_m3 = min(
@@ -307,12 +310,13 @@ class MultilayerSnowpackModel:
         self.state.cumulative_precipitation_mm += snow + rain
 
         if not self.state.layers and rain > 0:
-            # Rain on bare ground is not snowpack storage and is not included in
-            # snowpack runoff; it is reported as immediate runoff below.
+            # Rain on bare ground is not snowpack storage and is reported as
+            # immediate runoff. Snowfall, if present, has already created a layer.
             runoff = rain
             net_energy = 0.0
             latent_energy = 0.0
             melt = sublimation = refreezing = 0.0
+            energy_unresolved = 0.0
         else:
             if rain > 0 and self.state.layers:
                 self.state.layers[-1].liquid_swe_mm += rain
@@ -337,10 +341,8 @@ class MultilayerSnowpackModel:
                         if remaining <= MASS_TOL_MM:
                             break
                     self.state.cumulative_sublimation_mm += sublimation
-                elif latent_energy > 0:
-                    deposition = latent_energy / LATENT_HEAT_SUBLIMATION_MJ_KG
-                    surface.ice_swe_mm += deposition
-                    self.state.cumulative_precipitation_mm += deposition
+                # Positive latent heat flux is retained as an energy input.
+                # Vapour deposition is not represented as a mass source in v0.1.
 
                 energy_available = net_energy
                 if energy_available < 0:
@@ -365,16 +367,16 @@ class MultilayerSnowpackModel:
                         surface.temperature_c = 0.0
                         self.state.cumulative_melt_mm += melt
                 runoff = 0.0
-                cold_capacity_before = cold_before
+                refreezing_before = self.state.cumulative_refreezing_mm
                 runoff = self._percolate()
-                refreezing = self.state.cumulative_refreezing_mm
+                refreezing = self.state.cumulative_refreezing_mm - refreezing_before
                 self.state.cumulative_runoff_mm += runoff
                 self._compact_and_age(dt_h)
                 self._merge_layers()
                 # Unused energy is explicitly reported, not silently assigned
                 # to a fictitious physical state.
                 energy_unresolved = max(
-                    0.0, net_energy - max(0.0, cold_capacity_before - self.state.cold_content_mj_m2)
+                    0.0, net_energy - max(0.0, cold_before - self.state.cold_content_mj_m2)
                     - melt * LATENT_HEAT_FUSION_MJ_KG
                 )
             else:

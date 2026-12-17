@@ -23,6 +23,17 @@ def test_catalogue_date_extracts_iso_and_compact_date_tokens():
     assert module.row_date({"filename": "sce_20261345_cog.tif"}) is None
 
 
+def test_catalogue_uses_nominal_acquisition_date_not_catalogue_ingestion_date():
+    row = {
+        "nominal_date": "2026-10-02T00:00:00.000",
+        "content_date_start": "2026-10-02T00:00:00.000",
+        "ingestion_date": "2026-12-17T00:00:00.000",
+        "s3_path": "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/10/02/product_cog",
+    }
+    assert module.row_date(row) == date(2026, 10, 2)
+    assert module.candidate_cog_urls(row) == [row["s3_path"]]
+
+
 def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrusted_hosts():
     s3_path = "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog"
     urls = module.candidate_cog_urls({

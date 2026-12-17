@@ -153,4 +153,6 @@ def test_production_migration_blockers_and_owner_actions_are_explicit():
     assert "20261215_001_nwp_forecasts.sql" in runbook
     assert "No ejecutar `python -m app.migrate apply`" in runbook
     assert "proxy TCP público" in runbook
+    assert "DDL implícito" in runbook
+    assert "PR #137" in runbook
     assert "backup privado" in owner_actions

@@ -37,8 +37,19 @@ jobs:
           from app.aragon_avalanche import fetch_aragon_avalanche_bulletin
 
           result = asyncio.run(fetch_aragon_avalanche_bulletin(force_refresh=True))
+          print(json.dumps({
+              "source": result["source"],
+              "status": result["status"],
+              "http_status": result.get("http_status"),
+              "error_type": result.get("error_type"),
+              "bulletin_count": len(result["bulletins"]),
+              "fetched_at": result["fetched_at"],
+              "payload_sha256": result.get("payload_sha256"),
+              "danger_rating_count": sum(len(b["danger_ratings"]) for b in result["bulletins"]),
+              "avalanche_problem_count": sum(len(b["avalanche_problems"]) for b in result["bulletins"]),
+          }, ensure_ascii=False, sort_keys=True))
           if result["status"] == "UNAVAILABLE":
-              raise SystemExit("Official Aragón CAAML source could not be fetched or parsed")
+              raise SystemExit("Official Aragón CAAML source could not be fetched or parsed; inspect HTTP status/error type above")
           if not result["bulletins"]:
               raise SystemExit("Official XML was parsed but contains no Bulletin node")
           print(json.dumps({

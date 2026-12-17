@@ -142,7 +142,7 @@ invariants:
   LOW_PHYSICAL_CONTINUITY_threshold_changed: false
   protected_engine_changed_in_current_release: false
 next_gates:
-  - "Complete exact-head CI and merge PR #123 and PR #135 only after all required jobs pass."
+  - "Complete exact-head CI for every open PR and merge only after all required jobs pass."
   - "Create a private production backup and restore-test it; then apply NWP migration 20261215_001 under the approved owner procedure."
   - "Acquire two genuinely additional ECMWF cycles and validate resort-specific coverage."
   - "Obtain authorized independent SAIH/AEMET/ERHIN observations and CLMS rasters."

@@ -155,6 +155,7 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "free hosted API" in registry
     assert "non-commercial use" in registry
     assert "commercial_forecast_configured=false" in gates
+    assert "\\n" not in commercial
     assert "no existe licencia/clave comercial configurada" in commercial
     assert "licencia comercial" in sales
     assert "licencia comercial" in one_pager

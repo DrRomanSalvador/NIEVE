@@ -132,7 +132,7 @@ def test_forecast_archived_after_valid_time_is_excluded(tmp_path):
     sp, obs, fc = build_case(tmp_path, fc_archived_offset_h=+30)  # archived 30h after init => after valid (24h)
     stations, _ = importers.load_stations(sp)
     pairs, excl = joins.join_pairs(importers.load_forecast_archive(*fc).records, importers.load_observations(*obs).records, stations)
-    assert pairs == [] and {e["code"] for e in excl} == {"LEAKAGE_ARCHIVED_AFTER_VALID_TIME"}
+    assert pairs == [] and {e["code"] for e in excl} == {"LEAKAGE_ARCHIVED_NOT_BEFORE_VALID_TIME"}
 
 
 def test_rolling_origin_has_no_temporal_leakage(tmp_path):
@@ -207,6 +207,10 @@ def test_time_rules():
         parse_time_utc("2030-01-01T12:00:00")
     with pytest.raises(SchemaError, match="TIMEZONE_UNKNOWN"):
         parse_time_utc("2030-01-01T12:00:00", "Mars/Olympus")
+    with pytest.raises(SchemaError, match="TIMEZONE_AMBIGUOUS_LOCAL"):
+        parse_time_utc("2026-10-25T02:30:00", "Europe/Madrid")
+    with pytest.raises(SchemaError, match="TIMEZONE_NONEXISTENT_LOCAL"):
+        parse_time_utc("2026-03-29T02:30:00", "Europe/Madrid")
 
 
 def test_unit_rules():
@@ -277,6 +281,35 @@ def test_identical_duplicates_collapse_conflicts_excluded():
     pairs, excl = joins.join_pairs([_fc()], [_ob(), _ob(value=99.0)], [_st()])
     assert pairs == [] and any(e["code"] == "AMBIGUOUS_OBSERVATION" for e in excl)
 
+
+
+def test_same_value_forecast_duplicate_with_conflicting_location_is_excluded():
+    pairs, excl = joins.join_pairs([_fc(), _fc(lon=-0.25)], [_ob()], [_st()])
+    assert pairs == []
+    assert any(e["code"] == "AMBIGUOUS_FORECAST_CONFLICTING_DUPLICATES" for e in excl)
+
+
+def test_forecast_archived_exactly_at_valid_time_is_excluded():
+    f = _fc(archived_at=T0 + timedelta(hours=24))
+    pairs, excl = joins.join_pairs([f], [_ob()], [_st()])
+    assert pairs == []
+    assert any(e["code"] == "LEAKAGE_ARCHIVED_NOT_BEFORE_VALID_TIME" for e in excl)
+
+
+def test_station_cluster_bootstrap_preserves_station_series_and_requires_clusters():
+    pairs = []
+    for station in range(10):
+        for day in range(3):
+            pairs.append(joins.Pair("M", f"S{station}", "R", 1800.0, "snow_depth",
+                                    T0 + timedelta(days=day), T0 + timedelta(days=day, hours=24),
+                                    24.0, float(day + station), float(day), 1, 0.0))
+    result = metrics.basic(pairs, n_boot=100)
+    assert result["n"] == 30
+    assert result["n_station_clusters"] == 10
+    assert result["mae_ci95"] is not None
+    assert result["ci_method"].startswith("station-cluster bootstrap")
+    withheld = metrics.basic(pairs[:6], n_boot=100)
+    assert withheld["mae_ci95"] is None
 
 def test_duplicate_station_registry_is_ambiguous():
     pairs, excl = joins.join_pairs([_fc()], [_ob()], [_st(), _st(lat=42.8)])

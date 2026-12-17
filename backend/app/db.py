@@ -41,6 +41,7 @@ _MEMORY_FLUSH_BATCH = 2000
 REQUIRED_PERSISTENCE_TABLES = (
     "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
     "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
+    "nwp_forecast_run", "nwp_forecast_value",
 )
 _READINESS_CACHE_SECONDS = 15.0
 _READINESS_CACHE = {}

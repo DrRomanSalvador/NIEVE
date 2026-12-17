@@ -241,3 +241,48 @@ def test_compaction_never_reduces_preexisting_dense_crust(initial_density):
     assert model.state.layers[0].density_kg_m3 >= initial_density
     assert model.state.layers[0].density_kg_m3 <= 917.0
     assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_sublimation_energy_demand_above_available_ice_is_rejected_atomically():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=0.5, density_kg_m3=200.0, temperature_c=-0.01)
+    ])
+    model = MultilayerSnowpackModel(state)
+    before = (
+        model.state.total_swe_mm,
+        model.state.layers[0].temperature_c,
+        model.state.cumulative_precipitation_mm,
+        model.state.cumulative_sublimation_mm,
+    )
+
+    with pytest.raises(ValueError, match="latent heat flux exceeds available ice mass"):
+        model.step({
+            "air_temperature_c": -0.01,
+            "shortwave_wm2": 0.0,
+            "latent_heat_wm2": -20.0,
+            "timestep_hours": 24.0,
+        })
+
+    after = (
+        model.state.total_swe_mm,
+        model.state.layers[0].temperature_c,
+        model.state.cumulative_precipitation_mm,
+        model.state.cumulative_sublimation_mm,
+    )
+    assert after == before
+
+
+def test_bulk_sublimation_closure_is_also_bounded_by_available_ice():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=0.1, density_kg_m3=200.0, temperature_c=0.0)
+    ])
+    model = MultilayerSnowpackModel(state)
+
+    with pytest.raises(ValueError, match="latent heat flux exceeds available ice mass"):
+        model.step({
+            "air_temperature_c": 0.0,
+            "shortwave_wm2": 0.0,
+            "wind_speed_ms": 10.0,
+            "relative_humidity_pct": 0.0,
+            "timestep_hours": 1.0,
+        })

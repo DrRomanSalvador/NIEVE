@@ -382,6 +382,40 @@ class MultilayerSnowpackModel:
         mass_before = self.state.total_swe_mm
         cold_before = self.state.cold_content_mj_m2
         snow, rain = self._phase_partition(forcing, air_temp)
+
+        # Preflight the surface energy flux before mutating state. A negative
+        # latent flux is represented only as sublimation of available ice in
+        # this model version; reject forcing that would require more mass than
+        # the current pack plus snowfall can supply. This keeps the latent
+        # energy sink and sublimation mass transfer exactly coupled.
+        if snow > 0:
+            flux_surface = SnowLayer(
+                ice_swe_mm=snow,
+                density_kg_m3=self.parameters.fresh_snow_density_kg_m3,
+                temperature_c=min(0.0, air_temp),
+                grain_radius_mm=0.12,
+                albedo=0.88,
+            )
+        elif self.state.layers:
+            flux_surface = self.state.layers[-1]
+        else:
+            flux_surface = None
+
+        if flux_surface is None:
+            net_energy = latent_energy = 0.0
+        else:
+            net_energy, latent_energy = self._energy_flux_mj_m2(
+                forcing, flux_surface, air_temp, dt_h
+            )
+        if latent_energy < 0:
+            sublimation_demand = -latent_energy / LATENT_HEAT_SUBLIMATION_MJ_KG
+            available_ice = self.state.ice_swe_mm + snow
+            if sublimation_demand > available_ice + MASS_TOL_MM:
+                raise ValueError(
+                    "latent heat flux exceeds available ice mass; "
+                    "evaporation and bare-ground vapour transfer are not implemented"
+                )
+
         self._add_snow(snow, air_temp)
         self.state.cumulative_precipitation_mm += snow + rain
 
@@ -398,11 +432,11 @@ class MultilayerSnowpackModel:
             if rain > 0 and self.state.layers:
                 self.state.layers[-1].liquid_swe_mm += rain
             surface = self.state.layers[-1] if self.state.layers else None
-            net_energy = latent_energy = melt = sublimation = 0.0
+            melt = sublimation = 0.0
             if surface is not None:
-                net_energy, latent_energy = self._energy_flux_mj_m2(
-                    forcing, surface, air_temp, dt_h
-                )
+                # Fluxes were precomputed against the same surface state before
+                # any mutation, so invalid latent demand cannot partially alter
+                # the snowpack before being rejected.
                 # Sublimation is an external mass loss. Positive latent flux is
                 # deposition and adds mass; negative flux removes mass.
                 if latent_energy < 0:

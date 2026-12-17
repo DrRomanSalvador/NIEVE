@@ -4,10 +4,10 @@ repository: "DrRomanSalvador/NIEVE"
 updated_at_utc: "2026-12-17"
 main:
   branch: "main"
-  current_sha: "ac92635595712de0647d58f5f84a34b507521fb2"
+  current_sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
   latest_merge:
-    pr: 135
-    merge_sha: "ac92635595712de0647d58f5f84a34b507521fb2"
+    pr: 137
+    merge_sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
   merged_predictive_work:
     pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
     pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
@@ -16,21 +16,22 @@ main:
     pr_108: "ERHIN field-to-GIS exact matching route and tests; live GIS remains robots-blocked"
     pr_123: "CLMS SWE-NH 5km v2 excluded from Formigal/Panticosa mountain-domain use"
     pr_135: "Open-Meteo free hosted API classified non-commercial only; paid commercial endpoint required"
+    pr_137: "Date-prefixed migrations discovered; NWP schema verification extended; request-time DDL removed from continuous_store"
   exact_head_ci:
     pr_114_head_sha: "dd8af405e68e61a7851534c65523ced5cb0ce93c"
     pr_114_run: 49598899797
     conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
   main_push_ci:
-    run_id: 49943260876
-    sha: "ac92635595712de0647d58f5f84a34b507521fb2"
-    status: "SUCCESS"
+    run_id: 49946247474
+    sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
+    status: "IN_PROGRESS"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
       test: "SUCCESS"
       postgis_schema_integration: "SUCCESS"
       governance: "SUCCESS"
-      browser_e2e: "SUCCESS"
+      browser_e2e: "IN_PROGRESS"
       free_execution: "SUCCESS"
       ecmwf_live_probe: "SKIPPED"
 railway:
@@ -38,8 +39,8 @@ railway:
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   latest_deployment:
-    id: "15555d53-8fe0-469b-a093-7d04a7d2449a"
-    commit_sha: "ac92635595712de0647d58f5f84a34b507521fb2"
+    id: "ec29bdd3-2cd5-4ab6-acba-970719281977"
+    commit_sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
     status: "SUCCESS"
     url: "https://nieve-production.up.railway.app"
   runtime:
@@ -51,7 +52,8 @@ railway:
     commercial_forecast_configured: false
     production_writes: true
     production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY; ECMWF_ENABLED_DEGRADED_NWP_SCHEMA_MISSING"
-    runtime_schema_autoddl: "ACTIVE_UNTIL_PR137_DEPLOYED"
+    runtime_source_registry: "OPEN_METEO_FREE_FORECAST_API_MISSING_IN_CURRENT_DEPLOYMENT; FIX_PENDING_PR138"
+    runtime_schema_autoddl: "REMOVED_IN_E63B_DEPLOYMENT; only gated db initialization and explicit migrate.py remain"
     production_migrations: false
 product:
   release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"

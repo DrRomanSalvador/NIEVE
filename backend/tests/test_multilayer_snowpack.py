@@ -1,0 +1,114 @@
+import pytest
+
+from app.multilayer_snowpack import (
+    MultilayerSnowpackModel, SnowLayer, SnowpackState,
+)
+
+
+def test_snowfall_creates_distinct_layer_and_conserves_mass():
+    model = MultilayerSnowpackModel()
+    result = model.step({
+        "air_temperature_c": -6.0,
+        "snowfall_mm": 12.0,
+        "rainfall_mm": 0.0,
+        "shortwave_wm2": 0.0,
+    })
+    assert len(model.state.layers) == 1
+    assert model.state.ice_swe_mm == pytest.approx(12.0)
+    assert model.state.total_swe_mm == pytest.approx(12.0)
+    assert abs(result.mass_balance_residual_mm) <= 1e-8
+
+
+def test_energy_input_warms_cold_content_before_melting():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=100.0, density_kg_m3=250.0,
+                  temperature_c=-5.0, albedo=0.2)
+    ])
+    model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": 1.0,
+        "shortwave_wm2": 500.0,
+        "sensible_heat_wm2": 0.0,
+        "longwave_net_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    assert result.cold_content_after_mj_m2 <= result.cold_content_before_mj_m2
+    assert result.melt_mm > 0.0
+    assert result.mass_after_mm == pytest.approx(
+        result.mass_before_mm - result.sublimation_mm - result.runoff_mm
+    )
+
+
+def test_negative_energy_cools_surface_without_creating_mass():
+    state = SnowpackState(layers=[
+        SnowLayer(ice_swe_mm=80.0, density_kg_m3=200.0,
+                  temperature_c=-1.0)
+    ])
+    model = MultilayerSnowpackModel(state)
+    result = model.step({
+        "air_temperature_c": -15.0,
+        "shortwave_wm2": 0.0,
+        "longwave_net_wm2": -80.0,
+        "sensible_heat_wm2": 0.0,
+        "latent_heat_wm2": 0.0,
+    })
+    assert result.cold_content_after_mj_m2 > result.cold_content_before_mj_m2
+    assert result.mass_after_mm == pytest.approx(80.0)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_rain_on_bare_ground_is_not_added_to_snowpack():
+    model = MultilayerSnowpackModel()
+    result = model.step({
+        "air_temperature_c": 5.0,
+        "snowfall_mm": 0.0,
+        "rainfall_mm": 7.0,
+        "shortwave_wm2": 0.0,
+    })
+    assert model.state.total_swe_mm == 0.0
+    assert result.runoff_mm == pytest.approx(7.0)
+    assert result.mass_balance_residual_mm == pytest.approx(0.0, abs=1e-8)
+
+
+def test_multistep_mass_balance_including_melt_and_runoff():
+    model = MultilayerSnowpackModel()
+    forcings = [
+        {"air_temperature_c": -5.0, "snowfall_mm": 40.0,
+         "rainfall_mm": 0.0, "shortwave_wm2": 0.0},
+        {"air_temperature_c": 2.0, "snowfall_mm": 0.0,
+         "rainfall_mm": 12.0, "shortwave_wm2": 650.0,
+         "sensible_heat_wm2": 50.0, "latent_heat_wm2": 0.0},
+        {"air_temperature_c": -3.0, "snowfall_mm": 5.0,
+         "rainfall_mm": 0.0, "shortwave_wm2": 0.0},
+    ]
+    diagnostics = model.run(forcings)
+    assert all(abs(item.mass_balance_residual_mm) <= 1e-8
+               for item in diagnostics)
+    assert model.state.total_swe_mm == pytest.approx(
+        sum(x.snowfall_mm + x.rainfall_mm - x.sublimation_mm - x.runoff_mm
+            for x in diagnostics)
+    )
+
+
+def test_layer_count_is_bounded_without_changing_total_water_mass():
+    model = MultilayerSnowpackModel(maximum_layers=3)
+    for _ in range(8):
+        model.step({
+            "air_temperature_c": -8.0,
+            "snowfall_mm": 2.0,
+            "rainfall_mm": 0.0,
+            "shortwave_wm2": 0.0,
+        })
+    assert len(model.state.layers) <= 3
+    assert model.state.total_swe_mm == pytest.approx(16.0)
+
+
+@pytest.mark.parametrize("forcing", [
+    {"air_temperature_c": -2.0, "snowfall_mm": -1.0},
+    {"air_temperature_c": float("nan"), "shortwave_wm2": 0.0},
+    {"air_temperature_c": -2.0, "shortwave_wm2": -5.0},
+])
+def test_invalid_forcing_is_rejected(forcing):
+    model = MultilayerSnowpackModel()
+    with pytest.raises(ValueError):
+        model.step(forcing)

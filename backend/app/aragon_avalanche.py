@@ -50,16 +50,35 @@ def _refs(node: ET.Element, name: str) -> list[str]:
     return list(dict.fromkeys(values))
 
 
+def _elevation(node: ET.Element) -> dict[str, str | None] | None:
+    elevation = next((x for x in node.iter() if _local_name(x.tag) == "elevation"), None)
+    if elevation is None:
+        return None
+    return {
+        "lower_bound": _first_text(elevation, {"lowerBound"}),
+        "upper_bound": _first_text(elevation, {"upperBound"}),
+        "uom": next((v for k, v in elevation.attrib.items() if _local_name(k) == "uom"), None),
+    }
+
+
+def _aspects(node: ET.Element) -> list[str]:
+    return list(dict.fromkeys(
+        child.text.strip()
+        for child in node.iter()
+        if _local_name(child.tag) == "aspect" and child.text and child.text.strip()
+    ))
+
+
 def _bulletin_record(node: ET.Element) -> dict[str, Any]:
     valid_time = next((x for x in node.iter() if _local_name(x.tag) == "validTime"), None)
     validity: dict[str, str | None] = {"start": None, "end": None}
     if valid_time is not None:
-        validity["start"] = _first_text(valid_time, {"beginPosition", "startPosition"})
-        validity["end"] = _first_text(valid_time, {"endPosition"})
+        validity["start"] = _first_text(valid_time, {"startTime", "beginPosition", "startPosition"})
+        validity["end"] = _first_text(valid_time, {"endTime", "endPosition"})
 
     ratings = []
     for item in node.iter():
-        if _local_name(item.tag) != "DangerRating":
+        if _local_name(item.tag) not in {"DangerRating", "dangerRating"}:
             continue
         rating = _first_text(item, {"mainValue"})
         if rating is not None:
@@ -67,26 +86,39 @@ def _bulletin_record(node: ET.Element) -> dict[str, Any]:
                 "danger_level": rating,
                 "elevation_refs": _refs(item, "validElevation"),
                 "aspect_refs": _refs(item, "validAspect"),
+                "elevation": _elevation(item),
+                "aspects": _aspects(item),
+                "valid_time_period": _first_text(item, {"validTimePeriod"}),
             })
 
     problems = []
     for item in node.iter():
-        if _local_name(item.tag) != "AvProblem":
+        if _local_name(item.tag) not in {"AvProblem", "avalancheProblem"}:
             continue
         problems.append({
-            "problem_type": _first_text(item, {"type"}),
+            "problem_type": _first_text(item, {"problemType", "type"}),
             "elevation_refs": _refs(item, "validElevation"),
             "aspect_refs": _refs(item, "validAspect"),
+            "elevation": _elevation(item),
+            "aspects": _aspects(item),
             "size": _first_text(item, {"avalancheSize", "size"}),
+            "valid_time_period": _first_text(item, {"validTimePeriod"}),
         })
 
+    region_ids = [
+        value
+        for child in node.iter()
+        if _local_name(child.tag) == "region"
+        for key, value in child.attrib.items()
+        if _local_name(key) == "regionID"
+    ]
     return {
         "validity": validity,
         "danger_ratings": ratings,
         "avalanche_problems": problems,
         "region_refs": _refs(node, "locRef"),
+        "region_ids": list(dict.fromkeys(region_ids)),
     }
-
 
 def parse_aragon_avalanche_caaml(
     xml_text: str,

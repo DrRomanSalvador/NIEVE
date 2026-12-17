@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -145,7 +146,7 @@ def load_forecast_archive(path: str | Path, meta: dict) -> ImportResult:
             val = to_canonical_unit(d["variable"], d["value"], d.get("unit"))
             elev = d.get("elevation_m")
             elev = None if elev is None else float(elev)
-            if elev is not None and not __import__("math").isfinite(elev):
+            if elev is not None and not math.isfinite(elev):
                 raise SchemaError("FORECAST_ELEVATION_NOT_FINITE")
             digest = sha256_bytes(canonical_json(d))
             res.records.append(ForecastRecord(

@@ -51,7 +51,7 @@ def dedupe_forecasts(records: list[ForecastRecord]):
         signatures = {
             (round(g.value, 9), g.valid_time, round(g.lat, 7), round(g.lon, 7),
              None if g.elevation_m is None else round(g.elevation_m, 2),
-             g.archived_at, g.source_id)
+             g.published_at, g.archived_at, g.source_id)
             for g in grp
         }
         if len(signatures) == 1:
@@ -69,8 +69,8 @@ def dedupe_observations(records: list[Observation]):
         groups[(o.station_id, o.variable, o.valid_time)].append(o)
     kept, dropped = {}, []
     for key, grp in groups.items():
-        values = {round(g.value, 9) for g in grp}
-        if len(values) == 1:
+        signatures = {(round(g.value, 9), g.qc_flag, g.source_id, g.available_at) for g in grp}
+        if len(signatures) == 1:
             kept[key] = grp[0]
             if len(grp) > 1:
                 dropped.append({"key": _k(key), "code": "DUPLICATE_IDENTICAL_COLLAPSED", "count": len(grp)})

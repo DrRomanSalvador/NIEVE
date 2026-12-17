@@ -248,6 +248,7 @@ def test_public_open_meteo_cycle_persists_336_real_rows(monkeypatch):
 
 def test_ecmwf_refuses_archive_when_configured_mount_is_not_mounted(monkeypatch, tmp_path):
     monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "true")
     monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(tmp_path))
     monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
     monkeypatch.setattr(Path, "is_mount", lambda self: False)
@@ -258,7 +259,7 @@ def test_ecmwf_refuses_archive_when_configured_mount_is_not_mounted(monkeypatch,
     scheduler._state.clear()
     result = asyncio.run(scheduler.ingest_ecmwf())
     assert result["status"] == "UNAVAILABLE"
-    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"
+    assert result["detail"] == "raw_archive_required_but_unavailable:MOUNT_NOT_VERIFIED"
 
 
 def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
@@ -266,6 +267,7 @@ def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
     mount.mkdir()
     outside = tmp_path / "outside" / "ecmwf"
     monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "true")
     monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(mount))
     monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(outside))
     monkeypatch.setattr(Path, "is_mount", lambda self: self == mount.resolve())
@@ -276,7 +278,7 @@ def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
     scheduler._state.clear()
     result = asyncio.run(scheduler.ingest_ecmwf())
     assert result["status"] == "UNAVAILABLE"
-    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"
+    assert result["detail"] == "raw_archive_required_but_unavailable:MOUNT_NOT_VERIFIED"
 
 
 def test_ecmwf_archive_pruning_removes_only_expired_nieve_files(monkeypatch, tmp_path):
@@ -322,6 +324,7 @@ def test_ecmwf_archive_pruning_removes_only_expired_nieve_files(monkeypatch, tmp
 
 def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch, tmp_path):
     monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "true")
     monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
     monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
     monkeypatch.setattr(
@@ -331,7 +334,47 @@ def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch,
     scheduler._state.clear()
     result = asyncio.run(scheduler.ingest_ecmwf())
     assert result["status"] == "UNAVAILABLE"
-    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_CONFIGURED"
+    assert result["detail"] == "raw_archive_required_but_unavailable:NOT_CONFIGURED"
+
+
+def test_ecmwf_persists_nwp_values_in_degraded_mode_without_raw_archive(monkeypatch):
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_OPEN_DATA_MIRRORS", "google")
+    monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "false")
+    monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
+    monkeypatch.delenv("ECMWF_RAW_ARCHIVE_DIR", raising=False)
+    fetched = []
+    persisted = []
+
+    async def fake_fetch(lat, lon, *, raw_archive_dir, transport_mirror):
+        fetched.append((raw_archive_dir, transport_mirror))
+        return {
+            "status": "AVAILABLE",
+            "persistable": True,
+            "transport_mirror": "google",
+            "run_issued_at_utc": "2026-12-17T00:00:00+00:00",
+            "retrieved_at_utc": "2026-12-17T01:00:00+00:00",
+            "runs": [{"raw_bytes": 100, "raw_sha256": "a" * 64}],
+        }
+
+    async def fake_persist(bundle):
+        persisted.append(bundle)
+        return {"persisted": True, "runs": 3, "values": 12}
+
+    monkeypatch.setattr(scheduler, "fetch_ecmwf_open_data", fake_fetch)
+    monkeypatch.setattr(scheduler, "persist_nwp_forecast_bundle", fake_persist)
+    scheduler._state.clear()
+
+    result = asyncio.run(scheduler.ingest_ecmwf())
+
+    assert fetched == [(None, "google")]
+    assert len(persisted) == 1
+    assert result["status"] == "DEGRADED"
+    assert result["persisted"] is True
+    assert result["nwp_persisted"] is True
+    assert result["raw_archive_persisted"] is False
+    assert result["raw_archive_status"] == "NOT_CONFIGURED"
+    assert scheduler._snapshot_status()["ecmwf_open_data"]["last_success_at"] is not None
 
 
 def test_ecmwf_falls_back_to_next_official_mirror_and_persists_verified_bundle(monkeypatch, tmp_path):

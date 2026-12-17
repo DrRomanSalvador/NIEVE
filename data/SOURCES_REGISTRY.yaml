@@ -485,3 +485,19 @@ sources:
     gates: ["LIVE_FETCH_PROBE", "CAAML_SCHEMA_VALIDATION", "REFERENCE_RESOLUTION", "TERMS_REVIEW", "PERSISTENCE_INTEGRATION"]
     use: ["regional expert avalanche context", "avalanche problem and elevation/aspect reference display"]
     prohibit: ["assigning regional danger ratings to individual pistes", "blending avalanche danger with snow-depth forecasts", "claiming a piste-level hazard score"]
+
+  - id: "MITECO_ERHIN_HISTORICAL_ACQUISITION_2026_12_17"
+    name: "ERHIN/MITECO acquired historical documents (manifest with SHA-256)"
+    provider: "Ministerio para la Transición Ecológica y el Reto Demográfico"
+    category: ["derived_report_archive", "historical_basin_snow_model_output", "remote_sensing_documents"]
+    endpoints:
+      - "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html"
+      - "https://www.miteco.gob.es/es/agua/publicaciones/erhin_publicaciones_documentacion.html"
+    access: "Public PDF/ZIP; robots.txt honoured, Crawl-delay 10 s"
+    license_status: "MITECO_AVISO_LEGAL_REUSE_WITH_CITATION_THIRD_PARTY_IP_EXCLUDED"
+    attribution: "Fuente: MITECO, programa ERHIN"
+    status: "DISCOVERED"
+    limits:
+      - "Archived documents are counted, not observations"
+      - "Weekly ASTER reports are modelled output, not ground truth"
+      - "gis.miteco.gob.es downloads blocked: robots.txt unverifiable (fail-closed)"

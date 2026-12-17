@@ -27,3 +27,9 @@
 - Los nuevos hechos VERIFICADO se incorporan al evidence ledger con sus hashes de salida.
 
 - [VERIFICADO] CI #509 (run 49155326498) completó tests, PostgreSQL, PostGIS, browser E2E, health y commercial-package; governance falló únicamente en lychee porque encontró cero enlaces con failIfEmpty=true. Se corrige añadiendo enlaces verificables al README; no se deshabilita el control. Evidencia: ci-pr17-509-link-check-fail.
+
+## ERHIN histórico — adquisición real (2026-12-17)
+
+- [VERIFICADO] 243 entradas en `data/erhin_historical_acquisition_manifest.json`: ver `docs/ERHIN_HISTORICAL_ACQUISITION.md` para el desglose por categoría, con SHA-256 por documento.
+- [VERIFICADO] Migración 20261217_002 probada en PostGIS 16 efímero (upgrade, reaplicación, rollback, re-upgrade). No aplicada en producción.
+- [AUSENTE / NO VERIFICADO] gis.miteco.gob.es: robots.txt inalcanzable; no se descargó SHP/GML. Series numéricas VAFN y semanales ASTER no extraídas.

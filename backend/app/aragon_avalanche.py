@@ -1,4 +1,4 @@
-"""Official Aragón avalanche bulletin acquisition (CAAML XML).
+"""Official Aragón avalanche bulletin acquisition through the public ALBINA API.
 
 The bulletin is regional expert information. It is never mapped to an individual
 piste, converted to snow depth, or blended into numerical weather forecasts.
@@ -15,8 +15,12 @@ import httpx
 from fastapi import APIRouter
 
 SOURCE_ID = "ARAGON_AVALANCHE_BULLETIN"
-SOURCE_URL = "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
-TIMEOUT = httpx.Timeout(12.0, connect=5.0)
+ALBINA_API_BASE = "https://api.avalanche.report/albina/api"
+LATEST_URL = f"{ALBINA_API_BASE}/bulletins/latest"
+CAAML_URL = f"{ALBINA_API_BASE}/bulletins/caaml"
+REGION_ID = "XA"
+LANGUAGE = "es"
+TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 MAX_XML_BYTES = 2 * 1024 * 1024
 
 router = APIRouter(tags=["avalanche"])
@@ -69,25 +73,26 @@ def _bulletin_record(node: ET.Element) -> dict[str, Any]:
     for item in node.iter():
         if _local_name(item.tag) != "AvProblem":
             continue
-        problem_type = _first_text(item, {"type"})
         problems.append({
-            "problem_type": problem_type,
+            "problem_type": _first_text(item, {"type"}),
             "elevation_refs": _refs(item, "validElevation"),
             "aspect_refs": _refs(item, "validAspect"),
             "size": _first_text(item, {"avalancheSize", "size"}),
         })
 
-    location_refs = _refs(node, "locRef")
     return {
         "validity": validity,
         "danger_ratings": ratings,
         "avalanche_problems": problems,
-        "region_refs": location_refs,
+        "region_refs": _refs(node, "locRef"),
     }
 
 
 def parse_aragon_avalanche_caaml(
-    xml_text: str, *, fetched_at: datetime | None = None
+    xml_text: str,
+    *,
+    fetched_at: datetime | None = None,
+    source_url: str = CAAML_URL,
 ) -> dict[str, Any]:
     """Parse only CAAML fields whose meaning is explicit in the source XML."""
     fetched_at = fetched_at or datetime.now(timezone.utc)
@@ -110,7 +115,7 @@ def parse_aragon_avalanche_caaml(
     )
     return {
         "source": SOURCE_ID,
-        "source_url": SOURCE_URL,
+        "source_url": source_url,
         "format": "CAAML_XML",
         "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
         "payload_sha256": hashlib.sha256(encoded).hexdigest(),
@@ -126,42 +131,76 @@ def parse_aragon_avalanche_caaml(
     }
 
 
+def _source_error_code(exc: Exception) -> tuple[str, int | None]:
+    """Return a bounded diagnostic without exposing request headers or credentials."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"SOURCE_HTTP_{exc.response.status_code}", exc.response.status_code
+    if isinstance(exc, httpx.TimeoutException):
+        return "SOURCE_TIMEOUT", None
+    if isinstance(exc, httpx.RequestError):
+        return "SOURCE_TRANSPORT_ERROR", None
+    if isinstance(exc, UnicodeError):
+        return "SOURCE_ENCODING_ERROR", None
+    if isinstance(exc, ValueError):
+        code = str(exc)
+        if code in {
+            "aragon_caaml_payload_size_invalid",
+            "aragon_caaml_dtd_not_allowed",
+            "aragon_caaml_xml_invalid",
+            "aragon_latest_date_missing_or_invalid",
+        }:
+            return code.upper(), None
+    return "SOURCE_FETCH_OR_PARSE_ERROR", None
+
+
 async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dict[str, Any]:
     del force_refresh  # The endpoint is fetched on demand; persistence/cache belongs to ingestion orchestration.
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                     headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragon avalanche bulletin)"}) as client:
-            response = await client.get(SOURCE_URL)
+        async with httpx.AsyncClient(
+            timeout=TIMEOUT,
+            follow_redirects=True,
+            headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragón avalanche bulletin)"},
+        ) as client:
+            latest_response = await client.get(LATEST_URL)
+            latest_response.raise_for_status()
+            latest = latest_response.json()
+            latest_value = latest.get("date") if isinstance(latest, dict) else None
+            if not isinstance(latest_value, str) or not re.match(r"^\d{4}-\d{2}-\d{2}", latest_value):
+                raise ValueError("aragon_latest_date_missing_or_invalid")
+            bulletin_date = latest_value[:10]
+
+            response = await client.get(
+                CAAML_URL,
+                params={"date": bulletin_date, "regions": REGION_ID, "lang": LANGUAGE},
+                headers={"Accept": "application/xml"},
+            )
             response.raise_for_status()
             if len(response.content) > MAX_XML_BYTES:
                 raise ValueError("aragon_caaml_payload_size_invalid")
-            payload = parse_aragon_avalanche_caaml(response.text)
+            payload = parse_aragon_avalanche_caaml(
+                response.text,
+                source_url=str(response.url),
+            )
+            payload["bulletin_date"] = bulletin_date
+            payload["latest_endpoint"] = LATEST_URL
+            payload["latest_http_status"] = latest_response.status_code
             payload["http_status"] = response.status_code
+            payload["region_id"] = REGION_ID
             return payload
-    except httpx.HTTPStatusError as exc:
-        return {
-            "source": SOURCE_ID,
-            "source_url": SOURCE_URL,
-            "format": "CAAML_XML",
-            "fetched_at": datetime.now(timezone.utc).isoformat(),
-            "status": "UNAVAILABLE",
-            "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
-            "bulletins": [],
-            "http_status": exc.response.status_code,
-            "error_type": "http_status_error",
-            "limitations": ["official bulletin returned a non-success HTTP status; no fallback values are synthesized"],
-        }
     except (httpx.HTTPError, UnicodeError, ValueError) as exc:
+        error_code, http_status = _source_error_code(exc)
         return {
             "source": SOURCE_ID,
-            "source_url": SOURCE_URL,
+            "source_url": CAAML_URL,
+            "latest_endpoint": LATEST_URL,
             "format": "CAAML_XML",
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "status": "UNAVAILABLE",
+            "error_code": error_code,
+            "http_status": http_status,
             "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
             "bulletins": [],
-            "error_type": type(exc).__name__,
-            "limitations": ["official bulletin fetch or CAAML parsing failed; no fallback values are synthesized"],
+            "limitations": ["official ALBINA API fetch or CAAML parsing failed; no fallback values are synthesized"],
         }
 
 

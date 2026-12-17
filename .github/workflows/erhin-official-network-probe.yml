@@ -1,0 +1,33 @@
+name: ERHIN official station-network probe
+
+on:
+  pull_request:
+    paths:
+      - "scripts/probe_erhin_official_network.py"
+      - ".github/workflows/erhin-official-network-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install probe dependencies
+        run: python -m pip install httpx==0.28.1 pyshp==2.3.1
+      - name: Download and inspect official MITECO ERHIN networks
+        run: |
+          python scripts/probe_erhin_official_network.py > erhin_network_probe.json
+          cat erhin_network_probe.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: erhin-official-network-probe
+          path: erhin_network_probe.json
+          if-no-files-found: error
+          retention-days: 14

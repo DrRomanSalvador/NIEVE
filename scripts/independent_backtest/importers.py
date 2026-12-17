@@ -78,6 +78,8 @@ def load_observations(path: str | Path, meta: dict, columns: dict | None = None)
                 raise SchemaError(f"QC_NOT_OK:{qc}")
             available_raw = row.get(cols.get("available_at", "available_at"))
             available_at = parse_time_utc(available_raw, meta.get("timezone")) if available_raw else None
+            if available_at is not None and available_at < t:
+                raise SchemaError("OBSERVATION_AVAILABLE_BEFORE_VALID_TIME")
             res.records.append(Observation(sid, meta["variable"], t, v, qc, meta["source_id"], available_at))
         except (SchemaError, KeyError) as exc:
             res.reject(row, str(exc) if isinstance(exc, SchemaError) else f"COLUMN_MISSING:{exc}")
@@ -142,10 +144,13 @@ def load_forecast_archive(path: str | Path, meta: dict) -> ImportResult:
             lat, lon = to_wgs84(d["lon"], d["lat"], d.get("crs"))
             val = to_canonical_unit(d["variable"], d["value"], d.get("unit"))
             elev = d.get("elevation_m")
+            elev = None if elev is None else float(elev)
+            if elev is not None and not __import__("math").isfinite(elev):
+                raise SchemaError("FORECAST_ELEVATION_NOT_FINITE")
             digest = sha256_bytes(canonical_json(d))
             res.records.append(ForecastRecord(
                 model, meta["source_id"], init, lead, valid, str(d["station_id"]), lat, lon,
-                None if elev is None else float(elev), d["variable"], str(d.get("member_id", "deterministic")),
+                elev, d["variable"], str(d.get("member_id", "deterministic")),
                 val, archived, digest, published))
         except (SchemaError, KeyError, ValueError, json.JSONDecodeError) as exc:
             res.reject(line[:200], str(exc) if isinstance(exc, SchemaError) else f"RECORD_INVALID:{type(exc).__name__}:{exc}")

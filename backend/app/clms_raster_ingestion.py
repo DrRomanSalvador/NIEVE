@@ -33,9 +33,9 @@ CATALOGUE_URL = (
     "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/"
     "snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
 )
-ALLOWED_COG_HOST = "s3.waw3-1.cloudferro.com"
-CDSE_S3_ENDPOINT = "eodata.dataspace.copernicus.eu"
-CDSE_S3_BUCKET = "eodata"
+ALLOWED_COG_HOST = "eodata.cloudferro.com"
+EODATA_S3_ENDPOINT = "eodata.cloudferro.com"
+EODATA_S3_BUCKET = "eodata"
 DATASET_ID = "clms_sce_europe_500m_daily_v1"
 DOI = "10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61"
 SOURCE_ID = "COPERNICUS_CLMS_SCE_EUROPE_500M"
@@ -104,6 +104,13 @@ def _load_station_registry() -> dict[str, dict]:
     if set(registry) != set(STATION_IDS):
         raise RuntimeError("erhin_published_station_registry_missing_required_stations")
     return registry
+
+
+def _eodata_credentials_configured() -> bool:
+    return bool(
+        os.getenv("CLMS_S3_ACCESS_KEY_ID", "").strip()
+        and os.getenv("CLMS_S3_SECRET_ACCESS_KEY", "").strip()
+    )
 
 
 def _storage_mount_verified() -> bool:
@@ -182,7 +189,7 @@ def candidate_cog_urls(row: dict[str, str]) -> list[str]:
         parsed = urlparse(url)
         if parsed.scheme != "https" or parsed.hostname != ALLOWED_COG_HOST:
             continue
-        if not parsed.path.startswith("/swift/v1/eodata/"):
+        if not parsed.path.startswith("/eodata/"):
             continue
         urls.append(url)
     return list(dict.fromkeys(urls))
@@ -254,7 +261,7 @@ def _extract_station_window(
         parsed_s3 = urlparse(url)
         access_key = os.getenv("CLMS_S3_ACCESS_KEY_ID", "").strip()
         secret_key = os.getenv("CLMS_S3_SECRET_ACCESS_KEY", "").strip()
-        if parsed_s3.netloc != CDSE_S3_BUCKET:
+        if parsed_s3.netloc != EODATA_S3_BUCKET:
             raise ValueError("clms_s3_bucket_not_allowed")
         if not access_key or not secret_key:
             raise RuntimeError("clms_s3_credentials_not_configured")
@@ -262,11 +269,15 @@ def _extract_station_window(
         raster_env.update({
             "AWS_ACCESS_KEY_ID": access_key,
             "AWS_SECRET_ACCESS_KEY": secret_key,
-            "AWS_S3_ENDPOINT": CDSE_S3_ENDPOINT,
-            "AWS_REGION": "default",
+            "AWS_S3_ENDPOINT": EODATA_S3_ENDPOINT,
+            "AWS_REGION": "us-east-1",
             "AWS_VIRTUAL_HOSTING": "FALSE",
             "AWS_HTTPS": "YES",
+            "AWS_NO_SIGN_REQUEST": "NO",
         })
+        session_token = os.getenv("CLMS_S3_SESSION_TOKEN", "").strip()
+        if session_token:
+            raster_env["AWS_SESSION_TOKEN"] = session_token
     with rasterio.Env(**raster_env):
         with rasterio.open(source_path) as source:
             if source.crs is None or source.count != 1:
@@ -378,6 +389,17 @@ def _extract_station_window(
 
 
 async def _ingest_clms_sce_rasters() -> dict:
+    if not _eodata_credentials_configured():
+        return {
+            "status": "AUTH_REQUIRED",
+            "source_id": SOURCE_ID,
+            "dataset_id": DATASET_ID,
+            "required_environment_variables": [
+                "CLMS_S3_ACCESS_KEY_ID",
+                "CLMS_S3_SECRET_ACCESS_KEY",
+            ],
+            "pixel_read_status": "NOT_ATTEMPTED",
+        }
     root = _storage_root()
     stations = _load_station_registry()
     timeout = httpx.Timeout(90.0, connect=15.0)
@@ -493,6 +515,7 @@ def clms_raster_status():
             "storage_persistent_configured": mount_verified,
             "storage_mount_verified": mount_verified,
             "scheduler_enabled": os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
+            "eodata_credentials_configured": _eodata_credentials_configured(),
             "error_type": type(exc).__name__,
         }
     payload = (snapshot or {}).get("payload") or (snapshot or {}).get("last_success_payload")
@@ -512,6 +535,7 @@ def clms_raster_status():
         "storage_persistent_configured": mount_verified,
         "storage_mount_verified": mount_verified,
         "scheduler_enabled": os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
+        "eodata_credentials_configured": _eodata_credentials_configured(),
         "last_success_at": (snapshot or {}).get("last_success_at"),
         "payload": payload,
         "asset_integrity": integrity,
@@ -554,8 +578,12 @@ async def start_clms_raster_scheduler() -> None:
     global _scheduler_task, _scheduler_stop
     enabled = os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
     persistent = _storage_mount_verified()
-    if not enabled or not persistent:
-        logger.info("clms_raster_scheduler_disabled enabled=%s persistent_storage=%s", enabled, persistent)
+    credentials = _eodata_credentials_configured()
+    if not enabled or not persistent or not credentials:
+        logger.info(
+            "clms_raster_scheduler_disabled enabled=%s persistent_storage=%s eodata_credentials=%s",
+            enabled, persistent, credentials,
+        )
         return
     if _scheduler_task is not None and not _scheduler_task.done():
         return

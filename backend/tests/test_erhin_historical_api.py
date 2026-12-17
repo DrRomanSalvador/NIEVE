@@ -60,3 +60,12 @@ def test_raw_archive_state_requires_files_not_just_manifest_entries(tmp_path, mo
     assert state["present_files"] == 1
     assert state["missing_files"] == 2
     assert state["status"] == "MANIFEST_ONLY"
+
+
+def test_default_historical_manifest_and_coverage_are_available():
+    assert api.MANIFEST_PATH.is_file()
+    assert api.COVERAGE_PATH.is_file()
+    result = api.historical_coverage(limit=1)
+    assert result["status"] == "OK"
+    assert result["pagination"]["total"] > 0
+    assert result["raw_archive"]["status"] == "MANIFEST_ONLY"

@@ -167,13 +167,20 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
         with rasterio.open("/vsicurl/" + url) as source:
             if source.crs is None or source.count != 1:
                 raise ValueError("clms_sce_cog_requires_crs_and_one_band")
-            transformer = Transformer.from_crs("EPSG:4326", source.crs, always_xy=True)
-            center_x, center_y = transformer.transform(station["longitude"], station["latitude"])
+            to_metric = Transformer.from_crs("EPSG:4326", "EPSG:25830", always_xy=True)
+            to_source = Transformer.from_crs("EPSG:25830", source.crs, always_xy=True)
+            center_x, center_y = to_metric.transform(station["longitude"], station["latitude"])
+            corners = [
+                to_source.transform(center_x - WINDOW_HALF_WIDTH_M, center_y - WINDOW_HALF_WIDTH_M),
+                to_source.transform(center_x - WINDOW_HALF_WIDTH_M, center_y + WINDOW_HALF_WIDTH_M),
+                to_source.transform(center_x + WINDOW_HALF_WIDTH_M, center_y - WINDOW_HALF_WIDTH_M),
+                to_source.transform(center_x + WINDOW_HALF_WIDTH_M, center_y + WINDOW_HALF_WIDTH_M),
+            ]
             bounds = (
-                center_x - WINDOW_HALF_WIDTH_M,
-                center_y - WINDOW_HALF_WIDTH_M,
-                center_x + WINDOW_HALF_WIDTH_M,
-                center_y + WINDOW_HALF_WIDTH_M,
+                min(point[0] for point in corners),
+                min(point[1] for point in corners),
+                max(point[0] for point in corners),
+                max(point[1] for point in corners),
             )
             requested = from_bounds(*bounds, transform=source.transform)
             col0 = max(0, int(np.floor(requested.col_off)))
@@ -190,10 +197,16 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
             masked = source.read(1, window=window, masked=True)
             mask = np.ma.getmaskarray(masked)
             raw = np.asarray(masked.data)
+            source_crs = str(source.crs)
+            source_resolution = list(source.res)
+            source_nodata = source.nodata
+            source_dtype = str(source.dtypes[0])
             valid_count, flag_counts, total_count = _decode_counts(raw[~mask])
             if total_count == 0:
                 raise ValueError("clms_sce_window_contains_no_unmasked_pixels")
             profile = source.profile.copy()
+            profile.pop("blockxsize", None)
+            profile.pop("blockysize", None)
             profile.update(
                 driver="GTiff",
                 width=width,
@@ -209,9 +222,10 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
             ) as temporary:
                 temporary_path = Path(temporary.name)
             try:
-                with rasterio.open(temporary_path, "w", **profile) as output:
-                    output.write(raw, 1)
-                    output.write_mask((~mask).astype("uint8") * 255)
+                with rasterio.Env(GDAL_TIFF_INTERNAL_MASK="YES"):
+                    with rasterio.open(temporary_path, "w", **profile) as output:
+                        output.write(raw, 1)
+                        output.write_mask((~mask).astype("uint8") * 255)
                 os.replace(temporary_path, target)
             finally:
                 if temporary_path.exists():
@@ -223,6 +237,9 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
         "source_id": SOURCE_ID,
         "doi": DOI,
         "source_url": url,
+        "license_url": "https://land.copernicus.eu/en/data-policy",
+        "license_status": "CLMS_OPEN_DATA_POLICY_ATTRIBUTION_REQUIRED_CURRENT_TERMS_SNAPSHOT_REQUIRED",
+        "attribution": "Copernicus Land Monitoring Service; preserve product DOI and source attribution.",
         "acquired_on": acquired_on.isoformat(),
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "station_id": station_id,
@@ -231,14 +248,14 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
         "data_semantics": SOURCE_SEMANTICS,
         "independent_field_ground_truth": False,
         "snow_depth_or_swe": False,
-        "crs": str(source.crs),
-        "native_resolution": list(source.res),
+        "crs": source_crs,
+        "native_resolution": source_resolution,
         "nominal_product_resolution_m": 500,
         "width": width,
         "height": height,
         "band_count": 1,
-        "dtype": str(raw.dtype),
-        "nodata": source.nodata,
+        "dtype": source_dtype,
+        "nodata": source_nodata,
         "documented_scale": SCALE,
         "documented_offset": OFFSET,
         "valid_fractional_snow_cover_pixel_count": valid_count,

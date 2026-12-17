@@ -7,7 +7,8 @@ One forecast value per line, plus a metadata JSON (`source_id`, `source_url`, `r
 |---|---|
 | `model_id` | Forecast system name and version. Names matching cerra, era5, reanalysis, synthetic, fixture, demo are refused. |
 | `init_time_utc` | Model initialisation time, ISO-8601 with `Z`/offset. |
-| `published_at_utc` | Source-recorded time when the forecast became publicly available. Required; must be >= `init_time_utc` and < `valid_time_utc`. |\n| `lead_hours` | Positive; `valid_time_utc - init_time_utc` must equal it exactly. |
+| `published_at_utc` | Source-recorded time when the forecast became publicly available. Required; must be >= `init_time_utc` and < `valid_time_utc`. |
+| `lead_hours` | Positive; `valid_time_utc - init_time_utc` must equal it exactly. |
 | `valid_time_utc` | Time the value is valid for. |
 | `archived_at_utc` | When this value was captured in the independent archive. Must be >= `published_at_utc` and strictly earlier than the observation availability time (or `valid_time_utc` when that is unavailable). Equality is excluded. |
 | `station_id`, `lat`, `lon`, `crs`, `elevation_m` | Target point; CRS mandatory; elevation mandatory for joining. |

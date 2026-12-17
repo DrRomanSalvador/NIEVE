@@ -21,9 +21,9 @@ snow-depth observations.
 1. Download the public SCE COG catalogue and retain its SHA-256 digest.
 2. Select catalogue rows with a valid acquisition date in the previous 14 days.
 3. Preserve the catalogue's s3://eodata object keys and access them through
-   the authenticated CDSE S3 endpoint (eodata.dataspace.copernicus.eu).
-   Anonymous CloudFerro HTTPS access to the mapped object path returned HTTP 401
-   in the live probe and must not be used as an acquisition path.
+   the authenticated WAW3-1 EODATA S3 endpoint (eodata.cloudferro.com).
+   Anonymous access to the legacy object endpoint returned HTTP 401 in the
+   live probe and must not be used as an acquisition path.
 4. Open source COGs with GDAL/rasterio /vsis3 range reads; transform the station-centred
    20 km window from metric EPSG:25830 coordinates into the source raster CRS.
 5. Validate CRS, single-band structure, window dimensions and pixel availability.
@@ -43,12 +43,12 @@ has been set.
 
 ## CDSE S3 authentication and observed freshness
 
-The public catalogue is discoverable without credentials, but its `s3://eodata`
-COG objects require Copernicus Data Space Ecosystem S3 access keys. Configure
-both `CLMS_S3_ACCESS_KEY_ID` and `CLMS_S3_SECRET_ACCESS_KEY` as Railway
-secrets. Generate them in the CDSE account's S3 credentials page; the secret is
-shown only once. Do not commit these values or send them in chat. The runtime
-uses the official `https://eodata.dataspace.copernicus.eu/` S3 endpoint.
+The public catalogue is discoverable without credentials, but its s3://eodata
+COG objects require authenticated WAW3-1 EODATA S3 access. Configure both
+CLMS_S3_ACCESS_KEY_ID and CLMS_S3_SECRET_ACCESS_KEY as Railway secrets, using
+the user-specific S3 credentials issued for the CREODIAS/CloudFerro EODATA
+service after the WAW3-1 transition. The secret must never be committed or sent
+in chat. The runtime uses eodata.cloudferro.com with path-style addressing.
 
 A live catalogue probe on 2026-12-17 found 3,882 catalogue rows and a latest
 acquisition date of 2026-10-02. No COG fell within the connector's 14-day
@@ -68,17 +68,17 @@ Required Railway configuration after the persistent volume is attached:
 - CLMS_S3_ACCESS_KEY_ID=<CDSE-generated S3 access key>
 - CLMS_S3_SECRET_ACCESS_KEY=<CDSE-generated S3 secret key>
 
-Generate the S3 key pair from a registered Copernicus Data Space Ecosystem
-account. Store both values only as Railway secrets; never commit them to GitHub
-or print them in logs. The endpoint is https://eodata.dataspace.copernicus.eu
-with region `default`. The current Railway environment has neither key.
+Obtain the user-specific WAW3-1 EODATA S3 key pair from the CREODIAS/CloudFerro
+account or the transition instructions sent to its account holder. Store both
+values only as Railway secrets; never commit them to GitHub or print them in
+logs. The endpoint is eodata.cloudferro.com, region us-east-1, with
+AWS_VIRTUAL_HOSTING=FALSE. The current Railway environment has neither key.
 
 The volume is shared with the ECMWF raw archive. CLMS writes only under the
 clms subdirectory; ECMWF uses ecmwf/raw. Do not provision a second volume.
 
-The WAW3-1 EODATA access transition introduced authenticated access through
-eodata.cloudferro.com. The previous unauthenticated/legacy endpoint is not a
-valid production path after the announced early-October 2026 transition.
+The WAW3-1 EODATA transition announced a new user-authenticated access point,
+eodata.cloudferro.com, with the transition scheduled for early October 2026.
 GDAL uses AWS S3 path-style addressing with region us-east-1.
 - CLMS_RASTER_INGESTION_ENABLED=true
 - CLMS_RASTER_INTERVAL_SECONDS=86400
@@ -87,8 +87,10 @@ GDAL uses AWS S3 path-style addressing with region us-east-1.
 - CLMS_S3_SESSION_TOKEN (only if the issued credentials are temporary)
 - INGESTION_ADMIN_TOKEN must already contain a strong secret.
 
-The same three CLMS_S3_* values must be added as GitHub Actions repository
-secrets to enable the live COG probe. The values are never committed or printed.
+CLMS_S3_ACCESS_KEY_ID and CLMS_S3_SECRET_ACCESS_KEY must also be added as
+GitHub Actions repository secrets to enable the authenticated live COG probe.
+CLMS_S3_SESSION_TOKEN is optional and is needed only for temporary credentials.
+The values are never committed or printed.
 Without both access key and secret key, the scheduler remains disabled and
 manual/status responses report AUTH_REQUIRED.
 

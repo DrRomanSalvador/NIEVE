@@ -13,6 +13,7 @@ import logging
 import os
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -148,7 +149,7 @@ async def ingest_ecmwf() -> dict:
             )
             return {"status": "UNAVAILABLE", "persisted": False,
                     "detail": "ECMWF_RAW_ARCHIVE_DIR_NOT_CONFIGURED"}
-        raw_archive_dir = __import__("pathlib").Path(raw_archive_setting).expanduser()
+        raw_archive_dir = Path(raw_archive_setting).expanduser()
         bundle = await fetch_ecmwf_open_data(
             *RESORTS["formigal"], raw_archive_dir=raw_archive_dir,
         )

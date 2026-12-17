@@ -62,9 +62,17 @@ _scheduler_task: asyncio.Task | None = None
 _scheduler_stop: asyncio.Event | None = None
 
 
-def _storage_root() -> Path:
+def _storage_mount_verified() -> bool:
     if os.getenv("CLMS_RASTER_STORAGE_PERSISTENT", "false").strip().lower() not in {"1", "true", "yes", "on"}:
-        raise RuntimeError("clms_persistent_raster_storage_not_configured")
+        return False
+    mount = Path(os.getenv("CLMS_RASTER_VOLUME_MOUNT", "/var/lib/nieve-raster")).expanduser().resolve()
+    root = Path(os.getenv("CLMS_RASTER_ROOT", "/var/lib/nieve-raster/clms")).expanduser().resolve()
+    return mount.is_mount() and (root == mount or mount in root.parents)
+
+
+def _storage_root() -> Path:
+    if not _storage_mount_verified():
+        raise RuntimeError("clms_persistent_volume_mount_not_verified")
     root = Path(os.getenv("CLMS_RASTER_ROOT", "/var/lib/nieve-raster/clms")).expanduser()
     root.mkdir(parents=True, exist_ok=True)
     probe = root / ".write_probe"
@@ -286,7 +294,7 @@ def _extract_station_window(url: str, station_id: str, acquired_on: date, root: 
     return metadata
 
 
-async def ingest_clms_sce_rasters() -> dict:
+async def _ingest_clms_sce_rasters() -> dict:
     root = _storage_root()
     timeout = httpx.Timeout(90.0, connect=15.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
@@ -373,6 +381,15 @@ async def ingest_clms_sce_rasters() -> dict:
     return payload
 
 
+# Serialize scheduler and manual runs so date/station files cannot be replaced concurrently.
+_ingestion_lock = asyncio.Lock()
+
+
+async def ingest_clms_sce_rasters() -> dict:
+    async with _ingestion_lock:
+        return await _ingest_clms_sce_rasters()
+
+
 def _authorised(authorization: str | None) -> bool:
     token = os.getenv("INGESTION_ADMIN_TOKEN", "")
     return bool(token and authorization and hmac.compare_digest(authorization, f"Bearer {token}"))
@@ -380,20 +397,38 @@ def _authorised(authorization: str | None) -> bool:
 
 @router.get("/status")
 def clms_raster_status():
-    configured = os.getenv("CLMS_RASTER_STORAGE_PERSISTENT", "false").strip().lower() in {"1", "true", "yes", "on"}
+    mount_verified = _storage_mount_verified()
     try:
         snapshot = continuous_store.get("clms_sce_raster_ingestion", allow_last_success=True)
     except Exception as exc:
         return {
             "status": "DATABASE_UNAVAILABLE",
-            "storage_persistent_configured": configured,
+            "storage_persistent_configured": mount_verified,
+            "storage_mount_verified": mount_verified,
+            "scheduler_enabled": os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
             "error_type": type(exc).__name__,
         }
+    payload = (snapshot or {}).get("payload") or (snapshot or {}).get("last_success_payload")
+    integrity = []
+    for asset in (payload or {}).get("assets", []):
+        path = Path(str(asset.get("path") or ""))
+        exists = path.is_file()
+        actual_sha256 = _sha256_file(path) if exists else None
+        integrity.append({
+            "station_id": asset.get("station_id"),
+            "acquired_on": asset.get("acquired_on"),
+            "file_exists": exists,
+            "checksum_matches": bool(exists and actual_sha256 == asset.get("sha256")),
+        })
     return {
         "status": (snapshot or {}).get("status", "NOT_RUN"),
-        "storage_persistent_configured": configured,
+        "storage_persistent_configured": mount_verified,
+        "storage_mount_verified": mount_verified,
+        "scheduler_enabled": os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
         "last_success_at": (snapshot or {}).get("last_success_at"),
-        "payload": (snapshot or {}).get("payload"),
+        "payload": payload,
+        "asset_integrity": integrity,
+        "all_asset_checksums_match": bool(integrity) and all(item["checksum_matches"] for item in integrity),
         "has_last_success": bool((snapshot or {}).get("has_last_success")),
     }
 
@@ -431,7 +466,7 @@ async def _scheduler_loop() -> None:
 async def start_clms_raster_scheduler() -> None:
     global _scheduler_task, _scheduler_stop
     enabled = os.getenv("CLMS_RASTER_INGESTION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
-    persistent = os.getenv("CLMS_RASTER_STORAGE_PERSISTENT", "false").strip().lower() in {"1", "true", "yes", "on"}
+    persistent = _storage_mount_verified()
     if not enabled or not persistent:
         logger.info("clms_raster_scheduler_disabled enabled=%s persistent_storage=%s", enabled, persistent)
         return

@@ -46,8 +46,15 @@ def dedupe_forecasts(records: list[ForecastRecord]):
         groups[(r.model_id, r.init_time, r.lead_hours, r.station_id, r.variable, r.member_id)].append(r)
     kept, dropped = [], []
     for key, grp in groups.items():
-        values = {round(g.value, 9) for g in grp}
-        if len(values) == 1:
+        # A duplicate is identical only when its value AND all join/provenance
+        # metadata agree. Equal values at different coordinates are not safe.
+        signatures = {
+            (round(g.value, 9), g.valid_time, round(g.lat, 7), round(g.lon, 7),
+             None if g.elevation_m is None else round(g.elevation_m, 2),
+             g.archived_at, g.source_id)
+            for g in grp
+        }
+        if len(signatures) == 1:
             kept.append(grp[0])
             if len(grp) > 1:
                 dropped.append({"key": _k(key), "code": "DUPLICATE_IDENTICAL_COLLAPSED", "count": len(grp)})
@@ -104,8 +111,10 @@ def join_pairs(forecasts: list[ForecastRecord], observations: list[Observation],
         # Leakage guards
         if r.init_time >= r.valid_time:
             exclusions.append({"code": "LEAKAGE_INIT_NOT_BEFORE_VALID", "station_id": r.station_id}); continue
-        if r.archived_at > r.valid_time:
-            exclusions.append({"code": "LEAKAGE_ARCHIVED_AFTER_VALID_TIME", "station_id": r.station_id,
+        # Strict inequality: equality at timestamp resolution cannot prove
+        # the forecast was archived before the verifying observation time.
+        if r.archived_at >= r.valid_time:
+            exclusions.append({"code": "LEAKAGE_ARCHIVED_NOT_BEFORE_VALID_TIME", "station_id": r.station_id,
                                "archived_at": r.archived_at.isoformat(), "valid_time": r.valid_time.isoformat()}); continue
         dist = geodesic_m(r.lat, r.lon, st.lat, st.lon)
         if dist > cfg.max_distance_m:

@@ -86,3 +86,19 @@ def test_rejects_naive_timestamps(tmp_path):
     result = load_paired_dataset(path, manifest)
     assert result["accepted"] == 0
     assert "issue_time:TIMEZONE_REQUIRED" in result["rejections"][0]["code"]
+
+
+def test_excludes_both_rows_when_pair_key_is_duplicated(tmp_path):
+    row = _row()
+    path = tmp_path / "pairs.jsonl"
+    path.write_text(json.dumps(row) + "\\n" + json.dumps(row) + "\\n", encoding="utf-8")
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest = {
+        "source_id": "operator-archive-v1", "source_url": "https://example.invalid/archive",
+        "retrieved_at_utc": "2026-12-17T10:00:00Z", "license": "test-only",
+        "sha256": sha, "schema_version": "1", "record_kind": "piste_forecast_label_pairs",
+    }
+    result = load_paired_dataset(path, manifest)
+    assert result["accepted"] == 0
+    assert result["pairs"] == []
+    assert len(result["rejections"]) == 2

@@ -1,0 +1,85 @@
+# CLMS raster ingestion — operational contract
+
+## Scope of this first production connector
+
+This connector ingests the public Copernicus Land Monitoring Service (CLMS)
+Snow Cover Extent Europe 500 m daily v1 COG catalogue. It stores native
+GeoTIFF windows centred on ERHIN reference stations N002 (Izas) and N004
+(Bachimaña).
+
+Each window is nominally 20 km × 20 km. It is a regional satellite raster
+sample, not a resort boundary, piste polygon, piste-level observation, snow
+depth, SWE, or independent in-situ ground truth.
+
+The 5 km Northern Hemisphere SWE product is deliberately excluded from
+Formigal/Panticosa mountain-domain use. Its product specification excludes
+mountainous regions and its retrieval algorithm has dependencies on in-situ
+snow-depth observations.
+
+## Acquisition and persistence
+
+1. Download the public SCE COG catalogue and retain its SHA-256 digest.
+2. Select catalogue rows with a valid acquisition date in the previous 14 days.
+3. Accept COG URLs only from s3.waw3-1.cloudferro.com over HTTPS.
+4. Open source COGs with GDAL/rasterio range reads; transform the station-centred
+   20 km window from metric EPSG:25830 coordinates into the source raster CRS.
+5. Validate CRS, single-band structure, window dimensions and pixel availability.
+6. Preserve original digital numbers and the internal validity mask. Record
+   the documented scale/offset (1, -100), product flags, native CRS/resolution,
+   source URL, acquisition date, retrieval time, DOI and SHA-256.
+7. Write a GeoTIFF and JSON sidecar atomically to the Railway persistent volume.
+8. Persist the latest ingestion state and last-known-good metadata in
+   PostgreSQL continuous_feed_snapshots under
+   clms_sce_raster_ingestion.
+
+The storage path is configured by CLMS_RASTER_ROOT, which must be inside an
+attached Railway volume. The code refuses to ingest unless
+CLMS_RASTER_STORAGE_PERSISTENT=true; this prevents accidental success on
+Railway's ephemeral container filesystem.
+
+## Runtime configuration
+
+Required Railway configuration after the persistent volume is attached:
+
+- CLMS_RASTER_STORAGE_PERSISTENT=true
+- CLMS_RASTER_ROOT=/var/lib/nieve-raster/clms
+- CLMS_RASTER_INGESTION_ENABLED=true
+- CLMS_RASTER_INTERVAL_SECONDS=86400
+- INGESTION_ADMIN_TOKEN must already contain a strong secret.
+
+The CLMS scheduler is independent of INGESTION_SCHEDULER_ENABLED. It waits
+90 seconds after application startup, then ingests and repeats at the configured
+interval (minimum one hour). A manual run is available at
+POST /api/ingestion/clms-raster/run with Authorization: Bearer <INGESTION_ADMIN_TOKEN>.
+Read status at GET /api/ingestion/clms-raster/status.
+
+## Acceptance evidence
+
+Do not mark this connector operational until all of the following are observed
+in the deployed environment:
+
+- The Railway volume is mounted at the configured root.
+- The scheduler reports enabled and persistent storage configured.
+- A real catalogue fetch and at least one real COG window read succeed.
+- At least one GeoTIFF and sidecar exist on the mounted volume.
+- The SHA-256 in the sidecar matches the persisted GeoTIFF.
+- PostgreSQL contains the corresponding successful snapshot.
+- A second run is idempotent and reports existing assets without duplicating
+  them.
+- HTTP status and manual-trigger authorization behave as specified.
+
+CI unit tests prove contracts only; they do not prove provider availability,
+production persistence, or a successful runtime ingestion.
+
+## Explicitly out of scope
+
+The CLMS HR-WSI FSC 20 m, GFSC 60 m, SWS/WDS 60 m, and SAR wet-snow products
+remain catalogue-discovery only in this change. Their product-specific
+collection IDs, authenticated pixel access, quality masks, terms and raster
+acquisition must be completed separately. The SWE-NH 5 km product remains
+excluded from mountain-resort sampling.
+
+No CLMS product is admitted as independent ground truth or converted into
+piste-level snow depth/SWE by this connector. Commercial redistribution remains
+blocked until current product-specific terms and attribution have been reviewed
+and recorded.

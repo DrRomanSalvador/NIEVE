@@ -1,0 +1,340 @@
+{
+  "audited_at_utc": "2026-12-17T11:50:23+00:00",
+  "description_page": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
+  "license_note": "MITECO cartography: free reuse with attribution '© Ministerio para la Transición Ecológica y el Reto Demográfico' (as stated by the repository source registry; the licence text on the description page was not re-verified in this run). No licence is claimed for measurement series.",
+  "robots_txt": {
+    "status": "UNVERIFIED",
+    "error": "RemoteProtocolError: Server disconnected without sending a response."
+  },
+  "zip_downloads": [
+    {
+      "file": "pertigas_peninsula_etrs89.zip",
+      "label": "SHP snow stakes ETRS89",
+      "url": "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=pertigas_peninsula_etrs89.zip",
+      "retrieved_at_utc": "2026-12-17T11:50:24+00:00",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "size_bytes": 3415,
+      "sha256": "bb547deb01d597eb5f39d18a40f8e5100d47c63a7d583f0d59601d31d1d3ba7c",
+      "is_zip_magic": false,
+      "status": "DOWNLOAD_GATED",
+      "error": "HTTP 200 text/html page with ALTCHA proof-of-work widget instead of ZIP; not solved, access control respected"
+    },
+    {
+      "file": "gml-pertigas_erhin.zip",
+      "label": "GML snow stakes",
+      "url": "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-pertigas_erhin.zip",
+      "retrieved_at_utc": "2026-12-17T11:50:24+00:00",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "size_bytes": 3401,
+      "sha256": "afef990d91c1bd5682e3ba4dff1585f9cd84ee0af268c1de12dbbfcbcf58ecae",
+      "is_zip_magic": false,
+      "status": "DOWNLOAD_GATED",
+      "error": "HTTP 200 text/html page with ALTCHA proof-of-work widget instead of ZIP; not solved, access control respected"
+    },
+    {
+      "file": "telenivometros_etrs89.zip",
+      "label": "SHP telenivometers ETRS89",
+      "url": "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=telenivometros_etrs89.zip",
+      "retrieved_at_utc": "2026-12-17T11:50:24+00:00",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "size_bytes": 3407,
+      "sha256": "78578caa19d9f2fae922d561a6fc640c08b884a4e1e372743a491add5145d39e",
+      "is_zip_magic": false,
+      "status": "DOWNLOAD_GATED",
+      "error": "HTTP 200 text/html page with ALTCHA proof-of-work widget instead of ZIP; not solved, access control respected"
+    },
+    {
+      "file": "gml-telenivometros_erhin.zip",
+      "label": "GML telenivometers",
+      "url": "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-telenivometros_erhin.zip",
+      "retrieved_at_utc": "2026-12-17T11:50:25+00:00",
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "size_bytes": 3413,
+      "sha256": "35dc443789703cd3eb2afee51923bfc8300ae64fa3cc04ddc06dbe90cf6e19b9",
+      "is_zip_magic": false,
+      "status": "DOWNLOAD_GATED",
+      "error": "HTTP 200 text/html page with ALTCHA proof-of-work widget instead of ZIP; not solved, access control respected"
+    }
+  ],
+  "wfs_inventory": [
+    {
+      "layer": "Pertigas_Erhin",
+      "role": "snow_stakes",
+      "url": "https://gis.miteco.gob.es/geoserver/agua/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=agua:Pertigas_Erhin&outputFormat=application/json",
+      "retrieved_at_utc": "2026-12-17T11:50:25+00:00",
+      "status": "OK",
+      "http_status": 200,
+      "content_type": "application/json;charset=UTF-8",
+      "size_bytes": 87312,
+      "sha256": "8a5bd4d0e7d4b82df94100ad66d1d1a4b3c6ce38e0d8b2a8e9c74ec2528cd7ee",
+      "saved_as": "erhin_Pertigas_Erhin_wfs.geojson",
+      "crs": "urn:ogc:def:crs:EPSG::4258",
+      "n_features": 282,
+      "fields": [
+        "cordillera",
+        "cota",
+        "cuenca",
+        "nombre",
+        "numero",
+        "subcuenca"
+      ],
+      "invalid_geometries": [],
+      "duplicate_station_numbers": [],
+      "coverage_within_15km": {
+        "Formigal": [
+          {
+            "numero": "6006",
+            "nombre": "MINISTIRIO",
+            "cota_m": 1860,
+            "distance_km": 3.52
+          },
+          {
+            "numero": "6004",
+            "nombre": "CULIVILLAS",
+            "cota_m": 1700,
+            "distance_km": 3.65
+          },
+          {
+            "numero": "6005",
+            "nombre": "PUERTO VIEJO",
+            "cota_m": 1810,
+            "distance_km": 4.18
+          },
+          {
+            "numero": "6002",
+            "nombre": "ESPELUNCIECHA",
+            "cota_m": 1790,
+            "distance_km": 5.16
+          },
+          {
+            "numero": "6003",
+            "nombre": "ESCARRA",
+            "cota_m": 2050,
+            "distance_km": 5.7
+          },
+          {
+            "numero": "5004",
+            "nombre": "IZAS",
+            "cota_m": 2080,
+            "distance_km": 6.47
+          },
+          {
+            "numero": "6001",
+            "nombre": "ANAYET",
+            "cota_m": 2250,
+            "distance_km": 6.66
+          },
+          {
+            "numero": "5003",
+            "nombre": "CANAL ROYA",
+            "cota_m": 1860,
+            "distance_km": 7.42
+          },
+          {
+            "numero": "9006",
+            "nombre": "LLITEROLA",
+            "cota_m": 2015,
+            "distance_km": 7.79
+          },
+          {
+            "numero": "6007",
+            "nombre": "RESPOMUSO",
+            "cota_m": 2150,
+            "distance_km": 7.86
+          },
+          {
+            "numero": "6009",
+            "nombre": "IBONES AZULES",
+            "cota_m": 2440,
+            "distance_km": 9.33
+          },
+          {
+            "numero": "5002",
+            "nombre": "IP",
+            "cota_m": 2140,
+            "distance_km": 9.46
+          },
+          {
+            "numero": "6011",
+            "nombre": "BACHIMAÑA",
+            "cota_m": 2220,
+            "distance_km": 11.6
+          },
+          {
+            "numero": "6010",
+            "nombre": "SABOCOS",
+            "cota_m": 1910,
+            "distance_km": 14.07
+          }
+        ],
+        "Panticosa": [
+          {
+            "numero": "6010",
+            "nombre": "SABOCOS",
+            "cota_m": 1910,
+            "distance_km": 5.79
+          },
+          {
+            "numero": "6009",
+            "nombre": "IBONES AZULES",
+            "cota_m": 2440,
+            "distance_km": 6.04
+          },
+          {
+            "numero": "6011",
+            "nombre": "BACHIMAÑA",
+            "cota_m": 2220,
+            "distance_km": 6.91
+          },
+          {
+            "numero": "9006",
+            "nombre": "LLITEROLA",
+            "cota_m": 2015,
+            "distance_km": 7.01
+          },
+          {
+            "numero": "6007",
+            "nombre": "RESPOMUSO",
+            "cota_m": 2150,
+            "distance_km": 8.33
+          },
+          {
+            "numero": "7003",
+            "nombre": "VILA",
+            "cota_m": 2080,
+            "distance_km": 8.44
+          },
+          {
+            "numero": "14003",
+            "nombre": "LIAT",
+            "cota_m": 2070,
+            "distance_km": 8.73
+          },
+          {
+            "numero": "7002",
+            "nombre": "OTAL",
+            "cota_m": 1880,
+            "distance_km": 8.86
+          },
+          {
+            "numero": "7004",
+            "nombre": "ESPELUNZ",
+            "cota_m": 1820,
+            "distance_km": 9.0
+          },
+          {
+            "numero": "6006",
+            "nombre": "MINISTIRIO",
+            "cota_m": 1860,
+            "distance_km": 10.25
+          },
+          {
+            "numero": "6004",
+            "nombre": "CULIVILLAS",
+            "cota_m": 1700,
+            "distance_km": 12.66
+          },
+          {
+            "numero": "6003",
+            "nombre": "ESCARRA",
+            "cota_m": 2050,
+            "distance_km": 12.78
+          },
+          {
+            "numero": "6005",
+            "nombre": "PUERTO VIEJO",
+            "cota_m": 1810,
+            "distance_km": 13.1
+          },
+          {
+            "numero": "5004",
+            "nombre": "IZAS",
+            "cota_m": 2080,
+            "distance_km": 13.96
+          },
+          {
+            "numero": "6002",
+            "nombre": "ESPELUNCIECHA",
+            "cota_m": 1790,
+            "distance_km": 14.19
+          }
+        ]
+      },
+      "classification": "STATION_LOCATION_INVENTORY_NOT_OBSERVATION_SERIES",
+      "qc": "geometry is Point within lon/lat range; CRS declared by server as EPSG:4258 (ETRS89, geographic)"
+    },
+    {
+      "layer": "Telenivometros_Erhin",
+      "role": "telenivometers",
+      "url": "https://gis.miteco.gob.es/geoserver/agua/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=agua:Telenivometros_Erhin&outputFormat=application/json",
+      "retrieved_at_utc": "2026-12-17T11:50:25+00:00",
+      "status": "OK",
+      "http_status": 200,
+      "content_type": "application/json;charset=UTF-8",
+      "size_bytes": 4937,
+      "sha256": "02e063c0182aea625e7c463fb146f96e461b78f877f4c2535e9b3e7ba2db7dc6",
+      "saved_as": "erhin_Telenivometros_Erhin_wfs.geojson",
+      "crs": "urn:ogc:def:crs:EPSG::4258",
+      "n_features": 14,
+      "fields": [
+        "codigo",
+        "cordillera",
+        "cota",
+        "cuenca",
+        "nombre",
+        "numero",
+        "subcuenca"
+      ],
+      "invalid_geometries": [],
+      "duplicate_station_numbers": [],
+      "coverage_within_15km": {
+        "Formigal": [
+          {
+            "numero": "5004",
+            "nombre": "IZAS_TN",
+            "cota_m": 2080,
+            "distance_km": 6.47
+          },
+          {
+            "numero": "6001",
+            "nombre": "CANAL ROYA_TN",
+            "cota_m": 1860,
+            "distance_km": 7.41
+          },
+          {
+            "numero": "6011",
+            "nombre": "BACHIMAÑA_TN",
+            "cota_m": 2220,
+            "distance_km": 11.6
+          }
+        ],
+        "Panticosa": [
+          {
+            "numero": "6011",
+            "nombre": "BACHIMAÑA_TN",
+            "cota_m": 2220,
+            "distance_km": 6.89
+          },
+          {
+            "numero": "5004",
+            "nombre": "IZAS_TN",
+            "cota_m": 2080,
+            "distance_km": 13.96
+          }
+        ]
+      },
+      "classification": "STATION_LOCATION_INVENTORY_NOT_OBSERVATION_SERIES",
+      "qc": "geometry is Point within lon/lat range; CRS declared by server as EPSG:4258 (ETRS89, geographic)"
+    }
+  ],
+  "summary": {
+    "zip_ok": 0,
+    "zip_total": 4,
+    "observation_series_obtained": false,
+    "note": "Inventory gives station locations only. No snow-depth time series is contained in or implied by these files."
+  }
+}

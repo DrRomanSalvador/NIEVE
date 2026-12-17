@@ -128,6 +128,7 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     sales = read("docs/SALES_DECK_8_SLIDES.md")
     one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
     state = read("docs/agent/STATE.yaml")
+    readme = read("README.md")
     assert "free hosted API" in registry
     assert "non-commercial use" in registry
     assert "commercial_forecast_configured=false" in gates
@@ -136,6 +137,8 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "licencia comercial" in one_pager
     assert 'DATA_MODE: "public"' in state
     assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
+    assert "/api/realtime/situation" in readme
+    assert "continuous_store_backend=postgresql" in readme
     assert "NWP_SCHEMA_MISSING" in state
     assert "NWP_SCHEMA_MISSING" in gates
     assert "NWP_SCHEMA_MISSING" in commercial

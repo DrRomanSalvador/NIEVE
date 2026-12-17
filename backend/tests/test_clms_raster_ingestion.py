@@ -1,0 +1,75 @@
+from datetime import date
+
+import pytest
+
+from app import clms_raster_ingestion as module
+
+
+def test_catalogue_parser_supports_semicolon_delimited_clms_index():
+    rows = module.parse_catalogue(
+        "id;name;s3_path;date\n"
+        "1;sce_20261215;https://s3.waw3-1.cloudferro.com/swift/v1/a.tif;2026-12-15\n"
+    )
+    assert rows[0]["id"] == "1"
+    assert rows[0]["name"] == "sce_20261215"
+
+
+def test_catalogue_date_extracts_iso_and_compact_date_tokens():
+    assert module.row_date({"filename": "sce_20261215_cog.tif"}) == date(2026, 12, 15)
+    assert module.row_date({"datetime": "2026-12-15T00:00:00Z"}) == date(2026, 12, 15)
+    assert module.row_date({"filename": "sce_20261345_cog.tif"}) is None
+
+
+def test_candidate_cog_urls_rejects_non_https_and_untrusted_hosts():
+    urls = module.candidate_cog_urls({
+        "a": "https://s3.waw3-1.cloudferro.com/swift/v1/a.tif",
+        "b": "https://evil.example/a.tif",
+        "c": "http://s3.waw3-1.cloudferro.com/a.tif",
+        "d": "s3://eodata/a.tif",
+    })
+    assert urls == ["https://s3.waw3-1.cloudferro.com/swift/v1/a.tif"]
+
+
+def test_sce_dn_counts_keep_fractional_snow_and_quality_flags_separate():
+    import numpy as np
+
+    valid, flags, total = module._decode_counts(np.array([100, 150, 200, 30, 255, 7]))
+    assert valid == 3
+    assert flags == {"CLOUD_MASK": 1, "NO_DATA": 1, "UNKNOWN_RAW_CODE": 1}
+    assert total == 6
+
+
+def test_storage_fails_closed_without_a_persistent_volume(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLMS_RASTER_STORAGE_PERSISTENT", "false")
+    monkeypatch.setenv("CLMS_RASTER_ROOT", str(tmp_path))
+    with pytest.raises(RuntimeError, match="persistent_raster_storage_not_configured"):
+        module._storage_root()
+
+
+def test_manual_clms_raster_endpoint_requires_ingestion_admin_token(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("INGESTION_ADMIN_TOKEN", "test-token")
+    client = TestClient(app)
+    response = client.post("/api/ingestion/clms-raster/run")
+    assert response.status_code == 403
+
+
+def test_manual_clms_raster_endpoint_runs_with_authorized_token(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    monkeypatch.setenv("INGESTION_ADMIN_TOKEN", "test-token")
+
+    async def fake_ingestion():
+        return {"status": "ONLINE", "assets_written_or_verified": 2}
+
+    monkeypatch.setattr(module, "ingest_clms_sce_rasters", fake_ingestion)
+    client = TestClient(main.app)
+    response = client.post(
+        "/api/ingestion/clms-raster/run",
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert response.status_code == 200
+    assert response.json()["assets_written_or_verified"] == 2

@@ -130,7 +130,7 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
     del force_refresh  # The endpoint is fetched on demand; persistence/cache belongs to ingestion orchestration.
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
-                                     headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragón avalanche bulletin)"}) as client:
+                                     headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragon avalanche bulletin)"}) as client:
             response = await client.get(SOURCE_URL)
             response.raise_for_status()
             if len(response.content) > MAX_XML_BYTES:

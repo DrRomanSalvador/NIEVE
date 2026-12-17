@@ -428,6 +428,33 @@ def test_ensemble_members_averaged_with_member_count():
     assert len(pairs) == 1 and pairs[0].n_members == 5 and pairs[0].forecast == pytest.approx(2.0)
 
 
+
+def test_min_pairs_must_be_positive():
+    with pytest.raises(ValueError, match="positive integer"):
+        runner.run(min_pairs=0)
+    with pytest.raises(ValueError, match="positive integer"):
+        runner.run(min_pairs=-1)
+
+
+def test_rolling_origin_rejects_invalid_fold_configuration(tmp_path):
+    sp, obs, fc = build_case(tmp_path)
+    stations, _ = importers.load_stations(sp)
+    pairs, _ = joins.join_pairs(importers.load_forecast_archive(*fc).records,
+                                importers.load_observations(*obs).records, stations)
+    with pytest.raises(ValueError, match="positive integers"):
+        splits.rolling_origin(pairs, n_folds=0)
+
+
+def test_rolling_origin_skips_underpowered_test_folds(tmp_path):
+    sp, obs, fc = build_case(tmp_path, n_stations=4, n_days=12)
+    stations, _ = importers.load_stations(sp)
+    pairs, _ = joins.join_pairs(importers.load_forecast_archive(*fc).records,
+                                importers.load_observations(*obs).records, stations)
+    assert splits.rolling_origin(pairs, n_folds=11) == []
+    powered = splits.rolling_origin(pairs, n_folds=11, min_test_pairs=4, min_test_stations=4)
+    assert powered
+    assert all(len(f["test"]) >= 4 and len({p.station_id for p in f["test"]}) >= 4 for f in powered)
+
 def test_lead_inconsistent_record_rejected(tmp_path):
     row = {"model_id": "M", "init_time_utc": "2030-01-01T00:00:00Z", "lead_hours": 12, "valid_time_utc": "2030-01-02T00:00:00Z",
            "station_id": "S0", "lat": 1, "lon": 1, "crs": "EPSG:4326", "variable": "snow_depth", "unit": "cm", "value": 1,
@@ -435,6 +462,16 @@ def test_lead_inconsistent_record_rejected(tmp_path):
     p = _write(tmp_path, "f.jsonl", json.dumps(row))
     res = importers.load_forecast_archive(p, _meta_for(p, forecast_kind="nwp_forecast"))
     assert res.rejections[0]["code"] == "LEAD_INCONSISTENT"
+
+
+def test_non_finite_forecast_lead_is_rejected(tmp_path):
+    row = {"model_id": "M", "init_time_utc": "2030-01-01T00:00:00Z", "lead_hours": float("nan"),
+           "valid_time_utc": "2030-01-02T00:00:00Z", "station_id": "S0", "lat": 1, "lon": 1,
+           "crs": "EPSG:4326", "variable": "snow_depth", "unit": "cm", "value": 1,
+           "published_at_utc": "2030-01-01T01:00:00Z", "archived_at_utc": "2030-01-01T02:00:00Z"}
+    p = _write(tmp_path, "f.jsonl", json.dumps(row))
+    res = importers.load_forecast_archive(p, _meta_for(p, forecast_kind="nwp_forecast"))
+    assert res.records == [] and res.rejections[0]["code"] == "LEAD_NOT_FINITE"
 
 
 # ---- source audit helpers (no network) ------------------------------------

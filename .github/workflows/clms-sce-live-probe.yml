@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install geospatial probe dependencies
-        run: python -m pip install --upgrade httpx numpy rasterio pyproj
+        run: python -m pip install -r backend/requirements.txt
       - name: Read recent CLMS SCE COG windows
         env:
           PYTHONPATH: backend

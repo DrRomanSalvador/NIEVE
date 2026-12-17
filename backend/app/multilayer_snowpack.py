@@ -232,11 +232,21 @@ class MultilayerSnowpackModel:
             if refrozen > 0:
                 layer.liquid_swe_mm -= refrozen
                 layer.ice_swe_mm += refrozen
-                layer.temperature_c = min(
-                    0.0,
-                    layer.temperature_c + refrozen * LATENT_HEAT_FUSION_MJ_KG /
-                    max(layer.ice_swe_mm * CP_ICE_MJ_KG_K, 1e-12)
-                )
+                # Freezing releases latent heat into the pre-existing ice.
+                # Use the ice mass before adding the refrozen liquid.
+                ice_before_refreezing = layer.ice_swe_mm - refrozen
+                if ice_before_refreezing > 0:
+                    layer.temperature_c = min(
+                        0.0,
+                        layer.temperature_c + refrozen * LATENT_HEAT_FUSION_MJ_KG /
+                        (ice_before_refreezing * CP_ICE_MJ_KG_K)
+                    )
+                else:
+                    # No pre-existing cold ice: liquid cannot refreeze from
+                    # sensible cold content in this layer.
+                    layer.ice_swe_mm -= refrozen
+                    layer.liquid_swe_mm += refrozen
+                    refrozen = 0.0
                 layer.density_kg_m3 = min(
                     917.0, max(50.0, layer.density_kg_m3 + 0.25 * refrozen /
                                max(layer.depth_m * 1000.0, 0.05))

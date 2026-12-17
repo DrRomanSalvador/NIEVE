@@ -132,10 +132,12 @@ def load_forecast_archive(path: str | Path, meta: dict) -> ImportResult:
             archived = parse_time_utc(d["archived_at_utc"])
             published = parse_time_utc(d["published_at_utc"])
             lead = float(d["lead_hours"])
-            if valid - init != timedelta(hours=lead):
-                raise SchemaError("LEAD_INCONSISTENT")
+            if not math.isfinite(lead):
+                raise SchemaError("LEAD_NOT_FINITE")
             if lead <= 0:
                 raise SchemaError("LEAD_NOT_POSITIVE")
+            if valid - init != timedelta(hours=lead):
+                raise SchemaError("LEAD_INCONSISTENT")
             if published < init:
                 raise SchemaError("FORECAST_PUBLISHED_BEFORE_INITIALISATION")
             if published >= valid:

@@ -27,15 +27,16 @@ def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrus
     s3_path = "s3://eodata/CLMS/bio-geophysical/snow_cover_extent/product/2026/12/15/product_cog"
     urls = module.candidate_cog_urls({
         "s3_path": s3_path,
-        "a": "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/other.tif",
-        "b": "https://evil.example/swift/v1/eodata/a.tif",
-        "c": "http://s3.waw3-1.cloudferro.com/swift/v1/eodata/a.tif",
+        "a": "https://eodata.cloudferro.com/eodata/CLMS/other.tif",
+        "b": "https://evil.example/eodata/a.tif",
+        "c": "http://eodata.cloudferro.com/eodata/a.tif",
         "d": "s3://other-bucket/a.tif",
         "e": "s3://eodata/CLMS/../private/object",
+        "f": "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/legacy.tif",
     })
     assert urls == [
         s3_path,
-        "https://s3.waw3-1.cloudferro.com/swift/v1/eodata/CLMS/other.tif",
+        "https://eodata.cloudferro.com/eodata/CLMS/other.tif",
     ]
 
 

@@ -270,6 +270,52 @@ def test_same_cycle_fetches_ifs_aifs_and_full_50_member_ensemble():
     assert all(item["date"] == "20261215" and item["time"] == 0 for item in requests)
 
 
+def test_explicit_transport_mirror_is_used_in_client_and_provenance(monkeypatch):
+    cycle = datetime(2026, 12, 15, 0, tzinfo=timezone.utc)
+    selected = []
+
+    class Client:
+        def __init__(self, model, source):
+            self.model = model
+            self.source = source
+
+        def latest(self, **request):
+            return cycle
+
+        def retrieve(self, **request):
+            with open(request["target"], "wb") as stream:
+                stream.write(b"fixture-grib")
+
+    def factory(model_id, *, source=None):
+        selected.append((model_id, source))
+        return Client(model_id, source)
+
+    monkeypatch.setattr(ecmwf, "_default_client_factory", factory)
+
+    def decoder(path, *, latitude, longitude, run_issued_at, model_id,
+                model_family, stream, product_type):
+        if stream == "enfo":
+            return [
+                _value(member, parameter, ecmwf.ENSEMBLE_STEP_HOURS)
+                for parameter in ecmwf.ENSEMBLE_PARAMETERS
+                for member in ecmwf.ENSEMBLE_MEMBERS
+            ]
+        return [
+            _value("control", parameter, step)
+            for parameter in ecmwf.DETERMINISTIC_PARAMETERS
+            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+        ]
+
+    result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
+        42.77, -0.36, decoder=decoder, now=cycle.replace(hour=1),
+        probe_only=True, transport_mirror="aws",
+    ))
+    assert result["status"] == "AVAILABLE"
+    assert result["transport_mirror"] == "aws"
+    assert {run["transport_mirror"] for run in result["runs"]} == {"aws"}
+    assert selected and {source for _, source in selected} == {"aws"}
+
+
 def test_invalid_coordinates_are_rejected_before_provider_access():
     class NeverClient:
         def __init__(self, model):
@@ -363,7 +409,7 @@ def test_retrieve_product_archives_raw_grib_with_matching_size_and_sha(tmp_path)
         latitude=42.77, longitude=-0.36, decoder=decoder,
         raw_archive_dir=tmp_path / "raw",
     )
-    archived_files = list((tmp_path / "raw").glob("ifs-oper-fc-2026121506-*.grib2"))
+    archived_files = list((tmp_path / "raw").glob("ifs-oper-fc-google-2026121506-*.grib2"))
     assert len(archived_files) == 1
     archived = archived_files[0]
     assert archived.is_file()

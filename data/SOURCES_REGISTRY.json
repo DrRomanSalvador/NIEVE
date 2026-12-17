@@ -1132,7 +1132,7 @@
       "resolution": "Model-specific grid resolution; hourly output at a forecast point; not piste-scale",
       "cadence": "Hourly model updates; current production request obtains a 14-day hourly bundle",
       "license_status": "FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_REQUIRED",
-      "commercial_use": "Not permitted for commercial products, promotional activities or business operations through the free hosted endpoint. Use the paid subscription/customer endpoint or another source with verified commercial rights. CC BY 4.0 for data does not override the free hosted API service restriction.",
+      "commercial_use": "Free hosted endpoint is for non-commercial use only. Not permitted for commercial products, promotional activities or business operations through the free hosted endpoint. Use the paid subscription/customer endpoint or another source with verified commercial rights. CC BY 4.0 for data does not override the free hosted API service restriction.",
       "attribution": "Open-Meteo and the underlying weather model/provider as required by the applicable terms.",
       "status": "ACTIVE",
       "limits": [

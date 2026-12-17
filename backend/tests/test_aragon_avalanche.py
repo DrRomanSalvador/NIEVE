@@ -151,3 +151,60 @@ def test_fetch_fails_closed_when_albina_latest_has_no_date(monkeypatch):
     assert result["status"] == "UNAVAILABLE"
     assert result["error_code"] == "ARAGON_LATEST_DATE_MISSING_OR_INVALID"
     assert result["bulletins"] == []
+
+
+CAAML_V6_FIXTURE = """<?xml version="1.0" encoding="UTF-8"?>
+<bulletins xmlns="http://caaml.org/Schemas/V6.0/Profiles/BulletinEAWS">
+  <Bulletin>
+    <validTime>
+      <startTime>2026-12-17T16:00:00Z</startTime>
+      <endTime>2026-12-18T16:00:00Z</endTime>
+    </validTime>
+    <region regionID="XA-01"><name>Western Aragón</name></region>
+    <dangerRating>
+      <mainValue>considerable</mainValue>
+      <elevation uom="m"><lowerBound>2300</lowerBound></elevation>
+      <aspect>N</aspect>
+      <aspect>NE</aspect>
+      <validTimePeriod>all_day</validTimePeriod>
+    </dangerRating>
+    <avalancheProblem>
+      <problemType>wind_slab</problemType>
+      <elevation uom="m"><lowerBound>2200</lowerBound><upperBound>3000</upperBound></elevation>
+      <aspect>N</aspect>
+      <avalancheSize>2</avalancheSize>
+      <validTimePeriod>all_day</validTimePeriod>
+    </avalancheProblem>
+  </Bulletin>
+</bulletins>
+"""
+
+
+def test_aragon_caaml_v6_parses_native_fields_without_legacy_reference_inference():
+    result = parse_aragon_avalanche_caaml(CAAML_V6_FIXTURE)
+    assert result["status"] == "AVAILABLE"
+    bulletin = result["bulletins"][0]
+    assert bulletin["validity"] == {
+        "start": "2026-12-17T16:00:00Z",
+        "end": "2026-12-18T16:00:00Z",
+    }
+    assert bulletin["region_ids"] == ["XA-01"]
+    rating = bulletin["danger_ratings"][0]
+    assert rating["danger_level"] == "considerable"
+    assert rating["elevation"] == {
+        "lower_bound": "2300",
+        "upper_bound": None,
+        "uom": "m",
+    }
+    assert rating["aspects"] == ["N", "NE"]
+    assert rating["valid_time_period"] == "all_day"
+    problem = bulletin["avalanche_problems"][0]
+    assert problem["problem_type"] == "wind_slab"
+    assert problem["size"] == "2"
+    assert problem["elevation"] == {
+        "lower_bound": "2200",
+        "upper_bound": "3000",
+        "uom": "m",
+    }
+    assert problem["aspects"] == ["N"]
+    assert problem["valid_time_period"] == "all_day"

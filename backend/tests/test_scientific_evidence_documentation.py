@@ -115,6 +115,8 @@ def test_clms_sce_500m_is_fractional_cover_not_depth_or_ground_truth():
 def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licensed():
     registry = read("data/SOURCES_REGISTRY.yaml")
     runtime_registry = json.loads(read("data/SOURCES_REGISTRY.json"))
+    from app.public_sources import load_public_source_catalog
+    loaded_catalog = load_public_source_catalog()
     section = registry.split('id: "OPEN_METEO_ARCHIVED_FORECASTS"', 1)[1].split('  - id:', 1)[0]
     live_yaml = registry.split('id: "OPEN_METEO_FREE_FORECAST_API"', 1)[1].split('  - id:', 1)[0]
     assert "free hosted API" in section
@@ -130,6 +132,8 @@ def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licens
     assert runtime_registry["policy"]["open_meteo_free_hosted_api_noncommercial_only"] is True
     assert runtime_registry["policy"]["commercial_use_requires_verified_provider_terms"] is True
     live = sources["OPEN_METEO_FREE_FORECAST_API"]
+    loaded_live = next(source for source in loaded_catalog["sources"] if source["id"] == "OPEN_METEO_FREE_FORECAST_API")
+    assert loaded_live["commercial_use"] == live["commercial_use"]
     assert live["status"] == "ACTIVE"
     assert "NONCOMMERCIAL_ONLY" in live["license_status"]
     assert "non-commercial" in live["commercial_use"]

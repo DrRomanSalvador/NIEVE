@@ -75,7 +75,6 @@ def test_aragon_caaml_rejects_naive_fetch_timestamp():
 
 def test_fetch_uses_published_albina_date_and_aragon_parent_region(monkeypatch):
     import asyncio
-    from types import SimpleNamespace
     import app.aragon_avalanche as adapter
 
     calls = []

@@ -31,10 +31,10 @@ No skill, accuracy or calibration claim follows from this PR.
 
 - Join key is the exact `station_id`. Distance (default 1000 m geodesic, WGS84) and elevation (default 150 m) tolerances are extra checks; proximity alone never joins.
 - `valid_time = init + lead` exactly; the observation time must equal `valid_time` (tolerance 0 s by default).
-- A forecast needs `archived_at_utc <= valid_time`; otherwise it could be hindsight and is excluded.
-- Identical duplicates collapse; conflicting duplicates (forecast or observation) and duplicate station IDs are excluded as ambiguous.
+- A forecast needs `archived_at_utc < valid_time`; equality is ambiguous and excluded. Here `valid_time` must represent the verifying observation/acquisition time. This is a conservative minimum; preserve a separate observation-availability timestamp when the source provides it and compare archive time against that timestamp.
+- Forecast duplicates collapse only when value, valid time, coordinates, elevation, archive time and source all agree; conflicting metadata/values and duplicate station IDs are excluded as ambiguous. Identical observation duplicates collapse; conflicting observation values are excluded.
 - Rolling-origin folds train only on pairs verifying before the first test init; leave-one-station-out and a hash-frozen spatial holdout assert train/test station disjointness.
-- Metrics: MAE, RMSE, bias, always with N; 95% interval (iid pair bootstrap, optimistic) only when N >= 30; skill vs a declared baseline model only on identical keys with N >= 30.
+- Metrics: MAE, RMSE, bias, always with N; 95% MAE interval only when N >= 30 and at least 10 station clusters, using station-cluster bootstrap (retains within-station temporal dependence; assumes independent station clusters). Otherwise the interval is withheld. Skill vs a declared baseline model only on identical keys with N >= 30.
 - Aggregation: resort, station, 500 m altitude band, lead, variable, season.
 
 ## Reproduce

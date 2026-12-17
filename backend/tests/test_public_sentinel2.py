@@ -72,7 +72,7 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
     west, east = min(x for x, _ in corners), max(x for x, _ in corners)
     south, north = min(y for _, y in corners), max(y for _, y in corners)
     item = {
-        "id": "S2A_TEST",
+        "id": "S2A_T30TYN_TEST",
         "bbox": [west, south, east, north],
         "properties": {
             "datetime": "2026-12-14T10:00:00Z",

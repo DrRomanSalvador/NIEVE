@@ -156,7 +156,7 @@ test("readiness schema_missing and connection_error stay visible and explain HTT
   }));
   await page.goto("/");
   await expect(page.locator("#persistence-banner")).toBeVisible();
-  await expect(page.locator("#persistence-banner")).toContainText("Modo demostración: los resultados no se guardan");
+  await expect(page.locator("#persistence-banner")).toContainText("Persistencia PostgreSQL no disponible: no se ejecutan predicciones ni se confirman resultados");
   await expect(page.locator("#persistence-banner")).toContainText("schema_missing");
   await expect(page.locator("#prediction")).toContainText("schema_missing; migración pendiente");
   await expect(page.locator("#alerts")).toContainText("schema_missing; migración pendiente");

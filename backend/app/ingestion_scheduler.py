@@ -227,7 +227,7 @@ async def ingest_ecmwf() -> dict:
             )
             return {"status": "UNAVAILABLE", "persisted": False,
                     "nwp_persisted": False, "raw_archive_persisted": False,
-                    "raw_archive_status": archive_status}
+                    "raw_archive_status": archive_status, "detail": detail}
 
         configured_mirrors = os.getenv(
             "ECMWF_OPEN_DATA_MIRRORS", "google,aws,azure,ecmwf"

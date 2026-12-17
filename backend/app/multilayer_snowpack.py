@@ -2,8 +2,9 @@
 
 This module is deliberately isolated from the production predictor until its
 interfaces, tests, and observational forcing adapters are reviewed. It provides
-an explicit layer state and conservative water-mass accounting. Energy fluxes
-are a documented bulk closure, not a full SNOWPACK/Crocus solver.
+an explicit layer state and conservative water-mass accounting. Adjacent-layer
+conductive exchange and rain sensible enthalpy are represented; energy fluxes
+remain a documented bulk closure, not a full SNOWPACK/Crocus solver.
 """
 from __future__ import annotations
 
@@ -12,11 +13,12 @@ import math
 from math import isfinite
 from typing import Any, Mapping, Sequence
 
-MODEL_VERSION = "0.1.0-multilayer"
+MODEL_VERSION = "0.2.0-multilayer"
 RHO_ICE_KG_M3 = 917.0
 LATENT_HEAT_FUSION_MJ_KG = 0.334
 LATENT_HEAT_SUBLIMATION_MJ_KG = 2.834
 CP_ICE_MJ_KG_K = 0.0021
+CP_WATER_MJ_KG_K = 0.004186
 RHO_AIR_KG_M3 = 1.225
 CP_AIR_J_KG_K = 1005.0
 STEFAN_BOLTZMANN = 5.670374419e-8
@@ -42,7 +44,7 @@ def _number(value: Any, name: str, *, minimum: float | None = None,
 class SnowPhysicsParameters:
     """Versioned, explicit prior parameters; ranges are plausibility guards, not calibration."""
 
-    version: str = "snow-physics-priors-2026.1"
+    version: str = "snow-physics-priors-2026.2"
     phase_transition_center_c: float = 1.0
     phase_transition_slope_per_c: float = 1.55
     fresh_snow_density_kg_m3: float = 100.0
@@ -55,6 +57,7 @@ class SnowPhysicsParameters:
     albedo_decay_base_per_hour: float = 0.00018
     albedo_grain_coefficient: float = 0.00004
     sensible_exchange_coefficient: float = 0.0015
+    snow_thermal_conductivity_w_m_k: float = 0.25
 
     def validate(self) -> None:
         if not self.version or not isinstance(self.version, str):
@@ -72,6 +75,7 @@ class SnowPhysicsParameters:
             "albedo_decay_base_per_hour": (0.0, 0.01),
             "albedo_grain_coefficient": (0.0, 0.01),
             "sensible_exchange_coefficient": (0.0, 0.1),
+            "snow_thermal_conductivity_w_m_k": (0.02, 2.0),
         }
         for name, (lower, upper) in ranges.items():
             _number(getattr(self, name), name, minimum=lower, maximum=upper)
@@ -164,6 +168,7 @@ class StepDiagnostics:
     melt_mm: float
     refreezing_mm: float
     energy_unresolved_mj_m2: float
+    rain_advective_heat_mj_m2: float = 0.0
 
 
 class MultilayerSnowpackModel:
@@ -172,8 +177,9 @@ class MultilayerSnowpackModel:
     Forcing keys:
       required: air_temperature_c, shortwave_wm2
       optional: snowfall_mm, rainfall_mm, precipitation_mm, wind_speed_ms,
-                relative_humidity_pct, longwave_net_wm2, sensible_heat_wm2,
-                latent_heat_wm2, ground_heat_wm2, timestep_hours.
+                relative_humidity_pct, rain_temperature_c, longwave_net_wm2,
+                sensible_heat_wm2, latent_heat_wm2, ground_heat_wm2,
+                timestep_hours.
 
     Positive energy flux is directed into the snowpack. Explicit turbulent
     fluxes override bulk estimates. Negative latent heat flux is paired with
@@ -312,6 +318,36 @@ class MultilayerSnowpackModel:
         ]
         return runoff
 
+    def _conduct_between_layers(self, dt_h: float) -> None:
+        """Exchange sensible heat between adjacent layers without net energy gain.
+
+        Uses an implicit two-layer transfer for each interface, avoiding
+        temperature overshoot at long timesteps while conserving layer enthalpy.
+        """
+        conductivity = self.parameters.snow_thermal_conductivity_w_m_k
+        for index in range(len(self.state.layers) - 1):
+            lower = self.state.layers[index]
+            upper = self.state.layers[index + 1]
+            if lower.ice_swe_mm <= 0.0 or upper.ice_swe_mm <= 0.0:
+                continue
+            lower_capacity = lower.ice_swe_mm * CP_ICE_MJ_KG_K
+            upper_capacity = upper.ice_swe_mm * CP_ICE_MJ_KG_K
+            interface_distance_m = max(
+                0.5 * (lower.depth_m + upper.depth_m), 0.01
+            )
+            conductance_mj_h_k = (
+                conductivity * 3600.0 / 1_000_000.0 / interface_distance_m
+            )
+            temperature_difference = upper.temperature_c - lower.temperature_c
+            denominator = 1.0 + conductance_mj_h_k * dt_h * (
+                1.0 / lower_capacity + 1.0 / upper_capacity
+            )
+            transferred_mj_m2 = (
+                conductance_mj_h_k * dt_h * temperature_difference / denominator
+            )
+            lower.temperature_c += transferred_mj_m2 / lower_capacity
+            upper.temperature_c -= transferred_mj_m2 / upper_capacity
+
     def _compact_and_age(self, dt_h: float) -> None:
         for index, layer in enumerate(self.state.layers):
             layer.age_hours += dt_h
@@ -382,40 +418,14 @@ class MultilayerSnowpackModel:
         mass_before = self.state.total_swe_mm
         cold_before = self.state.cold_content_mj_m2
         snow, rain = self._phase_partition(forcing, air_temp)
-
-        # Preflight the surface energy flux before mutating state. A negative
-        # latent flux is represented only as sublimation of available ice in
-        # this model version; reject forcing that would require more mass than
-        # the current pack plus snowfall can supply. This keeps the latent
-        # energy sink and sublimation mass transfer exactly coupled.
-        if snow > 0:
-            flux_surface = SnowLayer(
-                ice_swe_mm=snow,
-                density_kg_m3=self.parameters.fresh_snow_density_kg_m3,
-                temperature_c=min(0.0, air_temp),
-                grain_radius_mm=0.12,
-                albedo=0.88,
-            )
-        elif self.state.layers:
-            flux_surface = self.state.layers[-1]
-        else:
-            flux_surface = None
-
-        if flux_surface is None:
-            net_energy = latent_energy = 0.0
-        else:
-            net_energy, latent_energy = self._energy_flux_mj_m2(
-                forcing, flux_surface, air_temp, dt_h
-            )
-        if latent_energy < 0:
-            sublimation_demand = -latent_energy / LATENT_HEAT_SUBLIMATION_MJ_KG
-            available_ice = self.state.ice_swe_mm + snow
-            if sublimation_demand > available_ice + MASS_TOL_MM:
-                raise ValueError(
-                    "latent heat flux exceeds available ice mass; "
-                    "evaporation and bare-ground vapour transfer are not implemented"
-                )
-
+        rain_temp = _number(
+            forcing.get("rain_temperature_c", air_temp), "rain_temperature_c",
+            minimum=-80.0, maximum=50.0,
+        )
+        # Sensible enthalpy carried by liquid precipitation, referenced to
+        # liquid water at 0 C. It is an energy input only while a snowpack is
+        # present; rain on bare ground leaves as immediate runoff.
+        rain_advective_heat = rain * CP_WATER_MJ_KG_K * rain_temp
         self._add_snow(snow, air_temp)
         self.state.cumulative_precipitation_mm += snow + rain
 
@@ -426,17 +436,18 @@ class MultilayerSnowpackModel:
             self.state.cumulative_runoff_mm += runoff
             net_energy = 0.0
             latent_energy = 0.0
+            rain_advective_heat = 0.0
             melt = sublimation = refreezing = 0.0
             energy_unresolved = 0.0
         else:
             if rain > 0 and self.state.layers:
                 self.state.layers[-1].liquid_swe_mm += rain
             surface = self.state.layers[-1] if self.state.layers else None
-            melt = sublimation = 0.0
+            net_energy = latent_energy = melt = sublimation = 0.0
             if surface is not None:
-                # Fluxes were precomputed against the same surface state before
-                # any mutation, so invalid latent demand cannot partially alter
-                # the snowpack before being rejected.
+                net_energy, latent_energy = self._energy_flux_mj_m2(
+                    forcing, surface, air_temp, dt_h
+                )
                 # Sublimation is an external mass loss. Positive latent flux is
                 # deposition and adds mass; negative flux removes mass.
                 if latent_energy < 0:
@@ -458,7 +469,7 @@ class MultilayerSnowpackModel:
                 # The latent flux is already accounted for by the
                 # sublimation mass transfer above. Do not apply that same
                 # energy loss a second time to the remaining snow temperature.
-                energy_available = net_energy - latent_energy
+                energy_available = net_energy - latent_energy + rain_advective_heat
                 if energy_available < 0:
                     surface.temperature_c = max(
                         -80.0,
@@ -481,6 +492,7 @@ class MultilayerSnowpackModel:
                         surface.temperature_c = 0.0
                         self.state.cumulative_melt_mm += melt
                 runoff = 0.0
+                self._conduct_between_layers(dt_h)
                 refreezing_before = self.state.cumulative_refreezing_mm
                 runoff = self._percolate()
                 refreezing = self.state.cumulative_refreezing_mm - refreezing_before
@@ -521,6 +533,7 @@ class MultilayerSnowpackModel:
             melt_mm=melt,
             refreezing_mm=refreezing,
             energy_unresolved_mj_m2=energy_unresolved,
+            rain_advective_heat_mj_m2=rain_advective_heat,
         )
 
     def run(self, forcings: Sequence[Mapping[str, Any]]) -> list[StepDiagnostics]:

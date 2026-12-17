@@ -13,9 +13,9 @@ A JSONL file contains one row per `piste_id × issue_time × target_time × mode
 A sidecar manifest must identify the source, retrieval timestamp, licence,
 schema version and SHA-256 of the exact JSONL bytes.
 
-- `forecast.init_time`, `archived_at`, `valid_time`, `lead_hours`,
-  `model_id`, and numeric `features` are mandatory.
-- The forecast must have been initialized and archived no later than
+- `forecast.init_time`, `published_at`, `archived_at`, `valid_time`, `lead_hours`,
+  `model_id`, `source_id`, `source_record_id` and numeric `features` are mandatory.
+- The forecast must have been initialized before publication, published and archived no later than
   `issue_time`; `valid_time` must equal `target_time`; lead must agree
   exactly with init and valid times.
 - `label.status` must be explicitly reported by an operator as OPEN, CLOSED,
@@ -45,7 +45,10 @@ label counts. A zero-row result is `NO_EVALUABLE`, not a model score.
   "forecast": {
     "model_id": "ECMWF-IFS",
     "init_time": "2026-12-16T00:00:00Z",
+    "published_at": "2026-12-16T06:00:00Z",
     "archived_at": "2026-12-16T08:00:00Z",
+    "source_id": "ecmwf-archive",
+    "source_record_id": "ifs-20261216-00-for001",
     "valid_time": "2026-12-16T12:00:00Z",
     "lead_hours": 12,
     "features": {"temperature_2m_c": -2.0, "precipitation_mm": 1.5}

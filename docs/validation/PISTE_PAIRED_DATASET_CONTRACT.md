@@ -79,3 +79,22 @@ and PR-AUC where estimable). No artifact may be marked
 `VALIDATED_FOR_SCOPE` until predeclared acceptance criteria pass on the
 sealed holdout. Small or imbalanced samples must produce abstention rather
 than an unsupported probability.
+
+
+## Implemented sealed-holdout evaluator
+
+`scripts/piste_dataset/opening_evaluation.py` scores externally generated per-piste
+probabilities against explicit OPEN/CLOSED operator labels. It refuses to score
+unless the caller attests that the holdout is sealed, checks the exact requested
+horizon and timezone-aware issue/target times, rejects duplicate piste/time
+keys and excludes PARTIAL/UNKNOWN labels. It reports Brier score, log loss,
+ROC-AUC, average precision (PR-AUC), reliability bins, ECE, calibration
+intercept/slope and a piste-cluster percentile bootstrap interval for Brier
+score when at least ten piste clusters are available. The bootstrap interval
+assumes independent piste clusters.
+
+This evaluator does not fit the predictive model, does not create a sealed
+holdout, and does not attest that the supplied predictions were generated
+without leakage. Those controls must be established by the data preparation
+and study protocol. Metrics from synthetic unit-test fixtures are software
+tests only and are not empirical NIEVE results.

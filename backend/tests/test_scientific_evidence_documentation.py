@@ -3,6 +3,7 @@
 These tests protect documentation semantics only. They do not establish DATA_READY,
 forecast skill, calibration, or scientific validation.
 """
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +32,8 @@ def test_scientific_gate_checkpoint_keeps_unmet_gates_explicit():
 def test_ecmwf_cycles_are_not_misrepresented_as_additional():
     status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
     readme = read("README.md")
+    sales = read("docs/SALES_DECK_8_SLIDES.md")
+    one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
     for text in (status, readme):
         assert "14-12 18Z" in text
         assert "15-12 00Z" in text
@@ -113,10 +116,77 @@ def test_clms_sce_500m_is_fractional_cover_not_depth_or_ground_truth():
 
 def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licensed():
     registry = read("data/SOURCES_REGISTRY.yaml")
+    runtime_registry = json.loads(read("data/SOURCES_REGISTRY.json"))
+    from app.public_sources import load_public_source_catalog
+    loaded_catalog = load_public_source_catalog()
     section = registry.split('id: "OPEN_METEO_ARCHIVED_FORECASTS"', 1)[1].split('  - id:', 1)[0]
+    live_yaml = registry.split('id: "OPEN_METEO_FREE_FORECAST_API"', 1)[1].split('  - id:', 1)[0]
     assert "free hosted API" in section
     assert "non-commercial use" in section
     assert "paid subscription" in section
     assert "customer-api.open-meteo.com" in section
     assert "CC BY 4.0 governs API data but does not override" in section
     assert "AGPL-3.0" in section
+    assert "non-commercial use only" in live_yaml
+    assert "customer-api.open-meteo.com" in live_yaml
+
+    sources = {source["id"]: source for source in runtime_registry["sources"]}
+    assert runtime_registry["policy"]["open_meteo_free_hosted_api_noncommercial_only"] is True
+    assert runtime_registry["policy"]["commercial_use_requires_verified_provider_terms"] is True
+    live = sources["OPEN_METEO_FREE_FORECAST_API"]
+    loaded_live = next(source for source in loaded_catalog["sources"] if source["id"] == "OPEN_METEO_FREE_FORECAST_API")
+    assert loaded_live["commercial_use"] == live["commercial_use"]
+    assert live["status"] == "ACTIVE"
+    assert "NONCOMMERCIAL_ONLY" in live["license_status"]
+    assert "non-commercial" in live["commercial_use"]
+    assert "customer-api.open-meteo.com" in live["access"]
+    for source_id in ("OPEN_METEO_CERRA_HISTORICAL_HINDCAST", "OPEN_METEO_ERA5_LAND_SNOW_DEPTH"):
+        assert "NONCOMMERCIAL_ONLY" in sources[source_id]["license_status"]
+        assert "free hosted Open-Meteo API endpoint is non-commercial only" in sources[source_id]["commercial_use"]
+    assert "Underlying CERRA data" in sources["OPEN_METEO_CERRA_HISTORICAL_HINDCAST"]["commercial_use"]
+    assert "Underlying ERA5-Land data" in sources["OPEN_METEO_ERA5_LAND_SNOW_DEPTH"]["commercial_use"]
+
+def test_production_and_commercial_documents_preserve_open_meteo_license_boundary():
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    gates = read("docs/agent/GATES.md")
+    commercial = read("docs/COMMERCIAL_MVP_0.6.1.md")
+    sales = read("docs/SALES_DECK_8_SLIDES.md")
+    one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
+    state = read("docs/agent/STATE.yaml")
+    readme = read("README.md")
+    assert "free hosted API" in registry
+    assert "non-commercial use" in registry
+    assert "commercial_forecast_configured=false" in gates
+    assert "\\n" not in commercial
+    assert "no existe licencia/clave comercial configurada" in commercial
+    assert "licencia comercial" in sales
+    assert "licencia comercial" in one_pager
+    assert 'DATA_MODE: "public"' in state
+    assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
+    assert "/api/realtime/situation" in readme
+    assert "continuous_store_backend=postgresql" in readme
+    assert "Arquitectura objetivo" in sales
+    assert "Entregables tras superar los gates de validación" in sales
+    assert "Arquitectura objetivo" in one_pager
+    assert "Entregables tras superar los gates de validación" in one_pager
+    assert "NWP_SCHEMA_MISSING" in state
+    assert "NWP_SCHEMA_MISSING" in gates
+    assert "NWP_SCHEMA_MISSING" in commercial
+    assert "no reemplaza el forecast basado en Open-Meteo" in commercial
+
+
+def test_production_migration_blockers_and_owner_actions_are_explicit():
+    runbook = read("docs/RUNBOOK_PRODUCTION_MIGRATION.md")
+    owner_actions = read("docs/OWNER_ACTIONS.md")
+    numbered_actions = [
+        line for line in owner_actions.splitlines()
+        if len(line) > 2 and line[0].isdigit() and line[1:3] == ". "
+    ]
+    assert len(numbered_actions) == 6
+    assert "NWP_SCHEMA_MISSING" in runbook
+    assert "20261215_001_nwp_forecasts.sql" in runbook
+    assert "No ejecutar `python -m app.migrate apply`" in runbook
+    assert "proxy TCP público" in runbook
+    assert "no ejecuta DDL" in runbook
+    assert "PR #137" in runbook
+    assert "backup privado" in owner_actions

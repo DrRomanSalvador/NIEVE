@@ -5,7 +5,7 @@
 ## Qué es
 Una plataforma preoperacional para integrar datos meteorológicos/nivológicos y desarrollar análisis trazables. El predictor de evolución del manto aún no está calibrado ni validado; la granularidad por pista exige GIS oficial y validación espacial.
 
-## Cinco capas
+## Arquitectura objetivo: cinco capas
 1. Observaciones: AEMET, SAIH Ebro, ERHIN/MITECO y campañas de campo.
 2. Previsión: ECMWF IFS/AIFS/ENS y ensembles.
 3. Satélite: Sentinel-1/2 y Copernicus CLMS.
@@ -21,7 +21,7 @@ Una plataforma preoperacional para integrar datos meteorológicos/nivológicos y
 - CNIG MDT05: derivados de elevación, pendiente y orientación integrados.
 - Aramón: estados operativos individuales de pistas; espesores comunicados por sector.
 
-## Qué recibe Aramón
+## Entregables tras superar los gates de validación
 - Integración de fuentes con licencia, procedencia, frescura y QC.
 - Motor físico multicapa con balance conservativo de masa/energía.
 - Asimilación de estaciones y satélite respetando soporte y errores.
@@ -33,6 +33,6 @@ Una plataforma preoperacional para integrar datos meteorológicos/nivológicos y
 NieveOps está desplegado por separado. La línea de predicción de nieve continúa en demo; el baseline es experimental, de una capa y no calibrado. Los calibradores estadísticos están probados con fixtures, no ajustados con observaciones independientes. Los ciclos ECMWF descargados no son adicionales respecto a PR #93. El join ERHIN no obtuvo GML: el probe no pudo verificar robots.txt. No hay dataset coincidente ni backtest OOS de forecast/manto. Panticosa no es evaluable como holdout predictivo. Consulte [la matriz de gates](agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md).
 
 ## Propuesta
-Contrato de implantación/evaluación por hitos, condicionado a adquisición autorizada de datos, implementación del motor físico, calibración, backtest y aceptación con evidencia. No se comercializa un predictor terminado ni validado. No se ofrece decisión automática de apertura/seguridad ni se afirma espesor medido por pista.
+Contrato de implantación/evaluación por hitos, condicionado a adquisición autorizada de datos, implementación del motor físico, calibración, backtest y aceptación con evidencia. No se comercializa un predictor terminado ni validado. No se ofrece decisión automática de apertura/seguridad ni se afirma espesor medido por pista. El endpoint gratuito de Open-Meteo integrado en producción es solo para uso no comercial; cualquier actividad promocional, piloto o servicio empresarial requiere licencia comercial y endpoint de cliente, o una fuente alternativa con derechos comerciales verificados. Esa licencia no está configurada actualmente.
 
 **Condiciones económicas:** presupuesto individual tras delimitar alcance; precio, calendario, SLA, responsabilidades, propiedad intelectual y revisión jurídica pendientes.

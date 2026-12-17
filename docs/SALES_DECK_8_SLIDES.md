@@ -5,7 +5,7 @@ La nieve cambia por cota, orientación, radiación, viento, precipitación, comp
 ## 2. Qué es NIEVE
 Una plataforma preoperacional para integrar evidencia meteorológica/nival y desarrollar apoyo analítico. El predictor de evolución del manto aún no está calibrado ni validado con evaluación independiente; no se ofrece como forecast operativo.
 
-## 3. Arquitectura de cinco capas
+## 3. Arquitectura objetivo de cinco capas
 - Observaciones meteorológicas/nivológicas: AEMET, SAIH Ebro, ERHIN.
 - Previsión multimodelo: ECMWF IFS/AIFS/ENS y ensembles.
 - Satélite: Sentinel-1/2 y Copernicus CLMS.
@@ -24,11 +24,11 @@ Una plataforma preoperacional para integrar evidencia meteorológica/nival y des
 ## 5. Motor físico y calibración
 El motor objetivo representa el manto por capas, conserva masa y energía, resuelve fase hielo/líquido, fusión, recongelación, percolación y evolución de densidad. La asimilación utiliza operadores y errores específicos por observación. Los parámetros físicos se ajustan solo en train; una corrección residual jerárquica y calibración probabilística se evalúan sin leakage.
 
-## 6. Qué recibe Aramón
+## 6. Entregables tras superar los gates de validación
 Previsión por cota/sector y por tramo solo con geometría autorizada y resolución suficiente; estado observado frente a estimado; SWE, espesor, densidad y cobertura cuando cada variable tenga soporte; escenarios, cuantiles, intervalos calibrados solo tras validación; explicación de factores y registro de decisiones.
 
 ## 7. Cómo se valida
 Backtest temporal leave-one-season-out y espacial leave-one-station/sector-out. Benchmarks: persistencia, climatología, ERA5-Land, ASTER/VAFN y NWP sin calibrar. Métricas: bias, MAE, RMSE, CRPS, Brier/BSS, fiabilidad, cobertura de intervalos, IoU/F1 de cobertura y skill por cota/horizonte. Los datos usados en asimilación no se reutilizan como test.
 
 ## 8. Implantación y aceptación
-NieveOps está desplegado para planificación semanal basada en histórico/escenarios, validación CSV, calidad de datos y backtest baseline. La línea predictiva de nieve sigue en demo: no hay predictor multicapa calibrado, dataset coincidente ni backtest independiente. Los gates DATA_READY, PRECALIBRATION_BACKTESTED, CALIBRATED, SEALED_OOS_EVALUATED y VALIDATED_FOR_SCOPE no están superados. Panticosa no es evaluable como holdout predictivo con la evidencia actual. La propuesta admisible es una implantación/evaluación por hitos; no una venta de predictor terminado ni una promesa de ahorro, precisión o apertura automática.
+NieveOps está desplegado para planificación semanal basada en histórico/escenarios, validación CSV, calidad de datos y backtest baseline. La línea predictiva de nieve sigue en demo: no hay predictor multicapa calibrado, dataset coincidente ni backtest independiente. Los gates DATA_READY, PRECALIBRATION_BACKTESTED, CALIBRATED, SEALED_OOS_EVALUATED y VALIDATED_FOR_SCOPE no están superados. Panticosa no es evaluable como holdout predictivo con la evidencia actual. La propuesta admisible es una implantación/evaluación por hitos; no una venta de predictor terminado ni una promesa de ahorro, precisión o apertura automática. El endpoint gratuito de Open-Meteo actualmente integrado es solo para uso no comercial; cualquier piloto, demostración promocional o servicio empresarial requiere una licencia comercial de Open-Meteo y su endpoint de cliente, o una fuente meteorológica alternativa con derechos comerciales verificados. No se afirma que exista esa licencia hoy.

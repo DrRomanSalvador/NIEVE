@@ -64,13 +64,19 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert payload["total_sources"] >= 8
     assert sum(payload["status_counts"].values()) == payload["total_sources"]
     assert payload["status_counts"]["LISTA_SIN_CLAVE"] == 1
-    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 2
+    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 3
+    assert payload["status_counts"]["ACTIVE"] == 1
     assert payload["status_counts"]["SCHEMA_VALIDATED"] == 1
     assert payload["notice"].startswith("Public availability")
     assert any(item["id"] == "CHE_ERHIN" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_IGEAR" for item in payload["sources"])
     assert any(item["id"] == "CNIG_MDT05" for item in payload["sources"])
     assert any(item["id"] == "ICEARAGON_OMA_SKISTATIONS" for item in payload["sources"])
+    open_meteo = next(item for item in payload["sources"] if item["id"] == "OPEN_METEO_FREE_FORECAST_API")
+    assert "NONCOMMERCIAL_ONLY" in open_meteo["license_status"]
+    assert "non-commercial" in open_meteo["commercial_use"]
+    assert "customer-api.open-meteo.com" in open_meteo["access"]
+    assert any(item["id"] == "OPEN_METEO_ARCHIVED_FORECASTS" for item in payload["sources"])
     assert any(item["id"] == "CHE_ERHIN" and "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS" == item["license_status"] for item in payload["sources"])
 
 

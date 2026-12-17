@@ -10,6 +10,7 @@ from .joins import Pair
 
 MIN_N_METRICS = 1
 MIN_N_UNCERTAINTY = 30
+MIN_N_STATION_CLUSTERS_UNCERTAINTY = 10
 SEASONS = {12: "DJF", 1: "DJF", 2: "DJF", 3: "MAM", 4: "MAM", 5: "MAM", 6: "JJA", 7: "JJA", 8: "JJA",
            9: "SON", 10: "SON", 11: "SON"}
 
@@ -33,17 +34,29 @@ def basic(pairs: list[Pair], *, seed: int = 20261217, n_boot: int = 1000, min_n_
     out = {"n": n, "status": "EVALUATED", "mae": float(np.mean(np.abs(err))),
            "rmse": float(math.sqrt(np.mean(err ** 2))), "bias": float(np.mean(err)),
            "n_stations": len({p.station_id for p in pairs})}
-    if n >= min_n_uncertainty:
+    station_ids = sorted({p.station_id for p in pairs})
+    n_clusters = len(station_ids)
+    out["n_station_clusters"] = n_clusters
+    if n >= min_n_uncertainty and n_clusters >= MIN_N_STATION_CLUSTERS_UNCERTAINTY:
+        # Resample whole station clusters, retaining each station's complete
+        # time series within a draw. This preserves within-station temporal
+        # dependence; it still assumes station clusters are independent.
+        by_station = {sid: np.array([p.forecast - p.observed for p in pairs if p.station_id == sid], dtype=float)
+                      for sid in station_ids}
         rng = np.random.default_rng(seed)
-        # Bootstrap by station-day cluster is not valid with few stations; resample pairs and say so.
-        idx = rng.integers(0, n, size=(n_boot, n))
-        sample = err[idx]
-        mae = np.mean(np.abs(sample), axis=1)
+        sampled = rng.integers(0, n_clusters, size=(n_boot, n_clusters))
+        mae = np.array([
+            np.mean(np.concatenate([np.abs(by_station[station_ids[j]]) for j in draw]))
+            for draw in sampled
+        ])
         out["mae_ci95"] = [float(np.percentile(mae, 2.5)), float(np.percentile(mae, 97.5))]
-        out["ci_method"] = "iid pair bootstrap, seed=%d, n_boot=%d (ignores autocorrelation; optimistic)" % (seed, n_boot)
+        out["ci_method"] = ("station-cluster bootstrap, seed=%d, n_boot=%d; retains within-station time dependence; "
+                            "assumes independent station clusters" % (seed, n_boot))
     else:
         out["mae_ci95"] = None
-        out["ci_note"] = f"N<{min_n_uncertainty}: uncertainty not reported"
+        out["ci_note"] = (f"CI withheld: requires N>={min_n_uncertainty} and "
+                          f">={MIN_N_STATION_CLUSTERS_UNCERTAINTY} independent station clusters; "
+                          f"observed N={n}, clusters={n_clusters}")
     return out
 
 

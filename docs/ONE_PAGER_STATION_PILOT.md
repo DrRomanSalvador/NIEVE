@@ -5,7 +5,7 @@
 ## Qué es
 Una plataforma preoperacional para integrar datos meteorológicos/nivológicos y desarrollar análisis trazables. El predictor de evolución del manto aún no está calibrado ni validado; la granularidad por pista exige GIS oficial y validación espacial.
 
-## Cinco capas
+## Arquitectura objetivo: cinco capas
 1. Observaciones: AEMET, SAIH Ebro, ERHIN/MITECO y campañas de campo.
 2. Previsión: ECMWF IFS/AIFS/ENS y ensembles.
 3. Satélite: Sentinel-1/2 y Copernicus CLMS.

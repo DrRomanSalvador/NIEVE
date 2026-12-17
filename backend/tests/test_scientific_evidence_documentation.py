@@ -126,3 +126,6 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "licencia comercial" in one_pager
     assert 'DATA_MODE: "public"' in state
     assert "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY" in state
+    assert "NWP_SCHEMA_MISSING" in state
+    assert "NWP_SCHEMA_MISSING" in gates
+    assert "NWP_SCHEMA_MISSING" in commercial

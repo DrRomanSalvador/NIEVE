@@ -27,6 +27,9 @@ def test_migration_is_additive_and_rollback_is_separate():
 def test_upgrade_idempotent_constrained_and_rollback():
     base = os.environ["DATABASE_URL"]
     admin = psycopg.connect(base, autocommit=True)
+    if not admin.execute("SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'postgis')").fetchone()[0]:
+        admin.close()
+        pytest.skip("PostGIS extension is required; run in the PostGIS integration job")
     name = "erhin_prov_" + uuid.uuid4().hex[:10]
     params = conninfo_to_dict(base)
     params["dbname"] = name
@@ -34,6 +37,8 @@ def test_upgrade_idempotent_constrained_and_rollback():
     admin.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(name)))
     try:
         con = psycopg.connect(url)
+        con.execute("CREATE EXTENSION postgis")
+        con.commit()
         con.commit()
         con.execute("CREATE EXTENSION postgis")
         con.commit()

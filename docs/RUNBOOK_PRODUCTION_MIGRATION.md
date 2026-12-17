@@ -41,7 +41,7 @@ La migración NWP es aditiva y crea dos tablas y sus índices. La migración de 
 - el workflow no valida G0 correctamente;
 - no está disponible la aprobación obligatoria del environment `production`.
 
-La autorización G0 vigente registrada por el propietario es: propietario `Román Iglesias Salvador`, fecha `2026-12-13`, caducidad `2026-12-20`, modo `APROBACION_1_CLIC`, estaciones FORMIGAL y PANTICOSA (una estación por ejecución). El workflow actual compara el propietario con una cadena ASCII en mayúsculas y no acepta la forma acentuada registrada; la normalización está pendiente de integrarse en el workflow. No sustituir la identidad ni inventar otra autorización.
+La autorización G0 vigente registrada por el propietario es: propietario `Román Iglesias Salvador`, fecha `2026-12-13`, caducidad `2026-12-20`, modo `APROBACION_1_CLIC`, estaciones FORMIGAL y PANTICOSA (una estación por ejecución). El workflow compara literalmente con `ROMAN IGLESIAS SALVADOR`; para esta autorización exacta se debe introducir ese valor en `g0_owner` (forma ASCII en mayúsculas y sin tilde de `Román Iglesias Salvador`). No cambia la identidad, fecha ni aprobación. La ejecución sigue bloqueada por la falta de backup privado y por `DATABASE_URL_PROD` accesible desde GitHub Actions; no activar el proxy TCP público.
 
 ## 5. Verificación tras una futura migración
 

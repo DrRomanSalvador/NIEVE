@@ -23,7 +23,8 @@ No skill, accuracy or calibration claim follows from this PR.
 
 - Observations: official CSV/JSON export (SAIH/CHE, ERHIN) plus sidecar metadata with `source_id`, `source_url`,
   `retrieved_at_utc`, `license`, `sha256` (checked against the file), `variable`, `unit`, `timezone` (needed for naive
-  timestamps), `observation_kind = in_situ_observation`, optional `qc_ok_values`. Rows with non-OK QC are rejected.
+  timestamps; ambiguous/nonexistent DST wall times are rejected), optional `available_at` column (when observations
+  became available to forecasters), `observation_kind = in_situ_observation`, optional `qc_ok_values`. Rows with non-OK QC are rejected.
 - Station registry: `station_id`, coordinates with explicit CRS, `elevation_m`, optional `resort`.
 - Forecast archive: see `FORMATS.md`. Reanalysis (CERRA, ERA5), synthetic, demo, fixture, annual-aggregate sources are refused by name and by kind.
 

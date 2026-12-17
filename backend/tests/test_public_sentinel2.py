@@ -94,6 +94,10 @@ def test_process_public_sentinel2_cog_reports_ndsi_and_scl_separately(monkeypatc
         result = process_sentinel2_cog_item(
             item, bbox_wgs84=[west, south, east, north],
         )
+        with pytest.raises(ValueError, match="requested_bbox_not_fully_covered"):
+            process_sentinel2_cog_item(
+                item, bbox_wgs84=[west - 0.01, south, east, north],
+            )
     finally:
         swir_mem.close()
         green_mem.close()

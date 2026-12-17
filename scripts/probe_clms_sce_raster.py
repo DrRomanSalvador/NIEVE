@@ -97,9 +97,13 @@ async def run_probe() -> dict:
                         "station_id": station_id,
                         "url": url,
                         "error_type": type(exc).__name__,
+                        "detail": str(exc)[:500],
                     })
             if saved is None:
-                raise RuntimeError(f"no_usable_clms_sce_cog_for_station_{station_id}")
+                raise RuntimeError(
+                    f"no_usable_clms_sce_cog_for_station_{station_id}: "
+                    + json.dumps(errors[-len(urls):], ensure_ascii=False)
+                )
             raster_path = Path(saved["path"])
             sidecar_path = raster_path.with_suffix(".json")
             if not raster_path.is_file() or not sidecar_path.is_file():

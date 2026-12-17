@@ -2,8 +2,9 @@
 
 This module is deliberately isolated from the production predictor until its
 interfaces, tests, and observational forcing adapters are reviewed. It provides
-an explicit layer state and conservative water-mass accounting. Energy fluxes
-are a documented bulk closure, not a full SNOWPACK/Crocus solver.
+an explicit layer state and conservative water-mass accounting. Adjacent-layer
+conductive exchange and rain sensible enthalpy are represented; energy fluxes
+remain a documented bulk closure, not a full SNOWPACK/Crocus solver.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import math
 from math import isfinite
 from typing import Any, Mapping, Sequence
 
-MODEL_VERSION = "0.1.0-multilayer"
+MODEL_VERSION = "0.2.0-multilayer"
 RHO_ICE_KG_M3 = 917.0
 LATENT_HEAT_FUSION_MJ_KG = 0.334
 LATENT_HEAT_SUBLIMATION_MJ_KG = 2.834
@@ -43,7 +44,7 @@ def _number(value: Any, name: str, *, minimum: float | None = None,
 class SnowPhysicsParameters:
     """Versioned, explicit prior parameters; ranges are plausibility guards, not calibration."""
 
-    version: str = "snow-physics-priors-2026.1"
+    version: str = "snow-physics-priors-2026.2"
     phase_transition_center_c: float = 1.0
     phase_transition_slope_per_c: float = 1.55
     fresh_snow_density_kg_m3: float = 100.0

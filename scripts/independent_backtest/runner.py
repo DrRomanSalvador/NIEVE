@@ -17,7 +17,7 @@ from . import SCHEMA_VERSION
 from .importers import load_forecast_archive, load_observations, load_stations
 from .joins import JoinConfig, join_pairs
 from .metrics import MIN_N_UNCERTAINTY, aggregate, basic, skill_vs_baseline
-from .schema import canonical_json, sha256_bytes
+from .schema import canonical_json, is_trusted_source, sha256_bytes
 from .splits import leave_one_station_out, rolling_origin
 
 MIN_PAIRS_DATA_READY = 30
@@ -65,6 +65,18 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
     else:
         blockers.append({"code": "NO_FORECAST_ARCHIVE_PROVIDED"})
 
+    obs_source_trusted = bool(obs_res and is_trusted_source(observations[1], "in_situ_observation"))
+    fc_source_trusted = bool(fc_res and is_trusted_source(forecasts[1], "nwp_forecast"))
+    source_trust_ok = obs_source_trusted and fc_source_trusted
+    prov_ok = bool(obs_res and fc_res and not obs_res.provenance_problems and
+                   not fc_res.provenance_problems and source_trust_ok)
+    if obs_res and not obs_source_trusted:
+        blockers.append({"code": "SOURCE_NOT_IN_TRUSTED_REGISTRY", "input": "observations",
+                         "source_id": observations[1].get("source_id")})
+    if fc_res and not fc_source_trusted:
+        blockers.append({"code": "SOURCE_NOT_IN_TRUSTED_REGISTRY", "input": "forecasts",
+                         "source_id": forecasts[1].get("source_id")})
+
     pairs, exclusions = [], []
     if obs_res and fc_res and stations and obs_res.records and fc_res.records:
         pairs, exclusions = join_pairs(fc_res.records, obs_res.records, stations, join_cfg)
@@ -106,13 +118,15 @@ def run(*, stations_path=None, observations=None, forecasts=None, baseline_model
                 entry["skill_vs_baseline"] = {"status": "NO_EVALUABLE", "reason": "no baseline_model_id declared"}
             per_model[m] = entry
         temporal_ready = bool(per_model) and all(e["n_rolling_origin_folds"] > 0 for e in per_model.values())
-        if temporal_ready:
+        if temporal_ready and prov_ok:
             result = {"status": "EVALUATED_PRECALIBRATION", "n_pairs": len(pairs), "per_model": per_model}
+        elif temporal_ready:
+            blockers.append({"code": "UNTRUSTED_OR_UNVERIFIED_SOURCE"})
+            result = {"status": "UNVERIFIED_INPUTS_DESCRIPTIVE_ONLY", "n_pairs": len(pairs), "per_model": per_model}
         else:
             blockers.append({"code": "NO_ROLLING_ORIGIN_FOLDS"})
             result = {"status": "DESCRIPTIVE_ONLY_NO_TEMPORAL_HOLDOUT", "n_pairs": len(pairs), "per_model": per_model}
 
-    prov_ok = bool(obs_res and fc_res and not obs_res.provenance_problems and not fc_res.provenance_problems)
     states = {
         "IMPLEMENTED": _state(True, "pipeline code and tests present in scripts/independent_backtest"),
         "DATA_READY": _state(evaluable and prov_ok,

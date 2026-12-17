@@ -43,6 +43,7 @@ class FakeConnection:
         (True, False, [], "no_postgis_available"),
         (False, True, [], "postgis_not_enabled"),
         (True, True, ["piste_prediction"], "schema_missing"),
+        (True, True, ["nwp_forecast_run"], "schema_missing"),
         (True, True, [], "ready"),
     ],
 )
@@ -63,6 +64,11 @@ def test_readiness_states_are_explicit_and_read_only(monkeypatch, installed, ava
     assert all(q == "SELECT 1" or q.startswith("SELECT ") or q == "BEGIN READ ONLY" or q.startswith("SET LOCAL") for q in connection.statements)
     if expected == "ready":
         assert result["postgis_version"] == "3.7.0"
+        assert set(db.REQUIRED_PERSISTENCE_TABLES).issubset({
+            "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
+            "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
+            "nwp_forecast_run", "nwp_forecast_value",
+        })
 
 
 def test_readiness_not_checked_without_database_url(monkeypatch):

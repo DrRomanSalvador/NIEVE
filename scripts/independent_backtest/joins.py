@@ -138,6 +138,10 @@ def join_pairs(forecasts: list[ForecastRecord], observations: list[Observation],
                                "observation_available_at": observation_available.isoformat()}); continue
         if r.archived_at < r.published_at:
             exclusions.append({"code": "ARCHIVE_CAPTURED_BEFORE_PUBLICATION", "station_id": r.station_id}); continue
+        if r.archived_at >= observation_available:
+            exclusions.append({"code": "ARCHIVE_NOT_CAPTURED_BEFORE_OBSERVATION", "station_id": r.station_id,
+                               "archived_at": r.archived_at.isoformat(),
+                               "observation_available_at": observation_available.isoformat()}); continue
         members[(r.model_id, r.station_id, r.variable, r.init_time, r.lead_hours)].append((r, observation, dist, st))
 
     pairs = []

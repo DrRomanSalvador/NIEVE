@@ -88,8 +88,14 @@ def test_report_hash_is_deterministic():
 def test_full_pipeline_on_synthetic_fixture(tmp_path):
     sp, obs, fc = build_case(tmp_path)
     rep = runner.run(stations_path=sp, observations=obs, forecasts=fc)
-    assert rep["result"]["status"] == "EVALUATED_PRECALIBRATION"
+    # Synthetic fixtures can exercise the metric path but must never become
+    # empirical backtest evidence, regardless of self-declared sidecar fields.
+    assert rep["result"]["status"] == "UNVERIFIED_INPUTS_DESCRIPTIVE_ONLY"
     assert rep["result"]["n_pairs"] == 48
+    assert rep["states"]["DATA_READY"]["status"] == "BLOCKED"
+    assert rep["states"]["PRECALIBRATION_BACKTESTED"]["status"] == "BLOCKED"
+    assert rep["empirical_claims"]["precalibration_metrics"] is False
+    assert any(b["code"] == "SOURCE_NOT_IN_TRUSTED_REGISTRY" for b in rep["blockers"])
     o = rep["result"]["per_model"]["TEST_NWP"]["overall"]
     assert o["n"] == 48 and o["mae"] == pytest.approx(2.0) and o["bias"] == pytest.approx(2.0) and o["rmse"] == pytest.approx(2.0)
     assert o["mae_ci95"] is None  # only four station clusters; CI correctly withheld
@@ -100,6 +106,20 @@ def test_full_pipeline_on_synthetic_fixture(tmp_path):
     assert rep["result"]["per_model"]["TEST_NWP"]["aggregates"]["lead_hours"]["24"]["n"] == 48
 
 
+
+
+def test_user_declared_metadata_cannot_self_attest_as_trusted_source(tmp_path):
+    sp, obs, fc = build_case(tmp_path)
+    # Even plausible-looking URLs/licence labels and matching file hashes do
+    # not attest that a source was reviewed or that the rows are in-situ/NWP.
+    om = dict(obs[1], source_id="OFFICIAL_SAIH", source_url="https://www.chebro.es/datos",
+              license="Open Government Licence")
+    fm = dict(fc[1], source_id="OFFICIAL_ECMWF", source_url="https://www.ecmwf.int/",
+              license="CC-BY-4.0")
+    rep = runner.run(stations_path=sp, observations=(obs[0], om), forecasts=(fc[0], fm))
+    assert rep["result"]["status"] == "UNVERIFIED_INPUTS_DESCRIPTIVE_ONLY"
+    assert rep["states"]["DATA_READY"]["achieved"] is False
+    assert rep["empirical_claims"]["precalibration_metrics"] is False
 
 def test_data_ready_requires_minimum_station_diversity(tmp_path):
     sp, obs, fc = build_case(tmp_path, n_stations=1, n_days=30)
@@ -113,7 +133,7 @@ def test_precalibration_backtest_requires_a_temporal_holdout(tmp_path):
     sp, obs, fc = build_case(tmp_path, n_stations=30, n_days=1)
     rep = runner.run(stations_path=sp, observations=obs, forecasts=fc)
     assert rep["result"]["status"] == "DESCRIPTIVE_ONLY_NO_TEMPORAL_HOLDOUT"
-    assert rep["states"]["DATA_READY"]["achieved"] is True
+    assert rep["states"]["DATA_READY"]["achieved"] is False
     assert rep["states"]["PRECALIBRATION_BACKTESTED"]["achieved"] is False
     assert any(b["code"] == "NO_ROLLING_ORIGIN_FOLDS" for b in rep["blockers"])
 

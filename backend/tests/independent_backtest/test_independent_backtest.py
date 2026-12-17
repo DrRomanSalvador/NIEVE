@@ -100,6 +100,23 @@ def test_full_pipeline_on_synthetic_fixture(tmp_path):
     assert rep["result"]["per_model"]["TEST_NWP"]["aggregates"]["lead_hours"]["24"]["n"] == 48
 
 
+
+def test_data_ready_requires_minimum_station_diversity(tmp_path):
+    sp, obs, fc = build_case(tmp_path, n_stations=1, n_days=30)
+    rep = runner.run(stations_path=sp, observations=obs, forecasts=fc)
+    assert rep["result"]["status"] == "NO_EVALUABLE"
+    assert any(b["code"] == "INSUFFICIENT_STATION_DIVERSITY" for b in rep["blockers"])
+    assert rep["states"]["DATA_READY"]["status"] == "BLOCKED"
+
+
+def test_precalibration_backtest_requires_a_temporal_holdout(tmp_path):
+    sp, obs, fc = build_case(tmp_path, n_stations=30, n_days=1)
+    rep = runner.run(stations_path=sp, observations=obs, forecasts=fc)
+    assert rep["result"]["status"] == "DESCRIPTIVE_ONLY_NO_TEMPORAL_HOLDOUT"
+    assert rep["states"]["DATA_READY"]["achieved"] is True
+    assert rep["states"]["PRECALIBRATION_BACKTESTED"]["achieved"] is False
+    assert any(b["code"] == "NO_ROLLING_ORIGIN_FOLDS" for b in rep["blockers"])
+
 def test_below_min_pairs_not_evaluable(tmp_path):
     sp, obs, fc = build_case(tmp_path, n_stations=2, n_days=3)
     rep = runner.run(stations_path=sp, observations=obs, forecasts=fc)

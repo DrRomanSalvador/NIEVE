@@ -109,3 +109,14 @@ def test_clms_sce_500m_is_fractional_cover_not_depth_or_ground_truth():
     assert "COPERNICUS_CLMS_SCE_EUROPE_500M_DAILY_V1" in registry
     assert "Not independent field ground truth" in registry
     assert "piste-level snow-state claims" in registry
+
+
+def test_open_meteo_free_hosted_api_is_not_misrepresented_as_commercially_licensed():
+    registry = read("data/SOURCES_REGISTRY.yaml")
+    section = registry.split('id: "OPEN_METEO_ARCHIVED_FORECASTS"', 1)[1].split('  - id:', 1)[0]
+    assert "free hosted API" in section
+    assert "non-commercial use" in section
+    assert "paid subscription" in section
+    assert "customer-api.open-meteo.com" in section
+    assert "CC BY 4.0 governs API data but does not override" in section
+    assert "AGPL-3.0" in section

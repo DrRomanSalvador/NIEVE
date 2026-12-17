@@ -5,12 +5,12 @@
 ## 1. Evidencia y estado actual
 
 - PostgreSQL 18 / PostGIS 3.7.0; volumen de 500 MB.
-- `PERSISTENCE_AUTO_INIT=false`; no se permite que el arranque de la aplicación modifique el esquema. Sin embargo, el código actualmente desplegado todavía ejecuta DDL implícito desde `continuous_store._ensure_schema()` durante peticiones de store. PR #137 elimina esa ruta; hasta que se despliegue, no afirmar que todo el runtime carece de DDL.
+- `PERSISTENCE_AUTO_INIT=false`; no se permite que el arranque de la aplicación modifique el esquema. PR #137 está fusionada y desplegada en SHA `e63bca2`: `continuous_store._ensure_schema()` solo comprueba la existencia de la tabla y no ejecuta DDL. La auditoría estática cubre los 43 módulos `backend/app`; el único DDL de inicialización restante está en `db.py` y queda protegido por `PERSISTENCE_AUTO_INIT=true`. El runner explícito `migrate.py` sigue siendo el único mecanismo de migración.
 - `weather_snapshot`, `weather_snapshot_hourly`, `weather_snapshot_capture` y `continuous_feed_snapshots` existen en producción.
 - `nwp_forecast_run` y `nwp_forecast_value` faltan. La migración que los crea es `database/migrations/20261215_001_nwp_forecasts.sql`.
 - Railway no devuelve backups ni schedules; PITR está deshabilitado. La operación de backup manual del servicio no está disponible en el plan/cuenta actual.
 - El cambio staged que crearía un proxy TCP público y `DATABASE_PUBLIC_URL` no se ha aplicado. No se debe aplicar: el propietario no autorizó exponer PostgreSQL por TCP público ni contratar un runner temporal con coste.
-- El runner actual de migraciones solo descubre nombres `0000_*.sql`; omite las migraciones versionadas por fecha. La corrección está propuesta en PR #137 y debe superar CI antes de usar el runner. PR #137 también elimina el DDL implícito de `continuous_store` y añade pruebas que impiden su reaparición.
+- El runner corregido está desplegado en SHA `e63bca2`; descubre `0001_...`, `20261215_001_...` y `20261217_001_...`. `verify_schema` exige las tablas NWP y `continuous_feed_snapshots`. No aplicar migraciones en producción hasta completar backup privado y restore aislado.
 
 No se ejecutó SQL de producción ni se inspeccionaron filas históricas para este diagnóstico.
 

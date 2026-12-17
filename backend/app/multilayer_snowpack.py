@@ -56,6 +56,7 @@ class SnowPhysicsParameters:
     albedo_decay_base_per_hour: float = 0.00018
     albedo_grain_coefficient: float = 0.00004
     sensible_exchange_coefficient: float = 0.0015
+    snow_thermal_conductivity_w_m_k: float = 0.25
 
     def validate(self) -> None:
         if not self.version or not isinstance(self.version, str):
@@ -73,6 +74,7 @@ class SnowPhysicsParameters:
             "albedo_decay_base_per_hour": (0.0, 0.01),
             "albedo_grain_coefficient": (0.0, 0.01),
             "sensible_exchange_coefficient": (0.0, 0.1),
+            "snow_thermal_conductivity_w_m_k": (0.02, 2.0),
         }
         for name, (lower, upper) in ranges.items():
             _number(getattr(self, name), name, minimum=lower, maximum=upper)
@@ -315,6 +317,36 @@ class MultilayerSnowpackModel:
         ]
         return runoff
 
+    def _conduct_between_layers(self, dt_h: float) -> None:
+        """Exchange sensible heat between adjacent layers without net energy gain.
+
+        Uses an implicit two-layer transfer for each interface, avoiding
+        temperature overshoot at long timesteps while conserving layer enthalpy.
+        """
+        conductivity = self.parameters.snow_thermal_conductivity_w_m_k
+        for index in range(len(self.state.layers) - 1):
+            lower = self.state.layers[index]
+            upper = self.state.layers[index + 1]
+            if lower.ice_swe_mm <= 0.0 or upper.ice_swe_mm <= 0.0:
+                continue
+            lower_capacity = lower.ice_swe_mm * CP_ICE_MJ_KG_K
+            upper_capacity = upper.ice_swe_mm * CP_ICE_MJ_KG_K
+            interface_distance_m = max(
+                0.5 * (lower.depth_m + upper.depth_m), 0.01
+            )
+            conductance_mj_h_k = (
+                conductivity * 3600.0 / 1_000_000.0 / interface_distance_m
+            )
+            temperature_difference = upper.temperature_c - lower.temperature_c
+            denominator = 1.0 + conductance_mj_h_k * dt_h * (
+                1.0 / lower_capacity + 1.0 / upper_capacity
+            )
+            transferred_mj_m2 = (
+                conductance_mj_h_k * dt_h * temperature_difference / denominator
+            )
+            lower.temperature_c += transferred_mj_m2 / lower_capacity
+            upper.temperature_c -= transferred_mj_m2 / upper_capacity
+
     def _compact_and_age(self, dt_h: float) -> None:
         for index, layer in enumerate(self.state.layers):
             layer.age_hours += dt_h
@@ -459,6 +491,7 @@ class MultilayerSnowpackModel:
                         surface.temperature_c = 0.0
                         self.state.cumulative_melt_mm += melt
                 runoff = 0.0
+                self._conduct_between_layers(dt_h)
                 refreezing_before = self.state.cumulative_refreezing_mm
                 runoff = self._percolate()
                 refreezing = self.state.cumulative_refreezing_mm - refreezing_before

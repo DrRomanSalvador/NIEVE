@@ -138,7 +138,7 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             payload = parse_aragon_avalanche_caaml(response.text)
             payload["http_status"] = response.status_code
             return payload
-    except (httpx.HTTPError, UnicodeError, ValueError):
+    except httpx.HTTPStatusError as exc:
         return {
             "source": SOURCE_ID,
             "source_url": SOURCE_URL,
@@ -147,6 +147,20 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             "status": "UNAVAILABLE",
             "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
             "bulletins": [],
+            "http_status": exc.response.status_code,
+            "error_type": "http_status_error",
+            "limitations": ["official bulletin returned a non-success HTTP status; no fallback values are synthesized"],
+        }
+    except (httpx.HTTPError, UnicodeError, ValueError) as exc:
+        return {
+            "source": SOURCE_ID,
+            "source_url": SOURCE_URL,
+            "format": "CAAML_XML",
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "status": "UNAVAILABLE",
+            "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
+            "bulletins": [],
+            "error_type": type(exc).__name__,
             "limitations": ["official bulletin fetch or CAAML parsing failed; no fallback values are synthesized"],
         }
 

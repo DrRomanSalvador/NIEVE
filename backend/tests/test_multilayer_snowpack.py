@@ -175,7 +175,8 @@ def test_refreezing_consumes_cold_content_by_latent_heat():
 
 def test_physics_parameters_are_versioned_and_exposed():
     params = SnowPhysicsParameters(version="test-prior-v1",
-                                   fresh_snow_density_kg_m3=120.0)
+                                   fresh_snow_density_kg_m3=120.0,
+                                   compaction_rate_per_hour=0.0)
     model = MultilayerSnowpackModel(parameters=params)
     model.step({
         "air_temperature_c": -8.0,

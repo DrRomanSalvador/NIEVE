@@ -141,15 +141,27 @@ async def ingest_ecmwf() -> dict:
         return {"status": "DISABLED", "persisted": False}
     try:
         raw_archive_setting = os.getenv("ECMWF_RAW_ARCHIVE_DIR", "").strip()
-        if not raw_archive_setting:
+        mount_setting = os.getenv("ECMWF_RAW_ARCHIVE_MOUNT", "").strip()
+        if not raw_archive_setting or not mount_setting:
             _set_status(
                 "ecmwf_open_data", status="UNAVAILABLE",
                 source_url="https://registry.opendata.aws/ecmwf-forecasts/",
-                detail="ECMWF_RAW_ARCHIVE_DIR is not configured; refusing download without an explicit archive target.",
+                detail="ECMWF_RAW_ARCHIVE_DIR and ECMWF_RAW_ARCHIVE_MOUNT are required; refusing download without an explicit persistent mount.",
             )
             return {"status": "UNAVAILABLE", "persisted": False,
-                    "detail": "ECMWF_RAW_ARCHIVE_DIR_NOT_CONFIGURED"}
-        raw_archive_dir = Path(raw_archive_setting).expanduser()
+                    "detail": "ECMWF_RAW_ARCHIVE_MOUNT_NOT_CONFIGURED"}
+        mount_path = Path(mount_setting).expanduser().resolve()
+        raw_archive_dir = Path(raw_archive_setting).expanduser().resolve()
+        if (not mount_path.is_mount()
+                or (raw_archive_dir != mount_path and mount_path not in raw_archive_dir.parents)):
+            _set_status(
+                "ecmwf_open_data", status="UNAVAILABLE",
+                source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                detail="ECMWF_RAW_ARCHIVE_MOUNT is not a mounted filesystem containing ECMWF_RAW_ARCHIVE_DIR; refusing ephemeral storage.",
+            )
+            return {"status": "UNAVAILABLE", "persisted": False,
+                    "detail": "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"}
+        raw_archive_dir.mkdir(parents=True, exist_ok=True)
         bundle = await fetch_ecmwf_open_data(
             *RESORTS["formigal"], raw_archive_dir=raw_archive_dir,
         )

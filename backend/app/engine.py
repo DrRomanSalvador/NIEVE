@@ -179,11 +179,37 @@ def _physical_continuity_metrics(
 def _production_missing_observation_result(piste):
     """Fail closed instead of inventing an initial snowpack in Railway production."""
     reason = "fresh_sector_snow_observation_missing"
+    missing_quantiles = {"p10": None, "p50": None, "p90": None}
     horizons = {
         name: {
             "status": "NOT_EVALUABLE",
             "estimate_status": "MISSING",
             "abstention_reason": reason,
+            "swe_mm": dict(missing_quantiles),
+            "ice_swe_mm": dict(missing_quantiles),
+            "retained_liquid_water_mm": dict(missing_quantiles),
+            "snow_depth_cm": dict(missing_quantiles),
+            "snow_density_kg_l": dict(missing_quantiles),
+            "solid_snow_volume_cm": dict(missing_quantiles),
+            "physical_continuity_probability": None,
+            "physical_depth_threshold_probability": None,
+            "physical_swe_threshold_probability": None,
+            "physical_ros_severe_exclusion_probability": None,
+            "physical_continuity_counts": None,
+            "ros_risk_probability": None,
+            "ros_event_threshold_mm": dict(missing_quantiles),
+            "ros_severe_threshold_mm": dict(missing_quantiles),
+            "ros_rain_on_snow_mm": dict(missing_quantiles),
+            "ros_liquid_precipitation_on_snow_mm": dict(missing_quantiles),
+            "ros_source_rain_on_snow_mm": dict(missing_quantiles),
+            "ros_severe_member_count": None,
+            "ros_severe_member_fraction": None,
+            "liquid_water_drainage_mm": dict(missing_quantiles),
+            "melt_mm": dict(missing_quantiles),
+            "mass_balance_max_abs_error_mm": None,
+            "uncertainty": "not_evaluable",
+            "confidence": "not_evaluable",
+            "ensemble_members": None,
         }
         for name in HORIZONS
     }

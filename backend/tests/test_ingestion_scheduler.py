@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -243,3 +244,36 @@ def test_public_open_meteo_cycle_persists_336_real_rows(monkeypatch):
     assert result["persisted"] is True
     assert len(persisted[0]["data"]) == 336
     assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "ONLINE"
+
+
+def test_ecmwf_refuses_archive_when_configured_mount_is_not_mounted(monkeypatch, tmp_path):
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(tmp_path))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(tmp_path / "ecmwf" / "raw"))
+    monkeypatch.setattr(Path, "is_mount", lambda self: False)
+    monkeypatch.setattr(
+        scheduler, "fetch_ecmwf_open_data",
+        lambda *args, **kwargs: pytest.fail("provider must not be called for ephemeral storage"),
+    )
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_ecmwf())
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"
+
+
+def test_ecmwf_refuses_archive_outside_verified_mount(monkeypatch, tmp_path):
+    mount = tmp_path / "mounted"
+    mount.mkdir()
+    outside = tmp_path / "outside" / "ecmwf"
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_MOUNT", str(mount))
+    monkeypatch.setenv("ECMWF_RAW_ARCHIVE_DIR", str(outside))
+    monkeypatch.setattr(Path, "is_mount", lambda self: self == mount.resolve())
+    monkeypatch.setattr(
+        scheduler, "fetch_ecmwf_open_data",
+        lambda *args, **kwargs: pytest.fail("provider must not be called outside the mounted volume"),
+    )
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_ecmwf())
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "ECMWF_RAW_ARCHIVE_MOUNT_NOT_VERIFIED"

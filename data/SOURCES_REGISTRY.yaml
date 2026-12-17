@@ -122,8 +122,8 @@ sources:
       - "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/clms/bio-geophysical-parameters/snow/snow-water-equivalent/swe_northernhemisphere_5km_daily_v2.html"
       - "https://sh.dataspace.copernicus.eu/process/v1"
       - "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/snow_water_equivalent/swe_northernhemisphere_5km_daily_v2/swe_northernhemisphere_5km_daily_v2_cog.csv"
-    access: "Public COG catalogue and public CloudFerro COG assets; CDSE authentication required only for the optional Sentinel Hub BYOC path"
-    protocol: ["Public CSV catalogue", "Cloud-optimized GeoTIFF (COG)", "Sentinel Hub Process API (optional)"]
+    access: "Public CSV catalogue exposes metadata and object paths; official pixel-access route is Sentinel Hub BYOC Process API (OAuth). CDSE S3 is a separate authenticated access route. Anonymous direct COG pixel access has not been verified."
+    protocol: ["Public CSV metadata catalogue", "Sentinel Hub BYOC Process API (OAuth)", "Authenticated CDSE S3 object access"]
     coverage: "Northern Hemisphere; daily; 2024-present"
     resolution: "5 km raster, EPSG:4326; SWE mm and variance mm²"
     cadence: "Daily product, availability subject to source production"
@@ -131,15 +131,17 @@ sources:
     commercial_use: "CLMS documentation states products are free of charge and may be used for any purpose; retain product DOI and required attribution."
     attribution: "Copernicus Land Monitoring Service; JRC/EEA on behalf of the European Commission; DOI 10.2909/9029c361-18b7-4189-bff9-744a2821858d"
     limits:
+      - "The official product specification explicitly excludes mountainous regions because of coarse microwave resolution and high SWE variability; it is not eligible for Formigal or Panticosa."
+      - "The algorithm assimilates synoptic in-situ snow-depth observations; the output is not independent ground truth or a predictor-validation target, and is not field ground truth."
       - "5 km satellite-derived SWE estimate is not an in-situ snow-depth or SWE measurement"
-      - "Do not use as independent ground truth or predictor-validation target until algorithm inputs and station-data dependencies are audited"
       - "Raster cell support is much coarser than individual pistes"
       - "Version 2 temporal extent begins in 2024; do not merge with version 1 without version-aware bias and continuity assessment"
+    domain_eligibility: "NOT_ELIGIBLE_FOR_FORMIGAL_PANTICOSA_MOUNTAIN_DOMAIN"
     formats: ["GeoTIFF via Sentinel Hub Process API"]
     status: "DISCOVERED"
-    gates: ["CDSE_AUTH", "PROCESS_API_PROBE", "RASTER_QA", "PRODUCT_VERSION_PINNING", "ALGORITHM_DEPENDENCY_REVIEW"]
-    use: ["display as separate satellite-derived SWE layer", "cross-product diagnostics", "regional snowpack context"]
-    prohibit: ["independent field validation", "piste-level SWE claims", "substituting raster SWE for measured snow depth"]
+    gates: ["CATALOGUE_METADATA_ONLY", "NO_MOUNTAIN_DOMAIN_PIXEL_SAMPLING"]
+    use: ["source inventory and methodology audit", "regional context only outside mountainous mask"]
+    prohibit: ["use in Formigal or Panticosa predictor", "independent field validation", "piste-level SWE claims", "substituting raster SWE for measured snow depth"]
   - id: "COPERNICUS_CLMS_SCE_EUROPE_500M_DAILY_V1"
     name: "CLMS Snow Cover Extent Europe 500 m daily v1"
     provider: "Copernicus Land Monitoring Service / JRC / EEA"

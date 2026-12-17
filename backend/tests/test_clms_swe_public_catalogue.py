@@ -40,3 +40,17 @@ def test_swe_catalogue_parser_preserves_semicolon_separated_s3_metadata():
     assert rows[0]["id"] == "abc"
     assert rows[0]["s3_path"] == "s3://eodata/CLMS/swe_20250325"
     assert rows[0]["bbox"] == "POLYGON((0 0))"
+
+
+def test_clms_swe_access_note_distinguishes_public_catalogue_from_pixel_access():
+    note = MODULE.ACCESS_NOTE.casefold()
+    assert "public csv catalogue" in note
+    assert "byoc process api" in note
+    assert "oauth" in note
+    assert "excludes mountainous regions" in note
+
+
+def test_clms_swe_product_is_excluded_from_mountain_resort_domain():
+    assert MODULE.DOMAIN_ELIGIBILITY["eligible_for_formigal_panticosa"] is False
+    assert "excludes mountainous regions" in MODULE.DOMAIN_ELIGIBILITY["reason"]
+    assert "assimilates synoptic in-situ" in MODULE.DOMAIN_ELIGIBILITY["algorithm_dependency"]

@@ -79,6 +79,30 @@ async def run_probe() -> dict:
         url for day, candidates in (all_candidates if stale_source else dated_rows)
         if day == acquired_on for url in candidates
     ))
+    s3_credentials_configured = bool(
+        os.getenv("CLMS_S3_ACCESS_KEY_ID", "").strip()
+        and os.getenv("CLMS_S3_SECRET_ACCESS_KEY", "").strip()
+    )
+    if any(url.startswith("s3://") for url in urls) and not s3_credentials_configured:
+        return {
+            "probe_status": "CDSE_S3_OBJECTS_DISCOVERED_AUTH_REQUIRED",
+            "persistence_status": "NOT_TESTED_TEMPORARY_DIRECTORY_ONLY",
+            "catalogue_url": clms.CATALOGUE_URL,
+            "catalogue_sha256": catalogue_sha256,
+            "catalogue_row_count": len(rows),
+            "acquired_on": acquired_on.isoformat(),
+            "data_age_days": (today - acquired_on).days,
+            "freshness_status": "STALE_OVER_14_DAYS" if stale_source else "WITHIN_14_DAYS",
+            "candidate_s3_object_count": len(urls),
+            "candidate_s3_object_sample": urls[:3],
+            "s3_credentials_configured": False,
+            "scientific_limitations": [
+                "The catalogue identifies S3 objects, but CDSE S3 credentials are not configured in this probe.",
+                "No raster pixels were downloaded or interpreted.",
+                "SCE is not snow depth or SWE and is not piste-level ground truth.",
+            ],
+        }
+
     results = []
     errors = []
     stations = clms._load_station_registry()

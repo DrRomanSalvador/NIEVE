@@ -4,10 +4,10 @@ repository: "DrRomanSalvador/NIEVE"
 updated_at_utc: "2026-12-17"
 main:
   branch: "main"
-  current_sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
+  current_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
   latest_merge:
-    pr: 137
-    merge_sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
+    pr: 138
+    merge_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
   merged_predictive_work:
     pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
     pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
@@ -17,14 +17,17 @@ main:
     pr_123: "CLMS SWE-NH 5km v2 excluded from Formigal/Panticosa mountain-domain use"
     pr_135: "Open-Meteo free hosted API classified non-commercial only; paid commercial endpoint required"
     pr_137: "Date-prefixed migrations discovered; NWP schema verification extended; request-time DDL removed from continuous_store"
+    pr_138: "Runtime public source catalogue reconciled; Open-Meteo free hosted forecast API explicitly marked non-commercial only; production documentation reconciled"
   exact_head_ci:
     pr_114_head_sha: "dd8af405e68e61a7851534c65523ced5cb0ce93c"
     pr_114_run: 49598899797
     conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
   main_push_ci:
-    run_id: 49946247474
-    sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
+    run_ids: [49951986022, 49951985942]
+    sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
     status: "SUCCESS"
+    required_jobs: "SUCCESS"
+    ecmwf_live_probe: "SKIPPED"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
@@ -39,8 +42,8 @@ railway:
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   latest_deployment:
-    id: "ec29bdd3-2cd5-4ab6-acba-970719281977"
-    commit_sha: "e63bca2e3eda7df7dcbb603bfd7a8893b4ba2b46"
+    id: "6535a73a-45a8-4815-a4c6-08111e6c820a"
+    commit_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
     status: "SUCCESS"
     url: "https://nieve-production.up.railway.app"
   runtime:
@@ -52,7 +55,7 @@ railway:
     commercial_forecast_configured: false
     production_writes: true
     production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY; ECMWF_ENABLED_DEGRADED_NWP_SCHEMA_MISSING"
-    runtime_source_registry: "OPEN_METEO_FREE_FORECAST_API_MISSING_IN_CURRENT_DEPLOYMENT; FIX_PENDING_PR138"
+    runtime_source_registry: "OPEN_METEO_FREE_FORECAST_API_PRESENT; NONCOMMERCIAL_ONLY_VERIFIED_BY_RAILWAY"
     runtime_schema_autoddl: "REMOVED_IN_E63B_DEPLOYMENT; only gated db initialization and explicit migrate.py remain"
     production_migrations: false
 product:

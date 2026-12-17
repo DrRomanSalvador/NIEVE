@@ -141,6 +141,6 @@ def test_production_migration_blockers_and_owner_actions_are_explicit():
     assert len(numbered_actions) == 6
     assert "NWP_SCHEMA_MISSING" in runbook
     assert "20261215_001_nwp_forecasts.sql" in runbook
-    assert "no se debe aplicar" in runbook
+    assert "No ejecutar `python -m app.migrate apply`" in runbook
     assert "proxy TCP público" in runbook
     assert "backup privado" in owner_actions

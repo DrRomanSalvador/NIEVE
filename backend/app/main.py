@@ -321,7 +321,77 @@ async def _snow_report_safe():
         }
 
 
+def _is_railway_production() -> bool:
+    return os.getenv("RAILWAY_ENVIRONMENT_NAME", "").strip().casefold() == "production"
+
+
+def _missing_snow_quantiles() -> dict:
+    return {"p10": None, "p50": None, "p90": None}
+
+
+def _missing_snow_observation_result(piste) -> dict:
+    """Return a persistence-compatible abstention; never synthesize an initial pack."""
+    quantile_fields = (
+        "swe_mm", "ice_swe_mm", "retained_liquid_water_mm", "snow_depth_cm",
+        "snow_density_kg_l", "solid_snow_volume_cm", "ros_event_threshold_mm",
+        "ros_severe_threshold_mm", "ros_rain_on_snow_mm",
+        "ros_liquid_precipitation_on_snow_mm", "ros_source_rain_on_snow_mm",
+        "liquid_water_drainage_mm", "melt_mm",
+    )
+    horizons = {}
+    for horizon in HORIZONS:
+        values = {field: _missing_snow_quantiles() for field in quantile_fields}
+        values.update({
+            "physical_continuity_probability": None,
+            "physical_depth_threshold_probability": None,
+            "physical_swe_threshold_probability": None,
+            "physical_ros_severe_exclusion_probability": None,
+            "physical_continuity_counts": None,
+            "physical_continuity_criteria": None,
+            "ros_risk_probability": None,
+            "ros_severe_member_count": None,
+            "ros_severe_member_fraction": None,
+            "mass_balance_max_abs_error_mm": None,
+            "uncertainty": "not_evaluable",
+            "confidence": "not_evaluable",
+            "uncertainty_drivers": [
+                "fresh_sector_snow_observation_missing",
+                "synthetic_initial_prior_disabled_in_production",
+                "no_local_probability_calibration",
+            ],
+            "ensemble_members": None,
+        })
+        horizons[horizon] = values
+    return {
+        "piste_id": piste.id,
+        "piste_name": piste.name,
+        "resort": piste.resort,
+        "sector": piste.sector,
+        "difficulty": piste.difficulty,
+        "geometry_status": "not_available",
+        "elevation_status": "unverified_sector_proxy_not_piste_survey",
+        "model_length_proxy_m": None,
+        "model_length_proxy_status": "not_evaluated_missing_snow_observation",
+        "initial_swe_status": "missing_fresh_sector_observation",
+        "initial_snow_depth_cm": _missing_snow_quantiles(),
+        "initial_snow_observation": None,
+        "model_version": MODEL_VERSION,
+        "horizons": horizons,
+        "skiability": {"physical": "not_evaluable", "operational": "unknown"},
+        "operational_open_probability": None,
+        "operational_status": "unknown_no_official_feed",
+        "limitations": [
+            "fresh_sector_snow_observation_missing",
+            "synthetic_initial_prior_disabled_in_production",
+            "no_local_probability_calibration",
+            "no_independent_predictive_validation",
+        ],
+    }
+
+
 async def _result(piste, weather, snow_observation=None):
+    if _is_railway_production() and not snow_observation:
+        return _missing_snow_observation_result(piste)
     async with _SIMULATION_SEMAPHORE:
         started = time.perf_counter()
         result, cache_hit = await asyncio.to_thread(
@@ -883,15 +953,24 @@ async def prediction(
         },
         "snow_observation": snow_observation,
         "snow_initial_state": {
-            "source": "aramon_public_daily_snow_report" if snow_observation else "synthetic_model_prior",
-            "data_type": "observed_sector_depth_range" if snow_observation else "synthetic_estimate",
+            "source": (
+                "aramon_public_daily_snow_report" if snow_observation
+                else ("missing" if _is_railway_production() else "synthetic_model_prior")
+            ),
+            "data_type": (
+                "observed_sector_depth_range" if snow_observation
+                else ("missing" if _is_railway_production() else "synthetic_estimate")
+            ),
             "observed_at": snow_observation.get("observed_at") if snow_observation else None,
             "is_live": bool(snow_observation),
             "stale": bool(snow_report.get("stale", False)),
-            "synthetic": not bool(snow_observation),
+            "synthetic": False if _is_railway_production() and not snow_observation else not bool(snow_observation),
         },
         "initial_state": {
-            "kind": "anchored" if snow_observation else "synthetic",
+            "kind": (
+                "anchored" if snow_observation
+                else ("missing" if _is_railway_production() else "synthetic")
+            ),
             "anchor_source": (
                 snow_observation.get("source_id") or "aramon_public_daily_snow_report"
                 if snow_observation else None

@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from pyproj import CRS, Transformer
@@ -24,6 +25,23 @@ VARIABLES: dict[str, dict[str, Any]] = {
 
 # Anything that is not an operational forecast / in-situ observation is refused.
 FORBIDDEN_SOURCE = re.compile(r"cerra|era5|reanaly|synthetic|fixture|demo|aggregate|annual|metadata", re.I)
+
+# Deliberately empty until a human-reviewed source audit establishes the exact
+# endpoint, dataset type and reuse licence. User-supplied sidecar metadata alone
+# is never sufficient to promote arbitrary rows to empirical evidence.
+TRUSTED_SOURCE_REGISTRY: dict[str, dict[str, str]] = {}
+
+
+def is_trusted_source(meta: dict, expected_kind: str) -> bool:
+    """Require an exact, code-reviewed registry match; metadata is not attestation."""
+    source_id = str(meta.get("source_id", ""))
+    entry = TRUSTED_SOURCE_REGISTRY.get(source_id)
+    if not entry or entry.get("kind") != expected_kind:
+        return False
+    return (
+        meta.get("source_url") == entry.get("source_url")
+        and meta.get("license") == entry.get("license")
+    )
 
 
 class SchemaError(ValueError):

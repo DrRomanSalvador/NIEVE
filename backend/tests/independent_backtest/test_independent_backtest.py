@@ -92,7 +92,7 @@ def test_full_pipeline_on_synthetic_fixture(tmp_path):
     assert rep["result"]["n_pairs"] == 48
     o = rep["result"]["per_model"]["TEST_NWP"]["overall"]
     assert o["n"] == 48 and o["mae"] == pytest.approx(2.0) and o["bias"] == pytest.approx(2.0) and o["rmse"] == pytest.approx(2.0)
-    assert o["mae_ci95"] is not None  # N>=30
+    assert o["mae_ci95"] is None  # only four station clusters; CI correctly withheld
     # still never calibrated / validated
     assert rep["states"]["CALIBRATED"]["achieved"] is False and rep["states"]["VALIDATED_FOR_SCOPE"]["achieved"] is False
     assert rep["result"]["per_model"]["TEST_NWP"]["skill_vs_baseline"]["status"] == "NO_EVALUABLE"
@@ -344,8 +344,8 @@ def test_same_value_observation_duplicate_with_conflicting_provenance_is_ambiguo
 
 
 def test_observation_availability_before_valid_time_is_rejected(tmp_path):
-    p = _write(tmp_path, "obs.csv", "station_id,timestamp,value,qc,available_at\\n"
-               "S0,2030-01-02T00:00:00Z,5,OK,2030-01-01T23:00:00Z\\n")
+    p = _write(tmp_path, "obs.csv", "station_id,timestamp,value,qc,available_at\n"
+               "S0,2030-01-02T00:00:00Z,5,OK,2030-01-01T23:00:00Z\n")
     meta = _meta_for(p, variable="snow_depth", unit="cm", timezone="UTC", observation_kind="in_situ_observation")
     res = importers.load_observations(p, meta)
     assert res.records == []
@@ -394,7 +394,7 @@ def test_ensemble_members_averaged_with_member_count():
 def test_lead_inconsistent_record_rejected(tmp_path):
     row = {"model_id": "M", "init_time_utc": "2030-01-01T00:00:00Z", "lead_hours": 12, "valid_time_utc": "2030-01-02T00:00:00Z",
            "station_id": "S0", "lat": 1, "lon": 1, "crs": "EPSG:4326", "variable": "snow_depth", "unit": "cm", "value": 1,
-           "archived_at_utc": "2030-01-01T00:00:00Z"}
+           "published_at_utc": "2030-01-01T01:00:00Z", "archived_at_utc": "2030-01-01T02:00:00Z"}
     p = _write(tmp_path, "f.jsonl", json.dumps(row))
     res = importers.load_forecast_archive(p, _meta_for(p, forecast_kind="nwp_forecast"))
     assert res.rejections[0]["code"] == "LEAD_INCONSISTENT"

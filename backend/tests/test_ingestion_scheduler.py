@@ -356,6 +356,12 @@ def test_ecmwf_falls_back_to_next_official_mirror_and_persists_verified_bundle(m
     async def fake_fetch(lat, lon, *, raw_archive_dir, transport_mirror):
         attempts.append(transport_mirror)
         if transport_mirror == "google":
+            partial = raw_archive_dir / "ifs-oper-fc-google-partial.grib2"
+            partial.write_bytes(b"partial-google-download")
+            partial.with_suffix(partial.suffix + ".json").write_text(
+                json.dumps({"file": partial.name, "transport_mirror": "google"}),
+                encoding="utf-8",
+            )
             return {"status": "UNAVAILABLE", "persistable": False, "runs": []}
         raw_path = raw_archive_dir / raw_name
         raw_path.write_bytes(payload)
@@ -392,6 +398,7 @@ def test_ecmwf_falls_back_to_next_official_mirror_and_persists_verified_bundle(m
     result = asyncio.run(scheduler.ingest_ecmwf())
 
     assert attempts == ["google", "aws"]
+    assert not (archive_dir / "ifs-oper-fc-google-partial.grib2").exists()
     assert result["status"] == "ONLINE"
     assert result["persisted"] is True
     assert result["transport_mirror"] == "aws"

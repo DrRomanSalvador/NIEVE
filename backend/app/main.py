@@ -30,6 +30,7 @@ from .geospatial_pipeline import router as geospatial_pipeline_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
+from .aragon_avalanche import router as aragon_avalanche_router
 from .aemet_open_data import fetch_aemet_station_inventory, fetch_aemet_daily_climatology, validate_daily_query
 from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
@@ -88,6 +89,7 @@ if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes"
     app.include_router(geospatial_pipeline_router)
 app.include_router(ingestion_scheduler_router)
 app.include_router(clms_raster_ingestion_router)
+app.include_router(aragon_avalanche_router)
 app.include_router(mvp_production_router)
 
 

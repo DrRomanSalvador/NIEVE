@@ -134,19 +134,19 @@ class AifsOpenDataAdapter(_Adapter):
     commercial_enabled = True
 
     async def forecast(self, **kwargs):
-        from .ecmwf_open_data import fetch_ecmwf_open_data
+        from .ecmwf_open_data import fetch_aifs_single
         from .aifs_series import normalize_aifs_rows
         latitude, longitude = kwargs.get("latitude"), kwargs.get("longitude")
         if latitude is None or longitude is None:
             raise ValueError("aifs_coordinates_required")
-        bundle = await fetch_ecmwf_open_data(
+        bundle = await fetch_aifs_single(
             float(latitude), float(longitude),
             raw_archive_dir=kwargs.get("raw_archive_dir"),
             raw_archive_s3=kwargs.get("raw_archive_s3"),
         )
         if bundle.get("status") != "AVAILABLE":
             raise RuntimeError("ecmwf_open_data_bundle_unavailable")
-        run = next((item for item in bundle.get("runs", []) if item.get("model_id") == "aifs-single"), None)
+        run = bundle.get("run")
         if run is None:
             raise RuntimeError("aifs_single_product_missing")
         rows = normalize_aifs_rows(run)

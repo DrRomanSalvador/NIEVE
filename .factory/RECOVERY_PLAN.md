@@ -5,7 +5,7 @@ Principio: recuperar antes de limpiar; no realizar operaciones destructivas sin 
 
 ## Estado de congelación
 - Repositorio: `DrRomanSalvador/NIEVE` (privado).
-- Rama principal: `main`; último commit observado: `8795290bf11ead836b0af7918f9c1d7ec155b0ec`.
+- Rama principal: `main`; último commit observado tras los cambios documentales de recuperación: `4ac479af6f2a8b7e46cad8498608f72eac18efb5` (confirmado mediante búsqueda de commits, 2026-12-19).
 - Ramas observadas: 175; ninguna protegida en la última enumeración.
 - Railway: proyecto `tranquil-wholeness`, entorno `production` (sfo).
 - Servicios: NIEVE (live), Postgres (live-with-staged-changes), nieve-db-backup-20261217 (live, contenedor inactivo con startCommand `sleep infinity`); bucket `nieve-ecmwf-archive`.

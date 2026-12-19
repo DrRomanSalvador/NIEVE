@@ -10,7 +10,7 @@ assert.equal(good.columns,2);
 assert.equal(good.rows,2);
 assert.equal(good.issues,0);
 
-const bad="name,name,\nAna,31,\nX,Y\n,,\n";
+const bad="name,name,\nAna,31,\nX,Y\n,,\nZ,W,\n";
 const result=audit(bad,"bad.csv",bad.length);
 assert.equal(result.duplicateHeaders.length,1);
 assert.equal(result.emptyHeaders.length,1);

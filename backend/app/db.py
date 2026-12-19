@@ -159,6 +159,55 @@ async def persistence_readiness() -> dict:
 
 
 
+async def load_latest_aifs_single_values(*, max_age_hours: float = 15.0) -> dict | None:
+    """Read the newest fresh, persisted AIFS Single run for the configured Formigal point."""
+    if not _DATABASE_URL:
+        return None
+    if not math.isfinite(float(max_age_hours)) or not 0 < float(max_age_hours) <= 24:
+        raise ValueError("aifs_max_age_hours_out_of_bounds")
+    try:
+        async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS * 3):
+            async with _LOCK:
+                if not await _initialize_locked():
+                    return None
+                cursor = await _CONNECTION.execute(
+                    """SELECT id, run_issued_at, retrieved_at, raw_sha256, attribution
+                       FROM public.nwp_forecast_run
+                       WHERE source_id=%s AND model_id=%s AND stream=%s AND product_type=%s
+                         AND run_issued_at >= NOW() - (%s * INTERVAL '1 hour')
+                       ORDER BY run_issued_at DESC, retrieved_at DESC LIMIT 1""",
+                    ("ECMWF_OPEN_DATA", "aifs-single", "oper", "fc", float(max_age_hours)),
+                )
+                run = await cursor.fetchone()
+                if run is None:
+                    return None
+                run_id, issued, retrieved, digest, attribution = run
+                cursor = await _CONNECTION.execute(
+                    """SELECT member_id, parameter, step_start_hours, step_end_hours,
+                              valid_at, value, units, grid_latitude, grid_longitude,
+                              grid_distance_km, spatial_support, level_type
+                       FROM public.nwp_forecast_value WHERE run_id=%s
+                       ORDER BY parameter, step_end_hours""", (run_id,),
+                )
+                stored = await cursor.fetchall()
+                values = [{
+                    "member_id": row[0], "parameter": row[1],
+                    "step_start_hours": int(row[2]), "step_end_hours": int(row[3]),
+                    "valid_at_utc": row[4].isoformat(), "value": float(row[5]),
+                    "units": row[6], "grid_latitude": float(row[7]),
+                    "grid_longitude": float(row[8]), "grid_distance_km": float(row[9]),
+                    "spatial_support": row[10], "level_type": row[11],
+                } for row in stored]
+                return {
+                    "run_id": int(run_id), "run_issued_at_utc": issued.isoformat(),
+                    "retrieved_at_utc": retrieved.isoformat(), "raw_sha256": digest,
+                    "attribution": attribution, "values": values,
+                }
+    except Exception as exc:
+        logger.warning("aifs_forecast_read_failed error=%s", type(exc).__name__)
+        return None
+
+
 async def nwp_persistence_status() -> dict:
     """Return read-only, database-backed status and row counts for ECMWF NWP."""
     checked_at = _utc_now()

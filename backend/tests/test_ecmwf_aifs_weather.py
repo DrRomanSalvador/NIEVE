@@ -22,7 +22,9 @@ def _rows():
         for step in range(0, 361, 6):
             rows.append({
                 **common, "parameter": parameter, "step_start_hours": 0,
-                "step_end_hours": step, "value": value, "units": units,
+                "step_end_hours": step,
+                "valid_at_utc": (datetime(2026, 12, 19, tzinfo=timezone.utc) + __import__("datetime").timedelta(hours=step)).isoformat(),
+                "value": value, "units": units,
             })
     for parameter, units, value in (
         ("tp", "kg m**-2", 6.0),
@@ -32,7 +34,9 @@ def _rows():
         for end in range(6, 361, 6):
             rows.append({
                 **common, "parameter": parameter, "step_start_hours": end - 6,
-                "step_end_hours": end, "value": value, "units": units,
+                "step_end_hours": end,
+                "valid_at_utc": (datetime(2026, 12, 19, tzinfo=timezone.utc) + __import__("datetime").timedelta(hours=end)).isoformat(),
+                "value": value, "units": units,
             })
     return rows
 

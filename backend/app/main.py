@@ -421,7 +421,6 @@ async def unified_prediction_fusion(
                 _weather_for_request(resort, selected_mode),
                 _snow_report_safe(),
             )
-    
         except HTTPException as exc:
             prediction_status = "UNAVAILABLE"
             prediction_reason = "weather_provider_unavailable"

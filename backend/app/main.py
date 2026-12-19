@@ -481,6 +481,7 @@ async def unified_prediction_fusion(
             "Copernicus Sentinel-1/2 catalogue metadata",
             "CNIG/IGN MDT05 terrain raster",
             "SAIH and ERHIN station/historical datasets",
+            "ECMWF IFS/AIFS/ENS NWP values persisted separately in PostgreSQL",
             "GNSS client tracks",
             "AEMET daily climatology unless station is confirmed and adapter is explicitly integrated",
         ],
@@ -488,7 +489,7 @@ async def unified_prediction_fusion(
             "Community geometries are not operator-certified piste alignments.",
             "Sentinel STAC catalogue items are not processed satellite pixels.",
             "The CNIG MDT05 is bare-earth terrain elevation, not snow depth or snow-surface elevation.",
-            "The current numerical model does not consume geospatial, DEM, Sentinel, SAIH, ERHIN or AEMET layers.",
+            "The current numerical model does not consume geospatial, DEM, Sentinel, SAIH, ERHIN, AEMET or separately persisted ECMWF NWP values.",
             "Predictions are experimental screening estimates and not operational opening, safety or avalanche decisions.",
         ],
     }

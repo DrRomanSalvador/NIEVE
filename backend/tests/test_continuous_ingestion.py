@@ -52,3 +52,74 @@ def test_ingest_weather_disables_free_api_in_commercial_pilot(monkeypatch):
     assert captured[0][2]["extra"]["free_api_disabled"] is True
     assert captured[0][2]["extra"]["paid_api_disabled"] is True
     assert captured[0][2]["extra"]["reason"] == "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"
+
+
+def test_ingest_ecmwf_projects_database_state_without_second_provider_fetch(monkeypatch):
+    from app import db
+
+    captured = []
+    calls = []
+
+    async def fake_status():
+        calls.append("database_status")
+        return {
+            "status": "ready",
+            "runs_count": 3,
+            "values_count": 120,
+            "latest_run_issued_at": "2026-12-19T12:00:00+00:00",
+            "latest_valid_at": "2026-12-20T12:00:00+00:00",
+        }
+
+    def fake_put(source, payload, **kwargs):
+        captured.append((source, payload, kwargs))
+        return {"source": source, "backend": "postgresql"}
+
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setattr(db, "nwp_persistence_status", fake_status)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "put", fake_put)
+
+    result = asyncio.run(continuous_ingestion.ingest_ecmwf())
+
+    assert result["status"] == "ONLINE"
+    assert result["persisted"] is True
+    assert result["runs"] == 3
+    assert result["values"] == 120
+    assert calls == ["database_status"]
+    source, payload, kwargs = captured[0]
+    assert source == "ecmwf_open_data"
+    assert payload["duplicate_provider_fetch"] is False
+    assert kwargs["extra"]["provider_requests_from_continuous_cycle"] is False
+
+
+def test_ingest_ecmwf_reports_missing_database_values_as_unavailable(monkeypatch):
+    from app import db
+
+    captured = []
+
+    async def fake_status():
+        return {
+            "status": "schema_ready_no_data",
+            "runs_count": 0,
+            "values_count": 0,
+            "latest_run_issued_at": None,
+            "latest_valid_at": None,
+        }
+
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setattr(db, "nwp_persistence_status", fake_status)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+
+    result = asyncio.run(continuous_ingestion.ingest_ecmwf())
+
+    assert result == {
+        "status": "UNAVAILABLE",
+        "persisted": False,
+        "runs": 0,
+        "values": 0,
+        "latest_run_issued_at": None,
+        "age_seconds": None,
+    }
+    assert captured[0][2]["status"] == "UNAVAILABLE"

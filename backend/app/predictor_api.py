@@ -27,6 +27,35 @@ STATIONS = {
 def _unavailable(source: str, reason: str) -> dict:
     return {"source": source, "status": "NO_DISPONIBLE", "data": None, "reason": reason}
 
+def _aemet_observation_rows(observations: list[dict]) -> list[dict]:
+    fields = {
+        "temperature_c": ("temperature", "degC"),
+        "temperature_mean_c": ("temperature_mean", "degC"),
+        "temperature_min_c": ("temperature_min", "degC"),
+        "temperature_max_c": ("temperature_max", "degC"),
+        "precipitation_mm": ("precipitation", "mm"),
+        "wind_speed_ms": ("wind_speed", "m_s-1"),
+        "wind_gust_ms": ("wind_gust", "m_s-1"),
+        "wind_direction_deg": ("wind_direction", "degree"),
+        "relative_humidity_pct": ("relative_humidity", "%"),
+        "pressure_hpa": ("pressure", "hPa"),
+    }
+    rows = []
+    for observation in observations:
+        for field, (variable, unit) in fields.items():
+            value = observation.get(field)
+            if value is None:
+                continue
+            rows.append({
+                "source": "AEMET_OPEN_DATA", "variable": variable,
+                "value": value, "unit": unit, "data_type": "OBSERVATION",
+                "valid_time": observation.get("valid_time_utc"),
+                "source_time": observation.get("observed_at"),
+                "lead_time_hours": None, "quality": observation.get("quality", "UNKNOWN"),
+                "station_id": observation.get("station_id"),
+            })
+    return rows
+
 async def build_station_forecast(station: str, *, aifs_adapter=None) -> dict:
     key = str(station or "").strip().lower()
     config = STATIONS.get(key)
@@ -64,6 +93,7 @@ async def build_station_forecast(station: str, *, aifs_adapter=None) -> dict:
             "data_type": "STATION_OBSERVATION",
             "station_id": config["aemet_station_id"],
             "observations": observations["observations"],
+            "rows": _aemet_observation_rows(observations["observations"]),
             "attribution": observations.get("attribution"),
         }
     else:
@@ -76,6 +106,7 @@ async def build_station_forecast(station: str, *, aifs_adapter=None) -> dict:
         sources["AEMET_MUNICIPAL_HOURLY"] = {
             "source": "AEMET_OPEN_DATA", "status": "AVAILABLE",
             "data_type": "OFFICIAL_MUNICIPAL_FORECAST",
+            "normalization_status": "SOURCE_NATIVE_UNNORMALIZED",
             "municipality_id": config["municipality_id"],
             "data": municipal.get("data"),
             "attribution": municipal.get("attribution"),

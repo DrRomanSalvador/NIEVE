@@ -29,7 +29,6 @@ No se adjuntan métricas de backtest del piloto: no hay dataset histórico del c
 
 No se han inventado resultados, capturas, licencias ni datos de cliente.
 
-
 ## Evidencia LIVE-ARAMON añadida — 19-12-2026
 
 - Repositorio y base de trabajo: `DrRomanSalvador/NIEVE`; rama `pilot/live-aramon-2026-12-19`, creada desde el head de la auditoría pública #187.
@@ -40,6 +39,25 @@ No se han inventado resultados, capturas, licencias ni datos de cliente.
 - ECMWF Open Data: CC BY 4.0, reutilización comercial permitida con atribución; producción sigue con bloqueo de persistencia NWP según README.
 - Sentinel: aviso legal de datos permite uso comercial abierto con atribución; el raster no se ha descargado como parte de esta ejecución.
 - Aramón: derechos de extracción/redistribución comercial no acreditados; no se ha ingerido el parte actual, estados de pistas/remontes ni webcams en esta ejecución.
-- Código añadido en PR #188: parser AEMET diario, ingesta continua en PostgreSQL, estado de dos estaciones, vista frontend y exportaciones CSV/PDF con procedencia. Todo está pendiente de CI y no está desplegado en producción.\n- Capturas de UI, logs de ingesta de producción, descargas/reaperturas de PDF/CSV, prueba de email y diez comprobaciones oficiales: **no generadas/no ejecutadas**. No se inventan.
+- Código añadido en PR #188: parser AEMET diario, ingesta continua en PostgreSQL, estado de dos estaciones, vista frontend y exportaciones CSV/PDF con procedencia. Todo está pendiente de CI y no está desplegado en producción.
+- Capturas de UI, logs de ingesta de producción, descargas/reaperturas de PDF/CSV, prueba de email y diez comprobaciones oficiales: **no generadas/no ejecutadas**. No se inventan.
 
 La consulta de documentación y páginas públicas demuestra condiciones de licencia y disponibilidad de páginas, no que un conector haya ejecutado una ingesta o que el panel de producción haya sido actualizado.
+
+## ARAMON-CLOSE — intervención en `valuation-up-20261219`
+
+- Cuenta utilizada por la conexión GitHub: `aramonnieve`. Permiso de repositorio: `write`.
+- Rama confirmada: `valuation-up-20261219`. HEAD observado después de los cambios: `7966cfd2ffbe4974cf0706097d1c1b7596ef752d`.
+- `playwright.config.js`: matriz reducida a `chromium-desktop` (1440×900) y `chromium-mobile` (390×844); Firefox y WebKit retirados de la matriz.
+- `.github/workflows/e2e-manual.yml`: runner fijado a `ubuntu-24.04`, instalación de Chromium únicamente, ejecución explícita de los dos proyectos y retención de artefactos durante 1 día.
+- `.github/workflows/tests.yml`: jobs fijados a `ubuntu-24.04`.
+- No se ejecutó Playwright localmente. Las dos pruebas funcionales pendientes no se declaran corregidas ni PASS.
+- No se consultó billing: la conexión disponible no expone un método autorizado para los endpoints de billing. Por tanto no se acredita saldo ni coste de Actions.
+- Push observado: workflow `.github/workflows/mvp.yml`, run `50519064768`, conclusión `failure`, 0 jobs; el workflow contiene `on: []`. No es un resultado de `tests.yml` ni de Playwright.
+- No se ha lanzado `e2e-manual.yml`.
+- El comprobador disponible `scripts/check_links.py` solo valida enlaces locales. No se han identificado/corregido los tres enlaces externos fatales ni se ha generado `GOVERNANCE_LOCAL.log`.
+- `COMMERCIAL_BUILD_PROOF.md` permanece en estado NOT YET GENERATED. No se ha construido ZIP ni ejecutado el grep; no se afirma 0 coincidencias.
+- `SBOM.json` es un inventario parcial de declaraciones directas, no un SBOM transitivo. No se ha ejecutado `cyclonedx-py environment` ni generado SBOM npm.
+- No se ha hecho merge, despliegue, cambio en Railway ni acceso a PostgreSQL.
+
+**Resultado de esta intervención:** configuración de matriz y runners actualizada en la rama; ejecución local, validación de los dos tests, governance, ZIP comercial, SBOM transitivo y E2E remoto siguen pendientes. No declarar CI verde.

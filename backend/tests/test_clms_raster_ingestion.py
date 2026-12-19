@@ -159,3 +159,63 @@ def test_ingestion_status_distinguishes_fresh_stale_and_unavailable_products():
     assert module._classify_ingestion_status([], error, stale, stale=True) == "UNAVAILABLE"
     assert module._classify_ingestion_status(asset, error, stale, stale=True) == "STALE_DEGRADED"
     assert module._classify_ingestion_status(asset, [], stale, stale=True) == "STALE_DATA"
+
+
+def test_continuous_store_keeps_successful_stale_raster_as_last_success(monkeypatch):
+    from app import continuous_store
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params=None):
+            if query.lstrip().startswith("INSERT"):
+                self.insert_params = params
+            return self
+
+        def fetchone(self):
+            return None, None, None
+
+    connection = FakeConnection()
+    monkeypatch.setattr(continuous_store, "_connect", lambda: connection)
+    result = continuous_store.put(
+        "clms_sce_raster_ingestion",
+        {"assets": [{"station_id": "N004", "sha256": "abc"}]},
+        status="STALE_DATA",
+    )
+    assert result["last_success_at"] is not None
+    assert connection.insert_params[6] is not None
+    assert connection.insert_params[7] is not None
+
+
+def test_continuous_store_does_not_mark_empty_stale_attempt_as_last_success(monkeypatch):
+    from app import continuous_store
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params=None):
+            if query.lstrip().startswith("INSERT"):
+                self.insert_params = params
+            return self
+
+        def fetchone(self):
+            return None, None, None
+
+    connection = FakeConnection()
+    monkeypatch.setattr(continuous_store, "_connect", lambda: connection)
+    result = continuous_store.put(
+        "clms_sce_raster_ingestion",
+        {"assets": [], "errors": [{"station_id": "N004"}]},
+        status="STALE_DEGRADED",
+    )
+    assert result["last_success_at"] is None
+    assert connection.insert_params[6] is None
+    assert connection.insert_params[7] is None

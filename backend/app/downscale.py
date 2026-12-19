@@ -98,8 +98,6 @@ def wet_bulb_temperature_c(
         raise ValueError("relative_humidity_out_of_range")
     if pressure_hpa <= 0:
         raise ValueError("station_pressure_must_be_positive")
-    if humidity == 0:
-        return min(temperature, -80.0)
     actual_vapour_pressure = humidity / 100.0 * _saturation_vapour_pressure_kpa(temperature)
     pressure_kpa = pressure_hpa / 10.0
 

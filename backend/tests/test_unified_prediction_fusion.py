@@ -60,6 +60,7 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
 
 
 def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial_hourly_provider(monkeypatch):
+    """Panticosa coordinates do not authorize a synthetic or unapproved commercial forecast."""
     async def osm(resort):
         return {"source_status": "available", "features": []}
 

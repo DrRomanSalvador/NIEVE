@@ -36,6 +36,7 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     monkeypatch.setattr(main, "_snow_report_safe", snow)
     monkeypatch.setattr(main, "_result", result)
     monkeypatch.setattr(main, "persist_predictions", persist)
+    monkeypatch.setattr(main, "build_normalized_observations", lambda *args: {})
     monkeypatch.setattr(geospatial_pipeline, "fetch_osm_pistes", osm)
     monkeypatch.setattr(geospatial_pipeline, "fetch_sentinel_catalogue", sentinel)
     monkeypatch.setattr(openskidata, "openskidata_resort_area", area)

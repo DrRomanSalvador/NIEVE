@@ -75,3 +75,18 @@ See docs/MULTISOURCE_COMMERCIAL_GATE.md.
 - GitHub PR workflow contains Postgres/PostGIS and browser E2E jobs. Since Actions quota could not be verified, no runner was started. No screenshots/artifacts generated.
 - OWNER_ACTION.md created with the missing AEMET key step and the remaining technical gates.
 - No PR, merge, main change, production deployment, Railway variable/secret change. Spend: €0.00.
+
+
+## PREDICTOR-REAL incremental implementation — 2026-12-19
+- Latest implementation branch: `feat/multisource-free-main-20261219`; parent main remains unchanged.
+- Added standalone `fetch_aifs_single` to `backend/app/ecmwf_open_data.py`. It requests one AIFS Single product, six parameters (2t, tp, sf, ssrd, 10u, 10v), and exact leads 6, 12, ..., 360 h. It rejects missing/extra parameter-lead fields and checks valid_time against the model cycle and lead.
+- Added `backend/app/aifs_series.py`: normalizes Kelvin to °C, precipitation and snowfall water-equivalent metres to mm, accumulated radiation J/m² to MJ/m², wind components m/s, and derives wind speed from the paired 10u/10v values. Output contains source, variable, unit, data_type=FORECAST, valid_time, lead_time_hours, step bounds, quality and nearest-grid metadata. No hourly interpolation and no zero filling. Expected normalized output: 420 rows (7 variables x 60 valid times), conditional on a complete real AIFS response.
+- Added `AifsOpenDataAdapter` to the WeatherProvider adapter layer. It calls the standalone AIFS product fetch, not the combined IFS/ensemble bundle.
+- Added `backend/app/predictor_api.py` and mounted its router in main. New read-only contract: `/api/forecast?station=formigal` and `/api/forecast?station=panticosa`. Station references: Formigal AEMET 9445L / municipality 22204; Panticosa Petrosos AEMET 9451F / municipality 22170. AIFS forecast rows and AEMET observation rows are separate; municipal hourly forecast remains explicitly SOURCE_NATIVE_UNNORMALIZED.
+- Added AEMET observation freshness classification: timezone-aware source timestamps are normalized to UTC; age >2 h is STALE; timezone-naive timestamps remain TIMEZONE_OR_TIMESTAMP_UNKNOWN and are not assumed UTC.
+- Added fixtures/tests: `test_aifs_series.py` (60 leads, unit normalization, missing leads, wind derivation), `test_aemet_freshness.py`, and `test_predictor_api.py`; updated `test_ecmwf_open_data.py` to expect 60 AIFS steps and test standalone retrieval.
+- IMPORTANT: none of these tests have been executed in this session. No GitHub Actions runner was started because private-repository quota could not be verified. No CI pass is claimed.
+- IMPORTANT: this new endpoint is a source-separated meteorological feed; it is NOT yet wired into the existing physical snow simulation path `main.py::_weather_uncached -> weather.forecast_bundle -> simulate`. The current engine's 336-hour hourly input contract is incompatible with raw 6-hour AIFS steps without a deliberate model redesign. Do not relabel or interpolate.
+- AEMET municipal hourly payload is retained in native format and marked unnormalized; parser-to-row normalization is still pending. AEMET key is not configured in Railway, so live AEMET observation/forecast status will be NO_DISPONIBLE until the owner adds it.
+- CLMS remains NO_DISPONIBLE for these station pixels because station/resort coverage is not yet verified by the endpoint. ERA5-Land/CERRA historical ingestion adapters remain absent. UI charts, CSV/PDF provenance export, screenshots, and physical commercial exclusion of Open-Meteo Free remain incomplete.
+- No merge, PR, main update, Railway variable change, deployment, or spend. Cost: €0.00.

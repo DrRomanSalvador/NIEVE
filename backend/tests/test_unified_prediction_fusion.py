@@ -41,8 +41,8 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     monkeypatch.setattr(openskidata, "openskidata_resort_area", area)
     monkeypatch.setattr(aemet_open_data, "fetch_aemet_station_inventory", aemet)
 
-    with TestClient(main.app) as client:
-        response = client.get("/api/prediction/fusion?resort=formigal&mode=open_meteo")
+    client = TestClient(main.app)
+    response = client.get("/api/prediction/fusion?resort=formigal&mode=open_meteo")
 
     assert response.status_code == 200, response.text
     payload = response.json()
@@ -77,8 +77,8 @@ def test_unified_prediction_fusion_reports_panticosa_prediction_unavailable(monk
     monkeypatch.setattr(openskidata, "openskidata_resort_area", area)
     monkeypatch.setattr(aemet_open_data, "fetch_aemet_station_inventory", aemet)
 
-    with TestClient(main.app) as client:
-        response = client.get("/api/prediction/fusion?resort=panticosa")
+    client = TestClient(main.app)
+    response = client.get("/api/prediction/fusion?resort=panticosa")
 
     assert response.status_code == 200, response.text
     payload = response.json()

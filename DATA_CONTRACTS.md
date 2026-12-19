@@ -95,3 +95,14 @@ Las tablas de eventos, alertas y auditoría deben ser append-only o usar histori
 ## 9. Estado actual del esquema
 
 La base existente contiene snapshots de feeds, snapshots meteorológicos y registros normalizados con procedencia. `continuous_feed_snapshots` es un upsert de último estado y último éxito, no historial inmutable de cada polling. No se ha verificado en producción un esquema completo de resorts/sectores/pistas/remontes/alertas/audit-log ni una restauración de backup. Por eso el histórico operativo de 7 días y la auditoría de cambios siguen BLOCKED.
+
+
+## 10. AEMET hourly station observations
+
+Station IDs and support:
+- Formigal-Sarrios: `9445L`, 1800 m, 42.762500, -0.3927778.
+- Panticosa-Petrosos: `9451F`, 1850 m, 42.704444, -0.275278.
+
+Variables from the AEMET hourly table: air temperature (°C), wind direction and speed (km/h), gust direction and speed (km/h), precipitation (mm), pressure (hPa), pressure trend (hPa) and relative humidity (%). Each row stores raw source cells, normalized values, station ID, observed_at (official station time converted to UTC), fetched_at, source URL and QC disclaimer.
+
+Coverage is the last 24 hours published by AEMET, not a seven-day archive. AEMET warns that some stations may transmit later than hourly and that real-time QC does not guarantee error-free data. The station is a point observation; no interpolation to pistes or sectors. This feed is meteorology, not snow depth or snow quality.

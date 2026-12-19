@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "catalog_id": "SAIH_EBRO_METEOROLOGICAL_STATION_CANDIDATES",
+  "source_owner": "Confederación Hidrográfica del Ebro",
+  "purpose": "Candidate inventory for meteorological and pluviometric observations. This catalog is deliberately separate from SAIH telenivometers and is not an ingestion feed.",
+  "policy": {
+    "default_state": "BLOCKED",
+    "live_requires": [
+      "official source endpoint resolved",
+      "station identity verified against official SAIH catalogue",
+      "variable names and units verified from source payload",
+      "successful acquisition and schema validation",
+      "durable persistence with retrieved_at_utc, valid_time_utc, verified_persisted_at and payload_sha256",
+      "freshness window satisfied"
+    ],
+    "commercial_use": "Do not activate for commercial use until the applicable official SAIH reuse terms and provisional-data restrictions have been reviewed and recorded.",
+    "no_inference": [
+      "Do not infer snow depth or SWE from precipitation or air temperature.",
+      "Do not infer station coordinates or elevation from third-party pages.",
+      "Do not treat third-party mirrors as official SAIH endpoints.",
+      "Do not mark a candidate LIVE from page availability, HTTP 200, or metadata alone."
+    ]
+  },
+  "stations": [
+    {
+      "station_id": "SAIH-P091",
+      "source_station_code": "P091",
+      "name": "Pluviómetro en urbanización Formigal",
+      "resort": "Formigal",
+      "station_class": "PLUVIOMETER",
+      "supported_variables": ["precipitation"],
+      "units": ["mm"],
+      "official_endpoint": null,
+      "official_identity_verified": false,
+      "coordinates": null,
+      "elevation_m": null,
+      "state": "BLOCKED",
+      "blockers": [
+        "Only third-party station references have been identified; the official SAIH station record and machine-readable endpoint have not been resolved.",
+        "No authenticated or documented official payload has been acquired and validated.",
+        "Commercial reuse terms for the intended product have not been confirmed."
+      ],
+      "references": [
+        {
+          "url": "https://agrometea.com/estaciones-meteorologicas/red/saih-ebro/saiheb-p091-pluviometro-en-urbanizacion-formigal-sallent-de-gallego",
+          "role": "third_party_station_reference"
+        },
+        {
+          "url": "https://snowy.es/stations/SAIH-P091",
+          "role": "third_party_station_reference"
+        }
+      ]
+    },
+    {
+      "station_id": "SAIH-E235H",
+      "source_station_code": "E235H",
+      "name": "Lago Panticosa",
+      "resort": "Panticosa",
+      "station_class": "METEOROLOGICAL_STATION",
+      "supported_variables": ["air_temperature", "precipitation"],
+      "units": ["degC", "mm"],
+      "official_endpoint": null,
+      "official_identity_verified": false,
+      "coordinates": null,
+      "elevation_m": 1640,
+      "elevation_source": "third_party_page_label_only",
+      "state": "BLOCKED",
+      "blockers": [
+        "The station label, elevation and displayed variables are currently supported only by a third-party page; official SAIH identity and endpoint have not been resolved.",
+        "No official machine-readable payload has been acquired, validated or persisted.",
+        "Commercial reuse terms for the intended product have not been confirmed."
+      ],
+      "references": [
+        {
+          "url": "https://camareando.com/meteo/estacion/saih/E235H",
+          "role": "third_party_station_reference"
+        },
+        {
+          "url": "https://saihebro.com/estaciones/",
+          "role": "official_network_description"
+        }
+      ]
+    }
+  ],
+  "network_references": [
+    {
+      "url": "https://saihebro.es/datos/",
+      "role": "official_network_data_description",
+      "notes": "SAIH Ebro describes 15-minute publication for its control points and identifies pluviometers and meteorological stations as distinct data classes."
+    },
+    {
+      "url": "https://www.saihebro.com/info/datos-provisionales-ebro",
+      "role": "official_provisional_data_notice",
+      "notes": "Real-time values are provisional and not legally usable until reviewed and approved by the CHE Hydrology Service."
+    },
+    {
+      "url": "https://www.saihebro.com/datos/graficas",
+      "role": "official_historical_data_portal",
+      "notes": "The portal exposes selectable station signals and 15-minute historical data for the last 365 days; it does not by itself establish an API endpoint for these candidate station IDs."
+    }
+  ],
+  "integration_status": "CATALOG_ONLY_NOT_INGESTED_NOT_USED_BY_NUMERICAL_ENGINE"
+}

@@ -1,7 +1,7 @@
 name: e2e-manual
 on:
   push:
-    branches: [valuation-up-20261219]
+    branches: [valuation-up-20261219, fix/valuation-gaps]
   workflow_dispatch:
 permissions:
   contents: read

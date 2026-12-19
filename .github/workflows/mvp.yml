@@ -96,7 +96,7 @@ jobs:
           python - <<'PY'
           import json
           p=json.load(open("/tmp/ingestion.json"))
-          print(json.dumps({"scheduler_enabled":p.get("scheduler_enabled"),"interval_seconds":p.get("interval_seconds"),"sources":p.get("sources")},indent=2))
+          print(json.dumps({"scheduler_enabled":p.get("scheduler_enabled"),"interval_seconds":p.get("interval_seconds"),"ecmwf_open_data_enabled":p.get("ecmwf_open_data_enabled"),"nwp_persistence":p.get("nwp_persistence"),"sources":p.get("sources")},indent=2))
           PY
 
   independent-annual-baseline:

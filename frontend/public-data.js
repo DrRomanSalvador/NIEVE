@@ -29,9 +29,31 @@
     '</span></div><div class="public-data-card-body">' + body +
     '</div>' + (extra ? '<p class="public-data-note">' + extra + '</p>' : '') + '</section>';
   async function getJson(url) {
-    const response = await fetchWithTimeout(url, {cache:"no-store", headers:{"Accept":"application/json"}});
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json();
+    // Keep the timeout active until the response body has been consumed.
+    // fetch() resolves on headers; response.json() can otherwise hang indefinitely.
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        cache: "no-store",
+        headers: { "Accept": "application/json" },
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const body = await response.text();
+      try {
+        return JSON.parse(body);
+      } catch (_) {
+        throw new Error("Respuesta JSON no válida");
+      }
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
   function renderCatalog(data) {
     if (!data) return card("Fuentes públicas registradas", "UNAVAILABLE", "<p>El registro de fuentes no está disponible.</p>");
@@ -321,8 +343,12 @@
       const catalogLabel = Number.isFinite(catalogCount) && catalogCount >= 0
         ? fmt(catalogCount, 0) + " fuentes en catálogo. "
         : "";
+      const errors = results.map((item, index) => item.status === "rejected"
+        ? urls[index] + ": " + String(item.reason?.message || item.reason || "error")
+        : null).filter(Boolean);
       summary.textContent = catalogLabel + "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
-        ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
+        ". Última consulta: " + new Date().toLocaleString("es-ES") + "." +
+        (errors.length ? " No disponibles: " + errors.join(" · ") : " Todas las consultas respondieron.");
     }
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),

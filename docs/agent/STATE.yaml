@@ -1,13 +1,13 @@
 state_version: "6.2"
 project: "NivoFusion-Pyrenees"
-repository: "DrRomanSalvador/NIEVE"
-updated_at_utc: "2026-12-17"
+repository: "aramonnieve/NIEVE"
+updated_at_utc: "2026-12-19"
 main:
   branch: "main"
-  current_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+  current_sha: "0d2fcbb0baff0d2c3dddb80ad0915116752b95f5"
   latest_merge:
-    pr: 138
-    merge_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+    pr: null
+    merge_sha: "0d2fcbb0baff0d2c3dddb80ad0915116752b95f5"
   merged_predictive_work:
     pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
     pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
@@ -23,11 +23,12 @@ main:
     pr_114_run: 49598899797
     conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
   main_push_ci:
-    run_ids: [49951986022, 49951985942]
-    sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
-    status: "SUCCESS"
-    required_jobs: "SUCCESS"
-    ecmwf_live_probe: "SKIPPED"
+    run_ids: [50526625611, 50526625664]
+    sha: "0d2fcbb0baff0d2c3dddb80ad0915116752b95f5"
+    status: "PARTIAL_SUCCESS"
+    required_jobs: "fast-ci and free-execution SUCCESS; pytest, PostgreSQL and PostGIS integration jobs SUCCESS"
+    ecmwf_live_probe: "NOT_ESTABLISHED_FOR_THIS_RUN"
+    e2e_chromium_desktop_mobile: "NOT_RUN_ON_THIS_SHA"
     jobs:
       w42_audit: "SUCCESS"
       postgres_integration: "SUCCESS"
@@ -42,10 +43,12 @@ railway:
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   latest_deployment:
-    id: "6535a73a-45a8-4815-a4c6-08111e6c820a"
-    commit_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+    id: "1d05f65a-fbb7-486c-9036-569031a5c5b9"
+    commit_sha: "0d2fcbb0baff0d2c3dddb80ad0915116752b95f5"
     status: "SUCCESS"
     url: "https://nieve-production.up.railway.app"
+    branch: "main"
+    verified_from_railway_deployment_registry: true
   runtime:
     readiness: "READY; exact SHA verified by W42 audit"
     DATA_MODE: "public"
@@ -59,7 +62,7 @@ railway:
     runtime_schema_autoddl: "REMOVED_IN_E63B_DEPLOYMENT; only gated db initialization and explicit migrate.py remain"
     production_migrations: false
 product:
-  release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"
+  release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED; PANTICOSA_API_SCOPE_INCOMPLETE"
   commercial_positioning: "MVP predictive platform implementation and commissioning; not a shadow-only source evaluation"
   live_operational_forecast: false
   nieveops_workforce_planning: "DEPLOYED_PR_114"

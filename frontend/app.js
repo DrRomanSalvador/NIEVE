@@ -52,7 +52,8 @@ async function configureRuntimeMode() {
     const response = await fetch("/api/health", { cache: "no-store" });
     if (response.ok) health = await response.json();
   } catch {}
-  state.pilotCommercialMode = health.pilot_commercial_mode === true;
+  // Fail closed: only an explicit false from the health endpoint enables public mode.
+  state.pilotCommercialMode = health.pilot_commercial_mode !== false;
   const validModes = new Set(["demo", "open_meteo", "public"]);
   let runtimeMode = state.pilotCommercialMode
     ? "demo"

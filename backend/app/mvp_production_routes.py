@@ -333,6 +333,18 @@ async def live_aramon_pilot_csv():
                          weather.get("source_url", ""), weather.get("observed_at", ""),
                          weather.get("fetched_at", ""), weather.get("age_seconds", ""),
                          "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if weather.get("status") == "AVAILABLE" else ""])
+        history = data.get("weather_history_7d") or {}
+        for day in history.get("summaries") or []:
+            for field, unit in (
+                ("tmax_c", "°C"), ("tmin_c", "°C"), ("tmean_c", "°C"),
+                ("gust_kmh", "km/h"), ("max_wind_kmh", "km/h"),
+                ("precipitation_00_24_mm", "mm"),
+            ):
+                writer.writerow([resort, "daily_" + field, history.get("status"),
+                                 day.get(field), unit, "AEMET " + str(weather.get("station_id") or ""),
+                                 history.get("source_url", ""), day.get("date", ""),
+                                 history.get("fetched_at", ""), history.get("age_seconds", ""),
+                                 "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if history.get("status") in {"AVAILABLE", "STALE"} else ""])
         snow = data.get("snowfall_24h") or {}
         writer.writerow([resort, "snowfall_24h", snow.get("status"),
                          snow.get("value_cm"), "cm", "AEMET" if snow.get("status") == "AVAILABLE" else "",

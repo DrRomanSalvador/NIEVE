@@ -14,6 +14,35 @@ const LABELS = {
 const $ = (id) => document.getElementById(id);
 const state = { payload: null, selected: null };
 
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadCsv() {
+  if (!state.payload) return;
+  const generatedAt = new Date().toISOString();
+  const stamp = generatedAt.replace(/[:.]/g, "-");
+  downloadFile(`nieve-data-trust-${stamp}.csv`,
+    window.NieveTrustExport.buildCsv(state.payload, generatedAt),
+    "text/csv;charset=utf-8");
+}
+
+function downloadJson() {
+  if (!state.payload) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  downloadFile(`nieve-data-trust-${stamp}.json`,
+    JSON.stringify(state.payload, null, 2),
+    "application/json;charset=utf-8");
+}
+
 function humanAge(seconds) {
   if (typeof seconds !== "number" || !isFinite(seconds)) return "AUSENTE";
   const s = Math.max(0, Math.round(seconds));
@@ -161,6 +190,8 @@ function renderDetail(row) {
 
 function render(payload) {
   state.payload = payload;
+  $("download-csv").hidden = false;
+  $("download-json").hidden = false;
   renderKpis(payload);
   renderList(filtered(rows(payload)));
   if (!state.selected) {
@@ -176,6 +207,10 @@ function render(payload) {
 }
 
 function showError(error) {
+  state.payload = null;
+  state.selected = null;
+  $("download-csv").hidden = true;
+  $("download-json").hidden = true;
   $("error-box").hidden = false;
   $("error-detail").textContent = error && error.message ? ` (${error.message})` : "";
   const list = $("source-list");
@@ -211,5 +246,7 @@ $("q").addEventListener("input", () => state.payload && renderList(filtered(rows
 $("filter").addEventListener("change", () => state.payload && renderList(filtered(rows(state.payload))));
 $("refresh").addEventListener("click", load);
 $("retry").addEventListener("click", load);
+$("download-csv").addEventListener("click", downloadCsv);
+$("download-json").addEventListener("click", downloadJson);
 load();
 setInterval(load, 60000);

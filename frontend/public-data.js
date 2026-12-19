@@ -18,7 +18,7 @@
     ? new Intl.NumberFormat("es-ES", {maximumFractionDigits:digits}).format(Number(value))
     : "—";
   const labelStatus = value => ({
-    AVAILABLE:"Disponible", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
+    AVAILABLE:"Disponible", CONSULTING:"Consultando (máx. 10 s)", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
     NO_VALUES_REPORTED:"Sin valores publicados",
     NO_USABLE_STATION_OBSERVATIONS:"Sin observación utilizable",
     REVIEW_REQUIRED:"Revisión necesaria"
@@ -299,7 +299,6 @@
     const host = $("#public-data-cards");
     if (!host) return;
     if (button) button.disabled = true;
-    if (summary) summary.textContent = "Consultando fuentes públicas…";
     const urls = [
       "/api/v1/sources/public",
       "/api/v1/observations/aemet/mountain",
@@ -312,8 +311,37 @@
       "/api/ingestion/status",
       "/api/ingestion/clms-raster/status"
     ];
-    const results = await Promise.allSettled(urls.map(getJson));
-    const values = results.map(item => item.status === "fulfilled" ? item.value : null);
+    const placeholders = [
+      "AEMET · BPA y estaciones",
+      "SAIH Ebro",
+      "ERHIN · campañas históricas",
+      "Copernicus · Sentinel-2 L2A",
+      "Copernicus · CLMS"
+    ];
+    host.innerHTML = placeholders.map(title =>
+      card(title, "CONSULTING", "<p>Consulta en curso; timeout máximo por petición: 10 s.</p>")
+    ).join("");
+    const results = new Array(urls.length);
+    let completed = 0;
+    const updateProgress = () => {
+      if (!summary) return;
+      const failed = results.filter(item => item && item.status === "rejected").length;
+      summary.textContent = "Fuentes consultadas: " + completed + "/" + urls.length +
+        ". Fallidas: " + failed + ". Pendientes: " + (urls.length - completed) +
+        ". Timeout máximo por petición: 10 s.";
+    };
+    updateProgress();
+    await Promise.all(urls.map((url, index) =>
+      getJson(url).then(value => {
+        results[index] = {status:"fulfilled", value};
+      }).catch(reason => {
+        results[index] = {status:"rejected", reason};
+      }).finally(() => {
+        completed += 1;
+        updateProgress();
+      })
+    ));
+    const values = results.map(item => item && item.status === "fulfilled" ? item.value : null);
     const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice,liveAramon,ingestion,clms] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
@@ -321,8 +349,8 @@
       const catalogLabel = Number.isFinite(catalogCount) && catalogCount >= 0
         ? fmt(catalogCount, 0) + " fuentes en catálogo. "
         : "";
-      summary.textContent = catalogLabel + "Fuentes consultadas: " + (urls.length - failed) + "/" + urls.length +
-        ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
+      summary.textContent = catalogLabel + "Fuentes consultadas: " + completed + "/" + urls.length +
+        ". Fallidas: " + failed + ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
     }
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),

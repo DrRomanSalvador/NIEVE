@@ -349,7 +349,7 @@ async def _result(piste, weather, snow_observation=None):
 
 
 
-FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS = 35.0
+FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS = 20.0
 
 
 async def _fusion_source(name, awaitable):
@@ -475,6 +475,14 @@ async def unified_prediction_fusion(
             ("COPERNICUS_STAC_CATALOGUE", fetch_sentinel_catalogue(resort)),
             ("OPENSKIDATA_AREAS", openskidata_resort_area(resort)),
         ])
+    # Acquire forecast and optional evidence concurrently. The route latency is
+    # bounded by the slowest independent source, not their summed durations.
+    weather_task = None
+    if RESORTS.get(resort) is not None:
+        weather_task = asyncio.gather(
+            _weather_for_request(resort, mode or MODE),
+            _snow_report_safe(),
+        )
     source_results = await asyncio.gather(
         *(_fusion_source(name, task) for name, task in source_tasks)
     )
@@ -493,10 +501,7 @@ async def unified_prediction_fusion(
     else:
         selected_mode = mode or MODE
         try:
-            weather_bundle, snow_report = await asyncio.gather(
-                _weather_for_request(resort, selected_mode),
-                _snow_report_safe(),
-            )
+            weather_bundle, snow_report = await weather_task
         except HTTPException as exc:
             # Preserve evidence when an approved forecast provider is unavailable.
             prediction_status = "UNAVAILABLE"
@@ -533,9 +538,22 @@ async def unified_prediction_fusion(
 
     accepted_source_statuses = {"AVAILABLE", "ONLINE", "OK", "SUCCESS", "HISTORICAL_ONLY"}
     source_failures = [
-        item for item in source_results
+        {"source_id": item.get("source_id"), "status": item.get("status")}
+        for item in source_results
         if item.get("status") not in accepted_source_statuses
     ]
+    persisted_layer = next(
+        (item for item in source_results
+         if item.get("source_id") == "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"),
+        None,
+    )
+    if persisted_layer and isinstance(persisted_layer.get("payload"), dict):
+        for source in persisted_layer["payload"].get("sources", []):
+            if isinstance(source, dict) and source.get("status") not in accepted_source_statuses:
+                source_failures.append({
+                    "source_id": source.get("id"),
+                    "status": source.get("status"),
+                })
     return {
         "system": "NIEVE_UNIFIED_PREDICTION_EVIDENCE",
         "status": "PARTIAL" if prediction_status != "AVAILABLE" or source_failures else "AVAILABLE",
@@ -549,6 +567,7 @@ async def unified_prediction_fusion(
             "aramon_sector_snow_depth_observation",
         ] if prediction is not None else [],
         "evidence_layers": source_results,
+        "source_failures": source_failures,
         "not_yet_used_as_numerical_prediction_inputs": [
             "AEMET station observations: point weather context; not yet assimilated into hourly forcing.",
             "SAIH telenivometer values and historical summaries: station-point evidence; no verified piste spatial join or complete raw time series.",
@@ -568,6 +587,7 @@ async def unified_prediction_fusion(
             "SAIH station coordinates are source-reported UTM zone 30 without a verified datum/EPSG declaration; no coordinate transform or piste join is asserted.",
             "ERHIN 2013-2014 field campaigns are historical, provisional and lack point coordinates in the digitized table; they cannot be treated as current observations.",
             "AEMET observations are station point measurements with source real-time QC only; they are not snow-depth measurements.",
+            "ECMWF NWP values are persisted separately and are not currently assimilated into the snowpack engine.",
             "No new source is promoted to a numerical snowpack input without compatible units, timestamp, spatial support, quality control and independent validation.",
             "Predictions remain experimental physical screening estimates, not operator opening, safety or avalanche decisions.",
         ],

@@ -9,6 +9,7 @@
     "open_meteo_free_hosted_api_noncommercial_only": true,
     "commercial_use_requires_verified_provider_terms": true,
     "commercial_build_excludes_open_meteo_free": true,
+    "commercial_build_excludes_open_meteo_customer_api": true,
     "commercial_build_requires_written_aramon_authorization": true,
     "commercial_source_activation_requires_product_rights_and_runtime_proof": true,
     "runtime_catalog_status_semantics": {

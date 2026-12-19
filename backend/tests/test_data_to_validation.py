@@ -100,3 +100,20 @@ def test_empty_repository_dataset_is_no_go_not_zero_metrics(tmp_path):
     assert result["decision"] == "NO-GO"
     assert result["evaluation"]["matched_snow_depth_pairs"] == 0
     assert result["evaluation"]["snow_depth_cm"]["model"]["mae"] is None
+
+
+def test_raw_manifest_rejects_noncommercial_source(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    content = b"not licensed for commercial use"
+    (raw / "restricted.csv").write_bytes(content)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"entries": [{
+        "file": "restricted.csv", "source": "restricted", "url": "https://example.invalid",
+        "downloaded_at": "2026-12-19T12:00:00Z", "license": "non-commercial",
+        "commercial_use": False, "unit": "cm", "coverage": "test",
+        "sha256": hashlib.sha256(content).hexdigest(),
+    }]}))
+    result = verify_raw_manifest(raw, manifest)
+    assert result["status"] == "BLOCKED"
+    assert "entry_0_commercial_use_not_cleared" in result["errors"]

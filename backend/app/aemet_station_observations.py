@@ -117,6 +117,7 @@ def _row_time(value: str, fetched_at: datetime) -> datetime | None:
 
 
 def parse_aemet_station_observations(html: str, *, resort: str, fetched_at: datetime | None = None) -> dict:
+    """Legacy parser for the retired AEMET HTML page; production fetch uses OpenData JSON."""
     if resort not in STATIONS:
         raise ValueError("unknown_aemet_station")
     fetched_at = fetched_at or datetime.now(timezone.utc)
@@ -158,7 +159,7 @@ def parse_aemet_station_observations(html: str, *, resort: str, fetched_at: date
         "license_reference": LICENSE_URL,
         "attribution": "Fuente: AEMET. Información elaborada utilizando datos y predicciones de la Agencia Estatal de Meteorología.",
         "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
-        "coverage": "last_24_hours_as_published_by_AEMET",
+        "coverage": "legacy_html_page_coverage_not_used_by_production_fetch",
         "nominal_frequency": "hourly; actual station transmission may be delayed",
         "observations": observations,
         "latest_observation": observations[-1] if observations else None,

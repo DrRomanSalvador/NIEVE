@@ -32,6 +32,7 @@ from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
 from .aragon_avalanche import router as aragon_avalanche_router
 from .aemet_open_data import fetch_aemet_station_inventory, fetch_aemet_daily_climatology, validate_daily_query
+from .aemet_live import fetch_aemet_live_observations, fetch_aemet_municipal_forecast, fetch_aemet_nivological_forecast
 from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
 from .saih_telenivometers import fetch_saih_telenivometers
@@ -451,8 +452,14 @@ def sources():
             "url": INFONIEVE_HISTORY_URL,
         },
         "aemet": {
-            "kind": "meteorological_observation_forecast",
-            "status": "not_connected",
+            "kind": "free_official_station_observations_and_municipal_nivological_forecasts",
+            "status": "connected_read_only_api_key_required",
+            "api_key_configured": bool(os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()),
+            "products": ["conventional_station_observations", "municipal_daily_forecast", "municipal_hourly_forecast", "official_nivological_forecast", "station_inventory", "daily_climatology"],
+            "observation_endpoint": "https://opendata.aemet.es/opendata/api/observacion/convencional/todas",
+            "forecast_endpoint": "https://opendata.aemet.es/opendata/api/prediccion/especifica/municipio",
+            "cache_ttl_seconds": 60,
+            "data_semantics": "station observations and official forecasts remain separate; no interpolation to pistes or conversion of narrative products into numeric hourly forcing",
             "url": "https://opendata.aemet.es/",
         },
         "saih": {
@@ -483,6 +490,35 @@ def public_sources():
 async def aemet_mountain_observations():
     """Read-only AEMET mountain bulletin station observations; never interpolated to pistes."""
     return await fetch_aemet_mountain_bulletin()
+
+
+@app.get("/api/v1/observations/aemet/live")
+async def aemet_live_observations(station_id: str | None = None, force_refresh: bool = False):
+    """Latest official AEMET conventional station observations; no piste interpolation."""
+    try:
+        return await fetch_aemet_live_observations(station_id, force_refresh=force_refresh)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/forecasts/aemet/municipal")
+async def aemet_municipal_forecast(municipality_id: str, hourly: bool = False, force_refresh: bool = False):
+    """Official AEMET municipal forecast, preserving its daily/hourly native product."""
+    try:
+        return await fetch_aemet_municipal_forecast(
+            municipality_id, hourly=hourly, force_refresh=force_refresh
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/forecasts/aemet/nivological")
+async def aemet_nivological_forecast(area: str, force_refresh: bool = False):
+    """Official AEMET nivological product; narrative is not converted into numeric snow data."""
+    try:
+        return await fetch_aemet_nivological_forecast(area, force_refresh=force_refresh)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/observations/aemet/stations")

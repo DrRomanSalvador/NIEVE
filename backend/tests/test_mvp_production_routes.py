@@ -4,7 +4,7 @@ from app.main import app
 import app.engine as engine_module
 import app.snow_observations as snow_observations_module
 import app.weather as weather_module
-from app.mvp_production_routes import _require_admin
+from app.mvp_production_routes import _require_admin, _current_snowmaking_screen
 from fastapi import HTTPException
 
 
@@ -17,6 +17,7 @@ def test_mvp_routes_are_mounted_in_openapi():
     assert "/api/pilot/live-aramon" in paths
     assert "/api/pilot/live-aramon.csv" in paths
     assert "/api/pilot/live-aramon.pdf" in paths
+    assert "/api/v1/alerts/official" in paths
 
 
 def test_manual_refresh_requires_admin_token(monkeypatch):
@@ -188,3 +189,32 @@ def test_legacy_sector_board_is_disabled_in_commercial_pilot_mode(monkeypatch):
     monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
     response = TestClient(app).get("/api/ops/sector-board?resort=formigal")
     assert response.status_code == 403
+
+
+def test_current_snowmaking_screen_uses_station_pressure_and_does_not_claim_future_window():
+    result = _current_snowmaking_screen({
+        "status": "AVAILABLE",
+        "source_url": "https://www.aemet.es/station",
+        "observed_at": "2026-12-19T10:00:00+00:00",
+        "elevation_m": 1800,
+        "temperature_c": -5.0,
+        "relative_humidity_pct": 80.0,
+        "pressure_hpa": 806.0,
+    })
+    assert result["status"] == "CURRENT_OBSERVATION_ONLY"
+    assert result["pressure_reference"] == "measured_station_pressure_at_station_elevation"
+    assert result["station_pressure_hpa"] == 806.0
+    assert result["wet_bulb_temperature_c"] < -5.0
+    assert result["future_window_status"] == "UNAVAILABLE_AEMET_MOUNTAIN_FORECAST_IS_DAILY"
+    assert result["forecast_window"] is None
+
+
+def test_current_snowmaking_screen_does_not_turn_missing_measurements_into_zero():
+    result = _current_snowmaking_screen({
+        "status": "AVAILABLE", "temperature_c": -5.0,
+        "relative_humidity_pct": None, "pressure_hpa": None,
+        "elevation_m": 1800, "observed_at": "2026-12-19T10:00:00+00:00",
+    })
+    assert result["status"] == "UNAVAILABLE_REQUIRED_MEASUREMENTS_MISSING"
+    assert result["wet_bulb_temperature_c"] is None
+    assert result["suitable_for_snowmaking"] is None

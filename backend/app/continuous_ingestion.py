@@ -38,6 +38,14 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
     key = os.getenv("OPEN_METEO_API_KEY", "").strip()
     base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
     mode = "open_meteo" if key and base.startswith("https://customer-api.open-meteo.com/") else "public"
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial and not (key and base.startswith("https://customer-api.open-meteo.com/")):
+        continuous_store.put(
+            f"weather_{resort}", None, status="DISABLED",
+            source_url="https://api.open-meteo.com/v1/forecast",
+            extra={"reason": "COMMERCIAL_LICENSE_REQUIRED", "free_api_disabled": True},
+        )
+        return {"status": "DISABLED", "reason": "COMMERCIAL_LICENSE_REQUIRED"}
     try:
         async def _run():
             return await forecast_bundle(lat, lon, mode)
@@ -89,6 +97,31 @@ async def ingest_aemet_mountain() -> dict[str, Any]:
         return {"status": status}
     except Exception as exc:
         continuous_store.put("aemet_mountain_bulletin", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_mountain_forecast() -> dict[str, Any]:
+    """Fetch AEMET's licensed regional daily forecast pages; no hourly/piste inference."""
+    try:
+        from .aemet_mountain_forecast import fetch_aemet_mountain_forecast
+        payload = await _retry("aemet_mountain_forecast", fetch_aemet_mountain_forecast)
+        provider_status = payload.get("status")
+        status = provider_status if provider_status in {"ONLINE", "DEGRADED"} else "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_mountain_forecast",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url=payload.get("source_url"),
+            extra={
+                "days_returned": payload.get("days_returned", 0),
+                "pages_requested": payload.get("pages_requested", []),
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {"status": status, "days_returned": payload.get("days_returned", 0)}
+    except Exception as exc:
+        continuous_store.put("aemet_mountain_forecast", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
@@ -158,11 +191,12 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_aramon(),
         ingest_saih(),
         ingest_aemet_mountain(),
+        ingest_aemet_mountain_forecast(),
         ingest_ecmwf(),
         ingest_che_erhin(),
         ingest_icearagon(),
     ]
-    names = ["weather", "aramon", "saih", "aemet_mountain", "ecmwf", "che_erhin", "icearagon"]
+    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_mountain_forecast", "ecmwf", "che_erhin", "icearagon"]
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

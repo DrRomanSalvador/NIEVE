@@ -28,7 +28,6 @@ ALLOWED_VARIABLES = {
 }
 GOOD_FLAGS = {"good", "passed", "accepted", "verified"}
 CANONICAL_UNITS = {"snow_depth_cm": "cm", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "temperature_c": "degC", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}
-CANONICAL_UNITS = {"snow_depth_cm": "cm", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "temperature_c": "degC", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}
 
 
 def parse_dt(value: str) -> datetime:

@@ -266,6 +266,9 @@ def test_same_cycle_fetches_ifs_aifs_and_full_50_member_ensemble():
     assert len(ensemble["values"]) == 150
     assert {row["member_id"] for row in ensemble["values"]} == {str(n) for n in range(1, 51)}
     assert len(requests) == 3
+    aifs_request = next(item for item in requests if item["model"] == "aifs-single")
+    assert aifs_request["step"] == list(ecmwf.AIFS_STEPS_HOURS)
+    assert len(aifs_request["step"]) == 60 and aifs_request["step"][-1] == 360
     ensemble_request = next(item for item in requests if item["stream"] == "enfo")
     assert ensemble_request["type"] == "pf"
     assert ensemble_request["number"] == list(range(1, 51))

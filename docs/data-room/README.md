@@ -1,72 +1,64 @@
-# NIEVE — data room del piloto
+# NIEVE — data room actualizado
 
-**Estado a 19-12-2026: BLOCKED — MVP comercial no acreditado.**  
-Repositorio: `aramonnieve/NIEVE` · Rama: `valuation-up-20261219`  
-Ámbito previsto: Formigal y Panticosa. Producción y `main` quedan fuera de alcance.
+**Estado a 19-12-2026: BASE OPERATIVA PARCIAL; PREDICTOR COMERCIAL NO VALIDADO.**  
+Repositorio: `aramonnieve/NIEVE`  
+Main revisado: `835196dd8d329a4553c5d7ca74650b5af6e8c8fb`  
+Despliegue Railway: `c8983895-68af-4b42-ace8-95fa85cd272d` — `SUCCESS`  
+Ámbito: Formigal y Panticosa.
 
 ## Resumen ejecutivo
 
-NIEVE dispone de una base de software, adaptadores, catálogo de fuentes, UI, exportaciones y especificaciones del modelo. Eso permite continuar un piloto técnico. No demuestra todavía un servicio meteorológico-nivológico local, continuo, validado ni disponible con SLA.
+NIEVE dispone de una API de fusión de evidencias desplegada, alertas oficiales AEMET, observaciones horarias AEMET para las dos estaciones de referencia y valores ECMWF persistidos en PostgreSQL. Las fuentes AEMET, SAIH, ERHIN, CNIG MDT05 y Sentinel-2 están representadas en el contrato de fusión.
 
-El README del repositorio identifica expresamente que:
-- AEMET/SAIH no tienen todos los feeds y credenciales configurados.
-- La descarga ECMWF Open Data no equivale a persistencia de forecast ni a consumo por el motor.
-- El motor de nieve continúa experimental y sin backtest independiente suficiente de espesor, SWE y ROS.
-- La rama de valoración no debe confundirse con la release desplegada ni con una versión comercialmente autorizada.
-- El uso de datos del operador Aramón requiere autorización escrita; su información operativa queda excluida.
+El adaptador horario AEMET se ha migrado al endpoint oficial OpenData. Railway ha verificado observaciones para Formigal-Sarrios (`9445L`) y Panticosa-Petrosos (`9451F`), con timestamps válidos y antigüedad máxima de 12 horas.
 
-## Evidencia revisada
+Esto aumenta la cobertura observacional real. No convierte el sistema en un forecast validado: cuando no existe un proveedor horario comercial aprobado, NIEVE declara `prediction_status=UNAVAILABLE` y no fabrica una predicción.
 
-| Elemento | Evidencia | Estado |
-|---|---|---|
-| Repositorio y permisos | GitHub API: repositorio privado `aramonnieve/NIEVE`, permisos admin/push para la cuenta conectada | VERIFICADO |
-| Rama objetivo | `valuation-up-20261219` aparece en búsqueda de ramas | VERIFICADO |
-| Catálogo de fuentes | `data/SOURCES_REGISTRY.json` y `data/SOURCES_REGISTRY.yaml` | EXISTE; no implica ingesta |
-| Contrato de validación | `docs/PREDICTIVE_MODEL_CALIBRATION.md` y `docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md` | ESPECIFICADO; gates científicos pendientes |
-| AEMET | Adaptadores presentes; clave del propietario requerida; el README indica feed no configurado | PARCIAL / NO LIVE ACREDITADO |
-| SAIH N014 | Fuente identificada; condiciones y feed no acreditados | NO VERIFICADO |
-| ECMWF AIFS / ENS | Adaptador y probes GRIB documentados; el módulo declara que no alimenta el motor | DESCARGA PARCIAL; NO INTEGRADO EN MOTOR |
-| NOAA GFS | No se ha acreditado adquisición, persistencia y comparación en este chequeo | NO VERIFICADO |
-| CLMS SCE / GFSC | Productos identificados; ingesta raster no acreditada en el checkpoint científico | NO INTEGRADO ACREDITADO |
-| Sentinel-1/2/3 | Sentinel-2 tiene pruebas limitadas descritas; los demás no se acreditan como flujo operativo completo | PARCIAL / NO VERIFICADO |
-| NSIDC AMSR2 SWE | Fuente identificada, sin serie local independiente acreditada | NO VERIFICADO |
-| ERA5-Land / CERRA | Fuentes descritas; series de referencia local no descargadas en el checkpoint | NO INTEGRADO |
-| BPA | Adaptador/ruta presente; feed diario operativo y persistencia no acreditados aquí | NO VERIFICADO |
-| Backtest independiente | Dataset coincidente y suficiente no disponible | PENDIENTE |
-| ZIP comercial | No se ha generado ni inspeccionado un artefacto en esta ejecución | PENDIENTE |
-| CI de la rama | Hay una ejecución de workflow observada en fallo; no hay evidencia aquí de CI verde de HEAD | BLOQUEADO |
+## Evidencia actual
 
-## Arquitectura objetivo
+| Componente | Estado comprobado |
+|---|---|
+| Servicio Railway | Despliegue `c8983895` SUCCESS; commit `835196dd` |
+| GitHub CI | `fast-ci` y `free-execution-policy` SUCCESS en `835196dd` |
+| AEMET hourly observations | VERIFIED para ambas estaciones; freshness VERIFIED, máximo 12 h |
+| ECMWF NWP | 33 runs y 2.574 valores persistidos en la última verificación completada |
+| Alertas oficiales AEMET | HTTP 200 verificado en despliegue anterior; comprobación del despliegue actual en curso |
+| SAIH | Capa de contexto integrada; estado live PARTIAL, sin evidencia de serie completa |
+| ERHIN | Contexto histórico disponible; no equivale a observación actual |
+| CNIG MDT05 | UNAVAILABLE / sin producto descargado |
+| Sentinel-1/2 | Catálogo descubierto; no asumir que discovery equivale a raster procesado y persistido |
+| CLMS SCE/GFSC | No hay todavía un activo ráster y checksum verificados; comprobación posterior al fix en curso |
+| Forecast comercial | No configurado; motor no produce predicción en modo comercial |
+| Validación científica | Baseline anual ERHIN, no backtest predictivo de snowpack |
+| Demanda comercial | No hay contrato, pago o comprador acreditado |
 
-1. **Observación:** AEMET 9445L y 9451F; SAIH N014 solo tras confirmar acceso, semántica y reutilización.
-2. **Forecast:** ECMWF AIFS con ciclo, paso, lead y checksum preservados; GFS como contraste si se implementa y valida.
-3. **Ensemble:** miembros/percentiles como distribución del forecast, no como observaciones ni muestras independientes.
-4. **Satélite:** CLMS/Sentinel con adquisición, QA, CRS, resolución, nubes/sombras y timestamp. FSC no es espesor ni SWE.
-5. **Histórico:** ERA5-Land/CERRA como reanálisis, nunca como observación actual.
-6. **Producto:** cada variable muestra fuente, tipo, hora válida UTC, hora de descarga, calidad, licencia y frescura. Ausencias se expresan como null con motivo.
+Los detalles, identificadores y enlaces de prueba están en [Production evidence ledger](PRODUCTION_EVIDENCE_2026-12-19.md).
 
-## Límites operativos
+## Valoración
 
-No existe una garantía técnicamente defendible de “tiempo real permanente, siempre activo, totalmente gratuito y fiable” cuando se depende de servicios públicos externos. Sus endpoints, cuotas, ciclos, mantenimiento y disponibilidad están fuera del control de NIEVE. GitHub Actions Free también tiene límites mensuales para repositorios privados. El producto debe exponer última actualización, estado stale/unavailable y última captura válida, sin prometer SLA de fuentes gratuitas.
+La propuesta de piloto de 12.500 € + IVA es una tarifa propuesta por un servicio de desarrollo y entrega; no es una tasación del código ni una transacción de mercado.
 
-## Gates para cambiar el estado a MVP VENDIBLE
+La evidencia disponible todavía no permite sostener una valoración actual superior a 12.500 €. La conclusión y los métodos de valoración admisibles están en [Valuation reassessment](VALUATION_REASSESSMENT_2026-12-19.md).
 
-- CI verde en el HEAD exacto de esta rama, incluyendo tests y E2E Chromium desktop/móvil.
-- AEMET y SAIH con datos reales recuperados, normalizados y con derechos de uso documentados.
-- AIFS y ENS persistidos y consumidos por el motor; GFS separado como segunda opinión.
-- CLMS/Sentinel con escenas/raster reales y QA; no presentar cobertura como espesor.
-- Demo reproducible de ambas estaciones sin datos sintéticos confundidos con live.
-- Backtest independiente temporal con baseline; métricas solo para variables y horizontes que tengan verdad de referencia.
-- ZIP comercial generado por allowlist, extraído e inspeccionado; grep de exclusiones con cero coincidencias.
-- Data room, propuesta y contrato revisados; sin claims de validación, cobertura o SLA no acreditados.
+## Bloqueos prioritarios
+
+1. Completar la adquisición y persistencia CLMS: el fix de Expat se desplegó, pero la verificación posterior no ha acreditado todavía activos y checksums.
+2. Obtener una fuente horaria comercial aprobada y activar un forecast que pueda validarse.
+3. Completar MDT05 y la cobertura espacial de ambos dominios.
+4. Confirmar derechos y datos live SAIH; mantener ERHIN como histórico hasta disponer de coordenadas y semántica compatibles.
+5. Acreditar descarga, procesamiento y persistencia de Sentinel-2, no solo descubrimiento de catálogo.
+6. Validar el modelo con observaciones independientes, baselines y resultados fuera de muestra.
+7. Generar ZIP comercial reproducible, SBOM, auditoría de licencias y aceptación por un tercero.
 
 ## Documentos
 
-- [Expediente de valoración y gates para superar 12.500 €](VALUATION_EVIDENCE_AND_VALUE_BRIDGE.md)
+- [Production evidence ledger — 19-12-2026](PRODUCTION_EVIDENCE_2026-12-19.md)
+- [Valuation reassessment — 19-12-2026](VALUATION_REASSESSMENT_2026-12-19.md)
+- [Expediente de valoración anterior](VALUATION_EVIDENCE_AND_VALUE_BRIDGE.md)
 - [Oferta de piloto](PILOT_OFFER.md)
 - [Guion de demostración](DEMO_SCRIPT.md)
 - [Fuentes y derechos](SOURCES_AND_RIGHTS.md)
 - [Validación y límites científicos](VALIDATION_AND_LIMITS.md)
 - [Riesgos y criterios de aceptación](RISKS_AND_ACCEPTANCE.md)
 
-**Conclusión:** existe base técnica para continuar una evaluación/piloto condicionado. No hay evidencia suficiente para afirmar que el producto cumple ahora el gate comercial de 12.500 € ni para sostener una valoración actual superior a ese importe. El expediente de valoración define los métodos y pruebas que permitirían reconsiderar esa conclusión; no sustituye la evidencia.
+**Regla de publicación:** una capa presente en la respuesta no se describe como LIVE salvo que tenga adquisición real, persistencia, frescura, QC y derechos acreditados. Valores NWP persistidos no se describen como entradas del modelo hasta que exista asimilación probada.

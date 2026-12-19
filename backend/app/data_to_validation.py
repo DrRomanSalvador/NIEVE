@@ -27,6 +27,7 @@ ALLOWED_VARIABLES = {
     "snowline_m", "ros_event", "ros_probability",
 }
 GOOD_FLAGS = {"good", "passed", "accepted", "verified"}
+CANONICAL_UNITS = {"snow_depth_cm": "cm", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "temperature_c": "degC", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}
 
 
 def parse_dt(value: str) -> datetime:
@@ -60,7 +61,7 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
     errors: list[str] = []
     verified: list[dict[str, str]] = []
     for index, entry in enumerate(entries):
-        required = ("file", "source", "url", "downloaded_at", "license", "unit", "coverage", "sha256")
+        required = ("file", "source", "url", "downloaded_at", "license", "commercial_use", "unit", "coverage", "sha256")
         missing = [key for key in required if not entry.get(key)]
         if missing:
             errors.append(f"entry_{index}_missing:{','.join(missing)}")

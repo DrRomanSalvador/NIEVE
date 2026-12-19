@@ -442,8 +442,18 @@ async def _ingest_station_window_candidates(
             error_types.append(type(exc).__name__)
             # Import failures are actionable deployment diagnostics. Keep the
             # message short and never include request headers or credential values.
-            if isinstance(exc, ImportError):
-                error_details.append(str(exc)[:180])
+            if isinstance(exc, ImportError) or type(exc).__name__ == "EnvError":
+                detail = str(exc)
+                for secret_name in (
+                    "CLMS_S3_ACCESS_KEY_ID",
+                    "CLMS_S3_SECRET_ACCESS_KEY",
+                    "CLMS_S3_SESSION_TOKEN",
+                    "INGESTION_ADMIN_TOKEN",
+                ):
+                    secret = os.getenv(secret_name, "")
+                    if secret:
+                        detail = detail.replace(secret, "[REDACTED]")
+                error_details.append(detail[:180])
     return None, error_types, error_details
 
 

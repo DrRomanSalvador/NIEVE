@@ -131,6 +131,72 @@ def evaluate(
     }
 
 
+CSV_COLUMNS = (
+    "fuente",
+    "veredicto",
+    "motivo",
+    "estado_proveedor",
+    "antiguedad_segundos",
+    "antiguedad_legible",
+    "umbral_segundos",
+    "ultimo_exito",
+    "payload_presente",
+    "evaluado_en",
+    "disponibilidad",
+)
+
+
+def _csv_value(value: Any) -> str:
+    if value is None or value == "":
+        return "AUSENTE"
+    if isinstance(value, bool):
+        return "si" if value else "no"
+    return str(value)
+
+
+def human_age(seconds: Any) -> str:
+    if not isinstance(seconds, (int, float)):
+        return "AUSENTE"
+    total = max(0, int(round(seconds)))
+    days, rest = divmod(total, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes = rest // 60
+    if days:
+        return f"{days} d {hours} h"
+    if hours:
+        return f"{hours} h {minutes} min"
+    return f"{minutes} min"
+
+
+def to_csv(payload: dict[str, Any]) -> str:
+    """Informe CSV de una evaluación. Nunca rellena ausencias con ceros."""
+    import csv
+    import io
+
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=list(CSV_COLUMNS), lineterminator="\n")
+    writer.writeheader()
+    evaluated = payload.get("evaluated_at")
+    availability = payload.get("availability")
+    for name, item in sorted((payload.get("sources") or {}).items()):
+        writer.writerow(
+            {
+                "fuente": name,
+                "veredicto": _csv_value(item.get("verdict")),
+                "motivo": _csv_value(item.get("reason")),
+                "estado_proveedor": _csv_value(item.get("class")),
+                "antiguedad_segundos": _csv_value(item.get("age_seconds")),
+                "antiguedad_legible": human_age(item.get("age_seconds")),
+                "umbral_segundos": _csv_value(item.get("max_age_seconds")),
+                "ultimo_exito": _csv_value(item.get("last_success_at")),
+                "payload_presente": _csv_value(item.get("has_payload")),
+                "evaluado_en": _csv_value(evaluated),
+                "disponibilidad": _csv_value(availability),
+            }
+        )
+    return buffer.getvalue()
+
+
 def build_data_trust() -> dict[str, Any]:
     from .realtime_situation import build_realtime_situation
 

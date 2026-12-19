@@ -24,6 +24,7 @@ from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_U
 from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
                  get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
+from .source_evidence import load_source_evidence
 from .phase5_validation import router as phase5_validation_router
 from .operations_planning import router as operations_planning_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
@@ -899,6 +900,7 @@ async def prediction(
         },
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
+        "source_evidence": source_evidence,
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
         "weather_snapshot": weather_bundle["metadata"],
@@ -931,6 +933,7 @@ async def prediction(
             "anchor_date": snow_observation.get("observed_at") if snow_observation else None,
         },
         "explanatory_factors": _build_explanatory_factors(weather_bundle, piste, geo),
+        "source_evidence": source_evidence,
         "result": result,
     }
 
@@ -951,6 +954,8 @@ async def all_predictions(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
         for p in pistes_for_resort
     ))
+    source_evidence = await load_source_evidence(resort)
+    source_evidence = await load_source_evidence(resort)
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
     await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
     snow_observations = {
@@ -1148,6 +1153,7 @@ async def alerts(
         _weather_for_request(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
+    source_evidence = await load_source_evidence(resort)
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
     results = await asyncio.gather(*(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))

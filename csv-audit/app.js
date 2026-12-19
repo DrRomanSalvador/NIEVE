@@ -1,5 +1,6 @@
 (function(){
 "use strict";
+if(typeof document==="undefined"){module.exports={parseCSV,audit,report};return;}
 const fileInput=document.getElementById("file"),status=document.getElementById("status"),results=document.getElementById("results"),summary=document.getElementById("summary"),checks=document.getElementById("checks"),download=document.getElementById("download"),reset=document.getElementById("reset"),drop=document.getElementById("dropzone");
 let latest=null;
 function parseCSV(input){

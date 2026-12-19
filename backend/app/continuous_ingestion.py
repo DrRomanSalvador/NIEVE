@@ -149,6 +149,41 @@ async def ingest_aemet_station_observations() -> dict[str, Any]:
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
+async def ingest_aemet_daily_history() -> dict[str, Any]:
+    """Persist AEMET's rolling seven-day daily summaries for both stations."""
+    try:
+        from .aemet_daily_history import fetch_aemet_daily_history
+        payload = await _retry("aemet_daily_history", fetch_aemet_daily_history)
+        status = payload.get("status")
+        if status not in {"ONLINE", "DEGRADED"}:
+            status = "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_daily_history",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url="https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?datos=det&k=arn&l=9445L&w=2",
+            extra={
+                "station_ids": ["9445L", "9451F"],
+                "days_requested": 7,
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {
+            "status": status,
+            "days_returned": {
+                key: value.get("days_returned", 0)
+                for key, value in (payload.get("stations") or {}).items()
+            },
+        }
+    except Exception as exc:
+        continuous_store.put(
+            "aemet_daily_history", None, status="UNAVAILABLE",
+            extra={"error": type(exc).__name__},
+        )
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
 async def ingest_aemet_mountain_forecast() -> dict[str, Any]:
     """Fetch AEMET's licensed regional daily forecast pages; no hourly/piste inference."""
     try:
@@ -252,11 +287,12 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_aemet_mountain(),
         ingest_aemet_station_observations(),
         ingest_aemet_mountain_forecast(),
+        ingest_aemet_daily_history(),
         ingest_ecmwf(),
         ingest_che_erhin(),
         ingest_icearagon(),
     ]
-    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "ecmwf", "che_erhin", "icearagon"]
+    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

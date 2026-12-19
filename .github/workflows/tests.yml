@@ -211,7 +211,7 @@ jobs:
           test -n "$CHROME_PATH"
           npx lighthouse http://127.0.0.1:8000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=artifacts/lighthouse-report.json --quiet
       - name: Upload browser screenshots and report
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: nieve-browser-e2e
@@ -227,6 +227,7 @@ jobs:
           rm -f .env
 
   commercial-package:
+    if: github.event_name != 'pull_request'
     needs: browser-e2e
     runs-on: ubuntu-latest
     steps:
@@ -308,6 +309,7 @@ jobs:
       - name: Classify external transient failures as NO_VERIFICADO; fail confirmed broken links
         run: python scripts/classify_lychee_report.py release/lychee-results.json release/LYCHEE_NO_VERIFICADO.md
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: nieve-governance-evidence
           path: release/

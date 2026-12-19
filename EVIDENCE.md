@@ -91,3 +91,12 @@ La consulta de documentación y páginas públicas demuestra condiciones de lice
 - ZIP comercial, allowlist, grep de cero coincidencias y SHA-256 del ZIP: NO GENERADOS / NO VERIFICADOS.
 - Railway: workspace en plan TRIAL. Lectura de facturación: uso a precio de lista $0.32, bill actual $0.00 por créditos aplicados, saldo de créditos $4.36 y proyección actual $0.00. Esto no garantiza coste cero futuro ni coste marginal cero de un staging. No se ha creado staging, servicio, volumen ni base de datos. Estado: `DEPLOY_BLOCKED`; producción y PostgreSQL de producción no modificados.
 - No se declara gasto total de GitHub Actions de 0,00 €; no se ha verificado el billing de GitHub.
+
+
+### Resultado tras commit P0 — 19-12-2026
+
+- Commit posterior de evidencia: `7c01dfd693726f70821083176f74efd87cf783f5`.
+- La conexión GitHub no ha devuelto ningún workflow run asociado a los commits `89f6cef69667aa8fd7040f01abc8e419ac50b8a5` ni `7c01dfd693726f70821083176f74efd87cf783f5` (eventos push y pull_request consultados). No hay ejecución acreditada de CI/E2E sobre el fixture corregido. No declarar la corrección P0 como PASS.
+- El run E2E disponible `50524458875` se ejecutó sobre el SHA anterior `de0a50b63cf8ee093dfca3b286bd8318739f84f5`; por tanto, sigue siendo evidencia del fallo anterior, no de la corrección.
+- No se ha generado ZIP comercial. El script `scripts/check_commercial_zip.sh` existe, pero no se dispone de archivo ZIP que someter al grep. No hay SHA-256 de build comercial.
+- No se ha creado ni desplegado Railway staging. `DEPLOY_BLOCKED` se mantiene: el bill consultado es $0.00 en plan Trial por créditos, con $0.32 de uso a precio de lista; no acredita coste futuro cero.

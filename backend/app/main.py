@@ -21,9 +21,10 @@ from .catalog import PISTES, PISTES_CATALOG_METADATA
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
-from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
+from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status, load_latest_aifs_single_values,
                  get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
+from .ecmwf_aifs_weather import build_aifs_hourly_weather
 from .source_evidence import load_source_evidence
 from .phase5_validation import router as phase5_validation_router
 from .operations_planning import router as operations_planning_router
@@ -311,6 +312,28 @@ async def _weather(resort, mode, cycle_id=None):
 
 
 async def _weather_for_request(resort, mode, cycle_id=None):
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial and mode is None:
+        if resort != "formigal":
+            raise HTTPException(503, "ECMWF AIFS Single is not yet ingested for Panticosa.")
+        stored = await load_latest_aifs_single_values(max_age_hours=15.0)
+        if stored is None:
+            raise HTTPException(503, "Fresh persisted ECMWF AIFS Single forecast unavailable for Formigal.")
+        try:
+            return build_aifs_hourly_weather(
+                stored["values"],
+                run_issued_at_utc=stored["run_issued_at_utc"],
+                retrieved_at_utc=stored["retrieved_at_utc"],
+                raw_sha256=stored["raw_sha256"],
+                expected_latitude=42.77,
+                expected_longitude=-0.36,
+                max_grid_distance_km=25.0,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.error("aifs_hourly_forcing_rejected resort=%s error=%s", resort, type(exc).__name__)
+            raise HTTPException(503, "Persisted ECMWF AIFS data failed hourly forcing validation.") from exc
+    if pilot_commercial and mode in {"open_meteo", "public"}:
+        raise HTTPException(403, "Open-Meteo is excluded from commercial mode.")
     if cycle_id is None:
         return await _weather(resort, mode)
     return await _weather(resort, mode, cycle_id)
@@ -479,8 +502,10 @@ async def unified_prediction_fusion(
     # bounded by the slowest independent source, not their summed durations.
     weather_task = None
     if RESORTS.get(resort) is not None:
+        pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+        requested_mode = mode if mode is not None else (None if pilot_commercial else MODE)
         weather_task = asyncio.gather(
-            _weather_for_request(resort, mode or MODE),
+            _weather_for_request(resort, requested_mode),
             _snow_report_safe(),
         )
     source_results = await asyncio.gather(
@@ -576,7 +601,7 @@ async def unified_prediction_fusion(
             "CNIG MDT05: terrain elevation/slope/aspect around resort station; no verified piste geometry to sample.",
             "OpenStreetMap/OpenSkiData community geometry: not operator-certified piste alignments.",
             "Sentinel-1 STAC catalogue metadata: no remotely acquired and processed raster features in this route.",
-            "ECMWF IFS/AIFS/ENS NWP values persisted separately in PostgreSQL.",
+            "ECMWF IFS/AIFS/ENS raw NWP values persist separately; AIFS Single is consumed as hourly forcing only for Formigal in commercial mode, while IFS/ENS are not assimilated."
             "GNSS client tracks: no customer-supplied validated track in this request.",
         ],
         "limitations": [

@@ -2,6 +2,9 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const API_TIMEOUT_MS = 10000;
+  const RESPONSE_CACHE_TTL_MS = 30000;
+  const responseCache = new Map();
+  const inFlightRequests = new Map();
   async function fetchWithTimeout(input, options = {}) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
@@ -29,31 +32,46 @@
     '</span></div><div class="public-data-card-body">' + body +
     '</div>' + (extra ? '<p class="public-data-note">' + extra + '</p>' : '') + '</section>';
   async function getJson(url) {
-    // Keep the timeout active through response-body consumption and JSON parsing.
-    // fetch() resolves on headers; response.json() can otherwise remain pending indefinitely.
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-    try {
-      const response = await fetch(url, {
-        cache: "no-store",
-        headers: { "Accept": "application/json" },
-        signal: controller.signal
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const body = await response.text();
+    const now = Date.now();
+    const cached = responseCache.get(url);
+    if (cached && now - cached.savedAt < RESPONSE_CACHE_TTL_MS) return cached.value;
+    if (inFlightRequests.has(url)) return inFlightRequests.get(url);
+    const request = (async () => {
+      // Keep the timeout active through response-body consumption and JSON parsing.
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
       try {
-        return JSON.parse(body);
-      } catch (_) {
-        throw new Error("Respuesta JSON no válida");
+        const response = await fetch(url, {
+          cache: "no-store",
+          headers: { "Accept": "application/json" },
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const body = await response.text();
+        let value;
+        try {
+          value = JSON.parse(body);
+        } catch (_) {
+          throw new Error("Respuesta JSON no válida");
+        }
+        responseCache.set(url, {savedAt:Date.now(), value});
+        if (responseCache.size > 64) {
+          const oldestKey = responseCache.keys().next().value;
+          responseCache.delete(oldestKey);
+        }
+        return value;
+      } catch (error) {
+        if (error && error.name === "AbortError") {
+          throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
+        }
+        throw error;
+      } finally {
+        window.clearTimeout(timer);
+        inFlightRequests.delete(url);
       }
-    } catch (error) {
-      if (error && error.name === "AbortError") {
-        throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
-      }
-      throw error;
-    } finally {
-      window.clearTimeout(timer);
-    }
+    })();
+    inFlightRequests.set(url, request);
+    return request;
   }
   function renderCatalog(data) {
     if (!data) return card("Fuentes públicas registradas", "UNAVAILABLE", "<p>El registro de fuentes no está disponible.</p>");
@@ -333,16 +351,38 @@
       "/api/ingestion/status",
       "/api/ingestion/clms-raster/status"
     ];
-    const placeholders = [
-      "AEMET · BPA y estaciones",
-      "SAIH Ebro",
-      "ERHIN · campañas históricas",
-      "Copernicus · Sentinel-2 L2A",
-      "Copernicus · CLMS"
+    const slots = [
+      "catalog", "aemet", "saih", "erhin", "national-vafn",
+      "aramon-history", "icearagon", "live-aramon", "runtime-sources"
     ];
-    host.innerHTML = placeholders.map(title =>
-      card(title, "CONSULTING", "<p>Consulta en curso; timeout máximo por petición: 10 s.</p>")
+    const titles = [
+      "Catálogo de fuentes", "AEMET · BPA y estaciones", "SAIH Ebro",
+      "ERHIN · campañas históricas", "VAFN nacional", "Histórico Aramón",
+      "Geoportal ICEARAGON", "LIVE Aramón · Formigal + Panticosa",
+      "Estado de ingestión y CLMS"
+    ];
+    host.innerHTML = slots.map((slot, index) =>
+      '<div data-source-slot="' + slot + '">' +
+      card(titles[index], "CONSULTING", "<p>Consulta en curso; los resultados aparecerán individualmente al llegar.</p>") +
+      '</div>'
     ).join("");
+    const renderSlot = (index, value) => {
+      const slot = host.querySelector('[data-source-slot="' + slots[index] + '"]');
+      if (!slot) return;
+      const renderers = [
+        renderCatalog, renderAemet, renderSaih, renderErhin,
+        renderNationalVafn, renderAramon, renderIcearagon, renderLiveAramon
+      ];
+      if (index < renderers.length) {
+        slot.innerHTML = renderers[index](value);
+      } else if (results[8] && results[9]) {
+        slot.innerHTML = renderRuntimeSources(
+          results[8].status === "fulfilled" ? results[8].value : null,
+          results[9].status === "fulfilled" ? results[9].value : null,
+          results[3]?.status === "fulfilled" ? results[3].value : null
+        );
+      }
+    };
     const results = new Array(urls.length);
     let completed = 0;
     const updateProgress = () => {
@@ -356,8 +396,14 @@
     await Promise.all(urls.map((url, index) =>
       getJson(url).then(value => {
         results[index] = {status:"fulfilled", value};
+        renderSlot(index, value);
+        if (index === 8 || index === 9) renderSlot(8, null);
       }).catch(reason => {
         results[index] = {status:"rejected", reason};
+        const slot = host.querySelector('[data-source-slot="' + slots[index === 9 ? 8 : index] + '"]');
+        if (slot) slot.innerHTML = card(titles[index === 9 ? 8 : index], "UNAVAILABLE",
+          "<p>" + esc(String(reason.message || reason)) + "</p>");
+        if (index === 8 || index === 9) renderSlot(8, null);
       }).finally(() => {
         completed += 1;
         updateProgress();
@@ -374,11 +420,6 @@
       summary.textContent = catalogLabel + "Fuentes consultadas: " + completed + "/" + urls.length +
         ". Fallidas: " + failed + ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
     }
-    host.innerHTML = [
-      renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
-      renderErhin(erhin), renderNationalVafn(nationalVafn), renderAramon(aramon), renderIcearagon(ice),
-      renderLiveAramon(liveAramon), renderRuntimeSources(ingestion, clms, erhin)
-    ].join("");
     if (button) button.disabled = false;
   }
   function safeMitecoUrl(value) {

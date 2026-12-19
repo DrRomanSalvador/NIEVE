@@ -332,7 +332,7 @@ async def _weather_for_request(resort, mode, cycle_id=None):
                 max_grid_distance_km=25.0,
             )
         except (KeyError, TypeError, ValueError) as exc:
-            logger.error("aifs_hourly_forcing_rejected resort=%s error=%s detail=%s", resort, type(exc).__name__, str(exc))
+            logger.error("aifs_hourly_forcing_rejected resort=%s error=%s detail=%s", resort, type(exc).__name__, _safe_weather_exception_detail(exc))
             raise HTTPException(503, f"Persisted ECMWF AIFS data failed hourly forcing validation: {exc}") from exc
     if pilot_commercial and mode in {"demo", "open_meteo", "public"}:
         raise HTTPException(403, "Demo and Open-Meteo providers are excluded from commercial mode; use the configured ECMWF AIFS provider.")

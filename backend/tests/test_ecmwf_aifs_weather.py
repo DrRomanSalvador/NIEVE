@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -23,7 +23,7 @@ def _rows():
             rows.append({
                 **common, "parameter": parameter, "step_start_hours": 0,
                 "step_end_hours": step,
-                "valid_at_utc": (datetime(2026, 12, 19, tzinfo=timezone.utc) + __import__("datetime").timedelta(hours=step)).isoformat(),
+                "valid_at_utc": (datetime(2026, 12, 19, tzinfo=timezone.utc) + timedelta(hours=step)).isoformat(),
                 "value": value, "units": units,
             })
     for parameter, units, value in (

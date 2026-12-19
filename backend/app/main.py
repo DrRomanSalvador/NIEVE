@@ -379,6 +379,7 @@ async def unified_prediction_fusion(
     """
     from .geospatial_pipeline import fetch_osm_pistes, fetch_sentinel_catalogue
     from .openskidata import openskidata_resort_area
+    from .aemet_open_data import fetch_aemet_station_inventory
 
     geoprocessing_enabled = os.getenv("ENABLE_GEOPROCESSING_API", "false").strip().lower() in {"1", "true", "yes", "on"}
     source_factories = [

@@ -190,3 +190,20 @@ def test_same_provider_forecast_and_observation_are_not_independent():
     result = evaluate(rows, "2025-2026")
     assert result["matched_snow_depth_pairs"] == 0
     assert result["status"] == "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS"
+
+
+def test_persistence_and_climatology_exclude_data_retrieved_after_forecast_issue():
+    rows = [
+        row("S1", "2024-01-01T00:00:00Z", "snow_depth_cm", 100, "observation", "", "2023-2024"),
+        row("S1", "2024-01-02T00:00:00Z", "snow_depth_cm", 110, "observation", "", "2023-2024"),
+        row("S1", "2025-01-01T00:00:00Z", "snow_depth_cm", 120, "observation", "", "2024-2025"),
+        row("S1", "2025-01-02T00:00:00Z", "snow_depth_cm", 125, "observation", "", "2024-2025"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 130, "observation", "", "2025-2026"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 126, "forecast", "2025-12-31T12:00:00Z", "2025-2026"),
+    ]
+    for item in rows:
+        if item["record_type"] == "observation":
+            item["retrieved_at"] = "2026-01-02T00:00:00Z"
+    result = evaluate(rows, "2025-2026")
+    assert result["matched_snow_depth_pairs"] == 0
+    assert result["status"] == "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS"

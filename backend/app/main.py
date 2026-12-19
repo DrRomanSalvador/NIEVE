@@ -524,7 +524,7 @@ async def unified_prediction_fusion(
         prediction_status = "UNAVAILABLE"
         prediction_reason = "No independently configured hourly weather coordinates/provider for this resort."
     else:
-        selected_mode = mode or MODE
+        selected_mode = "ecmwf_aifs_single" if (mode is None and pilot_commercial) else (mode or MODE)
         try:
             weather_bundle, snow_report = await weather_task
         except HTTPException as exc:

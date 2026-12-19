@@ -236,7 +236,12 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
         "recall": ros_tp / (ros_tp + ros_fn) if ros_tp + ros_fn else None,
         "false_positives": ros_fp,
         "brier": sum((p - t) ** 2 for t, p in ros_prob) / len(ros_prob) if ros_prob else None,
+        "calibration": _calibration_summary(ros_prob),
     }
+    model_mae = _metrics(depth_pairs["model"])["mae"]
+    persistence_mae = _metrics(depth_pairs["persistence"])["mae"]
+    climatology_mae = _metrics(depth_pairs["climatology"])["mae"]
+    model_improves_baseline = bool(model_mae is not None and ((persistence_mae is not None and model_mae < persistence_mae) or (climatology_mae is not None and model_mae < climatology_mae)))
     return {
         "holdout_season": holdout_season,
         "training_seasons": sorted({r["season"] for r in training}),
@@ -245,6 +250,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
         "matched_snow_depth_pairs": matched_rows,
         "snow_depth_cm": {name: _metrics(pairs) for name, pairs in depth_pairs.items()},
         "ros": ros_metrics,
+        "model_improves_baseline_mae": model_improves_baseline,
         "status": "EVALUABLE" if matched_rows else "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS",
         "rules": [
             "forward temporal holdout; no random split",
@@ -272,7 +278,7 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
         "snow_depth_cm": {name: _metrics([]) for name in ("model", "persistence", "climatology")},
         "ros": {"n": 0, "precision": None, "recall": None, "false_positives": None, "brier": None},
     }
-    ready = manifest_result["status"] == "PASS" and evaluation["status"] == "EVALUABLE"
+    ready = manifest_result["status"] == "PASS" and evaluation["status"] == "EVALUABLE" and evaluation.get("model_improves_baseline_mae") is True and len(evaluation.get("training_seasons", [])) >= 2
     return {
         "schema_version": "data-to-validation/1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -281,7 +287,7 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
         "normalized_rows": len(rows),
         "evaluation": evaluation,
         "decision": "GO" if ready else "NO-GO",
-        "reason": None if ready else "No verified raw-source bundle and independent matched holdout dataset; metrics are not reportable.",
+        "reason": None if ready else "NO-GO: requires checksummed commercially cleared raw sources, at least two prior training seasons, a matched independent holdout, and improvement over persistence or climatology.",
     }
 
 

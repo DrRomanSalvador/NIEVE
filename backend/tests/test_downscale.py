@@ -101,3 +101,21 @@ def test_phase_can_be_classified_without_cell_altitude_for_temperature_downscali
     assert result["temperature_at_piste_c"] is None
     assert result["precipitation_phase"] == "solid_favoured"
     assert result["model_input"] is False
+
+
+def test_wet_bulb_uses_local_station_pressure_and_respects_physical_bounds():
+    from app.downscale import wet_bulb_temperature_c
+    assert wet_bulb_temperature_c(0.0, 100.0, 806.0) == pytest.approx(0.0, abs=0.05)
+    wet = wet_bulb_temperature_c(-4.0, 80.0, 806.0)
+    assert wet < -4.0
+    assert wet > -20.0
+
+
+def test_wet_bulb_rejects_missing_or_invalid_pressure_and_humidity():
+    from app.downscale import wet_bulb_temperature_c
+    with pytest.raises(ValueError):
+        wet_bulb_temperature_c(-4.0, 80.0, None)
+    with pytest.raises(ValueError):
+        wet_bulb_temperature_c(-4.0, 101.0, 806.0)
+    with pytest.raises(ValueError):
+        wet_bulb_temperature_c(-4.0, 80.0, 0.0)

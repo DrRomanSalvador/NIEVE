@@ -22,8 +22,9 @@ def test_commercial_mode_never_calls_open_meteo_ingestion(monkeypatch):
 
 
 @pytest.mark.parametrize("mode", ["demo", "public", "open_meteo"])
-def test_commercial_mode_blocks_legacy_hourly_forecast_route(monkeypatch, mode):
+def test_commercial_mode_unblocks_route_but_fails_closed_without_approved_hourly_provider(monkeypatch, mode):
     monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
     with pytest.raises(HTTPException) as exc:
         asyncio.run(_weather_uncached("formigal", mode))
-    assert exc.value.status_code == 403
+    assert exc.value.status_code == 503
+    assert "synthetic fallback is disabled" in exc.value.detail

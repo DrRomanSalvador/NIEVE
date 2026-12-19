@@ -30,10 +30,11 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     response = client.get("/api/metadata")
     assert response.status_code == 200
     metadata = response.json()
-    assert metadata["catalog_count"] == 101
-    assert metadata["scope"] == ["formigal"]
-    assert metadata["operational_status"] == "unknown_no_official_feed"
-    assert metadata["ingestion"] == "commercial_open_meteo_forecasts_fail_closed_or_explicit_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
+    assert metadata["catalog_count"] == 147
+    assert metadata["catalog_count_by_resort"] == {"formigal": 101, "panticosa": 46}
+    assert metadata["scope"] == ["formigal", "panticosa"]
+    assert metadata["operational_status"] == "official_aemet_meteoalerta_feed_endpoint_configured; aramon_live_piste_status_not_ingested"
+    assert metadata["ingestion"] == "aemet_hourly_station_observations_and_regional_daily_mountain_forecast; no Open-Meteo Free or Customer API in commercial mode"
 
 
 

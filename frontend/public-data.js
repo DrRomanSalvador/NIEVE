@@ -2,6 +2,9 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const API_TIMEOUT_MS = 10000;
+  const RESPONSE_CACHE_TTL_MS = 30000;
+  const responseCache = new Map();
+  const inFlightRequests = new Map();
   async function fetchWithTimeout(input, options = {}) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
@@ -29,31 +32,46 @@
     '</span></div><div class="public-data-card-body">' + body +
     '</div>' + (extra ? '<p class="public-data-note">' + extra + '</p>' : '') + '</section>';
   async function getJson(url) {
-    // Keep the timeout active through response-body consumption and JSON parsing.
-    // fetch() resolves on headers; response.json() can otherwise remain pending indefinitely.
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-    try {
-      const response = await fetch(url, {
-        cache: "no-store",
-        headers: { "Accept": "application/json" },
-        signal: controller.signal
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const body = await response.text();
+    const now = Date.now();
+    const cached = responseCache.get(url);
+    if (cached && now - cached.savedAt < RESPONSE_CACHE_TTL_MS) return cached.value;
+    if (inFlightRequests.has(url)) return inFlightRequests.get(url);
+    const request = (async () => {
+      // Keep the timeout active through response-body consumption and JSON parsing.
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
       try {
-        return JSON.parse(body);
-      } catch (_) {
-        throw new Error("Respuesta JSON no válida");
+        const response = await fetch(url, {
+          cache: "no-store",
+          headers: { "Accept": "application/json" },
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const body = await response.text();
+        let value;
+        try {
+          value = JSON.parse(body);
+        } catch (_) {
+          throw new Error("Respuesta JSON no válida");
+        }
+        responseCache.set(url, {savedAt:Date.now(), value});
+        if (responseCache.size > 64) {
+          const oldestKey = responseCache.keys().next().value;
+          responseCache.delete(oldestKey);
+        }
+        return value;
+      } catch (error) {
+        if (error && error.name === "AbortError") {
+          throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
+        }
+        throw error;
+      } finally {
+        window.clearTimeout(timer);
+        inFlightRequests.delete(url);
       }
-    } catch (error) {
-      if (error && error.name === "AbortError") {
-        throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
-      }
-      throw error;
-    } finally {
-      window.clearTimeout(timer);
-    }
+    })();
+    inFlightRequests.set(url, request);
+    return request;
   }
   function renderCatalog(data) {
     if (!data) return card("Fuentes públicas registradas", "UNAVAILABLE", "<p>El registro de fuentes no está disponible.</p>");

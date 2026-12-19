@@ -110,7 +110,7 @@ async def _stop_official_ingestion_scheduler():
 MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
-RESORTS = {"formigal": (42.77, -0.36), "panticosa": None}
+# Resort reference points used only to request the hourly forecast grid; not piste coordinates.\nRESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.70, -0.28)}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 logger = logging.getLogger("nivo.performance")

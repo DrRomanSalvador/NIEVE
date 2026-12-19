@@ -65,11 +65,10 @@ def _decode_json_response(response: httpx.Response) -> dict | list:
     try:
         return response.json()
     except UnicodeDecodeError:
-        # AEMET's legacy station inventory can contain ISO-8859-1 bytes despite
-        # being served as JSON. Decode those bytes explicitly instead of
-        # failing the entire inventory on Spanish station names.
+        # AEMET documents ISO-8859-15 for temporary datos/metadatos payloads.
+        # Decode the documented charset explicitly so Spanish names and symbols survive.
         try:
-            return json.loads(response.content.decode("latin-1"))
+            return json.loads(response.content.decode("iso-8859-15"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError("aemet_json_encoding_invalid") from exc
 

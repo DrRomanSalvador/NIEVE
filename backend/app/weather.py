@@ -112,6 +112,11 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
     """Return forecast rows plus explicit provider/freshness provenance."""
     if mode not in ("demo", "open_meteo", "public"):
         raise ValueError("mode must be demo, open_meteo or public")
+    commercial_mode = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if commercial_mode and mode in {"open_meteo", "public"}:
+        raise RuntimeError("open_meteo_free_and_customer_api_excluded_from_commercial_mode")
+    if commercial_mode and mode == "demo":
+        raise RuntimeError("synthetic_weather_excluded_from_commercial_mode")
     if mode == "demo":
         return _synthetic(lat, lon, reason="demo_mode_requested")
 

@@ -31,6 +31,54 @@ async def realtime_situation():
 
 
 
+def _current_snowmaking_screen(weather: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate only the latest AEMET station observation; never invent a future window."""
+    from .downscale import wet_bulb_temperature_c
+    temperature = weather.get("temperature_c")
+    humidity = weather.get("relative_humidity_pct")
+    pressure = weather.get("pressure_hpa")
+    elevation = weather.get("elevation_m")
+    observed_at = weather.get("observed_at")
+    base = {
+        "source_id": "AEMET_HOURLY_STATION_OBSERVATIONS",
+        "source_url": weather.get("source_url"),
+        "observed_at": observed_at,
+        "station_elevation_m": elevation,
+        "pressure_reference": "measured_station_pressure_at_station_elevation",
+        "threshold_wet_bulb_c": -2.0,
+        "threshold_semantics": "configurable screening threshold; actual machine limits may differ",
+        "future_window_status": "UNAVAILABLE_AEMET_MOUNTAIN_FORECAST_IS_DAILY",
+        "forecast_resolution": "daily_regional_narrative_not_hourly",
+    }
+    if weather.get("status") not in {"AVAILABLE", "STALE"}:
+        return {**base, "status": "UNAVAILABLE_STATION_OBSERVATION",
+                "wet_bulb_temperature_c": None, "suitable_for_snowmaking": None}
+    if any(value is None for value in (temperature, humidity, pressure, elevation, observed_at)):
+        return {**base, "status": "UNAVAILABLE_REQUIRED_MEASUREMENTS_MISSING",
+                "wet_bulb_temperature_c": None, "suitable_for_snowmaking": None}
+    try:
+        wet_bulb = wet_bulb_temperature_c(temperature, humidity, pressure)
+    except ValueError:
+        return {**base, "status": "UNAVAILABLE_INVALID_MEASUREMENTS",
+                "wet_bulb_temperature_c": None, "suitable_for_snowmaking": None}
+    return {
+        **base,
+        "status": "STALE_CURRENT_OBSERVATION" if weather.get("status") == "STALE" else "CURRENT_OBSERVATION_ONLY",
+        "air_temperature_c": temperature,
+        "relative_humidity_pct": humidity,
+        "station_pressure_hpa": pressure,
+        "wet_bulb_temperature_c": round(wet_bulb, 2),
+        "suitable_for_snowmaking": wet_bulb <= -2.0,
+        "forecast_window": None,
+        "limitations": [
+            "current AEMET station observation only; not a forecast window",
+            "station point is not every piste or snowmaking nozzle",
+            "screening threshold is not a guarantee of production or machine performance",
+            "station pressure is measured at station elevation; no sea-level pressure substitution",
+        ],
+    }
+
+
 @router.get("/api/pilot/live-aramon")
 async def live_aramon_pilot_status():
     """Single provenance-first pilot status; unlicensed operator data stays link-only."""
@@ -111,6 +159,7 @@ async def live_aramon_pilot_status():
             "relative_humidity_pct": latest_weather.get("relative_humidity_pct"),
             "source_url": station.get("source_url"),
         }
+        snowmaking_current = _current_snowmaking_screen(weather_current)
         station_history = daily_history_stations.get(resort) or {}
         history_rows = station_history.get("observations") or []
         history_status = "NOT_AVAILABLE" if not history_rows else (
@@ -140,6 +189,7 @@ async def live_aramon_pilot_status():
                 "url": "https://www.aramon.com/formigal-panticosa",
             },
             "weather_current": weather_current,
+            "snowmaking_current": snowmaking_current,
             "weather_history_24h": station.get("observations") or [],
             "snowfall_24h": snowfall_by_resort.get(resort, {"status": "NOT_AVAILABLE"}),
             "snow_depth": {"status": "NOT_AVAILABLE"},
@@ -167,7 +217,7 @@ async def live_aramon_pilot_status():
             "aemet_daily_history": daily_history,
             "continuous_store": sources,
         },
-        "alerts": {"panel": "NOT_IMPLEMENTED", "email": "NOT_CONFIGURED", "deduplication": "NOT_IMPLEMENTED"},
+        "alerts": {"panel": "SEE_OFFICIAL_AEMET_FEED_ENDPOINT", "email": "NOT_CONFIGURED", "deduplication": "NOT_CONFIGURED"},
         "exports": {"csv": "ENDPOINT_IMPLEMENTED_CI_PENDING", "pdf": "ENDPOINT_IMPLEMENTED_CI_PENDING"},
         "commercial_notice": "Aramón piste/lift/webcam content remains link-only until written commercial reuse permission is established. Open-Meteo Free is excluded.",
     })

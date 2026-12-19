@@ -1,34 +1,32 @@
-# FORTRESS-COMPLETE — SECURITY CERT
-Fecha de corte: 2026-12-19
-Repositorio: DrRomanSalvador/NIEVE
-Commit de referencia al iniciar auditoría: 83449d752016fd8f53b09c2d9f02500c4f8eab0d
-Commits de cambios de contención: 67ef92519a0cd4597cc6e262ce3fcc863ddfec8e; 9d07f8129c794cce23656ccc5e687e211f57f195
-Gasto: 0,00 €.
+# TOTAL-RECOVERY — SECURITY CERT
 
-**STATUS: PARCIAL.** No se certifica seguridad total.
+Fecha de corte: 2026-12-19
+Repositorio: DrRomanSalvador/NIEVE (privado)
+Gasto registrado: 0,00 €.
+Estado: PARCIAL. No constituye certificación de seguridad completa.
 
 | Puerta | Estado | Evidencia | Bloqueo |
 |---|---|---|---|
-| 1. Backup | BLOCKED | No existe bundle verificado en esta sesión. | GitHub connector no proporciona clone/checkout ni shell Git autenticado. |
-| 2. Perímetro | PARTIAL | NIEVE privado; workflow mvp.yml actualizado a `on: []`. | Artefacts históricos permanecen; no se ha bloqueado toda posible distribución fuera de este workflow. |
-| 3. Accesos | BLOCKED | API de repositorio consultada; endpoints de colaboradores y deploy keys no accesibles. | No se pueden enumerar ni verificar colaboradores, keys, Apps o tokens. |
-| 4. Secretos | PARTIAL | Allowlist de .gitleaks.toml eliminada. No se muestran valores secretos en este informe. | No hay ejecución Gitleaks completa de árbol, ramas e historial; no se han rotado credenciales. |
-| 5. Historial | BLOCKED | No se ha ejecutado git-filter-repo ni force-push. | Requiere bundle previo, escaneo completo y acceso Git local. |
-| 6. Ramas | PARTIAL | 175 ramas listadas; GitHub indica protected=false en las 175, incluida main. | No se ha obtenido fecha/autor para cada HEAD; no se ha activado ruleset ni borrado ramas. |
-| 7. Dependencias | BLOCKED | package.json raíz declara Playwright 1.57.0 como devDependency. | npm audit, lockfile, SBOM y revisión de licencias no ejecutados en checkout local. |
-| 8. Build | BLOCKED | ZIP anterior existía, pero no se ha reconstruido desde el commit auditado. | Sin checkout; no hay build reproducible, SHA actual ni tag nuevo. |
-| 9. Distribución | PARTIAL | csv-audit-private privado y vacío; workflow mvp.yml del repo antiguo sin triggers. | No se ha migrado código ni se han eliminado artifacts históricos; no se ha creado release privada. |
-| 10. Monitorización | BLOCKED | No se ha acreditado activación de alertas de secretos/dependencias. | Permisos administrativos y configuración no accesibles por la integración. |
+| 1. Backup Git verificable | BLOCKED | No existe bundle creado, verificado y restaurado en esta ejecución. | La integración no proporciona shell Git autenticado ni checkout. Consultar OWNER_ACTIONS.md para ejecutar bundle, verify, clon y SHA-256. |
+| 2. Backup PostgreSQL restaurable | BLOCKED | Railway devolvió backups=[] y schedules=[] para NIEVE, Postgres y nieve-db-backup-20261217. | No hay dump probado ni restauración aislada. El servicio llamado backup ejecuta sleep infinity. Se requiere acceso temporal controlado a PostgreSQL y restauración de prueba. |
+| 3. Secretos e historial | BLOCKED | .gitleaks.toml no contiene allowlist de exclusión. | No se ejecutó Gitleaks en todos los refs/historial. No hay clasificación de hallazgos, rotación ni purga. |
+| 4. Ramas y protección | PARTIAL | Inventario previo: 175 ramas; ninguna protegida, incluida main. | No se obtuvo inventario completo de último commit/autor de cada rama ni se aplicó ruleset. No se eliminó ninguna rama. |
+| 5. Accesos | BLOCKED | No hay inventario completo verificable de colaboradores, deploy keys, GitHub Apps y tokens con escritura. | La integración no expone todos los endpoints administrativos requeridos. OWNER_ACTIONS.md indica las pantallas exactas para inventario/revocación. |
+| 6. Dependencias y build | BLOCKED | No hay npm audit, SBOM, notices, build minificado ni ZIP reconstruido desde un checkout de esta ejecución. | Sin checkout local no se pueden ejecutar ni verificar esos artefactos. No se creó tag v1.0.0. |
+| 7. Distribución y monitorización | BLOCKED | csv-audit-private fue previamente observado privado y vacío; workflow de distribución en NIEVE estaba congelado con on: []. | No hay ZIP/release privada verificada, escaneo de datos personales, alertas activas ni revisión trimestral configurada. |
+| 8. Certificación | PARTIAL | .factory/RECOVERY_PLAN.md creado; OWNER_ACTIONS.md actualizado con instrucciones Git y PostgreSQL. | Las puertas 1–3 y 5–7 siguen bloqueadas. No se puede declarar BLINDAJE VERIFICADO. |
 
-## Evidencia adicional
-- NIEVE: privado=true; main inicial de auditoría = 83449d752016fd8f53b09c2d9f02500c4f8eab0d.
-- Ramas: 100 en página 1 + 75 en página 2 = 175; protected=false en los objetos devueltos.
-- Actions artifacts: endpoint devolvió total_count=4099; existen artifacts CSV Audit históricos.
-- Workflow `.github/workflows/csv-audit-pages.yml`: ejecuta pruebas; no contiene upload-artifact.
-- Workflow `.github/workflows/mvp.yml`: incluía npm test, Playwright, empaquetado y upload-artifact; se modificó a `on: []` para congelarlo.
-- `.gitleaks.toml`: se retiraron las excepciones de allowlist para placeholders de desarrollo.
-- csv-audit-private: privado; sin commit/código en el momento de la comprobación.
-- Railway: proyecto `tranquil-wholeness`, entorno `production`, servicio `NIEVE` identificados por el destino de estado GitHub. Servicios asociados: `Postgres` y `nieve-db-backup-20261217`. Se consultaron nombres de variables; valores redactados por OAuth. No se modificaron variables. El entorno presenta un patch STAGED de dos cambios preexistente, no aplicado. Un deploy asociado al commit de documentación de seguridad quedó QUEUED durante la última consulta.
+## Cambios realizados en esta ejecución
+- Creado `.factory/RECOVERY_PLAN.md` (commit inicial: `3af73e4fd2b289d53feea5b589b3571df0eb390f`).
+- Actualizado `OWNER_ACTIONS.md` con los comandos exactos de bundle Git y extracción/restauración PostgreSQL aislada (commit: `9a54ac1f97f7d826c2ed093b837eda174c1f4e3d`).
+- No se borraron ramas, no se reescribió historial, no se rotaron credenciales, no se aplicó el patch staged de Railway, no se alteraron variables de producción y no se publicó un ZIP/release.
 
-## Límites
-Este documento registra las comprobaciones realizadas y las acciones bloqueadas. No es una auditoría independiente, pentest ni garantía de ausencia de vulnerabilidades. Las puertas BLOCKED/PARTIAL requieren las acciones indicadas en `OWNER_ACTIONS.md`.
+## Evidencia solicitada y estado
+- Bundle Git + verify + clon + SHA-256: AUSENTE.
+- Dump PostgreSQL + pg_restore --list + restore aislado + SHA-256: AUSENTE.
+- Gitleaks historial completo: AUSENTE.
+- SBOM.json: AUSENTE.
+- ZIP offline probado con file:// y cero peticiones HTTP(S): AUSENTE.
+- SHA de ZIP nuevo: AUSENTE.
+
+No se declara PASS para ninguna puerta que requiera pruebas no ejecutadas. El gasto de esta ejecución es 0,00 €.

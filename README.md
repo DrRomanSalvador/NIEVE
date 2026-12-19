@@ -42,7 +42,7 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
 | Panticosa pilot UI | Catálogo de 46 pistas, selección independiente y búsqueda Sentinel-2 por ventana propia; históricos N004 Bachimaña | Periodo: catálogo público consultado en P1; métrica: 46 nombres/dificultades; intervalo: inventario sin GPS; fuente: parte público Aramón. Cotas internas no verificadas y geometría oficial de pistas ausente. |\n| Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |
 
-La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
+La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/aramonnieve/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
 
 ## Calibración física-estadística
 
@@ -77,7 +77,7 @@ No publicar precisión, intervalos calibrados ni estados de apertura/seguridad s
 Requisitos: Docker Engine, Docker Compose v2 y Python 3.
 
 ```bash
-git clone https://github.com/DrRomanSalvador/NIEVE.git
+git clone https://github.com/aramonnieve/NIEVE.git
 cd NIEVE
 ./scripts/demo.sh
 ```
@@ -110,3 +110,12 @@ La primera API stateless de planificación usa un baseline histórico por mismo 
 The deployed `main` build is not certified for commercial distribution. The README's production snapshot records the legacy Open-Meteo public endpoint; Open-Meteo's Free hosted API is non-commercial only. This valuation branch excludes it from the commercial source registry, but the code-level guard has not been merged or tested on `main`. PR #191 is closed without merge and its checks failed. Do not treat this branch or the current production deployment as a commercially cleared release.
 
 Aramón report, piste/lift status, map and webcam content remain link-only pending written commercial permission. AEMET, ECMWF Open Data and CLMS have commercial reuse paths with attribution, but their live ingestion/persistence/QA are not all verified. The predictor remains unvalidated on independent local snow-depth/ROS data.
+
+
+## Canonical repository and production audit — 2026-12-19
+
+The canonical repository is `aramonnieve/NIEVE`; Railway production service `NIEVE` is connected to that repository, branch `main`, with an empty root directory and Dockerfile `backend/Dockerfile`. The active deployment audited on 2026-12-19 is `969dff84-d203-4d44-a587-b7eae327ba1d`, commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`. Earlier production snapshots in this README are historical and must not be used as current deployment evidence.
+
+The Railway environment currently contains both `AEMET_API_KEY` and the code-required alias `AEMET_OPEN_DATA_API_KEY`; the public station-inventory route still reports `UNAVAILABLE`, so upstream acceptance of the key is not proven. CLMS S3 credential variables, scheduler enablement and the persistent volume mount are present, but no successful authenticated raster read, GeoTIFF persistence or checksum recovery is proven. The 2026-12-19 runtime audit found no successful CLMS ingestion; the connector now distinguishes a catalogue with no products in its 14-day window (`NO_RECENT_PRODUCTS`) from an attempted raster read that fails (`UNAVAILABLE`).
+
+The 147-piste catalogue contains both Formigal and Panticosa. The production API on the audited deployment still rejected Panticosa with HTTP 422; the fix enabling both resorts is being prepared on branch `fix/railway-migration-and-source-diagnostics-20261219` and is not live until merged and redeployed.

@@ -54,17 +54,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p backup
-          pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl -f backup/nieve.dump
-          pg_restore --list backup/nieve.dump > backup/restore-list.txt
+          docker run --rm --network host -e DATABASE_URL -v "$PWD/backup:/backup" postgres:18 pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl -f /backup/nieve.dump
+          docker run --rm --network host -v "$PWD/backup:/backup" postgres:18 pg_restore --list /backup/nieve.dump > backup/restore-list.txt
       - name: Restore into isolated PostgreSQL 16 service
         if: steps.source.outputs.available == 'true'
         env:
           PGPASSWORD: restore_only_password
         run: |
           set -euo pipefail
-          pg_restore --host=127.0.0.1 --port=5432 --username=restore_user --dbname=restore_test --no-owner --no-acl --exit-on-error backup/nieve.dump
-          psql --host=127.0.0.1 --port=5432 --username=restore_user --dbname=restore_test --set=ON_ERROR_STOP=1 -Atc "SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema');" | tee backup/restore.log
-          psql --host=127.0.0.1 --port=5432 --username=restore_user --dbname=restore_test --set=ON_ERROR_STOP=1 -Atc "SELECT schemaname || '.' || relname || ' estimated_rows=' || n_live_tup FROM pg_stat_user_tables ORDER BY schemaname, relname;" >> backup/restore.log
+          docker run --rm --network host -e PGPASSWORD -v "$PWD/backup:/backup" postgres:18 pg_restore --host=127.0.0.1 --port=5432 --username=restore_user --dbname=restore_test --no-owner --no-acl --exit-on-error /backup/nieve.dump
+          docker run --rm --network host -e PGPASSWORD -v "$PWD/backup:/backup" postgres:18 psql --host=127.0.0.1 --port=5432 --username=restore_user --dbname=restore_test --set=ON_ERROR_STOP=1 -Atc "SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema');" | tee backup/restore.log
+          docker run --rm --network host -e PGPASSWORD -v "$PWD/backup:/backup" postgres:18 psql --host=127.0.0.1 --port=5432 --username=restore_user --dbname=restore_test --set=ON_ERROR_STOP=1 -Atc "SELECT schemaname || '.' || relname || ' estimated_rows=' || n_live_tup FROM pg_stat_user_tables ORDER BY schemaname, relname;" >> backup/restore.log
           echo "RESTORE_EXIT_CODE=0" >> backup/restore.log
           sha256sum backup/nieve.dump | tee backup/SHA256SUMS.txt
       - name: Record blocked status

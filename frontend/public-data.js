@@ -80,13 +80,13 @@
     const lines = Object.entries(resorts).map(([key, item]) => {
       const snow = item.snowfall_24h || {};
       const weather = item.weather_current || {};
-      const weatherText = weather.status === "AVAILABLE"
+      const weatherText = ["AVAILABLE","STALE"].includes(weather.status)
         ? fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
           " km/h · racha " + fmt(weather.gust?.speed_kmh,0) + " km/h · precip. " +
-          fmt(weather.precipitation_mm,1) + " mm · obs. " + esc(weather.observed_at || "sin fecha")
+          fmt(weather.precipitation_mm,1) + " mm · obs. " + esc(weather.observed_at || "sin fecha") + (weather.status === "STALE" ? " · DESACTUALIZADO" : "")
         : "Sin observación meteorológica utilizable";
-      const snowText = snow.status === "AVAILABLE"
-        ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada")
+      const snowText = ["AVAILABLE","STALE"].includes(snow.status)
+        ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada") + (snow.status === "STALE" ? " · DESACTUALIZADO" : "")
         : "Sin observación utilizable";
       return '<div class="public-data-station"><strong>' + esc(key === "formigal" ? "Formigal" : "Panticosa") + '</strong>' +
         '<ul><li>Meteorología AEMET: ' + weatherText + '</li>' +
@@ -106,7 +106,8 @@
       esc(day.summary || "Sin detalle de previsión") + '</li>').join("");
     const payload = '<p>Estado del producto: ' + esc(data.status || "Sin estado") + '.</p>' +
       lines +
-      '<h4>Predicción regional AEMET · Pirineo Aragonés</h4>' +
+      '<h4>Predicción regional AEMET · Pirineo Aragonés · ' + esc(forecast.status || "Sin estado") + '</h4>' +
+      (forecast.fetched_at ? '<p>Última captura: ' + esc(forecast.fetched_at) + (forecast.status === "STALE" ? ' · DESACTUALIZADO' : '') + '</p>' : '') +
       (forecastRows ? '<ol>' + forecastRows + '</ol>' : '<p>Previsión diaria aún no disponible en el almacén.</p>') +
       '<p>Alertas panel: ' + esc(data.alerts?.panel || "Sin datos") + ' · Email: ' +
       esc(data.alerts?.email || "Sin datos") + ' · PDF: ' + esc(data.exports?.pdf || "Sin datos") + '</p>' +

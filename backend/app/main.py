@@ -350,7 +350,6 @@ async def health():
         "model_version": MODEL_VERSION,
         "build_sha": BUILD_SHA,
         "forecast_mode": MODE,
-        "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on"),
         "commercial_forecast_configured": False,
         "pilot_commercial_mode": os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"},
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},

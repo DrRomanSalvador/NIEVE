@@ -10,7 +10,12 @@ Working branch: `rt-integrate-20261219`
 - One NIEVE replica is running; PostgreSQL and the backup service were also `SUCCESS`.
 - Root directory is empty (repository root), and Dockerfile path is `backend/Dockerfile`.
 - Railway bill projection at the time checked: current bill USD 0.00, projected bill USD 0.00, projected usage USD 0.36, credits balance USD 4.36. List-price usage is not zero. No additional Railway deployment is authorized by this report.
-- External HTTP verification of `/api/health` and both resort payloads has not yet been observed in this run.
+- GitHub Actions run [50528031441](https://github.com/aramonnieve/NIEVE/actions/runs/50528031441) completed SUCCESS: registry contract, production read-only HTTP smoke and annual baseline jobs all passed.
+- Read-only production HTTP results: `/api/health` returned `status=ok`, `build_sha=0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`, `pilot_commercial_mode=true`, `ingestion_scheduler_enabled=true`, and `pistes_seeded=101` (Formigal only).
+- `/api/pilot/live-aramon` returned both `formigal` and `panticosa`, with overall status `PARTIAL_SOURCE_GATED`.
+- `/api/ingestion/status` reported a 10,800-second (3-hour) weather cycle and 172,800-second (48-hour) satellite discovery cycle, not the requested 6-hour forecast cadence.
+- At the same check, AEMET's keyed ingestion was `UNCONFIGURED_API_KEY`; SAIH was `UNCONFIGURED`; Open-Meteo was disabled as required. Sentinel-1 and Sentinel-2 had recent catalogue metadata, but the detail explicitly said `discovery_only=true; raster_download=false`; these are not LIVE data ingestions.
+- The smoke workflow was read-only; it did not mutate production PostgreSQL.
 
 ## Independent historical dataset
 
@@ -23,7 +28,11 @@ The repository contains `data/erhin_published_annual_accumulation_2008_2013.json
 - `data/erhin_field_campaign_2013_2014.json` contains two dated field campaigns with unresolved transcription/name conflicts and provisional review status. It is not a sufficient temporal validation set.
 - SAIH summary statistics are not raw timestamped series and are explicitly ineligible for run-level backtesting.
 
-The MVP workflow now calculates and archives the annual-accumulation baseline. No forecast-skill metric is to be described as validated unless independent, time-aligned observations are paired with archived forecast initialisation/lead times and pass the independent temporal holdout.
+The baseline run completed on GitHub Actions run 50528031441 and produced artifact `nieve-independent-annual-baseline` (artifact ID `17325198514`, SHA-256 `35c10e21681157fe721c4c62ea82a63e987c2bdcd777abf334326cc32f7b6890`). Its measured metrics are:
+- Temporal rolling-origin baseline: n=20, MAE 185.083 cm, RMSE 215.731 cm, bias −185.083 cm.
+- Spatial leave-one-station-out interpolation: n=60, MAE 184.393 cm, RMSE 220.844 cm, bias +6.486 cm. This uses same-year observations at neighbouring stations and is not an advance forecast.
+- Combined spatiotemporal holdout: n=20, MAE 222.050 cm, RMSE 276.796 cm, bias −176.465 cm.
+No forecast-skill metric is to be described as validated unless independent, time-aligned observations are paired with archived forecast initialisation/lead times and pass the independent temporal holdout.
 
 ## Current ingestion architecture gaps found in source
 

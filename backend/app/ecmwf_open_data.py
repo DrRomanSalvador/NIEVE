@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 import shutil
 from datetime import datetime, timedelta, timezone
@@ -83,6 +84,17 @@ def _get(codes, handle, key: str, default=None):
         return default
 
 
+def _step_start_from_range(step_range: str, start_step: int, end_step: int) -> int:
+    """Prefer the explicit GRIB stepRange bounds over an inconsistent startStep key."""
+    match = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", str(step_range or ""))
+    if not match:
+        return int(start_step)
+    range_start, range_end = (int(value) for value in match.groups())
+    if range_end != int(end_step) or range_start > range_end:
+        raise ValueError("ecmwf_grib_step_range_inconsistent")
+    return range_start
+
+
 def decode_grib_nearest(
     path: str | Path, *, latitude: float, longitude: float,
     run_issued_at: datetime, model_id: str, model_family: str,
@@ -104,7 +116,9 @@ def decode_grib_nearest(
                 parameter = str(eccodes.codes_get(handle, "shortName"))
                 units = str(eccodes.codes_get(handle, "units"))
                 end_step = int(eccodes.codes_get(handle, "endStep"))
+                raw_step_range = str(_get(eccodes, handle, "stepRange", "")).strip()
                 start_step = int(_get(eccodes, handle, "startStep", 0))
+                start_step = _step_start_from_range(raw_step_range, start_step, end_step)
                 step_type = str(_get(eccodes, handle, "stepType", "unknown"))
                 nearest = eccodes.codes_grib_find_nearest(
                     handle, float(latitude), float(longitude), npoints=1,
@@ -148,7 +162,7 @@ def decode_grib_nearest(
                     "step_type": step_type,
                     "step_start_hours": start_step,
                     "step_end_hours": end_step,
-                    "step_range": str(_get(eccodes, handle, "stepRange", f"{start_step}-{end_step}")),
+                    "step_range": raw_step_range or f"{start_step}-{end_step}",
                     "valid_at_utc": valid_at.isoformat(),
                     "value": value,
                     "units": units,

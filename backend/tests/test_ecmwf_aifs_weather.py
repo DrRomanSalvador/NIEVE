@@ -130,3 +130,18 @@ def test_aifs_rejects_decreasing_cumulative_radiation_with_step_diagnostic():
         match=r"ssrd_cumulative_accumulation_decreased:step=12:previous=2.16e\+07:current=1e\+07",
     ):
         _build(rows)
+
+
+def test_grib_step_range_overrides_inconsistent_start_step_metadata():
+    from app.ecmwf_open_data import _step_start_from_range
+
+    assert _step_start_from_range("30-36", 0, 36) == 30
+    assert _step_start_from_range("0-36", 0, 36) == 0
+    assert _step_start_from_range("6", 6, 6) == 6
+
+
+def test_grib_step_range_rejects_mismatched_end_step():
+    from app.ecmwf_open_data import _step_start_from_range
+
+    with pytest.raises(ValueError, match="ecmwf_grib_step_range_inconsistent"):
+        _step_start_from_range("30-35", 0, 36)

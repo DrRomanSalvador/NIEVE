@@ -217,15 +217,15 @@ async def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo", "public"):
         raise HTTPException(422, "mode must be demo, open_meteo or public")
+    coordinates = RESORTS.get(resort)
+    if coordinates is None:
+        raise HTTPException(503, "Panticosa sin cobertura meteorológica configurada.")
     pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
     if pilot_commercial:
         raise HTTPException(
             403,
             "Legacy hourly forecast engine is disabled in commercial pilot mode. Use the AEMET station observations and daily mountain bulletin in /api/pilot/live-aramon.",
         )
-    coordinates = RESORTS.get(resort)
-    if coordinates is None:
-        raise HTTPException(503, "Panticosa sin cobertura meteorológica configurada.")
     try:
         result = await forecast_bundle(*coordinates, mode)
     except Exception as exc:

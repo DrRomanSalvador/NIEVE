@@ -20,7 +20,7 @@ def row(station, valid, variable, value, record_type, issue, season, quality="go
         "station_id": station, "valid_time": valid, "variable": variable,
         "value": str(value), "unit": {"snow_depth_cm": "cm", "temperature_c": "degC", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}[variable],
         "source": "fixture-observation" if record_type == "observation" else "fixture-model", "license": "SYNTHETIC_TEST_FIXTURE",
-        "retrieved_at": "2026-12-19T12:00:00Z", "quality_flag": quality,
+        "retrieved_at": valid if record_type == "observation" else issue, "quality_flag": quality,
         "record_type": record_type, "source_type": "in_situ_observation" if record_type == "observation" else "model_output", "issue_time": issue, "season": season,
     }
 

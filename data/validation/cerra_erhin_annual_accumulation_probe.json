@@ -36,7 +36,8 @@
     "paired_station_year_cases": 60,
     "daily_coverage": "365/366 valid days per variable in each scored station-year case; zero missing days reported",
     "license_status": "Exact product-level Copernicus terms snapshot not attached to this run; commercial clearance not asserted.",
-    "forecast_archive": false
+    "forecast_archive": false,
+    "forecast_interpretation": "Reanalysis for the target year; not an archived forecast cycle available before the season."
   },
   "splits": {
     "temporal_oos": {
@@ -68,7 +69,8 @@
         "bias_cm": -100.381,
         "correlation": 0.3796
       },
-      "multivariate_mae_improvement_vs_baseline_cm": 36.142
+      "multivariate_mae_improvement_vs_baseline_cm": 36.142,
+      "baseline_method": "Station-specific historical mean using prior years only; at least four prior years required."
     },
     "spatial_leave_one_station_out": {
       "n_baseline": 60,
@@ -96,7 +98,8 @@
         "bias_cm": 2.064,
         "correlation": 0.5971
       },
-      "comparability_note": "Multivariate has n=50 versus n=60 for baseline/raw/corrected; do not compare as same-case metric."
+      "comparability_note": "Multivariate has n=50 versus n=60 for baseline/raw/corrected; do not compare as same-case metric.",
+      "baseline_method": "Inverse-distance weighted mean of three nearest stations in the same year; spatial interpolation, not a temporal forecast."
     },
     "combined_spatiotemporal_oos": {
       "test_years": [
@@ -128,7 +131,8 @@
         "correlation": 0.1112
       },
       "multivariate_mae_improvement_vs_baseline_cm": 55.838,
-      "model_vs_raw_cerra_mae_cm": 4.7
+      "model_vs_raw_cerra_mae_cm": 4.7,
+      "baseline_method": "Inverse-distance weighted mean of three nearest stations' climatology from prior years only; target station and target year excluded."
     }
   },
   "workflow": {

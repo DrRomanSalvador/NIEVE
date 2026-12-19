@@ -24,6 +24,11 @@ En GitHub: Settings → Collaborators and teams; Settings → Deploy keys; Setti
 Exporta la lista de usuarios, claves, Apps y permisos. Identifica propietario, finalidad y última actividad. Revoca únicamente credenciales no reconocidas o innecesarias después de confirmar dependencias de CI/deploy. No compartas valores de tokens.
 
 ### 3. Secretos y rotación — PARTIAL
+Railway production fue identificado: proyecto `tranquil-wholeness`, servicio `NIEVE`, además de servicios `Postgres` y `nieve-db-backup-20261217`. La conexión OAuth devuelve nombres de variables, no sus valores. Nombres sensibles que requieren revisión del propietario:
+- NIEVE: `INGESTION_ADMIN_TOKEN`, `MIGRATE_CONFIRM`, `DATABASE_URL`.
+- Postgres: `PGPASSWORD`, `POSTGRES_PASSWORD`.
+- Backup: `POSTGRES_PASSWORD`, `SOURCE_DATABASE_URL`.
+No se ha confirmado exposición ni se han rotado estos valores. No los copies a informes. Sigue el orden de rotación descrito abajo.
 Se eliminó la allowlist de `.gitleaks.toml` que excluía placeholders de desarrollo. No se ha ejecutado Gitleaks sobre todas las ramas ni todo el historial.
 Después del backup, ejecuta:
 ```bash
@@ -79,6 +84,7 @@ El workflow `.github/workflows/mvp.yml` del repositorio antiguo se ha dejado sin
 No distribuir ni vender desde NIEVE. Para habilitar el repositorio privado de destino, inicialízalo con un primer commit raíz mediante una operación Git Data API/CLI que soporte repositorios vacíos; después migrar únicamente archivos revisados, sin historial ni secretos.
 
 ### 9. Monitorización — BLOCKED
+El proyecto Railway `tranquil-wholeness` / producción se ha identificado mediante el destino de estado de GitHub. No se han leído valores de variables: la conexión OAuth solo devuelve nombres. Hay un despliegue de Railway en cola para el commit de documentación de seguridad; el código de aplicación no se modificó. También hay un cambio staged anterior en el entorno de producción (dos entradas relacionadas con Postgres y `DATABASE_PUBLIC_URL`), que no se ha aplicado ni alterado.
 No se han activado reglas de alertas ni Dependabot/GitHub secret scanning por falta de permisos administrativos expuestos en la integración.
 En GitHub: Settings → Code security and analysis → activar Secret scanning y Push protection si están disponibles; activar Dependabot alerts y security updates. Configurar notificaciones al propietario. Revisar trimestralmente accesos, tokens, dependencias, ramas y reglas de protección.
 

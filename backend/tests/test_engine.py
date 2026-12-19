@@ -141,8 +141,8 @@ def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
     client = TestClient(app)
     metadata = client.get("/api/metadata").json()
     assert metadata["model_version"] == "0.6.1"
-    assert metadata["catalog_count"] == 101
-    assert metadata["scope"] == ["formigal"]
+    assert metadata["catalog_count"] == 147
+    assert metadata["scope"] == ["formigal", "panticosa"]
     assert metadata["catalog_provenance"]["gps_geometry"] == "not_available"
     assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["minimum"] == 1145
     assert metadata["catalog_provenance"]["resort_domain_altitude_m"]["maximum"] == 2265

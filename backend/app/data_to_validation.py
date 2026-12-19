@@ -62,7 +62,7 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
     verified: list[dict[str, str]] = []
     for index, entry in enumerate(entries):
         required = ("file", "source", "url", "downloaded_at", "license", "commercial_use", "unit", "coverage", "sha256")
-        missing = [key for key in required if not entry.get(key)]
+        missing = [key for key in required if key not in entry or entry[key] is None or entry[key] == ""]
         if missing:
             errors.append(f"entry_{index}_missing:{','.join(missing)}")
             continue

@@ -88,6 +88,11 @@
       const snowText = ["AVAILABLE","STALE"].includes(snow.status)
         ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada") + (snow.status === "STALE" ? " · DESACTUALIZADO" : "")
         : "Sin observación utilizable";
+      const history = item.history_7d || {};
+      const historyRows = Array.isArray(history.observations) ? history.observations : [];
+      const historyText = historyRows.length
+        ? historyRows.map(day => esc(day.date) + ": Tmax " + fmt(day.tmax_c,1) + " °C · Tmin " + fmt(day.tmin_c,1) + " °C · precip. " + fmt(day.precipitation_00_24_mm,1) + " mm").join(" | ")
+        : "Sin resumen diario AEMET utilizable";
       return '<div class="public-data-station"><strong>' + esc(key === "formigal" ? "Formigal" : "Panticosa") + '</strong>' +
         '<ul><li>Meteorología AEMET: ' + weatherText + '</li>' +
         '<li>Pistas: ' + esc(item.pistes?.status || "Sin datos") + '</li>' +
@@ -95,7 +100,7 @@
         '<li>Nieve nueva AEMET: ' + snowText + '</li>' +
         '<li>Espesor total: ' + esc(item.snow_depth?.status || "Sin datos") + '</li>' +
         '<li>Previsión horaria: ' + esc(item.hourly_forecast?.status || "Sin datos") + '</li>' +
-        '<li>Histórico 7 días: ' + esc(item.history_7d?.status || "Sin datos") + '</li></ul>' +
+        '<li>Histórico diario AEMET (hasta 7 días): ' + esc(history.status || "Sin datos") + ' · ' + historyText + '</li></ul>' +
         '<p>' + (weather.source_url ? '<a href="' + esc(weather.source_url) + '" target="_blank" rel="noopener noreferrer">Estación AEMET</a> · ' : '') + '<a href="' + esc(item.official_part?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Parte oficial Aramón</a> · ' +
         '<a href="' + esc(item.webcams?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Webcams oficiales</a></p></div>';
     }).join("");

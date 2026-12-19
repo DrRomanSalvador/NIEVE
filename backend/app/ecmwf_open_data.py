@@ -679,3 +679,69 @@ async def fetch_ecmwf_open_data(
         "persistable": not probe_only, "probe_only": probe_only, "runs": runs,
     }
     return validate_ecmwf_bundle(bundle, allow_probe_only=probe_only)
+
+
+async def fetch_aifs_single(
+    latitude: float, longitude: float, *,
+    client_factory: Callable | None = None,
+    decoder: Callable = decode_grib_nearest,
+    now: datetime | None = None,
+    raw_archive_dir: Path | None = None,
+    raw_archive_s3: dict | None = None,
+    transport_mirror: str | None = None,
+) -> dict:
+    """Fetch one AIFS Single run only, with an exact 60-lead six-hour horizon."""
+    if isinstance(latitude, bool) or isinstance(longitude, bool):
+        raise ValueError("coordinates_must_be_finite_numbers")
+    latitude, longitude = float(latitude), float(longitude)
+    if not math.isfinite(latitude) or not -90 <= latitude <= 90:
+        raise ValueError("latitude_out_of_range")
+    if not math.isfinite(longitude) or not -180 <= longitude <= 180:
+        raise ValueError("longitude_out_of_range")
+    mirror = (transport_mirror or MIRROR_SOURCE).strip().lower()
+    if mirror not in VALID_MIRRORS:
+        raise ValueError("ecmwf_open_data_source_invalid")
+    factory = client_factory or (lambda model_id: _default_client_factory(model_id, source=mirror))
+    client = factory("aifs-single")
+    latest = await asyncio.to_thread(
+        client.latest, stream="oper", type="fc", param="2t", step=24,
+    )
+    cycle = _utc_datetime(latest, "latest_cycle")
+    fetched_at = _utc_datetime(now or datetime.now(timezone.utc), "now")
+    age_hours = (fetched_at - cycle).total_seconds() / 3600
+    if age_hours < -0.25 or age_hours > MAX_RUN_AGE_HOURS:
+        raise RuntimeError("aifs_latest_cycle_unavailable_or_stale")
+    model = {"model_id":"aifs-single","model_family":"AIFS","stream":"oper","product_type":"fc"}
+    request = {
+        "date": cycle.strftime("%Y%m%d"), "time": int(cycle.hour),
+        "stream":"oper", "type":"fc", "param":list(DETERMINISTIC_PARAMETERS),
+        "step":list(AIFS_STEPS_HOURS),
+    }
+    run = await asyncio.to_thread(
+        _retrieve_product, client, request=request, model=model, cycle=cycle,
+        latitude=latitude, longitude=longitude, decoder=decoder,
+        raw_archive_dir=raw_archive_dir, raw_archive_s3=raw_archive_s3,
+        transport_mirror=mirror,
+    )
+    found = {
+        (row.get("parameter"), int(row.get("step_end_hours", -1)), str(row.get("member_id")))
+        for row in run["values"]
+    }
+    expected = {
+        (parameter, step, "control")
+        for parameter in DETERMINISTIC_PARAMETERS for step in AIFS_STEPS_HOURS
+    }
+    if found != expected:
+        raise ValueError("aifs_single_product_incomplete_or_extra_fields")
+    for row in run["values"]:
+        expected_valid = cycle + timedelta(hours=int(row["step_end_hours"]))
+        if _utc_datetime(row["valid_at_utc"], "valid_at_utc") != expected_valid:
+            raise ValueError("aifs_valid_time_does_not_match_cycle_and_lead")
+    return {
+        "status":"AVAILABLE", "source_id":SOURCE_ID, "provider":"ECMWF AIFS Single",
+        "source_url":SOURCE_URL, "transport_mirror":mirror, "license_status":LICENCE_STATUS,
+        "attribution":ATTRIBUTION, "coordinates":{"latitude":latitude,"longitude":longitude},
+        "run_issued_at_utc":cycle.isoformat(), "retrieved_at_utc":fetched_at.isoformat(),
+        "run_age_hours":age_hours, "grid_resolution_degrees":GRID_RESOLUTION_DEGREES,
+        "persistable":True, "run":run,
+    }

@@ -125,3 +125,36 @@ class OpenMeteoFreeAdapter(_Adapter):
     licence_status = "BLOQUEADA"
     async def forecast(self, **kwargs):
         raise RuntimeError("open_meteo_free_excluded_from_commercial_runtime")
+
+
+class AifsOpenDataAdapter(_Adapter):
+    """ECMWF AIFS Single 0.25-degree nearest-node forecast; no time interpolation."""
+    provider_id = "ECMWF_AIFS_SINGLE"
+    licence_status = "OK_COMERCIAL"
+    commercial_enabled = True
+
+    async def forecast(self, **kwargs):
+        from .ecmwf_open_data import fetch_ecmwf_open_data
+        from .aifs_series import normalize_aifs_rows
+        latitude, longitude = kwargs.get("latitude"), kwargs.get("longitude")
+        if latitude is None or longitude is None:
+            raise ValueError("aifs_coordinates_required")
+        bundle = await fetch_ecmwf_open_data(
+            float(latitude), float(longitude),
+            raw_archive_dir=kwargs.get("raw_archive_dir"),
+            raw_archive_s3=kwargs.get("raw_archive_s3"),
+        )
+        if bundle.get("status") != "AVAILABLE":
+            raise RuntimeError("ecmwf_open_data_bundle_unavailable")
+        run = next((item for item in bundle.get("runs", []) if item.get("model_id") == "aifs-single"), None)
+        if run is None:
+            raise RuntimeError("aifs_single_product_missing")
+        rows = normalize_aifs_rows(run)
+        return ProviderResult(
+            self.provider_id, "multi_variable_meteorological_forecast", "forecast",
+            {"rows": rows, "run_issued_at_utc": bundle.get("run_issued_at_utc"),
+             "coordinates": bundle.get("coordinates"), "grid_resolution_degrees": bundle.get("grid_resolution_degrees"),
+             "attribution": bundle.get("attribution"), "license_status": bundle.get("license_status")},
+            bundle.get("retrieved_at_utc") or _now(), rows[0]["valid_time"] if rows else None,
+            self.licence_status, bundle.get("attribution"),
+        )

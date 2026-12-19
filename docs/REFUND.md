@@ -2,9 +2,9 @@
 
 **Estado: política informativa; no hay ventas ni cobros habilitados.**
 
-Vendedor: Román Iglesias Salvador.
-Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
-Contacto: Dr.SalvadorRoman@gmail.com.
+Vendedor: [COMPLETAR: titular].
+Domicilio: [COMPLETAR: domicilio].
+Contacto: [COMPLETAR: correo de contacto].
 
 ## Derecho de desistimiento
 En contratos a distancia con consumidores, el plazo general de desistimiento es de 14 días naturales, salvo excepciones legales. Para contenido digital no suministrado en soporte material, el desistimiento solo puede quedar excluido una vez iniciado el suministro si concurren conjuntamente los requisitos legales: consentimiento previo expreso para comenzar durante el plazo, reconocimiento expreso de la pérdida del derecho y confirmación contractual exigible.
@@ -18,6 +18,6 @@ Esta política no limita los derechos legales del consumidor cuando el contenido
 Cuando corresponda legalmente el reembolso, se realizará por el mismo medio de pago salvo acuerdo expreso distinto y sin costes para el consumidor, dentro del plazo legal aplicable. Si no existe compra o pago, no existe importe que reembolsar.
 
 ## Procedimiento de reclamación
-Enviar un mensaje a Dr.SalvadorRoman@gmail.com. Se confirmará la recepción y se tramitará conforme a la normativa aplicable.
+Enviar un mensaje a [COMPLETAR: correo de contacto]. Se confirmará la recepción y se tramitará conforme a la normativa aplicable.
 
 No hay un proceso de venta habilitado en la versión actual. Antes de vender será necesario configurar un procedimiento de contratación que recoja y conserve los consentimientos y confirmaciones específicos exigidos para contenido digital.

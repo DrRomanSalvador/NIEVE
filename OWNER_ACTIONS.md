@@ -133,3 +133,36 @@ pg_restore --exit-on-error --no-owner --no-acl --dbname=nieve_restore_test nieve
 
 ### C. Puertas bloqueadas
 No ejecutar Gitleaks global, git-filter-repo, force-push, rotación, borrado de ramas, publicación de ZIP/release ni migración de CSV Audit hasta que A y B hayan pasado y exista restauración probada. El commit de este documento no equivale a backup ni a purga de historial.
+
+
+---
+
+# ZERO-COST-CLOSE — GitHub Actions runbook (2026-12-19)
+
+Budget ceiling: EUR 0.00. Do not enable paid plans, overages, paid runners or external services.
+
+The isolated branch `security/zero-cost-close-20261219` adds manual-only workflows:
+- `.github/workflows/backup-git.yml`: full-history checkout, all refs/tags fetch, bundle creation, bundle verify, mirror clone, fsck, branch count expected 175, SHA-256 and artifact.
+- `.github/workflows/backup-db.yml`: reads Actions secret `DATABASE_URL`, runs custom-format pg_dump and restores to an isolated PostgreSQL 16 Actions service. If the secret is absent, it records BLOCKED without connecting.
+- `.github/workflows/gitleaks-full.yml`: full-history Gitleaks scan with redacted report and no allowlist.
+- `.github/workflows/dependency-sbom.yml`: npm/pip audit attempts and SBOM generation; no automatic dependency upgrades.
+
+**These are definitions only. They have not run. No artifact or backup is certified.** Actions execution must remain within included free quota; stop if GitHub indicates any charge.
+
+## Add DATABASE_URL secret (owner action)
+GitHub repository → Settings → Secrets and variables → Actions → New repository secret.
+Name exactly `DATABASE_URL`; value is the existing private Railway Postgres connection URL copied directly from Railway. Never paste it into chat, issues, commits or logs. This workflow reads the source only and restores into an isolated Actions service. Do not change Railway settings or variables.
+
+## Run order
+Run `backup-git.yml` manually first. Inspect the artifact: bundle exists; verify and mirror clone pass; fsck passes; branch count matches 175; SHA256 is recorded. Then run DB workflow and require a successful restore log and dump artifact. Then inspect redacted Gitleaks findings and dependency SBOM/audit outputs. Classify secrets as real/test/false positive without reproducing values.
+
+## Protection and access
+Keep the repository private; do not upgrade. Current plan does not offer free rulesets for this private repo. When available, protect main with PR required, approvals, required actual CI checks, conversation resolution, no force pushes/deletion, include administrators, and restrict pushes to minimum maintainers. Current connected API cannot fully enumerate collaborators, deploy keys, app permissions and PATs. Owner must review Settings → Collaborators and teams, Deploy keys, GitHub Apps, Actions secrets and personal access tokens; remove only confirmed unnecessary identities after dependency review.
+
+Do not delete branches, rewrite history, rotate secrets, alter Railway, or distribute a proprietary ZIP/tag until verified backups and dependency/licensing review are complete.
+
+## Execution blocker — workflows are not yet on default branch
+
+GitHub requires a `workflow_dispatch` workflow to exist on the default branch before it can be manually dispatched. These workflow definitions currently exist only on `security/zero-cost-close-20261219`. They have intentionally not been merged or made push-triggered: merging into `main` could trigger the Railway production deployment, and push-triggering would start Actions runs without a verified free-quota balance. No production-impacting step or potentially billable run has been initiated.
+
+Therefore, do not follow the manual Run workflow steps yet. First, owner must arrange a safe integration window that prevents an unintended Railway deployment and confirms GitHub Actions free allowance / zero overage. Until then all artifacts remain NOT GENERATED.

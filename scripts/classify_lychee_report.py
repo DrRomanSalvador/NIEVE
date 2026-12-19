@@ -122,7 +122,8 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
             transient_network = code in (None, 0) and any(marker in description_text for marker in (
                 "network error", "connection reset", "connection aborted",
                 "temporary failure", "name or service not known", "timed out",
-                "connection refused",
+                "connection refused", "ssl certificate not trusted",
+                "certificate verify failed", "certificate is not trusted",
             ))
             parsed = urlparse(url)
             if (code in TRANSIENT_HTTP_STATUSES or transient_network) and parsed.scheme in ("http", "https") and parsed.netloc:

@@ -30,3 +30,27 @@ Estado: PARCIAL. No constituye certificación de seguridad completa.
 - SHA de ZIP nuevo: AUSENTE.
 
 No se declara PASS para ninguna puerta que requiera pruebas no ejecutadas. El gasto de esta ejecución es 0,00 €.
+
+
+---
+
+## ZERO-COST-CLOSE update — 2026-12-19
+
+State remains **PARTIAL / BLOCKED — NOT CERTIFIED**. Budget EUR 0.00. Production untouched.
+
+| Gate | State | Evidence | Blocker |
+|---|---|---|---|
+| Git bundle | BLOCKED | Manual workflow added on isolated branch `security/zero-cost-close-20261219`. | Not run; no artifact, bundle verification, mirror clone, fsck or SHA output. |
+| PostgreSQL backup/restore | BLOCKED | Manual workflow with isolated PostgreSQL 16 target added. | Requires owner-created Actions secret `DATABASE_URL`; no dump or restore yet. |
+| Gitleaks full history | BLOCKED | Manual full-history scan workflow added; report redaction enabled, no allowlist. | Not run; no report artifact or finding classification. |
+| Dependency audit/SBOM | PARTIAL | Manual npm/pip audit and SBOM workflow added. | Not run; lockfile/license coverage and GPL/AGPL classification not verified. |
+| Main protection | BLOCKED | Earlier live API enumeration: 175 branches, 0 protected, main unprotected. | Free rulesets unavailable for private repo on current plan; no plan or visibility changes allowed. |
+| Access review | BLOCKED | Connected integration does not expose complete collaborator/deploy-key/PAT inventory. | Owner must review GitHub settings manually. |
+| Proprietary distribution | BLOCKED | No license, ZIP or v1.0.0 tag created. | Ownership, existing license and third-party notices not cleared. |
+| Production non-interference | PASS (scope-limited) | No Railway deployment, DB, variable, proxy or staged change touched. | Not a security certification. |
+
+All workflows are manual-only. Workflow files are not evidence of execution. No global PASS until Git bundle and PostgreSQL restore artifacts are verified and main has enforceable protection.
+
+## Execution constraint
+
+All four workflows are currently present only on isolated branch `security/zero-cost-close-20261219`. GitHub manual dispatch requires the workflow on the default branch. They were not merged or push-triggered because merging to `main` could trigger Railway production deployment, and Actions free quota/overage state was not verified. Thus no Git bundle, DB dump/restore, Gitleaks report or SBOM artifact has been generated. No production change and no Actions run were initiated.

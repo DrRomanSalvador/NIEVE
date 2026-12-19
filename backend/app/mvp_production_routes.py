@@ -28,6 +28,12 @@ async def realtime_situation():
     return _no_store(build_realtime_situation())
 
 
+@router.get("/api/ops/data-trust")
+async def ops_data_trust():
+    from .data_trust import build_data_trust
+    return _no_store(build_data_trust())
+
+
 @router.post("/api/realtime/refresh")
 async def realtime_refresh(
     include_satellite: bool = Query(default=False),

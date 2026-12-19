@@ -1789,7 +1789,14 @@
         "CAP Update and Cancel references must be reconciled by identifier"
       ],
       "commercial_classification": "REVIEW_REQUIRED",
-      "technical_status": "ADAPTER_AND_ENDPOINT_ADDED_RUNTIME_FEED_FETCH_NOT_YET_VERIFIED"
+      "technical_status": "ADAPTER_AND_ENDPOINT_ADDED_RUNTIME_FEED_FETCH_NOT_YET_VERIFIED",
+      "source_type": "OFFICIAL_ALERT_FEED",
+      "frequency": "Event-driven; updated when AEMET issues, updates or cancels a warning",
+      "latency": "Publication latency not measured",
+      "unit": "CAP warning events with severity, urgency, certainty, affected area and validity timestamps",
+      "license": "OFFICIAL_PUBLIC_FEED_REUSE_TERMS_REVIEW_REQUIRED",
+      "endpoint": "https://www.aemet.es/es/rss_info/avisos/arn",
+      "state": "DEGRADED"
     }
   ],
   "required_runtime_catalog": [

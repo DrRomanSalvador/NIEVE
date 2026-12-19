@@ -117,20 +117,19 @@ def test_aifs_rejects_mixed_accumulation_period_conventions():
         _build(rows)
 
 
-def test_aifs_rejects_decreasing_cumulative_radiation_with_step_diagnostic():
+def test_aifs_rejects_decreasing_cumulative_precipitation_with_step_diagnostic():
     rows = _rows()
     for row in rows:
-        if row["parameter"] == "ssrd":
+        if row["parameter"] == "tp":
             row["step_start_hours"] = 0
-            row["value"] = 21600000.0 * (row["step_end_hours"] / 6.0)
+            row["value"] = 6.0 * (row["step_end_hours"] / 6.0)
             if row["step_end_hours"] == 12:
-                row["value"] = 10000000.0
+                row["value"] = 3.0
     with pytest.raises(
         ValueError,
-        match=r"ssrd_cumulative_accumulation_decreased:step=12:previous=2.16e\+07:current=1e\+07",
+        match=r"tp_cumulative_accumulation_decreased:step=12:previous=6:current=3",
     ):
         _build(rows)
-
 
 def test_grib_step_range_overrides_inconsistent_start_step_metadata():
     from app.ecmwf_open_data import _step_start_from_range
@@ -145,3 +144,19 @@ def test_grib_step_range_rejects_mismatched_end_step():
 
     with pytest.raises(ValueError, match="ecmwf_grib_step_range_inconsistent"):
         _step_start_from_range("30-35", 0, 36)
+
+def test_aifs_ssrd_cumulative_counter_reset_is_recorded_and_rebased():
+    rows = _rows()
+    rates = {"tp": 6.0, "sf": 3.0, "ssrd": 21600000.0}
+    for row in rows:
+        parameter = row["parameter"]
+        if parameter in rates:
+            row["step_start_hours"] = 0
+            row["value"] = rates[parameter] * (row["step_end_hours"] / 6.0)
+    for row in rows:
+        if row["parameter"] == "ssrd" and row["step_end_hours"] >= 24:
+            row["value"] = 10800000.0 + (row["step_end_hours"] - 24) / 6.0 * 21600000.0
+    result = _build(rows)
+    assert result["data"][18]["radiation_wm2"] == pytest.approx(500.0)
+    assert result["data"][24]["radiation_wm2"] == pytest.approx(1000.0)
+    assert result["metadata"]["accumulation_reset_leads_hours"]["ssrd"] == [24]

@@ -261,8 +261,7 @@ def test_raster_reader_retains_safe_import_error_detail(monkeypatch, tmp_path):
     assert error_details == ["No module named rasterio"]
 
 
-@pytest.mark.asyncio
-async def test_rasterio_env_error_detail_is_recorded_and_secrets_are_redacted(monkeypatch, tmp_path):
+def test_rasterio_env_error_detail_is_recorded_and_secrets_are_redacted(monkeypatch, tmp_path):
     class EnvError(Exception):
         pass
 
@@ -273,10 +272,10 @@ async def test_rasterio_env_error_detail_is_recorded_and_secrets_are_redacted(mo
         raise EnvError("GDAL environment rejected secret=do-not-leak-this")
 
     monkeypatch.setattr(module, "_extract_station_window", fail)
-    saved, error_types, error_details = await module._ingest_station_window_candidates(
+    saved, error_types, error_details = asyncio.run(module._ingest_station_window_candidates(
         ["s3://eodata/CLMS/test/product_cog"], "N002", date(2026, 12, 15),
         tmp_path, station, asyncio.Semaphore(1),
-    )
+    ))
 
     assert saved is None
     assert error_types == ["EnvError"]

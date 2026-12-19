@@ -109,8 +109,9 @@ def read_normalized(path: Path) -> list[dict[str, str]]:
                 raise ValueError("forecast_issue_time_missing_line_" + str(line))
             if row.get("record_type") not in {"observation", "forecast"}:
                 raise ValueError(f"invalid_record_type_line_{line}")
-            if row.get("value", "").strip():
-                float(row["value"])
+            season_start(row.get("season", ""))
+            if row.get("value", "").strip() and not math.isfinite(float(row["value"])):
+                raise ValueError("non_finite_value_line_" + str(line))
             parse_dt(row["valid_time"])
             parse_dt(row["retrieved_at"])
             if row.get("issue_time", "").strip():

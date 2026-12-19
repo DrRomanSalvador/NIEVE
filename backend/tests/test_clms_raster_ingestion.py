@@ -281,3 +281,31 @@ def test_rasterio_env_error_detail_is_recorded_and_secrets_are_redacted(monkeypa
     assert error_types == ["EnvError"]
     assert error_details == ["GDAL environment rejected secret=[REDACTED]"]
     assert "do-not-leak-this" not in str(error_details)
+
+
+def test_raster_reader_retains_sanitized_rasterio_io_error_detail(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setenv("CLMS_S3_ACCESS_KEY_ID", "access-secret")
+    monkeypatch.setenv("CLMS_S3_SECRET_ACCESS_KEY", "secret-value")
+
+    def fail(*args, **kwargs):
+        raise RuntimeError(
+            "Access denied for https://eodata.dataspace.copernicus.eu/object?X-Amz-Signature=signed-secret "
+            "AWS_SECRET_ACCESS_KEY=secret-value"
+        )
+
+    monkeypatch.setattr(module, "_extract_station_window", fail)
+    saved, error_types, error_details = asyncio.run(
+        module._ingest_station_window_candidates(
+            ["s3://eodata/example.tif"], "N002", date(2026, 10, 2),
+            tmp_path, {}, asyncio.Semaphore(1),
+        )
+    )
+    assert saved is None
+    assert error_types == ["RuntimeError"]
+    assert len(error_details) == 1
+    assert "Access denied" in error_details[0]
+    assert "?[REDACTED]" in error_details[0]
+    assert "signed-secret" not in error_details[0]
+    assert "secret-value" not in error_details[0]

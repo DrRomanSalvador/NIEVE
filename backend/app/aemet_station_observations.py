@@ -200,9 +200,11 @@ def _daily_date(value: str, fetched_at: datetime):
         day = int(match.group(1))
         month = MONTHS.get(match.group(2)[:3])
     else:
-        match = re.search(r"\b([a-z]{3,})\s+(\d{1,2})\b", value_norm)
+        weekday_names = {"lun", "lunes", "mar", "martes", "mie", "miercoles", "jue", "jueves", "vie", "viernes", "sab", "sabado", "dom", "domingo"}
+    match = re.search(r"\b([a-z]{3,})\s+(\d{1,2})\b", value_norm)
         if match:
-            month = MONTHS.get(match.group(1)[:3])
+            prefix = match.group(1)
+            month = local_now.month if prefix in weekday_names else MONTHS.get(prefix[:3])
             day = int(match.group(2))
         else:
             match = re.search(r"\b(\d{1,2})\b", value_norm)

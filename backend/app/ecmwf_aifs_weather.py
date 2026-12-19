@@ -151,7 +151,7 @@ def build_aifs_hourly_weather(
                 previous = accumulated[parameter][lower] if lower else 0.0
                 amount = current - previous
                 if amount < -1e-6:
-                    raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased")
+                    raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased:step={upper}:previous={previous:.6g}:current={current:.6g}")
                 amount = max(0.0, amount)
             else:
                 amount = current

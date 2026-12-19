@@ -1,5 +1,3 @@
-import asyncio
-
 from fastapi.testclient import TestClient
 
 from app import aemet_open_data, geospatial_pipeline, openskidata

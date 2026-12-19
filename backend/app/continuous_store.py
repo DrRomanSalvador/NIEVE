@@ -51,7 +51,15 @@ def _now():
 def put(source: str, payload: Any, *, status: str, source_url: str | None = None,
         extra: dict[str, Any] | None = None) -> dict[str, Any]:
     now = _now()
-    success = status in {"ONLINE", "DEGRADED", "NO_NEW_SCENE"} and payload is not None
+    fresh_success = status in {"ONLINE", "DEGRADED", "NO_NEW_SCENE"} and payload is not None
+    # A stale backfill is not current data, but a successfully acquired raster
+    # is still a durable last-success snapshot. Require at least one asset.
+    historical_success = (
+        status in {"STALE_DATA", "STALE_DEGRADED"}
+        and isinstance(payload, dict)
+        and bool(payload.get("assets"))
+    )
+    success = fresh_success or historical_success
     with _connect() as conn:
         _ensure_schema(conn)
         row = conn.execute(

@@ -40,7 +40,8 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | SAIH Ebro N003/N004 | Altura de nieve (cm), SWE (mm), temperatura y presión | Periodo: año 2025 y mayo de 2026; métrica: espesor medio/máximo y SWE medio/máximo por estación; intervalo: agregados anual y mensual, no serie bruta; fuente: fichas oficiales SAIH N003/N004 y `data/saih_telenivometer_historical_summaries_2025_2026.json`. Bachimaña (Panticosa, 2220 m): 2025, media 98 cm/máx. 187 cm y SWE media 173,56 mm/máx. 614,80 mm; mayo 2026, media 54 cm/máx. 79 cm. Canal Roya (1971 m): 2025, media 55 cm; máximo 364 cm fechado el 29/07/2025, marcado anomalía QC y excluido. Acceso live falló en CI el 15/12/2026. UTM zona 30; datum contrastado como ETRS89 / EPSG:25830 con Cancer-Pomar et al. (2023). |
 | CHE ERHIN semanal | Reserva nival ASTER y variación prevista a 7 días por cuenca | Periodo: parte 14/12/2026; métrica: reserva nival modelada; intervalo: agregados por punto de control, no por pista; fuente: CHE ERHIN. Gállego-Búbal 22,5 hm³ y Gállego-Sabiñánigo 5,1 hm³; modelo hidrológico regional, no observación independiente ni medición en Panticosa/pistas. |
 | CNIG MDT05 | Elevación, pendiente y orientación | DEM de terreno desnudo; asociación GIS oficial de pistas y cobertura efectiva pendientes. |
-| Panticosa pilot UI | Catálogo de 46 pistas, selección independiente y búsqueda Sentinel-2 por ventana propia; históricos N004 Bachimaña | Periodo: catálogo público consultado en P1; métrica: 46 nombres/dificultades; intervalo: inventario sin GPS; fuente: parte público Aramón. Cotas internas no verificadas y geometría oficial de pistas ausente. |\n| Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |
+| Panticosa pilot UI | Catálogo de 46 pistas, selección independiente y búsqueda Sentinel-2 por ventana propia; históricos N004 Bachimaña | Periodo: catálogo público consultado en P1; métrica: 46 nombres/dificultades; intervalo: inventario sin GPS; fuente: parte público Aramón. Cotas internas no verificadas y geometría oficial de pistas ausente. |
+| Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |
 
 La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
 
@@ -60,7 +61,11 @@ La especificación reproducible está en [docs/PREDICTIVE_MODEL_CALIBRATION.md](
 
 PR #92 (Sentinel-2), #93 (ECMWF), #95 (calibradores), #106 (gobernanza) y #108 (ERHIN GIS) están fusionadas. Los probes ECMWF descargaron tres ciclos, pero PR #114 repitió los de PR #93; no se han obtenido dos ciclos adicionales. El probe ERHIN no pudo verificar robots.txt y no obtuvo GML. Issues #98–#100, #109 y #110 cubren CLMS, ERHIN/ASTER, estados de pista, motor multicapa y series SAIH.
 
-## Estado de gates científicos\n\nLa matriz vigente, con evidencia y condiciones de promoción de cada gate, está en [docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md](docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md). Ningún CI verde, conector disponible o deployment exitoso equivale a validación científica. Actualmente `DATA_READY`, `PRECALIBRATION_BACKTESTED`, `CALIBRATED`, `SEALED_OOS_EVALUATED` y `VALIDATED_FOR_SCOPE` no están superados.\n\n## Validación científica: definición de aceptación
+## Estado de gates científicos
+
+La matriz vigente, con evidencia y condiciones de promoción de cada gate, está en [docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md](docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md). Ningún CI verde, conector disponible o deployment exitoso equivale a validación científica. Actualmente `DATA_READY`, `PRECALIBRATION_BACKTESTED`, `CALIBRATED`, `SEALED_OOS_EVALUATED` y `VALIDATED_FOR_SCOPE` no están superados.
+
+## Validación científica: definición de aceptación
 
 1. Dataset de referencia con observaciones reales, trazables y comparables en tiempo, ubicación, cota y variable.
 2. Protocolo congelado antes de abrir el test final.

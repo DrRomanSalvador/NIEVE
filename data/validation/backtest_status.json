@@ -1,0 +1,24 @@
+{
+  "schema_version": "data-to-validation-status/1",
+  "as_of": "2026-12-19",
+  "status": "BLOCKED",
+  "decision": "NO-GO",
+  "evidence": {
+    "raw_files_admitted": 0,
+    "raw_checksums_verified": 0,
+    "normalized_observation_rows": 0,
+    "forecast_observation_pairs": 0,
+    "independent_holdout_seasons": 0
+  },
+  "metrics": {
+    "snow_depth_mae_cm": null,
+    "snow_depth_rmse_cm": null,
+    "snow_depth_bias_cm": null,
+    "ros_precision": null,
+    "ros_recall": null,
+    "ros_false_positives": null,
+    "ros_brier": null
+  },
+  "reason": "No verified raw historical station dataset and no matched independent forecast-observation holdout. Null metrics mean not calculable, not zero.",
+  "synthetic_test_fixtures_are_not_validation_evidence": true
+}

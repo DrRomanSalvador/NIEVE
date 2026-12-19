@@ -166,6 +166,12 @@ def row_date(row: dict[str, str]) -> date | None:
     return None
 
 
+def _classify_ingestion_status(assets: list[dict], errors: list[dict], candidate_dates: list[date]) -> str:
+    if not assets:
+        return "NO_RECENT_PRODUCTS" if not candidate_dates else "UNAVAILABLE"
+    return "DEGRADED" if errors else "ONLINE"
+
+
 def candidate_cog_urls(row: dict[str, str]) -> list[str]:
     urls: list[str] = []
     for value in row.values():
@@ -419,6 +425,8 @@ async def _ingest_clms_sce_rasters() -> dict:
         urls = candidate_cog_urls(row)
         if day is not None and oldest <= day <= today and urls:
             dated_rows.append((day, urls))
+    catalogue_dates = [day for row in rows if (day := row_date(row)) is not None]
+    latest_catalogue_date = max(catalogue_dates).isoformat() if catalogue_dates else None
     dates = sorted({item[0] for item in dated_rows}, reverse=True)[:MAX_DATES_PER_RUN]
     assets: list[dict] = []
     errors: list[dict] = []
@@ -447,12 +455,7 @@ async def _ingest_clms_sce_rasters() -> dict:
                 })
 
     fetched_at = datetime.now(timezone.utc).isoformat()
-    if not assets:
-        status = "UNAVAILABLE"
-    elif errors:
-        status = "DEGRADED"
-    else:
-        status = "ONLINE"
+    status = _classify_ingestion_status(assets, errors, dates)
     payload = {
         "status": status,
         "source_id": SOURCE_ID,
@@ -460,7 +463,10 @@ async def _ingest_clms_sce_rasters() -> dict:
         "catalogue_url": CATALOGUE_URL,
         "catalogue_sha256": catalogue_sha256,
         "catalogue_row_count": len(rows),
+        "catalogue_latest_acquisition_date": latest_catalogue_date,
+        "freshness_window_days": 14,
         "catalogue_dates_found_last_14_days": len({item[0] for item in dated_rows}),
+        "authenticated_raster_read_attempted": bool(dates),
         "dates_processed": [day.isoformat() for day in dates],
         "assets_written_or_verified": len(assets),
         "errors": errors,
@@ -477,7 +483,7 @@ async def _ingest_clms_sce_rasters() -> dict:
     }
     continuous_store.put(
         "clms_sce_raster_ingestion",
-        payload if assets else None,
+        payload,
         status=status,
         source_url=CATALOGUE_URL,
         extra={

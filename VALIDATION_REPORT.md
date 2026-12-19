@@ -89,3 +89,6 @@ El manifiesto de adquisición ERHIN existente registra 243 elementos, pero el in
 Se añade el ejecutable `backend/app/data_to_validation.py` y pruebas `backend/tests/test_data_to_validation.py`. El evaluador verifica SHA-256/procedencia, conserva missing, separa forecast/observation, hace holdout temporal, compara modelo/persistencia/climatología y calcula métricas ROS solo con etiquetas observadas emparejadas. Los datos sintéticos existen exclusivamente dentro de fixtures de test; no se usan como resultados.
 
 La plantilla `data/normalized/observations.csv` contiene solo cabecera. `data/raw/manifest.json` está vacío y declara `BLOCKED_NO_RAW_FILES`. El informe no contiene gráficos de series/errores porque no existe una serie elegible que graficar.
+
+
+El evaluador ejecutable también calcula un resumen de fiabilidad en 10 intervalos y expected calibration error (ECE) cuando hay probabilidades ROS emparejadas. La puerta GO exige al menos dos temporadas previas para entrenamiento y que el MAE del modelo sea estrictamente inferior al de persistencia o climatología en el mismo conjunto de casos. No hay datos para evaluar estas condiciones en este corte.

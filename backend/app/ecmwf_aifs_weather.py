@@ -62,6 +62,7 @@ def _unit_value(row: dict, parameter: str) -> float:
 def build_aifs_hourly_weather(
     values: list[dict], *, run_issued_at_utc: str | datetime,
     retrieved_at_utc: str | datetime, raw_sha256: str,
+    license_status: str, attribution: str,
     expected_latitude: float, expected_longitude: float,
     max_grid_distance_km: float = 25.0,
 ) -> dict:
@@ -75,6 +76,8 @@ def build_aifs_hourly_weather(
     retrieved = _utc(retrieved_at_utc, "retrieved_at_utc")
     if not isinstance(raw_sha256, str) or len(raw_sha256) != 64 or any(c not in "0123456789abcdef" for c in raw_sha256):
         raise ValueError("aifs_raw_sha256_invalid")
+    if not isinstance(license_status, str) or not license_status.strip() or not isinstance(attribution, str) or not attribution.strip():
+        raise ValueError("aifs_licence_provenance_missing")
     expected_latitude = _finite(expected_latitude, "expected_latitude")
     expected_longitude = _finite(expected_longitude, "expected_longitude")
     max_grid_distance_km = _finite(max_grid_distance_km, "max_grid_distance_km")
@@ -171,8 +174,8 @@ def build_aifs_hourly_weather(
             "grid_point": {"latitude": grid_latitude, "longitude": grid_longitude,
                            "max_distance_km": max_distance},
             "raw_sha256": raw_sha256,
-            "license": "CC-BY-4.0_AND_ECMWF_TERMS_OF_USE",
-            "attribution": "Contains modified Copernicus/ECMWF data; © ECMWF. Licensed under CC BY 4.0.",
+            "license": license_status,
+            "attribution": attribution,
             "synthetic": False,
             "stale": False,
             "is_live": True,

@@ -1,6 +1,16 @@
 (() => {
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
+  const API_TIMEOUT_MS = 10000;
+  async function fetchWithTimeout(input, options = {}) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      return await fetch(input, { ...options, signal: controller.signal });
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[c]);
@@ -208,7 +218,7 @@
     ];
     const results = await Promise.all(checks.map(async ([url,label]) => {
       try {
-        const response = await fetch(url,{cache:"no-store"});
+        const response = await fetchWithTimeout(url,{cache:"no-store"});
         const body = await response.json().catch(()=>({}));
         return {label,ok:response.ok,status:response.status,body};
       } catch { return {label,ok:false,status:"NO_VERIFICADO",body:{}}; }
@@ -246,7 +256,7 @@
       result = item ? {text:"Planificador de ingesta: "+String(item.body.scheduler_enabled === true ? "habilitado" : item.body.scheduler_enabled === false ? "deshabilitado" : "NO_VERIFICADO")+".",path:"/api/ingestion/status"} : null;
     } else if (/pista|cat[aá]logo|inventario/.test(question)) {
       try {
-        const response = await fetch("/api/pistes?resort=formigal",{cache:"no-store"});
+        const response = await fetchWithTimeout("/api/pistes?resort=formigal",{cache:"no-store"});
         if (!response.ok) throw new Error("HTTP "+response.status);
         const rows = await response.json();
         if (!Array.isArray(rows)) throw new Error("payload no válido");

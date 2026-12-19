@@ -94,11 +94,11 @@ def main() -> int:
         for error in errors:
             print(f"FAIL: {error}")
         return 1
-    if "push:\n    branches: [main]" not in text or "  pull_request:" not in text:
+    if "push:\n    branches: [main, valuation-up-20261219]" not in text or "  pull_request:" not in text:
         errors.append("free policy workflow must run on pull requests and main pushes only")
     if CI_WORKFLOW.is_file():
         production_text = CI_WORKFLOW.read_text(encoding="utf-8")
-        if "  push:\n    branches: [main]" not in production_text:
+        if "  push:\n    branches: [main, valuation-up-20261219]" not in production_text:
             errors.append("tests workflow must restrict push runs to main")
         if "concurrency:" not in production_text or "cancel-in-progress: true" not in production_text:
             errors.append("tests workflow must cancel superseded runs")

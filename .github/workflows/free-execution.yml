@@ -1,7 +1,7 @@
 name: free-execution-policy
 on:
   push:
-    branches: [main]
+    branches: [main, valuation-up-20261219]
   pull_request:
   workflow_dispatch:
 permissions:

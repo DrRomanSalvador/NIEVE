@@ -7,14 +7,38 @@ are never expanded into synthetic hourly forcing for the snow model.
 from __future__ import annotations
 
 import copy
+import json
 import os
 import re
+from urllib.parse import urlparse
 import time
 from datetime import datetime, timezone
 
 import httpx
 
-from .aemet_open_data import _metadata_then_data
+BASE_URL = "https://opendata.aemet.es/opendata/api"
+AEMET_HOST = "opendata.aemet.es"
+
+
+async def _metadata_then_data(path: str, api_key: str):
+    headers = {"User-Agent": "NivoFusion-Pyrenees (AEMET OpenData)", "api_key": api_key}
+    async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=6.0),
+                                 follow_redirects=False, headers=headers) as client:
+        response = await client.get(f"{BASE_URL}/{path}")
+        response.raise_for_status()
+        metadata = json.loads(response.content.decode("iso-8859-15"))
+        data_url = str(metadata.get("datos") or "")
+        parsed = urlparse(data_url)
+        if metadata.get("estado") not in (200, 1) or parsed.scheme != "https" or parsed.hostname != AEMET_HOST:
+            raise ValueError("aemet_metadata_or_data_url_invalid")
+        data_response = await client.get(data_url)
+        data_response.raise_for_status()
+        if len(data_response.content) > 20 * 1024 * 1024:
+            raise ValueError("aemet_response_oversized")
+        data = json.loads(data_response.content.decode("iso-8859-15"))
+    if not isinstance(data, (list, dict)):
+        raise ValueError("aemet_product_payload_invalid")
+    return metadata, data
 
 CACHE_TTL_SECONDS = 60
 _cache: dict[str, tuple[float, dict]] = {}

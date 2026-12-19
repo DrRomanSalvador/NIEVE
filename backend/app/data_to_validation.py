@@ -28,6 +28,7 @@ ALLOWED_VARIABLES = {
 }
 GOOD_FLAGS = {"good", "passed", "accepted", "verified"}
 CANONICAL_UNITS = {"snow_depth_cm": "cm", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "temperature_c": "degC", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}
+CANONICAL_UNITS = {"snow_depth_cm": "cm", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "temperature_c": "degC", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}
 
 
 def parse_dt(value: str) -> datetime:
@@ -101,6 +102,12 @@ def read_normalized(path: Path) -> list[dict[str, str]]:
                 row["quality_flag"] = "missing"
             if row.get("variable") not in ALLOWED_VARIABLES:
                 raise ValueError(f"unsupported_variable_line_{line}:{row.get('variable')}")
+            if row.get("unit") != CANONICAL_UNITS.get(row.get("variable")):
+                raise ValueError("noncanonical_unit_line_" + str(line))
+            if not row.get("source", "").strip() or not row.get("license", "").strip():
+                raise ValueError("missing_provenance_line_" + str(line))
+            if row.get("record_type") == "forecast" and not row.get("issue_time", "").strip():
+                raise ValueError("forecast_issue_time_missing_line_" + str(line))
             if row.get("record_type") not in {"observation", "forecast"}:
                 raise ValueError(f"invalid_record_type_line_{line}")
             if row.get("value", "").strip():

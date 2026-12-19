@@ -281,6 +281,27 @@ async def live_aramon_pilot_csv():
         writer.writerow([resort, "webcams", data.get("webcams", {}).get("status"),
                          "", "", "Aramon", data.get("webcams", {}).get("url"),
                          "", "", "", "LINK_ONLY"])
+        weather = data.get("weather_current") or {}
+        writer.writerow([resort, "temperature", weather.get("status"),
+                         weather.get("temperature_c"), "°C", "AEMET " + str(weather.get("station_id") or ""),
+                         weather.get("source_url", ""), weather.get("observed_at", ""),
+                         weather.get("fetched_at", ""), weather.get("age_seconds", ""),
+                         "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if weather.get("status") == "AVAILABLE" else ""])
+        writer.writerow([resort, "wind_speed", weather.get("status"),
+                         (weather.get("wind") or {}).get("speed_kmh"), "km/h", "AEMET " + str(weather.get("station_id") or ""),
+                         weather.get("source_url", ""), weather.get("observed_at", ""),
+                         weather.get("fetched_at", ""), weather.get("age_seconds", ""),
+                         "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if weather.get("status") == "AVAILABLE" else ""])
+        writer.writerow([resort, "wind_gust", weather.get("status"),
+                         (weather.get("gust") or {}).get("speed_kmh"), "km/h", "AEMET " + str(weather.get("station_id") or ""),
+                         weather.get("source_url", ""), weather.get("observed_at", ""),
+                         weather.get("fetched_at", ""), weather.get("age_seconds", ""),
+                         "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if weather.get("status") == "AVAILABLE" else ""])
+        writer.writerow([resort, "precipitation", weather.get("status"),
+                         weather.get("precipitation_mm"), "mm", "AEMET " + str(weather.get("station_id") or ""),
+                         weather.get("source_url", ""), weather.get("observed_at", ""),
+                         weather.get("fetched_at", ""), weather.get("age_seconds", ""),
+                         "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if weather.get("status") == "AVAILABLE" else ""])
         snow = data.get("snowfall_24h") or {}
         writer.writerow([resort, "snowfall_24h", snow.get("status"),
                          snow.get("value_cm"), "cm", "AEMET" if snow.get("status") == "AVAILABLE" else "",

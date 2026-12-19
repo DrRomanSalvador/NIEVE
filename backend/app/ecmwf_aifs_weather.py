@@ -14,6 +14,7 @@ ACCUMULATED_PARAMETERS = ("tp", "sf", "ssrd")
 REQUIRED_PARAMETERS = frozenset((*INSTANT_PARAMETERS, *ACCUMULATED_PARAMETERS))
 MAX_HORIZON_HOURS = 336
 NATIVE_STEP_HOURS = 6
+CUMULATIVE_SF_ROUNDOFF_TOLERANCE_MM = 0.01
 
 
 def _utc(value: str | datetime, field: str) -> datetime:
@@ -140,6 +141,8 @@ def build_aifs_hourly_weather(
     accumulation_resets = {parameter: [] for parameter in ACCUMULATED_PARAMETERS}
     snowfall_roundoff_adjustment_leads = []
     max_snowfall_roundoff_delta_mm_per_hour = 0.0
+    cumulative_sf_roundoff_adjustment_leads = []
+    max_cumulative_sf_roundoff_delta_mm = 0.0
     for hour in range(1, MAX_HORIZON_HOURS + 1):
         lower = ((hour - 1) // NATIVE_STEP_HOURS) * NATIVE_STEP_HOURS
         upper = lower + NATIVE_STEP_HOURS
@@ -161,6 +164,15 @@ def build_aifs_hourly_weather(
                         if upper not in accumulation_resets[parameter]:
                             accumulation_resets[parameter].append(upper)
                         amount = current
+                    elif parameter == "sf" and -amount <= CUMULATIVE_SF_ROUNDOFF_TOLERANCE_MM:
+                        # AIFS snowfall SWE is cumulative; tolerate only tiny
+                        # sub-centimetric numeric decreases and audit each lead.
+                        if upper not in cumulative_sf_roundoff_adjustment_leads:
+                            cumulative_sf_roundoff_adjustment_leads.append(upper)
+                        max_cumulative_sf_roundoff_delta_mm = max(
+                            max_cumulative_sf_roundoff_delta_mm, -amount
+                        )
+                        amount = 0.0
                     else:
                         raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased:step={upper}:previous={previous:.6g}:current={current:.6g}")
                 amount = max(0.0, amount)
@@ -219,6 +231,10 @@ def build_aifs_hourly_weather(
             "snowfall_precipitation_roundoff_adjustments": len(snowfall_roundoff_adjustment_leads),
             "snowfall_precipitation_roundoff_adjustment_leads_hours": snowfall_roundoff_adjustment_leads,
             "max_snowfall_precipitation_roundoff_delta_mm_per_hour": max_snowfall_roundoff_delta_mm_per_hour,
+            "cumulative_snowfall_roundoff_tolerance_mm": CUMULATIVE_SF_ROUNDOFF_TOLERANCE_MM,
+            "cumulative_snowfall_roundoff_adjustments": len(cumulative_sf_roundoff_adjustment_leads),
+            "cumulative_snowfall_roundoff_adjustment_leads_hours": cumulative_sf_roundoff_adjustment_leads,
+            "max_cumulative_snowfall_roundoff_delta_mm": max_cumulative_sf_roundoff_delta_mm,
             "snowfall_depth_prior": "1_mm_SWE_to_1_cm_fresh_snow_at_100_kg_m3",
             "coordinates": {"latitude": expected_latitude, "longitude": expected_longitude},
             "grid_point": {"latitude": grid_latitude, "longitude": grid_longitude,

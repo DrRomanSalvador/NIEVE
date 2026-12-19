@@ -39,6 +39,10 @@ def normalize_aifs_rows(run: dict) -> list[dict]:
         number = raw.get("value")
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(float(number)):
             raise ValueError("aifs_value_invalid")
+        expected_valid = issued + timedelta(hours=lead)
+        supplied_valid = raw.get("valid_at_utc")
+        if supplied_valid is not None and _utc(supplied_valid) != expected_valid:
+            raise ValueError("aifs_valid_time_does_not_match_cycle_and_lead")
         by_parameter[parameter][lead] = raw
     for parameter, steps in by_parameter.items():
         if set(steps) != set(AIFS_STEPS_HOURS):
@@ -79,4 +83,19 @@ def normalize_aifs_rows(run: dict) -> list[dict]:
                 "grid_distance_km": raw.get("grid_distance_km"),
                 "accumulation_semantics": raw.get("step_type") if parameter in {"tp", "sf", "ssrd"} else None,
             })
+    wind_u = {row["lead_time_hours"]: row for row in output if row["variable"] == "wind_u"}
+    wind_v = {row["lead_time_hours"]: row for row in output if row["variable"] == "wind_v"}
+    for lead in AIFS_STEPS_HOURS:
+        u, v = wind_u[lead], wind_v[lead]
+        output.append({
+            "source": "ECMWF_AIFS_SINGLE", "variable": "wind_speed",
+            "domain_field": "wind_speed_ms",
+            "value": math.hypot(u["value"], v["value"]), "unit": "m_s-1",
+            "data_type": "FORECAST", "run_issued_at": u["run_issued_at"],
+            "valid_time": u["valid_time"], "lead_time_hours": lead,
+            "step": u["step"], "step_start_hours": u["step_start_hours"],
+            "step_end_hours": lead, "quality": "DERIVED_FROM_AIFS_10U_10V_NO_INTERPOLATION",
+            "grid_latitude": u["grid_latitude"], "grid_longitude": u["grid_longitude"],
+            "grid_distance_km": u["grid_distance_km"], "accumulation_semantics": None,
+        })
     return sorted(output, key=lambda row: (row["valid_time"], row["variable"]))

@@ -99,3 +99,17 @@ def test_aemet_inventory_exposes_upstream_auth_http_status_without_secret(monkey
     assert result["status"] == "UNAVAILABLE"
     assert result["upstream_status_code"] == 401
     assert "never-print-this-key" not in str(result)
+
+
+def test_aemet_inventory_uses_existing_railway_api_key_when_open_data_alias_is_absent(monkeypatch):
+    monkeypatch.delenv("AEMET_OPEN_DATA_API_KEY", raising=False)
+    monkeypatch.setenv("AEMET_API_KEY", "existing-railway-key")
+
+    async def accepted(path, *, api_key, params=None):
+        assert api_key == "existing-railway-key"
+        return {"estado": 200}, [{"indicativo": "1234A", "nombre": "Test station"}]
+
+    monkeypatch.setattr(module, "_metadata_then_data", accepted)
+    result = asyncio.run(module.fetch_aemet_station_inventory(force_refresh=True))
+    assert result["status"] == "AVAILABLE"
+    assert result["stations_returned"] == 1

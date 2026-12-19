@@ -1,0 +1,11 @@
+# NOTICE — NIEVE
+
+NIEVE is a proprietary project. The project creator and declared rights holder is Román Iglesias Salvador.
+
+Copyright © 2026 Román Iglesias Salvador, only to the extent of rights legally held in original project material.
+
+Third-party components remain subject to their own copyright, licence and notice requirements. This repository includes a Python dependency manifest at `backend/requirements.txt` and a Node package manifest at `package.json`. Their complete transitive dependency trees and exact licence texts have not yet been generated and audited at this baseline.
+
+No right is claimed over AEMET, ECMWF, Copernicus/CLMS, MITECO/ERHIN, CHE-SAIH, Aramón, Open-Meteo or other external data/content. Each source is governed by its own terms. See `DATA_LICENSES.md`.
+
+Do not remove or alter third-party copyright, licence, attribution or disclaimer notices.

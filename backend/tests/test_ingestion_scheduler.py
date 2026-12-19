@@ -81,10 +81,26 @@ def test_status_endpoint_exposes_intervals_and_configuration(monkeypatch):
     response = TestClient(app).get("/api/ingestion/status")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["interval_seconds"]["weather"] == 10800
-    assert payload["interval_seconds"]["satellite"] == 172800
+    assert payload["interval_seconds"]["observations"] == 3600
+    assert payload["interval_seconds"]["weather"] == 21600
+    assert payload["interval_seconds"]["satellite"] == 86400
     assert payload["aemet_api_key_configured"] is False
     assert payload["saih_feed_configured"] is False
+
+
+
+def test_hourly_observation_cycle_calls_both_station_aemet_adapter(monkeypatch):
+    calls = []
+
+    async def fake_observations():
+        calls.append("aemet_9445L_9451F")
+        return {"status": "ONLINE", "stations": 2}
+
+    monkeypatch.setattr(scheduler, "ingest_aemet_station_observations", fake_observations)
+    result = asyncio.run(scheduler.run_hourly_observation_cycle())
+
+    assert calls == ["aemet_9445L_9451F"]
+    assert result == {"status": "ONLINE", "stations": 2}
 
 
 def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):

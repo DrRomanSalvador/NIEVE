@@ -1,47 +1,30 @@
 # Propuesta condicionada de piloto — Formigal + Panticosa
 
-**Precio indicativo:** 9.500–12.500 € + IVA si procede.  
-**Duración estimada:** 8 semanas desde la aceptación de prerrequisitos.  
-**Estado:** propuesta de alcance, no oferta emitida ni contrato aceptado.
+**Precio propuesto:** 12.500 € + IVA.  
+**Duración:** 6 semanas desde inicio efectivo y prerrequisitos completos.  
+**Pago:** 50 % al inicio y 50 % contra aceptación de entregables.  
+**Estado:** borrador comercial; no emitido ni firmado.
 
 ## Objetivo
+Implantar un panel de información meteorológica y nivológica trazable para dos estaciones. No se vende un predictor validado: el piloto incluye integración, observabilidad de fuentes y, si hay dataset independiente autorizado, evaluación frente a persistencia y climatología.
 
-Construir y documentar una vista de datos meteorológicos y nivológicos trazables para dos estaciones, con conectores y fuentes cuyo uso comercial esté aprobado. El piloto incluye una fase de adquisición y validación; no presupone que el predictor esté validado.
+## Alcance
+- Dashboard Formigal y Panticosa con temperatura, precipitación, nieve y viento cuando existan datos.
+- AIFS 15 días/6 h como objetivo de integración; 60 pasos nominales, sin interpolar horas ausentes y sujeto a disponibilidad/persistencia real.
+- AEMET para observaciones y contraste de 48 h, separando estación puntual y predicción regional.
+- CLMS como capa satelital independiente, con fecha, producto, resolución y QA; no equivale a espesor.
+- CSV/PDF con procedencia, informes, soporte y formación.
+- Estados por fuente y explicación de faltantes.
+- Backtest solo con dataset independiente autorizado; si falta, informe «validación pendiente».
 
-## Alcance por hitos
+## Calendario
+Semana 1: derechos, datos, alcance y aceptación. Semana 2: conectores AEMET/AIFS. Semana 3: CLMS y QA. Semana 4: panel y exportación. Semana 5: backtest si hay datos; si no, no evaluabilidad. Semana 6: formación, documentación y aceptación.
 
-1. **Derechos y datos (semana 1):** inventario de productos, licencias, permisos, responsables y contrato de tratamiento/uso.
-2. **Conectores (semanas 2–3):** AEMET y ECMWF Open Data; CLMS solo para producto concreto con QA/licencia aprobados. Aramón permanece link-only sin autorización.
-3. **Panel (semanas 3–5):** observación, forecast, satélite e histórico con fuente, timestamp, cobertura, QC y estado de frescura; variables ausentes explícitas.
-4. **Exportación y trazabilidad (semana 6):** CSV/PDF con procedencia y checksum; aceptación mediante casos de prueba acordados.
-5. **Validación (semana 7):** backtest temporal contra persistencia y climatología únicamente si se entregan datos independientes con derechos suficientes. Si no existen, informe de no evaluabilidad sin métricas inventadas.
-6. **Entrega (semana 8):** documentación, riesgos, formación y handover.
-
-## Entregables
-
-- Panel Formigal/Panticosa con fuentes aprobadas.
-- Registro de procedencia, frescura, cobertura y QC.
-- Exportaciones CSV/PDF verificadas en entorno de aceptación.
-- Informe de validación o informe de bloqueo por falta de ground truth.
-- Inventario de licencias y derechos por producto.
-- Manual y sesión de entrega.
-
-## Precio y condiciones
-
-- 9.500 €: integración acotada de fuentes aprobadas, panel y trazabilidad.
-- Hasta 12.500 €: alcance completo anterior, exportaciones y backtest independiente si los datos se entregan a tiempo y los derechos están resueltos.
-- No incluye cuotas de proveedores, licencias de pago, infraestructura adicional, trabajo de adquisición extraordinario, asesoría legal externa ni servicios de terceros.
-- Gasto de ejecución de esta intervención: 0,00 €. Cualquier coste futuro requiere aprobación contractual separada.
-- Pago, IVA, calendario exacto, protección de datos, propiedad de entregables y aceptación se fijarán en contrato.
+## Exclusiones
+Integración Aramón sin permiso escrito; validación científica cerrada sin dataset; SLA de fuentes gratuitas; decisiones oficiales de apertura/cierre, seguridad o aludes; costes de proveedores o infraestructura no presupuestados.
 
 ## Prerrequisitos
+Dataset histórico autorizado con fechas, unidades, QC e identificadores; responsable del cliente; criterios de aceptación; permisos y credenciales requeridos. Sin dataset, no se publican MAE/RMSE/ROS.
 
-- Dataset histórico del operador o de terceros con permiso explícito de validación y uso acordado.
-- Autorización escrita de Aramón si se requiere integrar su parte, mapa, estados o webcams.
-- Acceso a credenciales de AEMET/CDSE por canal seguro si son necesarias.
-- Responsable técnico y operativo designado.
-- Aceptación de que el producto no determina apertura oficial ni seguridad.
-
-## Criterios de aceptación
-
-Cada fuente debe superar derechos, descarga, procedencia, QA y cobertura acordada. El backtest debe utilizar temporadas separadas y baselines idénticos. Si no hay datos independientes, se acepta únicamente el informe de bloqueo; no se acepta una afirmación de validación.
+## Aceptación
+Cada fuente requiere descarga real, metadatos y QA. Timeout/502 se etiqueta NO_VERIFICABLE. Exportaciones deben descargarse y reabrirse. La aceptación funcional no equivale a validación científica.

@@ -1,36 +1,44 @@
-# Propuesta de piloto NIEVE — Formigal + Panticosa
+# NIEVE — Propuesta de piloto de validación e implantación
 
-**Precio indicativo:** 9.500–12.500 € + IVA si procede.  
-**Duración estimada:** 8 semanas desde la aceptación de prerrequisitos.  
-**Estado:** propuesta condicionada; no es una oferta emitida ni un contrato aceptado.
+**Precio propuesto:** 12.500 € + IVA.  
+**Duración:** 6 semanas desde el inicio efectivo y la entrega de los prerrequisitos.  
+**Pago:** 50 % (6.250 € + IVA) al inicio; 50 % (6.250 € + IVA) contra aceptación de los entregables pactados.  
+**Estado:** borrador comercial; no emitido, firmado ni aceptado.
 
 ## Objetivo
-Integrar fuentes meteorológicas y nivológicas con derechos comerciales acreditados en una vista común para Formigal y Panticosa, con procedencia, cobertura, QC y frescura explícitos.
+Implantar para Formigal y Panticosa un entorno de información de montaña que consolide fuentes públicas autorizadas, exponga su procedencia y permita revisar y exportar observaciones, previsiones y productos satelitales. El piloto incluye evaluación de datos y un informe de validación o de no evaluabilidad. No presupone un predictor científicamente validado.
 
-## Alcance y entregables
-1. Matriz de derechos y registro de fuentes/productos.
-2. Conectores AEMET y ECMWF Open Data con metadatos, timestamps, hashes y atribución.
-3. CLMS para un producto concreto solo tras descarga, QA, versión y condiciones de uso registradas.
-4. Panel de dos estaciones que distingue observación, forecast, satélite y reanálisis.
-5. Exportación CSV/PDF con procedencia, una vez superadas pruebas de descarga y reapertura.
-6. Health de fuentes y etiquetas LIVE/STALE/DEGRADED/UNAVAILABLE.
-7. Backtest temporal por temporadas contra persistencia y climatología, únicamente si se entregan datos independientes con permiso de validación.
-8. Informe final, documentación y handover.
+## Alcance
+- Dos estaciones: Formigal y Panticosa.
+- Dashboard con tarjetas de temperatura, precipitación, nieve y viento cuando existan datos compatibles.
+- AIFS con horizonte objetivo de 15 días y paso nominal de 6 horas, únicamente si el ciclo y los datos están disponibles y persistidos; no se interpolan horas ausentes.
+- AEMET como observación/contraste de las últimas 48 horas, distinguiendo estación puntual de predicción regional.
+- CLMS como capa satelital independiente; no se interpreta como espesor de nieve ni como medida a pie de pista.
+- Trazabilidad por fuente: identificador, timestamp de adquisición/emisión, validez, unidad, cobertura, QC y estado.
+- Exportación CSV/PDF con procedencia, sujeta a pruebas de descarga y reapertura.
+- Informes, soporte durante el piloto y una sesión de formación/handover.
+- Backtest frente a persistencia y climatología solo con dataset independiente autorizado entregado por el cliente. Si no existe, se entrega informe de validación pendiente, sin métricas predictivas.
 
-## Precio
-- **9.500 €:** integración acotada de fuentes aprobadas, panel y trazabilidad.
-- **Hasta 12.500 €:** alcance completo, exportaciones y backtest independiente si los datos y derechos están disponibles en plazo.
+## Plan de seis semanas
+1. Prerrequisitos, inventario de datos, derechos, criterios de aceptación y baseline.
+2. Conectores y trazabilidad AEMET/AIFS; prueba de disponibilidad real.
+3. Capa CLMS, QA y panel de dos estaciones.
+4. Exportaciones, informes y pruebas funcionales.
+5. Backtest independiente si los datos autorizados están disponibles; en caso contrario, informe de no evaluabilidad.
+6. Formación, documentación, correcciones acordadas y aceptación.
 
-No se garantiza que el backtest produzca métricas favorables. Si no hay datos independientes, se entrega informe de no evaluabilidad y no se declara validación.
+## Exclusiones expresas
+- Integración, copia o redistribución de datos, mapas, estados de pistas/remontes o webcams de Aramón sin autorización escrita.
+- Validación científica cerrada, calibración o afirmaciones de precisión si no existe dataset independiente suficiente.
+- SLA de disponibilidad/frescura de fuentes públicas o gratuitas.
+- Decisiones oficiales de apertura/cierre, seguridad, riesgo de aludes o recomendaciones operativas automatizadas.
+- Costes de proveedores, licencias, infraestructura, servicios de terceros o trabajo fuera del alcance.
 
-## Condiciones previas
-- Datos históricos con fechas, unidades, QC, identificadores y derechos de validación/uso.
-- Autorización escrita de Aramón para cualquier parte, estado de pista/remonte, mapa o webcam que se quiera ingerir o redistribuir. Sin permiso, solo enlace.
-- Acceso a credenciales de AEMET/CDSE por canal seguro si son necesarias.
-- Responsable técnico/operativo designado y criterios de aceptación acordados.
-- Revisión legal, seguridad y backup/restore antes de cambios productivos.
+## Prerrequisitos del cliente
+Acceso legítimo a datos históricos con fechas, unidades, identificadores espaciales, QC y permiso expreso para validación; responsable técnico y operativo; aprobación de criterios de aceptación; y permisos/credenciales cuando un proveedor los exija. Sin dataset autorizado, la validación queda pendiente.
 
-## Exclusiones
-Open-Meteo Free; datos Aramón no autorizados; servicios de pago y cuotas de terceros; SLA; apertura oficial; seguridad; avalanchas; predicción de condiciones por pista; ahorro económico no medido.
+## Aceptación
+Se aceptarán los entregables documentales y funcionales enumerados en un anexo de pruebas firmado. Una fuente se considera integrada solo si existe respuesta real, metadatos de procedencia y evidencia de QA. Una respuesta vacía, timeout o 502 se clasifica NO_VERIFICABLE/UNAVAILABLE, nunca como dato cero. El backtest se acepta como ejecutado solo con dataset independiente identificado, autorizado, congelado y con resultados reproducibles.
 
-**Presupuesto de esta intervención:** 0,00 €. Cualquier coste futuro exige aprobación contractual independiente.
+## Condiciones
+El precio y calendario son una propuesta comercial sujeta a contrato, revisión legal, impuestos aplicables, protección de datos, propiedad intelectual, seguridad y definición de aceptación. No constituye garantía de validación científica ni oferta vinculante.

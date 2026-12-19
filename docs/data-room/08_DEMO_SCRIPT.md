@@ -1,35 +1,14 @@
-# Guion de demostración NIEVE (8–10 minutos)
+# Guion de demo NIEVE (10 minutos)
 
-## Preparación
+1. Identificar SHA y entorno; mostrar aviso de DEMO/SINTÉTICO donde corresponda.
+2. Seleccionar Formigal y comprobar tarjetas y procedencia.
+3. Seleccionar Panticosa y comprobar que no se reutilizan valores de Formigal.
+4. Mostrar AIFS únicamente si hay un ciclo real persistido; objetivo 60 pasos nominales de 6 h, sin interpolación.
+5. Mostrar AEMET como observación puntual y contraste de 48 h, no como verdad de pista.
+6. Mostrar CLMS solo con raster real, fecha, producto y QA; no llamarlo espesor medido.
+7. Diferenciar forecast, observación, satélite y reanálisis.
+8. Descargar y reabrir CSV/PDF; comprobar fuente, unidad, valid_time y hash.
+9. Mostrar estados de fuente y null con motivo ante faltantes.
+10. Cerrar con límites y oferta de piloto.
 
-- Identificar la versión por SHA y distinguir producción de rama experimental.
-- No usar contenido Aramón copiado ni Open-Meteo Free.
-- Si se muestran fixtures, rotularlos permanentemente como DEMO / SINTÉTICO.
-- No simular una fuente live ni inventar timestamps.
-
-## Secuencia
-
-1. Mostrar selección de Formigal y Panticosa.
-2. Abrir el panel de estado de fuentes y explicar que cada valor debe mostrar origen, timestamp, licencia y frescura.
-3. Mostrar observación AEMET de estación diferenciada de predicción regional.
-4. Explicar ECMWF AIFS como fuente meteorológica prevista; mostrar solo si la persistencia y el ciclo están efectivamente disponibles.
-5. Mostrar CLMS únicamente si existe raster real descargado con QA; si no, mostrar estado «no disponible / catálogo identificado».
-6. Mostrar histórico con distinción entre observación, reanálisis y producto modelado.
-7. Generar CSV/PDF solo después de comprobar descarga y apertura en el entorno de demo.
-8. Mostrar límites: sin ground truth independiente no hay validación de espesor ni ROS.
-9. Cerrar con propuesta de piloto por hitos y prerrequisitos.
-
-## Frases permitidas
-
-- «Consolidación de fuentes con procedencia».
-- «Forecast meteorológico de proveedor, no medición».
-- «Cobertura satelital con QA, no espesor».
-- «Predictor experimental no validado localmente».
-
-## Frases prohibidas sin evidencia
-
-- «Predice apertura».
-- «Tiempo real» sin latencia medida.
-- «Validado» o «calibrado» sin backtest independiente.
-- «Cobertura completa» sin inventario autorizado.
-- «Ahorra X horas/euros» sin medición.
+No afirmar predictor validado, tiempo real sin latencia medida, cobertura completa, apertura oficial, seguridad, aludes ni ahorros cuantificados. Sin dataset independiente autorizado, la validación queda pendiente.

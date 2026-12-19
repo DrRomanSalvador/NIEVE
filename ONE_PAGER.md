@@ -1,23 +1,21 @@
-# NIEVE — one-page pilot brief for Aramón
+# NIEVE — Piloto de información nivometeorológica
+**Propuesta para gestores de estación · Formigal + Panticosa**
 
-## Purpose
-NIEVE is a pre-pilot data integration and snow-information platform for Formigal and Panticosa. It aims to consolidate meteorological observations, numerical forecasts, satellite snow-cover products and historical context with explicit provenance, freshness and quality labels.
+NIEVE propone consolidar observaciones meteorológicas, previsiones numéricas y productos satelitales en un panel con procedencia, cobertura, calidad y frescura visibles. El piloto permite revisar fuentes heterogéneas sin confundir observación, forecast, satélite y reanálisis.
 
-## Current evidence
-- Deployed software identified at commit `280ce776`.
-- AEMET station and mountain-source adapters are present in the repository; production ingestion and measured latency are not yet demonstrated.
-- ECMWF Open Data permits commercial use for the applicable open subset under CC BY 4.0; production persistence remains incomplete.
-- Copernicus CLMS permits commercial use with attribution; the specific raster download/QA pipeline is not yet demonstrated.
-- Predictor validation on independent local snow-depth data is not available.
+## Alcance propuesto
+- Dos estaciones: Formigal y Panticosa.
+- AIFS: horizonte objetivo 15 días, paso nominal 6 horas, sujeto a disponibilidad real del ciclo.
+- AEMET: contraste de observaciones de hasta 48 horas; estación puntual diferenciada de predicción regional.
+- CLMS: capa satelital independiente, con producto, fecha, QA y limitaciones.
+- Dashboard, informes, CSV/PDF con trazabilidad, soporte y formación.
+- Validación frente a persistencia y climatología solo con datos independientes autorizados.
 
-## Pilot proposal
-8 weeks, 9.500–12.500 € + IVA if applicable, subject to written scope, source rights, access to data and acceptance criteria. Deliverables: source register, two-resort panel, traceable CSV/PDF, source-health view, and validation report or explicit non-evaluability report.
+## Precio y calendario
+**12.500 € + IVA · 6 semanas.**  
+50 % al inicio y 50 % contra aceptación de entregables.
 
-## Data rights
-Aramón reports, piste/lift status, maps and webcams are not ingested, copied or redistributed without written permission. Until then, the interface may link to official pages only. No Aramón data is represented as NIEVE-owned data.
+## Límites
+No se afirma predictor científicamente validado. Sin dataset independiente, la validación queda pendiente. No se integra ni redistribuye información de Aramón sin autorización escrita. No se ofrece SLA de fuentes gratuitas ni decisión automatizada de apertura, seguridad o aludes.
 
-## Boundaries
-NIEVE is not an official opening system, safety system, avalanche warning system or substitute for operational decisions. No accuracy, availability, latency, coverage or financial savings are guaranteed.
-
-## Next technical gate
-Written permission and a sample historical dataset with timestamps, units, QC, spatial identifiers and explicit validation/commercial-use rights. Without that dataset, predictor validation remains blocked.
+La propuesta requiere contrato, prerrequisitos y criterios de aceptación acordados.

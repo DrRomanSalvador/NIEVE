@@ -1,24 +1,26 @@
-# AUTHORS AND CONTRIBUTION RECORD
+# AUTHORS AND CONTRIBUTION AUDIT
 
 ## Rights-holder claim
 
-Román Iglesias Salvador asserts authorship and ownership of the original NIEVE concept, product design and original contributions created by him, subject to proof of creation, applicable employment/contractual arrangements and third-party rights.
+Román Iglesias Salvador is the **claimant of original works created by him** in NIEVE. Exclusive ownership of every file, dependency, generated asset or contribution is not certified.
 
-## Repository evidence reviewed
+## Repository and branch audit snapshot — 19-12-2026
 
-The latest 100 commits returned by GitHub for the repository at the review cut-off showed `DrRomanSalvador` as commit author. This is repository metadata, not conclusive proof of natural-person identity, sole authorship, originality or assignment of rights.
+- Repository: DrRomanSalvador/NIEVE, private.
+- Branch refs enumerated through GitHub API: 180 branch names across pages 1–2; page 3 returned no entries at the time of inspection.
+- Latest 100 repository commits inspected: GitHub's author.login and commit-author name were DrRomanSalvador throughout that returned window. GitHub commit metadata is not proof of natural-person identity, originality, or assignment.
+- Branch tips: the full branch inventory was enumerated, but a per-branch ancestry/contributor history was not exhaustively traversed in this pass.
+- GitHub contributor/collaborator inventory endpoint was not available through the connected integration. Therefore no complete collaborator list or absence-of-contributors certificate is issued.
+- Committers include GitHub in some commits; that is hosting/merge metadata and does not establish a separate human author.
 
-The GitHub contributors endpoint was not available in the evidence retrieval used for this review. The review therefore does not certify a complete contributor inventory across the full repository history, branches, pull requests, external contributions or generated code.
+## Rights gaps
 
-## Required rights-chain evidence before transfer
-
-- Full commit/contributor inventory across all branches and historical refs.
-- Identification of any contractors, employees, collaborators, agents or external code-generation contributions.
-- Signed assignments or licences from every contributor whose rights are required for commercial exploitation.
-- Employment and service agreements, where relevant.
-- Dependency and asset licence review, including fonts, icons, maps, imagery, datasets and model outputs.
-- Confirmation that no third-party material is represented as exclusively owned by NIEVE.
+1. Obtain a full contributor report across all branch histories, merged and unmerged pull requests, forks, tags and generated/vendor files.
+2. Identify contractors, employees, collaborators, external contributors and AI-generated contributions.
+3. Review employment/service agreements and signed assignments/licences for each work whose rights are required.
+4. Review all fonts, icons, maps, imagery, datasets, model outputs and third-party source files.
+5. Obtain a complete resolved dependency SBOM and licence texts.
 
 ## Transfer rule
 
-Only rights demonstrably held by the transferor can be assigned. A buyer receives no implied rights in third-party components or public data. A transaction schedule must enumerate each transferred work, its author, creation date, evidence, encumbrances and excluded rights.
+No transfer of exclusive rights is asserted. Only rights demonstrably held by Román Iglesias Salvador can be assigned. Until the complete rights chain is documented, the correct status is **titular reclamante de obras originales**.

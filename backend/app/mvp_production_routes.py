@@ -97,7 +97,7 @@ async def live_aramon_pilot_status():
             "continuous_store": sources,
         },
         "alerts": {"panel": "NOT_IMPLEMENTED", "email": "NOT_CONFIGURED", "deduplication": "NOT_IMPLEMENTED"},
-        "exports": {"csv": "ENDPOINT_IMPLEMENTED_CI_PENDING", "pdf": "NOT_IMPLEMENTED"},
+        "exports": {"csv": "ENDPOINT_IMPLEMENTED_CI_PENDING", "pdf": "ENDPOINT_IMPLEMENTED_CI_PENDING"},
         "commercial_notice": "Aramón piste/lift/webcam content remains link-only until written commercial reuse permission is established. Open-Meteo Free is excluded.",
     })
 

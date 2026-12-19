@@ -318,6 +318,26 @@
     return card("ICEARAGON · MDT, LiDAR y ortofoto", data.status, body,
       "Catálogo oficial WCS/WMS/ATOM. Los datos de terreno no representan la superficie de nieve.");
   }
+  function renderOfficialAlerts(data) {
+    if (!data) return card("AEMET · avisos oficiales Pirineo oscense", "UNAVAILABLE", "<p>No se pudo consultar el feed CAP oficial.</p>");
+    const items = Array.isArray(data.alerts) ? data.alerts : [];
+    const rows = items.map(item =>
+      '<li><strong>' + esc(item.event || item.headline || "Aviso oficial") + '</strong> · ' +
+      esc(item.severity || "Severidad no publicada") + ' · ' +
+      esc((item.areas || []).join(", ") || "Área no indicada") + ' · ' +
+      esc(item.expires || "Caducidad no indicada") +
+      (item.url ? ' · <a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">Mensaje CAP</a>' : '') +
+      '</li>'
+    ).join("");
+    const body = '<p>Avisos activos: <strong>' + fmt(data.active_count,0) + '</strong> · mensajes procesados: ' +
+      fmt(data.messages_seen,0) + ' · consulta: ' + esc(data.fetched_at || "sin fecha") + '.</p>' +
+      (rows ? '<ul>' + rows + '</ul>' : '<p>No hay mensajes CAP regionales activos procesados. Si el estado es UNAVAILABLE, no equivale a ausencia de riesgo.</p>') +
+      (data.feed_url ? '<p><a href="' + esc(data.feed_url) + '" target="_blank" rel="noopener noreferrer">Feed Atom AEMET</a></p>' : '') +
+      (data.index_url ? '<p><a href="' + esc(data.index_url) + '" target="_blank" rel="noopener noreferrer">Índice oficial de avisos de Aragón</a></p>' : '');
+    return card("AEMET · avisos oficiales Pirineo oscense", data.status, body,
+      "Avisos meteorológicos regionales CAP 1.2. No sustituyen la evaluación de aludes ni el estado operativo de cada pista.");
+  }
+
   function renderRuntimeSources(ingestion, clms, erhin) {
     const sources = ingestion && ingestion.sources && typeof ingestion.sources === "object" ? ingestion.sources : {};
     const sourceCard = (title, entry, fallback, note) => {
@@ -360,18 +380,19 @@
       "/api/v1/observations/aramon/public-history/2015-12-26",
       "/api/v1/geospatial/icearagon/ski-stations",
       "/api/pilot/live-aramon",
+      "/api/v1/alerts/official",
       "/api/ingestion/status",
       "/api/ingestion/clms-raster/status"
     ];
     const slots = [
       "catalog", "aemet", "saih", "erhin", "national-vafn",
-      "aramon-history", "icearagon", "live-aramon", "runtime-sources"
+      "aramon-history", "icearagon", "live-aramon", "official-alerts", "runtime-sources"
     ];
     const titles = [
       "Catálogo de fuentes", "AEMET · BPA y estaciones", "SAIH Ebro",
       "ERHIN · campañas históricas", "VAFN nacional", "Histórico Aramón",
       "Geoportal ICEARAGON", "LIVE Aramón · Formigal + Panticosa",
-      "Estado de ingestión y CLMS"
+      "AEMET · avisos oficiales Pirineo oscense", "Estado de ingestión y CLMS"
     ];
     host.innerHTML = slots.map((slot, index) =>
       '<div data-source-slot="' + slot + '">' +
@@ -383,14 +404,15 @@
       if (!slot) return;
       const renderers = [
         renderCatalog, renderAemet, renderSaih, renderErhin,
-        renderNationalVafn, renderAramon, renderIcearagon, renderLiveAramon
+        renderNationalVafn, renderAramon, renderIcearagon, renderLiveAramon,
+        renderOfficialAlerts
       ];
       if (index < renderers.length) {
         slot.innerHTML = renderers[index](value);
-      } else if (results[8] && results[9]) {
+      } else if (results[9] && results[10]) {
         slot.innerHTML = renderRuntimeSources(
-          results[8].status === "fulfilled" ? results[8].value : null,
           results[9].status === "fulfilled" ? results[9].value : null,
+          results[10].status === "fulfilled" ? results[10].value : null,
           results[3]?.status === "fulfilled" ? results[3].value : null
         );
       }
@@ -409,20 +431,21 @@
       getJson(url).then(value => {
         results[index] = {status:"fulfilled", value};
         renderSlot(index, value);
-        if (index === 8 || index === 9) renderSlot(8, null);
+        if (index === 9 || index === 10) renderSlot(9, null);
       }).catch(reason => {
         results[index] = {status:"rejected", reason};
-        const slot = host.querySelector('[data-source-slot="' + slots[index === 9 ? 8 : index] + '"]');
-        if (slot) slot.innerHTML = card(titles[index === 9 ? 8 : index], "UNAVAILABLE",
+        const targetIndex = index >= 9 ? 9 : index;
+        const slot = host.querySelector('[data-source-slot="' + slots[targetIndex] + '"]');
+        if (slot) slot.innerHTML = card(titles[targetIndex], "UNAVAILABLE",
           "<p>" + esc(String(reason.message || reason)) + "</p>");
-        if (index === 8 || index === 9) renderSlot(8, null);
+        if (index === 9 || index === 10) renderSlot(9, null);
       }).finally(() => {
         completed += 1;
         updateProgress();
       })
     ));
     const values = results.map(item => item && item.status === "fulfilled" ? item.value : null);
-    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice,liveAramon,ingestion,clms] = values;
+    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice,liveAramon,alerts,ingestion,clms] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
       const catalogCount = Number(catalog?.total_sources);

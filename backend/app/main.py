@@ -218,8 +218,11 @@ async def _weather_uncached(resort, mode):
     if mode not in ("demo", "open_meteo", "public"):
         raise HTTPException(422, "mode must be demo, open_meteo or public")
     pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
-    if pilot_commercial and mode == "public":
-        raise HTTPException(403, "Open-Meteo Free API is non-commercial and disabled in LIVE-ARAMON pilot mode.")
+    if pilot_commercial:
+        raise HTTPException(
+            403,
+            "Legacy hourly forecast engine is disabled in commercial pilot mode. Use the AEMET station observations and daily mountain bulletin in /api/pilot/live-aramon.",
+        )
     try:
         result = await forecast_bundle(*RESORTS[resort], mode)
     except Exception as exc:
@@ -348,7 +351,8 @@ async def health():
         "build_sha": BUILD_SHA,
         "forecast_mode": MODE,
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on"),
-        "commercial_forecast_configured": bool(os.getenv("OPEN_METEO_API_KEY", "").strip()) and os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip().startswith("https://customer-api.open-meteo.com/"),
+        "commercial_forecast_configured": False,
+        "pilot_commercial_mode": os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"},
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},
@@ -385,7 +389,7 @@ def metadata():
         "model_version": MODEL_VERSION,
         "build_sha": BUILD_SHA,
         "forecast_mode": MODE,
-        "commercial_forecast_configured": bool(os.getenv("OPEN_METEO_API_KEY", "").strip()) and os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip().startswith("https://customer-api.open-meteo.com/"),
+        "commercial_forecast_configured": False,
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},

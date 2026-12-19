@@ -245,8 +245,8 @@ test("T5: el piloto comercial excluye Open-Meteo y bloquea el motor horario here
   await expect(page.locator("#source")).toHaveValue("demo");
   await expect(page.locator("#source")).toBeDisabled();
   await expect(page.locator("#refresh")).toBeDisabled();
-  await expect(page.locator('#source option[value="public"]')).toBeDisabled();
-  await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
+  await expect(page.locator('#source option[value="public"]')).toHaveAttribute("disabled", "");
+  await expect(page.locator('#source option[value="open_meteo"]')).toHaveAttribute("disabled", "");
   await expect(page.locator('#source option[value="open_meteo"]')).toContainText("excluido del piloto comercial");
   await expect(page.locator("#commercial-mode-notice")).toBeVisible();
   await expect(page.locator("#prediction")).toContainText("No se muestran predicciones sintéticas ni Open-Meteo");

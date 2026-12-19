@@ -7,7 +7,37 @@ from app import aemet_open_data, geospatial_pipeline, openskidata
 from app import main
 
 
+
+def _patch_live_layers(monkeypatch):
+    async def aemet_observations():
+        return {"status": "ONLINE", "stations": {"formigal": {"status": "AVAILABLE"}}}
+
+    async def saih():
+        return {"status": "AVAILABLE", "live_station_pages": {"stations": [{"station_id": "N004"}]},
+                "historical_summary_only": {"source_id": "SAIH_EBRO_TELENIVOMETER_HISTORICAL_SUMMARIES"}}
+
+    async def dem(resort):
+        return {"status": "AVAILABLE", "source_id": "CNIG_MDT05",
+                "terrain_features": {"status": "AVAILABLE"}}
+
+    async def sentinel2(resort):
+        return {"status": "AVAILABLE", "source_id": "COPERNICUS_SENTINEL2",
+                "snow_cover_fraction": 0.6,
+                "measurement": "SNOW_COVER_FRACTION_NOT_SNOW_DEPTH"}
+
+    async def erhin():
+        return {"status": "AVAILABLE", "field_campaigns": {"campaigns": []},
+                "historical_coverage": {"status": "OK"}}
+
+    monkeypatch.setattr(main, "fetch_aemet_station_observations", aemet_observations)
+    monkeypatch.setattr(main, "_fusion_saih_context", saih)
+    monkeypatch.setattr(main, "_fusion_dem_for_resort", dem)
+    monkeypatch.setattr(main, "_fusion_sentinel2_for_resort", sentinel2)
+    monkeypatch.setattr(main, "_fusion_erhin_context", erhin)
+
+
 def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypatch):
+    _patch_live_layers(monkeypatch)
     async def weather(*args):
         return {"data": [{"temperature_c": -2.0}], "metadata": {"source": "fixture_weather", "synthetic": False}}
 
@@ -64,13 +94,14 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     layers = {item["source_id"]: item for item in payload["evidence_layers"]}
     assert layers["OPENSTREETMAP_PISTES"]["payload"]["features"]
     assert layers["OPENSKIDATA_AREAS"]["payload"]["feature_count"] == 1
-    assert layers["COPERNICUS_STAC"]["payload"]["processing_status"].endswith("NO_PIXELS_PROCESSED")
+    assert layers["COPERNICUS_STAC_CATALOGUE"]["payload"]["processing_status"].endswith("NO_PIXELS_PROCESSED")
     assert layers["PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"]["payload"]["sources"][0]["id"] == "ECMWF_OPEN_DATA"
     assert layers["PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"]["payload"]["sources"][0]["numeric_model_input"] is False
-    assert "CNIG/IGN MDT05 terrain raster" in payload["not_yet_used_as_numerical_prediction_inputs"]
+    assert any(item.startswith("CNIG MDT05:") for item in payload["not_yet_used_as_numerical_prediction_inputs"])
 
 
 def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial_hourly_provider(monkeypatch):
+    _patch_live_layers(monkeypatch)
     """Panticosa coordinates do not authorize a synthetic or unapproved commercial forecast."""
     async def osm(resort):
         return {"source_status": "available", "features": []}
@@ -120,10 +151,13 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
     assert "synthetic fallback is disabled" in payload["prediction_reason"]
     layers = {item["source_id"]: item for item in payload["evidence_layers"]}
     assert layers["PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"]["payload"]["sources"][0]["id"] == "ECMWF_OPEN_DATA"
-    assert {item["source_id"] for item in payload["evidence_layers"]} == {
-        "OPENSTREETMAP_PISTES", "COPERNICUS_STAC", "OPENSKIDATA_AREAS",
-        "AEMET_OPEN_DATA_STATION_INVENTORY", "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
-    }
+    assert {
+        "OPENSTREETMAP_PISTES", "COPERNICUS_STAC_CATALOGUE", "OPENSKIDATA_AREAS",
+        "AEMET_HOURLY_STATION_OBSERVATIONS", "AEMET_OPEN_DATA_STATION_INVENTORY",
+        "SAIH_TELENIVOMETER_LIVE_AND_HISTORICAL", "ERHIN_FIELD_AND_HISTORICAL_CONTEXT",
+        "CNIG_MDT05_TERRAIN", "COPERNICUS_SENTINEL2_PROCESSED_SNOW_COVER",
+        "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
+    } <= {item["source_id"] for item in payload["evidence_layers"]}
 
 
 

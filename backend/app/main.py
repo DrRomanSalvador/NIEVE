@@ -107,7 +107,11 @@ async def _stop_official_ingestion_scheduler():
 MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
-RESORTS = {"formigal": (42.77, -0.36)}
+RESORTS = {
+    "formigal": (42.77, -0.36),
+    # Resort reference point published for Panticosa.
+    "panticosa": (42.702989, -0.288391),
+}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 logger = logging.getLogger("nivo.performance")
@@ -193,7 +197,7 @@ def favicon():
 
 def _piste(piste_id):
     piste = next((item for item in PISTES if item.id == piste_id), None)
-    if piste is None or piste.resort != "formigal":
+    if piste is None or piste.resort not in RESORTS:
         raise HTTPException(404, "Unknown piste id or resort not included in this release")
     return piste
 
@@ -715,14 +719,15 @@ async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS
 @app.get("/api/stations")
 def stations():
     return [
-        {"id": "formigal", "name": "Formigal", "sectors": ["Sextas-Tres Hombres", "Izas-Sarrios", "Anayet", "Portalet"]},
+        {"id": "formigal", "name": "Formigal", "sectors": ["Tres Hombres–Sextas", "Izas–Sarrios", "Anayet", "Portalet"]},
+        {"id": "panticosa", "name": "Panticosa", "sectors": ["Sabocos", "Petrosos"]},
     ]
 
 
 @app.get("/api/pistes")
 async def pistes(resort: str = "formigal", sector: str | None = None):
     if resort.lower() not in RESORTS:
-        raise HTTPException(422, "resort must be formigal")
+        raise HTTPException(422, "resort must be formigal or panticosa")
     rows = [p for p in PISTES if p.resort == resort.lower()]
     if sector:
         rows = [p for p in rows if p.sector.lower() == sector.lower()]
@@ -918,7 +923,7 @@ async def prediction(
 
 @app.get("/api/predictions")
 async def all_predictions(
-    resort: str = Query(pattern="^formigal$"),
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):
@@ -1120,7 +1125,7 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
 
 @app.get("/api/alerts")
 async def alerts(
-    resort: str = Query(pattern="^formigal$"),
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):

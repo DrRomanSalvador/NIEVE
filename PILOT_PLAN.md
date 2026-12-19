@@ -1,24 +1,24 @@
-# Plan del piloto NIEVE — 8 a 12 semanas
+# Plan LIVE-ARAMON — Formigal y Panticosa
 
-**Responsable proveedor:** equipo NIEVE, por designar formalmente.  
-**Responsable cliente:** técnico de nieve/datos del operador, por designar.  
-**Estado actual:** pre-piloto; no hay conjunto histórico del cliente recibido.
+**Duración objetivo:** 8 semanas. **Estado:** bloqueado antes de integración comercial completa.  
+**Responsable proveedor y responsable cliente:** por designar. No se ha recibido un dataset histórico de Aramón.
 
 | Semana | Hito | Actividades | Puerta de salida |
 |---|---|---|---|
-| 1 | Alcance y gobernanza | Selección de una estación/sector y temporada; objetivos, variables, criterios y protocolo congelados; derechos y roles | Contrato, responsable y ámbito confirmados |
-| 2 | Ingesta y auditoría | Recepción segura; encoding, esquema, unidades, huso horario, huecos, duplicados, rangos y QC | Dataset aceptado o incidencias documentadas |
-| 3–4 | Preparación | Normalización temporal/espacial; trazabilidad; particiones cronológicas; baseline persistencia y climatología | Dataset versionado y partición sellada |
-| 5–6 | Backtest | Ejecución reproducible; MAE/RMSE de profundidad; ROS precision/recall/FPR si hay etiquetas suficientes | Métricas calculadas sobre datos reales |
-| 7–8 | Dashboard | Configuración del ámbito y fuentes; procedencia, freshness, estados vacíos y exportación | Pruebas funcionales y aceptación de usuario |
-| 9–10 | Informe | Análisis de errores, estratos, límites, riesgos y recomendaciones de uso | Informe revisado técnicamente |
-| 11–12 | Transferencia | Manual, formación, entrega y cierre | Acta de aceptación o lista de bloqueos |
+| 1 | Derechos y fuentes | Autorización Aramón; catálogo de productos/licencias; responsable técnico; endpoints y frecuencias | Fuentes activables con términos y cobertura |
+| 2 | Ingesta | Conectores por fuente; raw/normalizado/hash/timestamps; fallback; salud | Dos ciclos reproducibles por fuente |
+| 3 | Persistencia | Esquema PostgreSQL para estaciones/sectores/pistas/remontes, observaciones, partes, forecasts, alertas y ejecuciones; append-only | Migración probada en DB aislada; backup/restore |
+| 4 | Dashboard | Vista Formigal/Panticosa; estado vacío; frescura; cobertura; enlaces | Pruebas UI y accesibilidad |
+| 5 | Alertas | Reglas configurables, deduplicación persistente, panel y email | 10 repeticiones idempotentes y prueba de email |
+| 6 | Exportaciones | CSV/PDF con procedencia por dato | Ficheros descargados y reabiertos |
+| 7 | Validación | 10 comparaciones oficiales; latencia, cobertura, discrepancias y fallbacks | Informe reproducible |
+| 8 | Aceptación | Correcciones, manual, revisión legal y formación | Acta de aceptación del piloto |
 
-## Dependencias críticas
-- El cliente entrega datos históricos de una temporada completa, con calidad y derechos documentados.
-- La fuente meteorológica y los productos externos tienen licencia aplicable al uso acordado.
-- No se usa el parte de Aramón ni datos de terceros para redistribución sin autorización expresa.
-- Los datos sintéticos quedan confinados a sandbox y pruebas, etiquetados SIMULATED_NOT_OBSERVED.
-
-## Gestión de cambios
-Cualquier ampliación de estaciones, temporadas, variables, integraciones o soporte se estima y contrata aparte. Un bloqueo de datos/licencia detiene el reloj del hito afectado.
+## Bloqueos actuales
+- Sin permiso comercial de extracción/almacenamiento de parte, estado de pistas/remontes, mapa o webcams Aramón.
+- Open-Meteo Free excluido del piloto comercial; Open-Meteo comercial requiere gasto y clave.
+- ECMWF Open Data tiene licencia comercial CC BY 4.0, pero su persistencia en producción está bloqueada por schema/migración pendiente.
+- AEMET permite reutilización comercial con atribución; el adaptador del boletín histórico de 24 h ya existe, y la predicción diaria debe integrarse y probarse.
+- Sin proveedor de correo/dominio/destinatarios configurados.
+- Sin histórico append-only de cambios operativos de pistas/remontes.
+- Sin 10 comparaciones de estado, latencia de publicación ni cobertura verificadas.

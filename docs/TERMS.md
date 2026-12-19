@@ -3,10 +3,10 @@
 **Estado: borrador informativo. No constituye una oferta de venta activa.**
 
 ## 1. Titular y contacto
-Titular: Román Iglesias Salvador, persona física.
-Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
-Correo: Dr.SalvadorRoman@gmail.com.
-NIF: 72100948L.
+Titular: [COMPLETAR: titular], persona física.
+Domicilio: [COMPLETAR: domicilio].
+Correo: [COMPLETAR: correo de contacto].
+NIF: [COMPLETAR: NIF].
 
 ## 2. Producto
 CSV Audit es una herramienta local para analizar la estructura de archivos CSV. Comprueba encabezados vacíos o duplicados, filas con distinto número de columnas, celdas vacías, filas vacías, registros idénticos duplicados y delimitador detectado. Límite de archivo: 20 MB.
@@ -35,7 +35,7 @@ La licencia concreta y sus límites se describen en el archivo LICENSE incluido 
 La herramienta se ofrece como apoyo para detectar incidencias estructurales. El usuario debe revisar los resultados y conservar sus originales. Ningún resultado debe interpretarse como certificación de integridad, exactitud o idoneidad semántica. Esta cláusula no excluye responsabilidades que legalmente no puedan excluirse.
 
 ## 8. Reclamaciones y consultas
-Contacto: Dr.SalvadorRoman@gmail.com. Se responderá por un medio que permita conservar constancia de la comunicación. Se mantienen los derechos del consumidor a acudir a los organismos y tribunales competentes.
+Contacto: [COMPLETAR: correo de contacto]. Se responderá por un medio que permita conservar constancia de la comunicación. Se mantienen los derechos del consumidor a acudir a los organismos y tribunales competentes.
 
 ## 9. Estado del documento
 Documento preparado el 19-12-2026 como base documental. Requiere revisión jurídica y fiscal antes de publicarse como condiciones vinculantes o iniciar ventas.

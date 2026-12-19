@@ -1,4 +1,6 @@
-# Commercial build proof — BLOCKED / NOT GENERATED\n\nReference source commit: `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5` (production deployment `1d05f65a-fbb7-486c-9036-569031a5c5b9`, SUCCESS). This is not a commercial distribution build.
+# Commercial build proof — BLOCKED / NOT GENERATED
+
+Reference source commit: `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5` (production deployment `1d05f65a-fbb7-486c-9036-569031a5c5b9`, SUCCESS). This is not a commercial distribution build.
 
 ## Required proof
 

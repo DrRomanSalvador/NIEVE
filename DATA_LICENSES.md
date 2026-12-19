@@ -38,3 +38,19 @@
 - **CHE-SAIH:** históricos a solicitud; no se ha acreditado en esta revisión una licencia comercial/redistribución para la exportación concreta.
 
 La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La revisión no constituye asesoramiento jurídico ni sustituye confirmación del proveedor para cada dataset concreto.
+
+
+## DATA-TO-VALIDATION — producto y admisión de datos (19-12-2026)
+
+| Fuente | Uso comercial | Atribución / condición | Decisión de adquisición |
+|---|---|---|---|
+| AEMET OpenData 9445L/9451F | Reutilización de información pública permitida bajo el marco AEMET; confirmar condiciones del producto concreto | Citar AEMET, conservar metadatos/fechas y significado técnico; API key vigente | Sin histórico descargado en esta rama; clave API requerida para endpoints |
+| MITECO ERHIN GIS | Sí, para la cartografía ERHIN publicada en la página específica | © MITECO; no implica licencia automática sobre mediciones ni IP de terceros en documentos | Inventario GIS separado de mediciones; descarga GIS anterior bloqueada por robots no verificable |
+| MITECO ERHIN informes/campañas | Condicional por documento y derechos de terceros | Aviso legal MITECO con atribución; revisar cada documento | No usar ASTER/VAFN como ground truth |
+| CHE-SAIH N003/N004 | No acreditado para el export concreto | Requerir permiso escrito, QC, unidades, atribución y redistribución | Sin serie bruta histórica recibida |
+| ERA5-Land | Sí, con licencia Copernicus y términos CDS | Citar catálogo CDS y atribuir Copernicus Climate Change Service | Reanálisis meteorológico, covariable; no observación de nieve |
+| CERRA | Condicional a términos del producto CDS concreto; Copernicus permite reutilización con atribución | Citar el producto y Copernicus | Reanálisis, covariable; no ground truth |
+| Copernicus CLMS | Sí, sujeto a política abierta y términos del producto | Atribuir Copernicus y producto/versión/año; preservar QA y resolución | Producto satelital/modelado; no medición de pista |
+| Aramón | No, hasta permiso escrito de uso comercial | Licencia contractual y alcance de almacenamiento/derivados/display | Excluido |
+
+Referencias oficiales: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData ; https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html ; https://www.saihebro.com/datos/graficas ; https://ewds.climate.copernicus.eu/licences/licence-to-use-copernicus-products ; https://land.copernicus.eu/en/products/snow .

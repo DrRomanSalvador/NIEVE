@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-19  
 **Rama:** `fix/valuation-gaps`  
 **SHA base y producción:** `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`  
-**Deployment Railway:** `1d05f65a-fbb7-486c-9036-569031a5c5b9` — `SUCCESS`  
+**Deployment Railway:** `969dff84-d203-4d44-a587-b7eae327ba1d` — `SUCCESS`  
 **Regla:** no se modifica el precio. Solo se reconoce eliminación de descuento cuando el fix está probado en el SHA de corrección.
 
 ## Evidencia de reproducción
@@ -19,7 +19,7 @@
 
 | # | Error | Fix / estado en esta rama | Prueba disponible | Descuento que elimina | Descuento que permanece |
 |---|---|---|---|---|---|
-| 1 | README cita SHA antiguo | **Corregido documentalmente**: README identifica el deployment real y SHA base | Railway deployment registry: ID `1d05f65a-fbb7-486c-9036-569031a5c5b9`, commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`, SUCCESS | Descuento por trazabilidad documental de deployment, sujeto a revisión del commit de esta rama | Ninguno sobre ejecución funcional |
+| 1 | README cita SHA antiguo | **Corregido documentalmente**: README identifica el deployment real y SHA base | Railway deployment registry: ID `969dff84-d203-4d44-a587-b7eae327ba1d`, commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`, SUCCESS | Descuento por trazabilidad documental de deployment, sujeto a revisión del commit de esta rama | Ninguno sobre ejecución funcional |
 | 2 | STATE cita SHA/deployment antiguos | **Corregido documentalmente**: STATE actualizado al SHA y deployment observados; CI separado por SHA | Lectura Railway y GitHub Actions del SHA exacto | Descuento por inconsistencia del registro de estado | La corrección aún debe pasar CI en esta rama |
 | 3 | SECURITY_CERT cita `17c2a542` | **Corregido documentalmente** al deployment exacto; estado sigue PARTIAL y explícitamente no certifica seguridad | Railway deployment registry | Descuento por referencia obsoleta | Auditoría de seguridad, RBAC, CSP, secretos y restore siguen sin completar |
 | 4 | E2E no acreditado en SHA exacto | **EN EJECUCIÓN** sobre el candidato de corrección; workflow ampliado a Chromium desktop/móvil y captura de Formigal/Panticosa | Run `50532065645` en cola al actualizar este informe; no se atribuye PASS | Ninguno todavía | Run terminal SUCCESS, pruebas no omitidas, artefactos y SHA exacto |

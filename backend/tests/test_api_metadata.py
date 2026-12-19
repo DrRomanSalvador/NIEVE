@@ -48,7 +48,7 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     assert metadata["geoprocessing_api_enabled"] is False
     assert metadata["persistence_auto_init_enabled"] is False
     assert metadata["operational_status"] == "official_aemet_meteoalerta_feed_endpoint_configured; aramon_live_piste_status_not_ingested"
-    assert metadata["ingestion"] == "commercial_open_meteo_forecasts_fail_closed_or_explicit_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently"
+    assert metadata["ingestion"] == "aemet_hourly_station_observations_and_regional_daily_mountain_forecast; no Open-Meteo Free or Customer API in commercial mode"
 
 
 from types import SimpleNamespace

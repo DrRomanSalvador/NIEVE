@@ -346,6 +346,128 @@ async def _result(piste, weather, snow_observation=None):
         return result
 
 
+
+async def _fusion_source(name, awaitable):
+    """Return source payloads without converting unavailable data into model inputs."""
+    try:
+        payload = await awaitable
+        return {"source_id": name, "status": payload.get("status", payload.get("source_status", "AVAILABLE")),
+                "payload": payload}
+    except Exception as exc:
+        return {"source_id": name, "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__}
+
+
+@app.get("/api/prediction/fusion")
+async def unified_prediction_fusion(
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
+    mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
+):
+    """Unified, provenance-preserving prediction and evidence response.
+
+    Only weather and Aramon sector snow observations enter the current
+    numerical model. Geospatial and satellite catalogues are returned as
+    contextual evidence, never silently promoted to snow measurements.
+    """
+    from .geospatial_pipeline import fetch_osm_pistes, fetch_sentinel_catalogue
+    from .openskidata import openskidata_resort_area
+    from .aemet_open_data import fetch_aemet_station_inventory
+
+    geoprocessing_enabled = os.getenv("ENABLE_GEOPROCESSING_API", "false").strip().lower() in {"1", "true", "yes", "on"}
+    source_tasks = []
+    if geoprocessing_enabled:
+        source_tasks = [
+            ("OPENSTREETMAP_PISTES", fetch_osm_pistes(resort)),
+            ("COPERNICUS_STAC", fetch_sentinel_catalogue(resort)),
+            ("OPENSKIDATA_AREAS", openskidata_resort_area(resort)),
+        ]
+    else:
+        source_tasks = []
+    source_results = await asyncio.gather(
+        *(_fusion_source(name, task) for name, task in source_tasks)
+    ) if source_tasks else []
+
+    # AEMET inventory is metadata only; daily observations require a separately
+    # confirmed station ID and are not assumed to be snow-depth measurements.
+    aemet_inventory = await fetch_aemet_station_inventory()
+    source_results.append({
+        "source_id": "AEMET_OPEN_DATA_STATION_INVENTORY",
+        "status": aemet_inventory.get("status", "UNKNOWN"),
+        "payload": aemet_inventory,
+    })
+
+    prediction_status = "AVAILABLE"
+    prediction = None
+    if RESORTS.get(resort) is None:
+        prediction_status = "UNAVAILABLE"
+        prediction_reason = "No independently configured hourly weather coordinates/provider for this resort."
+    else:
+        selected_mode = mode or MODE
+        weather_bundle, snow_report = await asyncio.gather(
+            _weather_for_request(resort, selected_mode),
+            _snow_report_safe(),
+        )
+        weather = weather_bundle["data"]
+        pistes = [item for item in PISTES if item.resort == resort]
+        results = await asyncio.gather(*(
+            _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
+            for item in pistes
+        ))
+        normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+        await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
+        prediction = {
+            "mode": selected_mode,
+            "model_version": MODEL_VERSION,
+            "weather_provenance": weather_bundle.get("metadata", {}),
+            "snow_report_provenance": {
+                "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+                "status": snow_report.get("status"),
+                "report_issued_at": snow_report.get("report_issued_at"),
+                "freshness": snow_report.get("freshness"),
+                "is_live": snow_report.get("is_live", False),
+                "stale": snow_report.get("stale", False),
+            },
+            "piste_count": len(pistes),
+            "pistes": [
+                {"piste_id": item.id, "sector": item.sector, "name": item.name,
+                 "horizons": result.get("horizons", {})}
+                for item, result in zip(pistes, results)
+            ],
+        }
+        prediction_reason = None
+
+    return {
+        "system": "NIEVE_UNIFIED_PREDICTION_EVIDENCE",
+        "status": "PARTIAL" if prediction_status != "AVAILABLE" or not geoprocessing_enabled else "AVAILABLE",
+        "resort": resort,
+        "generated_at": datetime.now().astimezone().isoformat(),
+        "prediction_status": prediction_status,
+        "prediction_reason": prediction_reason,
+        "prediction": prediction,
+        "prediction_inputs_current_engine": [
+            "hourly_weather_forecast",
+            "aramon_sector_snow_depth_observation",
+        ] if prediction is not None else [],
+        "evidence_layers": source_results,
+        "not_yet_used_as_numerical_prediction_inputs": [
+            "OpenStreetMap piste geometry",
+            "OpenSkiData resort-area geometry",
+            "Copernicus Sentinel-1/2 catalogue metadata",
+            "CNIG/IGN MDT05 terrain raster",
+            "SAIH and ERHIN station/historical datasets",
+            "GNSS client tracks",
+            "AEMET daily climatology unless station is confirmed and adapter is explicitly integrated",
+        ],
+        "limitations": [
+            "Community geometries are not operator-certified piste alignments.",
+            "Sentinel STAC catalogue items are not processed satellite pixels.",
+            "The CNIG MDT05 is bare-earth terrain elevation, not snow depth or snow-surface elevation.",
+            "The current numerical model does not consume geospatial, DEM, Sentinel, SAIH, ERHIN or AEMET layers.",
+            "Predictions are experimental screening estimates and not operational opening, safety or avalanche decisions.",
+        ],
+    }
+
+
 @app.get("/health", include_in_schema=False)
 @app.get("/api/health")
 async def health():

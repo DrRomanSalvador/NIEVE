@@ -172,11 +172,14 @@ def test_continuous_store_keeps_successful_stale_raster_as_last_success(monkeypa
             return False
 
         def execute(self, query, params=None):
+            self.last_query = query
             if query.lstrip().startswith("INSERT"):
                 self.insert_params = params
             return self
 
         def fetchone(self):
+            if "to_regclass('public.continuous_feed_snapshots')" in self.last_query:
+                return ("continuous_feed_snapshots",)
             return None, None, None
 
     connection = FakeConnection()
@@ -202,11 +205,14 @@ def test_continuous_store_does_not_mark_empty_stale_attempt_as_last_success(monk
             return False
 
         def execute(self, query, params=None):
+            self.last_query = query
             if query.lstrip().startswith("INSERT"):
                 self.insert_params = params
             return self
 
         def fetchone(self):
+            if "to_regclass('public.continuous_feed_snapshots')" in self.last_query:
+                return ("continuous_feed_snapshots",)
             return None, None, None
 
     connection = FakeConnection()

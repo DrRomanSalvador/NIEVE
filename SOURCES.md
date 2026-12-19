@@ -37,3 +37,27 @@
 - Copernicus Sentinel legal notice: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice
 - Copernicus Data Space terms: https://dataspace.copernicus.eu/terms-and-conditions
 - Aramón, código de conducta: https://www.aramon.com/transparencia-compliance.html
+
+
+## Commercial readiness and technical execution snapshot — 19-12-2026
+
+The classifications below separate commercial permission from actual connector execution. They do not imply that a source is live in production.
+
+| Source | Commercial classification | Technical state at this cut-off | Permitted presentation |
+|---|---|---|---|
+| AEMET OpenData | OK_COMMERCIAL under general reuse notice; verify product-specific restrictions | Station/mountain adapters are in deployed source; production ingestion and measured latency not demonstrated | Show observation/forecast only with original source timestamps and explicit freshness; no invented 48 h coverage |
+| ECMWF AIFS Open Data | OK_COMMERCIAL for applicable Open Data subset under CC BY 4.0 + ECMWF terms | Code/probe history exists; NWP persistence schema missing in production README; predictor consumption not verified | Forecast only when source GRIB, model, cycle, lead, variable and checksum are persisted |
+| Copernicus CLMS | OK_COMMERCIAL under CLMS data policy with attribution | Catalogue metadata/discovery only; no verified live raster download, QA and persisted product in production | Show catalogue/discovery status only until raster and QA exist |
+| ERA5-Land / CERRA | OK_COMMERCIAL for applicable Copernicus products | Historical reanalysis context; not live observation and not local ground truth | Label as reanalysis with product version and temporal support |
+| Aramón | BLOCKED | No ingestion | External link only until written permission |
+| Open-Meteo Free hosted API | BLOCKED for commercial build | Main README records legacy public endpoint use in production; PR #191's hard-disable is closed unmerged and CI failed | Never distribute current main deployment as commercially cleared build |
+
+## Rights references
+
+- AEMET reuse notice: https://www.aemet.es/es/nota_legal
+- ECMWF Open Data: https://www.ecmwf.int/en/forecasts/datasets/open-data
+- ECMWF terms and attribution: https://apps.ecmwf.int/datasets/licences/general/
+- CLMS Data Policy: https://land.copernicus.eu/en/data-policy
+- Open-Meteo Free terms: https://open-meteo.com/en/terms
+
+No latency or coverage figure is reported because no timed series of production ingestion was observed in this review.

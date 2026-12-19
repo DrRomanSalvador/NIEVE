@@ -210,36 +210,67 @@ async def ingest_aemet_mountain_forecast() -> dict[str, Any]:
 
 
 async def ingest_ecmwf() -> dict[str, Any]:
-    """Best-effort ECMWF open data probe into continuous_store (no DB required)."""
+    """Expose the scheduler's PostgreSQL result without issuing a second ECMWF download.
+
+    The official ingestion scheduler owns acquisition, GRIB validation and NWP
+    persistence. This continuous-store entry is only a database-backed status
+    projection consumed by source-evidence responses.
+    """
     if os.getenv("ECMWF_OPEN_DATA_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
-        continuous_store.put("ecmwf_open_data", None, status="DISABLED", source_url="https://registry.opendata.aws/ecmwf-forecasts/")
-        return {"status": "DISABLED"}
-    try:
-        from .ecmwf_open_data import fetch_ecmwf_open_data
-        lat, lon = RESORTS["formigal"]
-        bundle = await _retry("ecmwf", lambda: fetch_ecmwf_open_data(lat, lon))
-        status_raw = (bundle or {}).get("status")
-        if status_raw == "AVAILABLE":
-            status = "ONLINE"
-        elif status_raw in {"STALE", "CYCLE_MISMATCH"}:
-            status = "DEGRADED"
-        else:
-            status = "UNAVAILABLE"
         continuous_store.put(
-            "ecmwf_open_data",
-            {
-                "status": status_raw,
-                "run_issued_at_utc": (bundle or {}).get("run_issued_at_utc"),
-                "retrieved_at_utc": (bundle or {}).get("retrieved_at_utc"),
-                "models": list(((bundle or {}).get("runs") or {}).keys()) if isinstance((bundle or {}).get("runs"), dict) else None,
-            },
-            status=status,
+            "ecmwf_open_data", None, status="DISABLED",
             source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+            extra={"reason": "ECMWF_OPEN_DATA_DISABLED"},
         )
-        return {"status": status, "provider_status": status_raw}
+        return {"status": "DISABLED", "persisted": False}
+
+    try:
+        from .db import nwp_persistence_status
+
+        persistence = await nwp_persistence_status()
+        runs = int(persistence.get("runs_count") or 0)
+        values = int(persistence.get("values_count") or 0)
+        latest_run = persistence.get("latest_run_issued_at")
+        status = "UNAVAILABLE"
+        age_seconds = None
+        if latest_run:
+            issued = datetime.fromisoformat(str(latest_run).replace("Z", "+00:00"))
+            if issued.tzinfo is None:
+                issued = issued.replace(tzinfo=timezone.utc)
+            age_seconds = max(0, int((datetime.now(timezone.utc) - issued.astimezone(timezone.utc)).total_seconds()))
+        if persistence.get("status") in {"ready", "schema_ready_no_data"} and runs > 0 and values > 0:
+            status = "ONLINE" if age_seconds is not None and age_seconds <= 36 * 60 * 60 else "DEGRADED"
+
+        payload = {
+            "status": persistence.get("status"),
+            "runs_count": runs,
+            "values_count": values,
+            "latest_run_issued_at": latest_run,
+            "latest_valid_at": persistence.get("latest_valid_at"),
+            "age_seconds": age_seconds,
+            "acquisition_owner": "ingestion_scheduler.ingest_ecmwf",
+            "duplicate_provider_fetch": False,
+        }
+        continuous_store.put(
+            "ecmwf_open_data", payload, status=status,
+            source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+            extra={"database_backed": True, "provider_requests_from_continuous_cycle": False},
+        )
+        return {
+            "status": status,
+            "persisted": runs > 0 and values > 0,
+            "runs": runs,
+            "values": values,
+            "latest_run_issued_at": latest_run,
+            "age_seconds": age_seconds,
+        }
     except Exception as exc:
-        continuous_store.put("ecmwf_open_data", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
-        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+        continuous_store.put(
+            "ecmwf_open_data", None, status="UNAVAILABLE",
+            source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+            extra={"error": type(exc).__name__, "provider_requests_from_continuous_cycle": False},
+        )
+        return {"status": "UNAVAILABLE", "persisted": False, "error": type(exc).__name__}
 
 
 async def ingest_che_erhin() -> dict[str, Any]:

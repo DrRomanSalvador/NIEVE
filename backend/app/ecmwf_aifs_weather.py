@@ -138,7 +138,7 @@ def build_aifs_hourly_weather(
     }
     rows = []
     accumulation_resets = {parameter: [] for parameter in ACCUMULATED_PARAMETERS}
-    snowfall_roundoff_adjustments = 0
+    snowfall_roundoff_adjustment_leads = []
     max_snowfall_roundoff_delta_mm_per_hour = 0.0
     for hour in range(1, MAX_HORIZON_HOURS + 1):
         lower = ((hour - 1) // NATIVE_STEP_HOURS) * NATIVE_STEP_HOURS
@@ -179,7 +179,8 @@ def build_aifs_hourly_weather(
                 f"tp_mm_per_hour={precip_mm:.8g}:sf_swe_mm_per_hour={snowfall_swe_mm:.8g}"
             )
         if snowfall_roundoff_delta > 0:
-            snowfall_roundoff_adjustments += 1
+            if upper not in snowfall_roundoff_adjustment_leads:
+                snowfall_roundoff_adjustment_leads.append(upper)
             max_snowfall_roundoff_delta_mm_per_hour = max(
                 max_snowfall_roundoff_delta_mm_per_hour, snowfall_roundoff_delta
             )
@@ -215,7 +216,8 @@ def build_aifs_hourly_weather(
             "hourly_derivation": "linear_interpolation_for_instantaneous_fields; uniform_allocation_of_native_6h_accumulations",
             "accumulation_reset_leads_hours": accumulation_resets,
             "snowfall_precipitation_roundoff_tolerance_mm_per_hour": 0.01,
-            "snowfall_precipitation_roundoff_adjustments": snowfall_roundoff_adjustments,
+            "snowfall_precipitation_roundoff_adjustments": len(snowfall_roundoff_adjustment_leads),
+            "snowfall_precipitation_roundoff_adjustment_leads_hours": snowfall_roundoff_adjustment_leads,
             "max_snowfall_precipitation_roundoff_delta_mm_per_hour": max_snowfall_roundoff_delta_mm_per_hour,
             "snowfall_depth_prior": "1_mm_SWE_to_1_cm_fresh_snow_at_100_kg_m3",
             "coordinates": {"latitude": expected_latitude, "longitude": expected_longitude},

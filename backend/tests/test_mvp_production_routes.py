@@ -16,6 +16,7 @@ def test_mvp_routes_are_mounted_in_openapi():
     assert "/api/ingestion/continuous-store" in paths
     assert "/api/pilot/live-aramon" in paths
     assert "/api/pilot/live-aramon.csv" in paths
+    assert "/api/pilot/live-aramon.pdf" in paths
 
 
 def test_manual_refresh_requires_admin_token(monkeypatch):
@@ -118,6 +119,11 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert "license_status" in csv_response.text
     assert "NOT_CLEARED_LINK_ONLY" in csv_response.text
     assert "AEMET" in csv_response.text
+
+    pdf_response = client.get("/api/pilot/live-aramon.pdf")
+    assert pdf_response.status_code == 200
+    assert pdf_response.headers["content-type"] == "application/pdf"
+    assert pdf_response.content.startswith(b"%PDF-")
 
 
 def test_legacy_sector_board_is_disabled_in_commercial_pilot_mode(monkeypatch):

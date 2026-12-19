@@ -147,8 +147,15 @@ def test_catalogue_date_parser_accepts_slash_delimited_dates():
     assert module.row_date({"filename": "sce_2026/12/15_cog.tif"}) == date(2026, 12, 15)
 
 
-def test_ingestion_status_distinguishes_stale_catalogue_from_failed_raster_access():
+def test_ingestion_status_distinguishes_fresh_stale_and_unavailable_products():
+    recent = [date(2026, 12, 15)]
+    stale = [date(2026, 10, 2)]
+    error = [{"error_types": ["HTTPError"]}]
+    asset = [{"sha256": "abc"}]
     assert module._classify_ingestion_status([], [], []) == "NO_RECENT_PRODUCTS"
-    assert module._classify_ingestion_status([], [{"error_types": ["HTTPError"]}], [date(2026, 12, 15)]) == "UNAVAILABLE"
-    assert module._classify_ingestion_status([{"sha256": "abc"}], [{"error_types": ["HTTPError"]}], [date(2026, 12, 15)]) == "DEGRADED"
-    assert module._classify_ingestion_status([{"sha256": "abc"}], [], [date(2026, 12, 15)]) == "ONLINE"
+    assert module._classify_ingestion_status([], error, recent) == "UNAVAILABLE"
+    assert module._classify_ingestion_status(asset, error, recent) == "DEGRADED"
+    assert module._classify_ingestion_status(asset, [], recent) == "ONLINE"
+    assert module._classify_ingestion_status([], error, stale, stale=True) == "UNAVAILABLE"
+    assert module._classify_ingestion_status(asset, error, stale, stale=True) == "STALE_DEGRADED"
+    assert module._classify_ingestion_status(asset, [], stale, stale=True) == "STALE_DATA"

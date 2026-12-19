@@ -137,6 +137,7 @@ def build_aifs_hourly_weather(
         for parameter in ACCUMULATED_PARAMETERS
     }
     rows = []
+    accumulation_resets = {parameter: [] for parameter in ACCUMULATED_PARAMETERS}
     for hour in range(1, MAX_HORIZON_HOURS + 1):
         lower = ((hour - 1) // NATIVE_STEP_HOURS) * NATIVE_STEP_HOURS
         upper = lower + NATIVE_STEP_HOURS
@@ -151,7 +152,15 @@ def build_aifs_hourly_weather(
                 previous = accumulated[parameter][lower] if lower else 0.0
                 amount = current - previous
                 if amount < -1e-6:
-                    raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased")
+                    if parameter == "ssrd":
+                        # ECMWF surface short-wave radiation can reset its
+                        # accumulated counter at a forecast-day boundary.
+                        # A reset is recorded, never silently treated as a
+                        # negative hourly flux.
+                        accumulation_resets[parameter].append(upper)
+                        amount = current
+                    else:
+                        raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased")
                 amount = max(0.0, amount)
             else:
                 amount = current
@@ -193,6 +202,7 @@ def build_aifs_hourly_weather(
             "native_temporal_resolution_hours": 6,
             "derived_hourly_rows": MAX_HORIZON_HOURS,
             "hourly_derivation": "linear_interpolation_for_instantaneous_fields; uniform_allocation_of_native_6h_accumulations",
+            "accumulation_reset_leads_hours": accumulation_resets,
             "snowfall_depth_prior": "1_mm_SWE_to_1_cm_fresh_snow_at_100_kg_m3",
             "coordinates": {"latitude": expected_latitude, "longitude": expected_longitude},
             "grid_point": {"latitude": grid_latitude, "longitude": grid_longitude,

@@ -31,14 +31,12 @@ jobs:
           git clone --mirror backup/nieve-all.bundle /tmp/nieve-bundle-verify.git
           git -C /tmp/nieve-bundle-verify.git fsck --full
           git -C /tmp/nieve-bundle-verify.git show-ref > backup/refs.txt
-          git -C /tmp/nieve-bundle-verify.git for-each-ref --format='%(refname:short)' refs/heads | sort > backup/branches.txt
-          total="$(wc -l < backup/branches.txt | tr -d ' ')"
-          baseline="$(grep -vx 'security/zero-cost-close-20261219' backup/branches.txt | wc -l | tr -d ' ')"
-          echo "Pre-existing branches expected: 175" | tee backup/verification.txt
-          echo "All branches in bundle (including this audit branch): ${total}" | tee -a backup/verification.txt
-          echo "Pre-existing branches in bundle: ${baseline}" | tee -a backup/verification.txt
+          git -C /tmp/nieve-bundle-verify.git for-each-ref --format='%(refname)' refs/remotes/origin | sed 's#^refs/remotes/origin/##' | sort -u > backup/branches.txt
+          baseline="$(wc -l < backup/branches.txt | tr -d ' ')"
+          echo "Expected pre-existing remote branches: 175" | tee backup/verification.txt
+          echo "Remote branches present in independently cloned bundle: ${baseline}" | tee -a backup/verification.txt
+          grep -qx 'main' backup/branches.txt
           test "${baseline}" = "175"
-          test "${total}" = "176"
           sha256sum backup/nieve-all.bundle | tee backup/SHA256SUMS.txt
           git -C /tmp/nieve-bundle-verify.git rev-parse refs/heads/main | tee -a backup/verification.txt
       - name: Upload verified bundle

@@ -177,7 +177,7 @@ jobs:
           exit "$test_status"
 
   browser-e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Start clean-clone one-command demo and measure startup
@@ -211,7 +211,7 @@ jobs:
           test -n "$CHROME_PATH"
           npx lighthouse http://127.0.0.1:8000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=artifacts/lighthouse-report.json --quiet
       - name: Upload browser screenshots and report
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: nieve-browser-e2e
@@ -227,6 +227,7 @@ jobs:
           rm -f .env
 
   commercial-package:
+    if: github.event_name != 'pull_request'
     needs: browser-e2e
     runs-on: ubuntu-latest
     steps:
@@ -256,9 +257,10 @@ jobs:
 
 
   governance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -285,9 +287,9 @@ jobs:
           mkdir -p release
           pip-licenses --format=json --output-file=release/licenses.json
           cyclonedx-py environment --output-file release/sbom.json --output-format JSON
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan repository history for secrets without uploading artifacts
+        run: |
+          docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:v8.24.3 detect --source=/repo --redact --exit-code=2
       - name: Enumerate tracked Markdown inputs for Lychee
         run: |
           mkdir -p release
@@ -307,6 +309,7 @@ jobs:
       - name: Classify external transient failures as NO_VERIFICADO; fail confirmed broken links
         run: python scripts/classify_lychee_report.py release/lychee-results.json release/LYCHEE_NO_VERIFICADO.md
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: nieve-governance-evidence
           path: release/

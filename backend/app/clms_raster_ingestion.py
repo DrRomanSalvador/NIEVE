@@ -401,6 +401,15 @@ def _extract_station_window(
     return metadata
 
 
+def _candidate_urls_for_date(selected_rows: list[tuple[date, list[str]]], target_date: date) -> list[str]:
+    return list(dict.fromkeys(
+        url
+        for row_day, urls in selected_rows
+        if row_day == target_date
+        for url in urls
+    ))
+
+
 async def _ingest_clms_sce_rasters() -> dict:
     if not _eodata_credentials_configured():
         return {
@@ -448,8 +457,9 @@ async def _ingest_clms_sce_rasters() -> dict:
     assets: list[dict] = []
     errors: list[dict] = []
     for day in dates:
-        day_rows = [urls for row_day, urls in dated_rows if row_day == day]
-        candidate_urls = list(dict.fromkeys(url for urls in day_rows for url in urls))
+        # Use the selected set: stale backfill rows are deliberately
+        # separate from fresh rows and must still reach the authenticated S3 reader.
+        candidate_urls = _candidate_urls_for_date(selected_rows, day)
         for station_id, station in stations.items():
             saved = None
             station_errors = []

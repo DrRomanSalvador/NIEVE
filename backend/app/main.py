@@ -217,6 +217,9 @@ async def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo", "public"):
         raise HTTPException(422, "mode must be demo, open_meteo or public")
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial and mode == "public":
+        raise HTTPException(403, "Open-Meteo Free API is non-commercial and disabled in LIVE-ARAMON pilot mode.")
     try:
         result = await forecast_bundle(*RESORTS[resort], mode)
     except Exception as exc:

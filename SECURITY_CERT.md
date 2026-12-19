@@ -29,3 +29,10 @@
 7. Revisión independiente de seguridad antes de datos operativos.
 
 No se declara el sistema seguro para producción ni apto para decisiones críticas.
+
+
+## LIVE-ARAMON — límites de seguridad y operación (19-12-2026)
+
+Esta ampliación no es una certificación. No se han modificado secretos ni variables de Railway, no se ha aplicado migración en producción y no se ha enviado correo.
+
+Pendiente antes de habilitar piloto multiusuario: roles admin/técnico/lector con autenticación real; autorización por recurso; audit log append-only; gestión de secretos y rotación; política de retención; backup y restore ensayados; revisión de exposición de endpoints/exportaciones; protección de datos personales en logs; prueba de email y SPF/DKIM/DMARC. El token de ingesta existente no equivale a un sistema completo de roles.

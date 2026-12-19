@@ -14,6 +14,9 @@ def test_mvp_routes_are_mounted_in_openapi():
     assert "/api/realtime/refresh" in paths
     assert "/api/ops/sector-board" in paths
     assert "/api/ingestion/continuous-store" in paths
+    assert "/api/pilot/live-aramon" in paths
+    assert "/api/pilot/live-aramon.csv" in paths
+    assert "/api/pilot/live-aramon.pdf" in paths
 
 
 def test_manual_refresh_requires_admin_token(monkeypatch):
@@ -75,3 +78,84 @@ def test_sector_board_abstains_instead_of_using_synthetic_prior_without_fresh_sn
             assert piste["h48"]["status"] == "MISSING_HORIZON"
             assert piste["h24"].get("physical_continuity_probability") is None
             assert piste["h24"].get("median_depth_cm") is None
+
+
+def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
+    from app import continuous_store
+
+    forecast_payload = {
+        "status": "ONLINE",
+        "days_returned": 1,
+        "days": [{
+            "status": "AVAILABLE",
+            "validity": "sábado 19 diciembre 2026",
+            "summary": "Precipitaciones débiles; cota de nieve 1200 m.",
+            "source_url": "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=3",
+            "fetched_at": "2026-12-19T10:00:00+00:00",
+        }],
+    }
+    def fake_get(source, **kwargs):
+        if source == "aemet_mountain_forecast":
+            payload = forecast_payload
+        elif source == "aemet_station_observations":
+            payload = {"stations": {
+                "formigal": {
+                    "status": "AVAILABLE", "station_id": "9445L", "station_name": "Formigal, Sarrios",
+                    "elevation_m": 1800, "latitude": 42.7625, "longitude": -0.3927778,
+                    "source_url": "https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?l=9445L",
+                    "latest_observation": {
+                        "observed_at": "2026-12-19T08:00:00+00:00", "temperature_c": 0.9,
+                        "wind": {"speed_kmh": 6.0}, "gust": {"speed_kmh": 17.0},
+                        "precipitation_mm": 2.0,
+                    },
+                    "observations": [{"observed_at": "2026-12-19T08:00:00+00:00"}],
+                },
+                "panticosa": {
+                    "status": "AVAILABLE", "station_id": "9451F", "station_name": "Panticosa, Petrosos",
+                    "elevation_m": 1850, "latest_observation": {"observed_at": "2026-12-19T04:00:00+00:00"},
+                    "observations": [{"observed_at": "2026-12-19T04:00:00+00:00"}],
+                },
+            }}
+        else:
+            payload = {"observations": []}
+        return {
+            "source": source, "status": "ONLINE", "fetched_at": "2026-12-19T10:00:00+00:00",
+            "last_success_at": "2026-12-19T10:00:00+00:00", "age_seconds": 60,
+            "payload": payload, "last_success_payload": payload,
+        }
+    monkeypatch.setattr(continuous_store, "get", fake_get)
+    monkeypatch.setattr(continuous_store, "snapshot", lambda: {})
+
+    client = TestClient(app)
+    response = client.get("/api/pilot/live-aramon")
+    assert response.status_code == 200
+    board = response.json()
+    assert set(board["resorts"]) == {"formigal", "panticosa"}
+    assert board["resorts"]["formigal"]["pistes"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
+    assert board["resorts"]["panticosa"]["lifts"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
+    assert board["resorts"]["formigal"]["weather_current"]["station_id"] == "9445L"
+    assert board["resorts"]["formigal"]["weather_current"]["temperature_c"] == 0.9
+    assert board["resorts"]["formigal"]["weather_current"]["status"] == "STALE"
+    assert board["resorts"]["formigal"]["weather_current"]["observation_age_seconds"] > 2 * 60 * 60
+    assert board["resorts"]["panticosa"]["weather_current"]["status"] == "STALE"
+    assert board["resorts"]["formigal"]["daily_mountain_forecast"]["shared_regional_payload"]["days"]
+
+    csv_response = client.get("/api/pilot/live-aramon.csv")
+    assert csv_response.status_code == 200
+    assert "text/csv" in csv_response.headers["content-type"]
+    assert "license_status" in csv_response.text
+    assert "NOT_CLEARED_LINK_ONLY" in csv_response.text
+    assert "AEMET" in csv_response.text
+    assert "temperature" in csv_response.text
+    assert "0.9" in csv_response.text
+
+    pdf_response = client.get("/api/pilot/live-aramon.pdf")
+    assert pdf_response.status_code == 200
+    assert pdf_response.headers["content-type"] == "application/pdf"
+    assert pdf_response.content.startswith(b"%PDF-")
+
+
+def test_legacy_sector_board_is_disabled_in_commercial_pilot_mode(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    response = TestClient(app).get("/api/ops/sector-board?resort=formigal")
+    assert response.status_code == 403

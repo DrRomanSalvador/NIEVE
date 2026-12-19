@@ -30,3 +30,23 @@ def test_ingest_weather_removes_binary_payload_before_jsonb_store(monkeypatch):
     full = next(payload for source, payload, _ in captured if source == "weather_formigal_full")
     assert "raw_payload_bytes" not in full
     assert full["metadata"]["source"] == "open_meteo_public"
+
+
+def test_ingest_weather_disables_free_api_in_commercial_pilot(monkeypatch):
+    captured = []
+
+    def fake_put(source, payload, **kwargs):
+        captured.append((source, payload, kwargs))
+        return {"source": source, "backend": "postgresql"}
+
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "put", fake_put)
+
+    result = asyncio.run(continuous_ingestion.ingest_weather("formigal"))
+
+    assert result == {"status": "DISABLED", "reason": "COMMERCIAL_LICENSE_REQUIRED"}
+    assert captured[0][0] == "weather_formigal"
+    assert captured[0][1] is None
+    assert captured[0][2]["status"] == "DISABLED"
+    assert captured[0][2]["extra"]["free_api_disabled"] is True

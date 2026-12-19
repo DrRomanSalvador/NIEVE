@@ -1,33 +1,45 @@
-# Propuesta de piloto NIEVE — Grupo Aramón (borrador condicionado)
+# Propuesta de piloto LIVE-ARAMON — Formigal y Panticosa
 
-**Estado:** propuesta comercial preliminar; no es una oferta aceptada ni un compromiso de rendimiento.  
-**Precio propuesto:** **9.500 €** (tratamiento de IVA, facturación, viajes y condiciones de pago por acordar).  
-**Duración:** 8–12 semanas desde la recepción y aceptación de los datos y la designación de responsables.  
-**Ámbito:** una estación o un sector, elegido conjuntamente; una temporada histórica completa con datos suficientes.
+**Estado comercial:** BLOQUEADO / PREOFERTA CONDICIONADA.  
+**Duración objetivo:** 8 semanas, desde que estén habilitados datos, responsables, licencias y aceptación de seguridad.  
+**Ámbito objetivo:** Formigal y Panticosa.  
+**Precio objetivo interno:** 12.500 € + IVA si procede. **No es una oferta comercial emitida ni un precio actualmente defendible**: no debe cotizarse ni facturarse hasta superar las puertas de fuentes, producto, alertas, calidad y legal.
 
-## Objetivo
-Determinar, con datos del operador y un protocolo acordado antes del análisis, si los componentes de NIEVE aportan información útil y medible para el seguimiento del manto y la planificación técnica. El piloto valida una hipótesis; no promete una predicción operativa.
+## Resultado que se pretende entregar
 
-## Entregables
-1. Dashboard configurado para el ámbito, periodo, horizonte y fuentes acordados, con procedencia y estado de calidad visibles.
-2. Informe de validación reproducible: cobertura, MAE/RMSE de profundidad si existen observaciones comparables, métricas ROS solo si hay etiquetas de evento suficientes, comparación con persistencia y climatología, incertidumbre y limitaciones.
-3. Manual de uso y sesión de transferencia/formación.
-4. Paquete de datos derivados/exportables y registro de incidencias del piloto, sujeto a derechos y contrato.
+Una vista única de operaciones para dos estaciones que reúna, con procedencia visible:
+- Parte oficial y estados de pistas/remontes, solo tras permiso de reutilización comercial.
+- Enlaces a webcams oficiales; imágenes no se copian ni incrustan sin licencia.
+- Nieve observada y espesor solo cuando la fuente lo mida y la licencia lo permita.
+- Meteorología y previsión diaria/horaria con fuente, ciclo, fecha y cobertura.
+- Historial operativo y meteorológico de siete días cuando la persistencia append-only esté habilitada.
+- Alertas deduplicadas en panel y email tras configurar y validar el canal.
+- Exportación CSV/PDF con procedencia, cobertura y limitaciones.
 
-## Datos que debe aportar el cliente
-Series fechadas de profundidad de nieve, meteorología y, si están disponibles, producción de nieve y pisado; unidades, zona horaria, identificador de estación/sensor/sector, metadatos de ubicación/cota, controles de calidad y permiso escrito para tratamiento durante el piloto. La geometría de pistas y los estados operativos se incorporan solo si el cliente acredita derechos y los facilita.
+## Trabajo de 8 semanas
 
-## Criterios de éxito (se congelan antes del backtest)
-- Integridad y trazabilidad de datos documentadas; ninguna ausencia convertida en cero.
-- Backtest temporal fuera de muestra frente a persistencia y climatología, con el mismo conjunto de casos y observaciones.
-- Métricas, N, cobertura, sesgo y límites reportados por variable/horizonte; no se fija umbral de skill sin acordarlo con el cliente.
-- Dashboard y manual aceptados mediante prueba de usuario.
-- Si no hay datos suficientes o derechos válidos, el resultado será BLOCKED / plan de validación, no una validación positiva.
+1. **Semana 1 — fuentes y derechos:** autorización Aramón; API keys AEMET si necesarias; lista de fuentes aprobadas; responsables y roles.
+2. **Semana 2 — conectores:** AEMET y ECMWF con datos comerciales reutilizables; Aramón solo por endpoint autorizado; ingestión con hash, frecuencia, fallback y QC.
+3. **Semana 3 — modelo/histórico:** estados de pistas/remontes, meteorología, nieve, ejecuciones de ingesta y cambios append-only; backup y restore ensayados.
+4. **Semana 4 — dashboard:** dos estaciones, sectores, cobertura, frescura y estado vacío; enlaces oficiales.
+5. **Semana 5 — alertas:** reglas acordadas, deduplicación, email, reintentos, ACK/resolución.
+6. **Semana 6 — exportación:** CSV/PDF probados con trazabilidad.
+7. **Semana 7 — validación:** 10 comparaciones con parte oficial, latencia, cobertura, discrepancias y fallos/fallback.
+8. **Semana 8 — aceptación:** revisión conjunta, documentación, formación y entrega.
 
-## Exclusiones
-No incluye sistema de seguridad, predicción oficial, recomendación de apertura/cierre, garantía de disponibilidad, integración en procesos críticos, cobertura de todas las estaciones, sensores, compra de datos, operación 24/7, soporte anual ni sustitución de sistemas existentes.
+## Condiciones previas
 
-## Dependencias y condiciones de inicio
-Firma de contrato y anexo de tratamiento de datos cuando proceda; responsable técnico del cliente; datos históricos y diccionario; autorización de fuentes; definición de estación/sector; acceso de prueba. El calendario se desplaza si cualquiera de estos elementos se retrasa.
+- Permiso escrito de Aramón para reutilizar/almacenar el parte, estados de pistas/remontes y cualquier inventario/cartografía que se integre.
+- Datos históricos del operador con timestamps, unidades, identificadores, QC y derechos de uso.
+- Confirmación del responsable de estación y técnico de datos.
+- Acceso a secretos del proveedor por canal seguro; nunca en Git ni frontend.
+- Backup privado y restauración probada antes de cualquier migración de producción.
+- Proveedor de email y dominio de envío configurados; si no existe opción gratuita y adecuada, se cotiza aparte y no se activa con gasto cero.
 
-**Revisión legal:** pendiente; esta propuesta no debe firmarse ni enviarse como oferta vinculante sin revisión contractual, fiscal y de propiedad intelectual.
+## Exclusiones y límites
+
+No es un sistema oficial de apertura, seguridad, avalanchas ni prevención de accidentes. No garantiza exactitud ni disponibilidad. La predicción física de nieve sigue experimental y no calibrada para el dominio local. El dashboard no inventa datos ausentes. La fase actual no acredita SLA ni uso comercial de contenidos Aramón.
+
+## Puertas de aceptación
+
+La oferta de 12.500 € solo se emite si fuentes, licencias, ingesta, dashboard, alertas deduplicadas, exportación, validación, seguridad y legal están en PASS. A fecha de este documento hay puertas BLOCKED/PARTIAL; por ello el precio es únicamente objetivo interno.

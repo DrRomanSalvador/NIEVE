@@ -141,9 +141,15 @@ def _snapshot_status() -> dict:
 
 async def ingest_open_meteo(resort: str = "formigal") -> dict:
     lat, lon = RESORTS[resort]
+    api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
+    base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial and not (api_key and base.startswith("https://customer-api.open-meteo.com/")):
+        _set_status("open_meteo_" + resort, status="UNAVAILABLE",
+                    source_url="https://api.open-meteo.com/v1/forecast",
+                    detail="COMMERCIAL_LICENSE_REQUIRED; free API is disabled in pilot commercial mode")
+        return {"status": "UNAVAILABLE", "persisted": False, "reason": "COMMERCIAL_LICENSE_REQUIRED"}
     try:
-        api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
-        base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
         mode = "open_meteo" if api_key and base.startswith("https://customer-api.open-meteo.com/") else "public"
         bundle = await forecast_bundle(lat, lon, mode)
         meta = bundle.get("metadata", {})
@@ -451,6 +457,11 @@ async def ingest_aemet() -> dict:
 
 
 async def ingest_saih() -> dict:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        _set_status("saih_ebro", status="UNCONFIGURED",
+                    source_url="https://saihebro.es/datos/",
+                    detail="COMMERCIAL_TERMS_NOT_VERIFIED; no SAIH feed ingestion in pilot mode")
+        return {"status": "UNCONFIGURED", "reason": "COMMERCIAL_TERMS_NOT_VERIFIED"}
     if not SAIH_URL:
         _set_status("saih_ebro", status="UNCONFIGURED", detail="No verified public feed URL configured; no endpoint guessed.")
         return {"status": "UNCONFIGURED", "detail": "No verified public feed URL configured; endpoint not guessed."}

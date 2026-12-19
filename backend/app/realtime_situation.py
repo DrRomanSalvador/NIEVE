@@ -26,7 +26,7 @@ def build_realtime_situation() -> dict[str, Any]:
     scheduler_on = os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
     core_keys = [
         "weather_formigal", "weather_formigal_full", "aramon_snow_report",
-        "saih_telenivometers", "aemet_mountain_bulletin", "ecmwf_open_data",
+        "saih_telenivometers", "aemet_mountain_bulletin", "aemet_station_observations", "aemet_mountain_forecast", "ecmwf_open_data",
         "clms_fsc_catalogue", "che_erhin_weekly", "icearagon_services",
     ]
     sources = {}

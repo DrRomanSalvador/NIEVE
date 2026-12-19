@@ -38,6 +38,14 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
     key = os.getenv("OPEN_METEO_API_KEY", "").strip()
     base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
     mode = "open_meteo" if key and base.startswith("https://customer-api.open-meteo.com/") else "public"
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial and not (key and base.startswith("https://customer-api.open-meteo.com/")):
+        continuous_store.put(
+            f"weather_{resort}", None, status="DISABLED",
+            source_url="https://api.open-meteo.com/v1/forecast",
+            extra={"reason": "COMMERCIAL_LICENSE_REQUIRED", "free_api_disabled": True},
+        )
+        return {"status": "DISABLED", "reason": "COMMERCIAL_LICENSE_REQUIRED"}
     try:
         async def _run():
             return await forecast_bundle(lat, lon, mode)
@@ -55,6 +63,13 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
 
 
 async def ingest_aramon() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put(
+            "aramon_snow_report", None, status="DISABLED",
+            source_url="https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+            extra={"reason": "COMMERCIAL_REUSE_RIGHTS_NOT_ESTABLISHED", "mode": "LINK_ONLY"},
+        )
+        return {"status": "DISABLED", "reason": "COMMERCIAL_REUSE_RIGHTS_NOT_ESTABLISHED"}
     from .snow_observations import fetch_aramon_report
     try:
         report = await _retry("aramon", lambda: fetch_aramon_report(force_refresh=True))
@@ -67,6 +82,11 @@ async def ingest_aramon() -> dict[str, Any]:
 
 
 async def ingest_saih() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("saih_telenivometers", None, status="DISABLED",
+                             source_url="https://saihebro.es/datos/",
+                             extra={"reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"}
     from .saih_telenivometers import fetch_saih_telenivometers
     try:
         payload = await _retry("saih", lambda: fetch_saih_telenivometers(force_refresh=True))
@@ -89,6 +109,59 @@ async def ingest_aemet_mountain() -> dict[str, Any]:
         return {"status": status}
     except Exception as exc:
         continuous_store.put("aemet_mountain_bulletin", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_station_observations() -> dict[str, Any]:
+    """Ingest public hourly AEMET observations for both named mountain stations."""
+    try:
+        from .aemet_station_observations import fetch_aemet_station_observations
+        payload = await _retry("aemet_station_observations", fetch_aemet_station_observations)
+        status = payload.get("status")
+        if status not in {"ONLINE", "DEGRADED"}:
+            status = "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_station_observations",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url="https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?l=9445L",
+            extra={
+                "station_ids": ["9445L", "9451F"],
+                "station_status": {
+                    key: value.get("status") for key, value in (payload.get("stations") or {}).items()
+                },
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {"status": status, "stations": len(payload.get("stations") or {})}
+    except Exception as exc:
+        continuous_store.put("aemet_station_observations", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_mountain_forecast() -> dict[str, Any]:
+    """Fetch AEMET's licensed regional daily forecast pages; no hourly/piste inference."""
+    try:
+        from .aemet_mountain_forecast import fetch_aemet_mountain_forecast
+        payload = await _retry("aemet_mountain_forecast", fetch_aemet_mountain_forecast)
+        provider_status = payload.get("status")
+        status = provider_status if provider_status in {"ONLINE", "DEGRADED"} else "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_mountain_forecast",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url=payload.get("source_url"),
+            extra={
+                "days_returned": payload.get("days_returned", 0),
+                "pages_requested": payload.get("pages_requested", []),
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {"status": status, "days_returned": payload.get("days_returned", 0)}
+    except Exception as exc:
+        continuous_store.put("aemet_mountain_forecast", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
@@ -126,6 +199,11 @@ async def ingest_ecmwf() -> dict[str, Any]:
 
 
 async def ingest_che_erhin() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("che_erhin_weekly", None, status="DISABLED",
+                             source_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/",
+                             extra={"reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"}
     try:
         from .che_erhin_weekly import che_erhin_weekly_summary
         payload = await _retry("che", lambda: asyncio.to_thread(che_erhin_weekly_summary) if not asyncio.iscoroutinefunction(che_erhin_weekly_summary) else che_erhin_weekly_summary())
@@ -140,6 +218,11 @@ async def ingest_che_erhin() -> dict[str, Any]:
 
 
 async def ingest_icearagon() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("icearagon_services", None, status="DISABLED",
+                             source_url="https://idearagon.aragon.es/",
+                             extra={"reason": "COMMERCIAL_REUSE_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "COMMERCIAL_REUSE_TERMS_NOT_VERIFIED"}
     try:
         from .icearagon_services import fetch_icearagon_official_services
         payload = await _retry("icearagon", lambda: fetch_icearagon_official_services())
@@ -158,11 +241,13 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_aramon(),
         ingest_saih(),
         ingest_aemet_mountain(),
+        ingest_aemet_station_observations(),
+        ingest_aemet_mountain_forecast(),
         ingest_ecmwf(),
         ingest_che_erhin(),
         ingest_icearagon(),
     ]
-    names = ["weather", "aramon", "saih", "aemet_mountain", "ecmwf", "che_erhin", "icearagon"]
+    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "ecmwf", "che_erhin", "icearagon"]
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

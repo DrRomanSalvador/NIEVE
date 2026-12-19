@@ -11,6 +11,7 @@ rasterio==1.5.2
 python-multipart==0.0.31
 pyproj==3.8.0
 pypdf==7.4.0
+reportlab>=4.2,<5
 ecmwf-opendata==0.3.35
 eccodes==2.50.1
 boto3>=1.35,<2

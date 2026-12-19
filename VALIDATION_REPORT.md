@@ -36,3 +36,37 @@ No se sustituyen métricas ausentes por cero ni se calculan métricas con datos 
 No predice apertura oficial de pistas, seguridad de personas, avalanchas ni condiciones locales no observadas. No mide directamente el espesor de cada pista a partir de reanálisis o píxeles satelitales. Un dato ausente significa desconocido, no ausencia de nieve.
 
 **Conclusión:** no hay resultados cuantitativos válidos para sustentar una afirmación de skill o una validación comercial. La actividad posible es un piloto de adquisición y validación condicionado a datos reales del cliente.
+
+## Auditoría ampliada de fuentes públicas — 19-12-2026
+
+Se ha añadido `docs/agent/PUBLIC_DATA_VALIDATION_AUDIT_2026-12-19.md`, que identifica y clasifica las fuentes públicas AEMET, MITECO ERHIN, CHE-SAIH, ERA5-Land, CERRA y Copernicus CLMS. La auditoría distingue datos observados, reanálisis, productos satelitales y productos hidrológicos modelados, y registra las condiciones de acceso/licencia y las variables que cada fuente puede validar.
+
+Esta ampliación no modifica las métricas: no se ha descargado una nueva serie bruta de observaciones independiente, no se ha recibido autorización de Aramón y no se ha ejecutado un backtest nuevo. Por tanto, MAE, RMSE, ROS precision/recall/FPR y los gates científicos permanecen N/D o BLOCKED. La disponibilidad pública de un catálogo o servicio no se considera equivalente a una descarga verificable.
+
+
+## LIVE-ARAMON: estado operativo de dos estaciones — 19-12-2026
+
+Este alcance no sustituye el informe científico del motor de nieve. La auditoría legal y de producto está en `SOURCES.md`, `DATA_CONTRACTS.md` y `ALERTS.md`.
+
+| Comprobación | Estado | Evidencia actual |
+|---|---|---|
+| Parte oficial Aramón | BLOCKED | URL pública identificada; licencia de extracción/almacenamiento comercial no acreditada. Solo enlace. |
+| Pistas/remontes Formigal y Panticosa | BLOCKED | No existe fuente con licencia comercial acreditada para integrar sus estados en este piloto. |
+| Webcams | LINK_ONLY | No se ha acreditado derecho de embedding/copia; solo enlace. |
+| AEMET estación + montaña | PARTIAL | Adaptadores añadidos para observaciones horarias de Formigal-Sarrios (9445L) y Panticosa-Petrosos (9451F), boletín nivológico de 24 h y predicción regional diaria. CI, ingesta real y frescura aún no verificados. |
+| ECMWF Open Data | PARTIAL | CC BY 4.0 comercial permitido; persistencia NWP en producción sigue bloqueada por schema/migración. |
+| Open-Meteo Free | BLOCKED | Términos prohíben uso comercial. No usar para producto piloto. |
+| Sentinel/CLMS | PARTIAL | Licencia comercial abierta con atribución; catálogo y discovery existentes, pero descarga/QA raster no acreditados como pipeline live completo. |
+| Histórico 7 días | BLOCKED | Snapshot store actual no equivale a historial append-only de cada cambio operativo. |
+| Alertas panel/email | BLOCKED | No hay motor persistente deduplicado y proveedor email verificado para este alcance. |
+| Exportación CSV de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.csv` y enlace de UI añadidos en PR #188; CI y descarga/reapertura aún no verificados. |\n| Exportación PDF de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.pdf` con ReportLab y enlace de UI añadidos; CI y descarga/reapertura aún no verificados. |
+
+## Latencia, cobertura y discrepancias
+
+- Latencia publicación→ingesta: **N/D**. AEMET expone fecha/validez en algunos productos, pero no se ha ejecutado una serie cronometrada de al menos 10 capturas.
+- Cobertura de pistas/remontes: **N/D**. No existe inventario autorizado completo que pueda usarse como denominador ni un feed autorizado con estados actuales.
+- Discrepancias contra el parte oficial: **N/D**. No se han ejecutado 10 comparaciones independientes con datos Aramón autorizados.
+- Alertas duplicadas: **N/D**. No se ha ejecutado la prueba idempotente 10x.
+- Forecast horario: **N/D para la vía AEMET montaña**, que publica predicción regional diaria. Open-Meteo Free queda excluido por licencia.
+
+No se sustituyen estos resultados por 0, por fixtures sintéticos ni por el número de elementos del catálogo local.

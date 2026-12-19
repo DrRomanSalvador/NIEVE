@@ -25,3 +25,16 @@
 - No utilizar el parte de Aramón sin autorización comercial escrita.
 - Resolver licencias de cada capa y mosaico cartográfico por separado.
 - Este documento es un inventario técnico, no asesoramiento jurídico ni una opinión legal definitiva.
+
+
+## LIVE-ARAMON — revisión específica de reutilización comercial (19-12-2026)
+
+- **AEMET:** la nota legal general permite reutilización comercial de los documentos sujetos a ella, exige citar a AEMET, conservar metadatos/fechas y no sugerir patrocinio. Productos con condiciones adicionales requieren revisión propia. Fuente: https://www.aemet.es/es/nota_legal
+- **Open-Meteo Free API:** solo uso no comercial. Bloqueado para este piloto. El plan comercial requiere suscripción y clave. Fuentes: https://open-meteo.com/en/terms y https://open-meteo.com/en/pricing
+- **ECMWF Open Data:** subset público bajo CC BY 4.0; comercial permitido con atribución y disclaimer. La licencia del dato no acredita que el adaptador/persistencia esté operativo. Fuentes: https://www.ecmwf.int/en/forecasts/datasets/open-data y https://apps.ecmwf.int/datasets/licences/general/
+- **Sentinel:** reutilización comercial abierta con atribución según aviso legal; no implica licencia para cualquier otro contenido del portal CDSE. Fuente: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice
+- **Aramón:** el acceso público a parte, pistas, remontes, mapa o webcams no acredita reutilización comercial. No ingerir ni redistribuir hasta permiso escrito. Fuente: https://www.aramon.com/transparencia-compliance.html
+- **MITECO ERHIN GIS:** reutilización con atribución confirmada para datasets cartográficos especificados; series de campaña/telemetría se revisan por producto.
+- **CHE-SAIH:** históricos a solicitud; no se ha acreditado en esta revisión una licencia comercial/redistribución para la exportación concreta.
+
+La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La revisión no constituye asesoramiento jurídico ni sustituye confirmación del proveedor para cada dataset concreto.

@@ -16,6 +16,24 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
       - run: cd backend && pytest -q
+      - name: Execute DATA-PIPELINE fail-closed gate against the committed dataset
+        run: |
+          set +e
+          PYTHONPATH=backend python -m app.data_to_validation --holdout-season 2025-2026 --output /tmp/nieve-backtest.json --plots-dir /tmp/nieve-backtest-plots
+          pipeline_status=$?
+          set -e
+          test "$pipeline_status" -eq 2
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("/tmp/nieve-backtest.json").read_text(encoding="utf-8"))
+          assert result["status"] == "BLOCKED"
+          assert result["decision"] == "NO-GO"
+          assert result["normalized_rows"] == 0
+          assert result["evaluation"]["snow_depth_cm"]["model"]["mae"] is None
+          assert result["evaluation"]["snow_depth_cm"]["model"]["rmse"] is None
+          assert result["evaluation"]["snow_depth_cm"]["model"]["bias"] is None
+          PY
       - name: Lint SQL migrations for destructive statements
         run: python scripts/lint_migrations.py
       - name: Validate frontend JavaScript syntax

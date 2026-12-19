@@ -13,6 +13,8 @@ from urllib.request import Request, urlopen
 
 ACCEPTED_RECHECK_STATUSES = {200, 206, 301, 302, 403, 429}
 TRANSIENT_HTTP_STATUSES = {500, 502, 503, 504}
+ACCESS_OR_PARAMETER_STATUSES = {400, 401, 403}
+TLS_UNVERIFIED_MARKERS = ("ssl certificate not trusted", "invalid peer certificate", "unknownissuer", "certificate verify failed")
 BACKOFF_SECONDS = (1, 2, 4)
 
 
@@ -124,9 +126,10 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
                 "temporary failure", "name or service not known", "timed out",
                 "connection refused",
             ))
+            tls_unverified = any(marker in description_text for marker in TLS_UNVERIFIED_MARKERS)
             parsed = urlparse(url)
-            if (code in TRANSIENT_HTTP_STATUSES or transient_network) and parsed.scheme in ("http", "https") and parsed.netloc:
-                reason = f"HTTP_{code}" if code in TRANSIENT_HTTP_STATUSES else "NETWORK_ERROR"
+            if (code in TRANSIENT_HTTP_STATUSES or code in ACCESS_OR_PARAMETER_STATUSES or transient_network or tls_unverified) and parsed.scheme in ("http", "https") and parsed.netloc:
+                reason = f"HTTP_{code}" if code in TRANSIENT_HTTP_STATUSES | ACCESS_OR_PARAMETER_STATUSES else ("TLS_UNVERIFIED" if tls_unverified else "NETWORK_ERROR")
                 add_unverified(url, path, item, code, reason)
             else:
                 fatal.append({
@@ -160,7 +163,7 @@ def classify(report: dict, request=probe, sleep=time.sleep, clock=utc_now):
     for url, record in unverified_by_url.items():
         attempts = retry_transient(url, request=request, sleep=sleep, clock=clock)
         final_status = attempts[-1]["http_status"] if attempts else None
-        if final_status is not None and final_status not in ACCEPTED_RECHECK_STATUSES | TRANSIENT_HTTP_STATUSES:
+        if final_status is not None and final_status not in ACCEPTED_RECHECK_STATUSES | TRANSIENT_HTTP_STATUSES | ACCESS_OR_PARAMETER_STATUSES:
             fatal.append({
                 "url": url,
                 "sources": record["sources"],

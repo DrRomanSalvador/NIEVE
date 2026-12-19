@@ -141,14 +141,18 @@ def _snapshot_status() -> dict:
 
 async def ingest_open_meteo(resort: str = "formigal") -> dict:
     lat, lon = RESORTS[resort]
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial:
+        _set_status(
+            "open_meteo_" + resort, status="DISABLED",
+            detail="OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_PILOT; neither Free nor Customer API is called",
+        )
+        return {
+            "status": "DISABLED", "persisted": False,
+            "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_PILOT",
+        }
     api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
     base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
-    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
-    if pilot_commercial and not (api_key and base.startswith("https://customer-api.open-meteo.com/")):
-        _set_status("open_meteo_" + resort, status="UNAVAILABLE",
-                    source_url="https://api.open-meteo.com/v1/forecast",
-                    detail="COMMERCIAL_LICENSE_REQUIRED; free API is disabled in pilot commercial mode")
-        return {"status": "UNAVAILABLE", "persisted": False, "reason": "COMMERCIAL_LICENSE_REQUIRED"}
     try:
         mode = "open_meteo" if api_key and base.startswith("https://customer-api.open-meteo.com/") else "public"
         bundle = await forecast_bundle(lat, lon, mode)
@@ -160,7 +164,7 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
             raise ValueError("expected_exactly_336_hourly_rows")
         if meta.get("stale") is True:
             _set_status(f"open_meteo_{resort}", status="DEGRADED",
-                        source_url="https://api.open-meteo.com/v1/forecast" if mode == "public" else base,
+                        source_url=base if mode == "open_meteo" else "https://api.open-meteo.com/v1/forecast",
                         observed_at=meta.get("fetched_at"), fetched_at=meta.get("fetched_at"),
                         digest=meta.get("snapshot_sha256"),
                         detail=f"stale cached snapshot retained; snapshot_id={meta.get('snapshot_id')}; no new capture persisted")
@@ -174,7 +178,7 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
         observations_persisted = observation_result["persisted"]
         _set_status(
             f"open_meteo_{resort}", status="ONLINE" if observations_persisted else "DEGRADED",
-            source_url="https://api.open-meteo.com/v1/forecast",
+            source_url="https://api.open-meteo.com/v1/forecast" if mode == "public" else base,
             observed_at=meta.get("fetched_at"), fetched_at=meta.get("fetched_at"),
             digest=meta.get("snapshot_sha256"), detail=f"snapshot_id={meta.get('snapshot_id')}; rows=336; normalized_records={len(records)}",
         )
@@ -186,7 +190,7 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
     except Exception as exc:
         previous = _state.get(f"open_meteo_{resort}", {})
         _set_status(f"open_meteo_{resort}", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
-                    source_url="https://api.open-meteo.com/v1/forecast", error=type(exc).__name__)
+                    source_url=base, error=type(exc).__name__)
         logger.warning("ingestion_open_meteo_failed resort=%s error=%s", resort, type(exc).__name__)
         return {"status": _state[f"open_meteo_{resort}"]["status"], "persisted": False, "error_type": type(exc).__name__}
 

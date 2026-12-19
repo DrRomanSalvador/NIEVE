@@ -70,3 +70,18 @@ Este alcance no sustituye el informe científico del motor de nieve. La auditor�
 - Forecast horario: **N/D para la vía AEMET montaña**, que publica predicción regional diaria. Open-Meteo Free queda excluido por licencia.
 
 No se sustituyen estos resultados por 0, por fixtures sintéticos ni por el número de elementos del catálogo local.
+
+
+## Adenda VALUATION-UP — evidencia de backtest revisada (19-12-2026)
+
+### Predictor principal NIEVE
+
+**BLOCKED / NOT VALIDATED.** No se ha recibido un conjunto independiente, con permiso de validación y mediciones brutas repetidas de espesor/SWE para Formigal/Panticosa. ROS no dispone de etiquetas observadas elegibles. Por tanto MAE, RMSE, bias, precision y recall del predictor principal permanecen N/D. No se ha ejecutado un backtest nuevo sobre el predictor principal en esta intervención.
+
+### Experimento auxiliar descrito en PR #190 (no fusionada)
+
+La descripción de PR #190 comunica un diagnóstico temporal/espacial OOS sobre acumulación anual publicada ERHIN y variables CERRA: temporal OOS n=20, MAE multivariable 148,941 cm frente a baseline 185,083 cm, bias -100,381 cm; resultado combinado n=60, MAE 166,212 cm frente a baseline 222,050 cm, pero 4,700 cm peor que CERRA bruto. Es un hindcast de acumulación anual con reanálisis, no forecast diario de espesor, no el predictor NIEVE, no validación de ROS y no ground truth operativo de pistas. Los ficheros raw con permiso de validación no fueron adquiridos en esa rama y los resultados no se han re-ejecutado aquí. No se usan para elevar la valoración.
+
+### Decisión
+
+El único resultado científicamente defendible para el predictor principal es NOT EVALUABLE con el dataset actual. El próximo backtest deberá separar temporadas, usar solo observaciones independientes autorizadas, prevenir look-ahead y comparar predictor/persistencia/climatología sobre los mismos casos.

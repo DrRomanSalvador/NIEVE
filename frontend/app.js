@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
+const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -47,19 +47,17 @@ async function loadBrand() {
 }
 async function configureRuntimeMode() {
   const requestedMode = new URLSearchParams(window.location.search).get("mode");
+  let health = {};
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    if (response.ok) health = await response.json();
+  } catch {}
+  // Fail closed: only an explicit false from the health endpoint enables public mode.
+  state.pilotCommercialMode = health.pilot_commercial_mode !== false;
   const validModes = new Set(["demo", "open_meteo", "public"]);
-  let runtimeMode = validModes.has(requestedMode) ? requestedMode : null;
-  if (!runtimeMode) {
-    try {
-      const response = await fetch("/api/health", { cache: "no-store" });
-      if (!response.ok) throw new Error("health unavailable");
-      const health = await response.json();
-      runtimeMode = validModes.has(health.mode) ? health.mode : "demo";
-    } catch {
-      runtimeMode = "demo";
-    }
-  }
-  const pilot = requestedMode === "pilot";
+  let runtimeMode = state.pilotCommercialMode
+    ? "demo"
+    : (validModes.has(requestedMode) ? requestedMode : (validModes.has(health.mode) ? health.mode : "demo"));
   const demoControls = document.querySelector("#geo-demo-controls");
   if (demoControls) demoControls.hidden = true;
   const demoStatus = document.querySelector("#geospatial-demo-status");
@@ -69,22 +67,33 @@ async function configureRuntimeMode() {
     if (element) element.hidden = true;
   }
   const demoOption = document.querySelector('#source option[value="demo"]');
-  if (demoOption) {
-    demoOption.hidden = false;
-    demoOption.disabled = false;
-  }
+  if (demoOption) { demoOption.hidden = false; demoOption.disabled = false; }
   const publicOption = document.querySelector('#source option[value="public"]');
   if (publicOption) {
-    publicOption.hidden = false;
-    publicOption.disabled = false;
+    publicOption.hidden = state.pilotCommercialMode;
+    publicOption.disabled = state.pilotCommercialMode;
   }
   const commercialOption = document.querySelector('#source option[value="open_meteo"]');
   if (commercialOption) commercialOption.disabled = true;
   $("#source").value = runtimeMode;
+  $("#source").disabled = state.pilotCommercialMode;
+  const refresh = document.querySelector("#refresh");
+  if (refresh) refresh.disabled = state.pilotCommercialMode;
+  const notice = document.querySelector("#commercial-mode-notice");
+  if (notice) notice.hidden = !state.pilotCommercialMode;
+  if (state.pilotCommercialMode) {
+    $("#source-label").textContent = "Modo comercial · Open-Meteo excluido";
+    $("#prediction").innerHTML = '<p class="model-warning">Motor horario heredado deshabilitado en el piloto comercial. Consulta la pestaña Fuentes públicas para observaciones AEMET, boletín diario regional y su procedencia. No se muestran predicciones sintéticas ni Open-Meteo.</p>';
+  }
 }
 async function loadCommercialSourceStatus() {
   const option = document.querySelector('#source option[value="open_meteo"]');
   if (!option) return;
+  if (state.pilotCommercialMode) {
+    option.disabled = true;
+    option.textContent = "Open-Meteo excluido del piloto comercial";
+    return;
+  }
   try {
     const response = await fetch("/api/metadata", { cache: "no-store" });
     if (!response.ok) throw new Error("metadata unavailable");
@@ -1089,7 +1098,7 @@ function setHorizon(key) {
   }
 }
 async function refreshCurrent() {
-  if (!state.selected || state.busy) return;
+  if (state.pilotCommercialMode || !state.selected || state.busy) return;
   await refreshPersistenceStatus();
   const id = state.selected, resort = $("#resort").value, mode = $("#source").value;
   const cycleId = newCycleId();
@@ -1172,6 +1181,11 @@ async function selectPiste(id, cycleId = newCycleId()) {
   $("#name").textContent = piste.name;
   $("#sector-label").textContent = piste.resort.toUpperCase() + " · " + piste.sector;
   $("#difficulty").textContent = difficultyPresentation(piste.difficulty);
+  if (state.pilotCommercialMode) {
+    $("#prediction").innerHTML = '<p class="model-warning">Motor horario heredado deshabilitado en el piloto comercial. Consulta la pestaña Fuentes públicas para observaciones AEMET, boletín diario regional y su procedencia. No se muestran predicciones sintéticas ni Open-Meteo.</p>';
+    setConnection(true, "Modo comercial · solo lectura", "Open-Meteo excluido");
+    return;
+  }
   $("#prediction").textContent = "Calculando horizontes…";
   try {
     const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
@@ -1253,7 +1267,15 @@ async function load() {
     }
   } finally {
     state.busy = false;
-    $("#refresh").disabled = false;
+    // The commercial pilot must remain read-only after every async load.
+    $("#refresh").disabled = state.pilotCommercialMode;
+    $("#source").disabled = state.pilotCommercialMode;
+    if (state.pilotCommercialMode) {
+      const publicOption = document.querySelector('#source option[value="public"]');
+      const commercialOption = document.querySelector('#source option[value="open_meteo"]');
+      if (publicOption) publicOption.disabled = true;
+      if (commercialOption) commercialOption.disabled = true;
+    }
   }
 }
 $("#refresh").addEventListener("click", load);

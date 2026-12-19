@@ -1,13 +1,22 @@
 {
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-17",
+  "updated_at_utc": "2026-12-19",
   "policy": {
     "substitute_private_data_with_public_sources": true,
     "never_relabel_public_data_as_aramon_internal": true,
     "never_infer_piste_snow_depth_from_satellite_or_basin_data": true,
     "activation_requires_license_technical_quality_and_value_gates": true,
     "open_meteo_free_hosted_api_noncommercial_only": true,
-    "commercial_use_requires_verified_provider_terms": true
+    "commercial_use_requires_verified_provider_terms": true,
+    "commercial_build_excludes_open_meteo_free": true,
+    "commercial_build_requires_written_aramon_authorization": true,
+    "commercial_source_activation_requires_product_rights_and_runtime_proof": true,
+    "runtime_catalog_status_semantics": {
+      "LIVE": "Observed successful acquisition and persistence within the declared freshness window",
+      "STALE": "Previously live data exists but exceeds its freshness window",
+      "DEGRADED": "Adapter or metadata exists but runtime, cadence, quality or coverage is not fully verified",
+      "BLOCKED": "Access, licence, credentials, adapter or product-level gate prevents use"
+    }
   },
   "sources": [
     {
@@ -26,7 +35,7 @@
       "resolution": "Station and mountain-area product; product-specific",
       "cadence": "Product-specific",
       "license_status": "PUBLIC_REUSE_FRAMEWORK_IDENTIFIED_TERMS_SNAPSHOT_REQUIRED",
-      "commercial_use": "Potential reuse under AEMET public-data framework; product terms and attribution must be captured before activation",
+      "commercial_use": "General AEMET reuse terms allow commercial reuse with attribution and metadata preservation; product-specific restrictions still apply.",
       "status": "DISCOVERED",
       "limits": [
         "station values are not piste-wide measurements",
@@ -40,7 +49,9 @@
         "key_status": "OWNER_KEY_REQUIRED",
         "data_semantics": "Daily meteorological/climatological station variables; not snow depth or SWE",
         "activation_rule": "Resolve station ID from the official AEMET inventory; do not infer Formigal-Sarrios or Panticosa-Petrosos IDs"
-      }
+      },
+      "commercial_classification": "OK_COMMERCIAL",
+      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED"
     },
     {
       "id": "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE",
@@ -56,13 +67,15 @@
       "resolution": "Sector-level; report-specific",
       "cadence": "Daily report archive; date coverage not yet enumerated",
       "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
-      "commercial_use": "No bulk redistribution or commercial extraction until rights review",
+      "commercial_use": "No extraction, ingestion, cache, copy or redistribution without written commercial permission.",
       "status": "DISCOVERED",
       "limits": [
         "sector depth range is not individual piste depth",
         "historical state is not current operational status",
         "archive completeness unknown"
-      ]
+      ],
+      "commercial_classification": "BLOCKED",
+      "technical_status": "LINK_ONLY_NO_INGESTION"
     },
     {
       "id": "CHE_ERHIN",
@@ -121,7 +134,8 @@
           "data": "snow-stake depth and relative density",
           "status": "DIGITIZED_IN_REPOSITORY"
         }
-      ]
+      ],
+      "commercial_classification": "CONDITIONAL"
     },
     {
       "id": "COPERNICUS_CLMS_HR_WSI",
@@ -137,7 +151,7 @@
       "resolution": "20 m fractional snow cover; 60 m gap-filled cover and SAR wet snow products",
       "cadence": "Satellite revisit and product release; not continuous",
       "license_status": "COPERNICUS_OPEN_DATA_POLICY_TERMS_SNAPSHOT_REQUIRED",
-      "commercial_use": "CLMS products are free of charge and may be used for any purpose, with Copernicus attribution",
+      "commercial_use": "CLMS Data Policy allows commercial use with source attribution and disclosure of modifications; product metadata, DOI, QA and version must be retained.",
       "status": "LISTA_SIN_CLAVE",
       "limits": [
         "cover fraction and wet/dry class are not depth or SWE",
@@ -256,7 +270,9 @@
       ],
       "catalogue_endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
       "catalogue_api_status": "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED",
-      "download_status": "LISTA_SIN_CLAVE"
+      "download_status": "LISTA_SIN_CLAVE",
+      "commercial_classification": "OK_COMMERCIAL",
+      "technical_status": "CATALOGUE_METADATA_ONLY_RASTER_PIPELINE_NOT_VERIFIED"
     },
     {
       "id": "ICEARAGON_IGEAR",
@@ -302,7 +318,8 @@
         "the current integration parses live station rows and summary statistics exposed on the public station pages; it does not download the full 365-day 15-minute archive",
         "historical chart exports require a free SAIH account; no account or credentials are created or assumed",
         "raw historical data older than the 365-day public chart window may require a separate request to CHE"
-      ]
+      ],
+      "commercial_classification": "CONDITIONAL"
     },
     {
       "id": "ARAMON_OFFICIAL_RESORT_MAP",
@@ -317,13 +334,15 @@
       "resolution": "Scale and georeferencing not yet inspected",
       "cadence": "Version-specific",
       "license_status": "PUBLIC_VIEW_DOWNLOAD_REUSE_RIGHTS_NOT_ESTABLISHED",
-      "commercial_use": "No redistribution or commercial digitization until permission/terms review",
+      "commercial_use": "No extraction, ingestion, cache, copy or redistribution without written commercial permission.",
       "status": "DISCOVERED",
       "limits": [
         "public map is not proven georeferenced GIS",
         "public access does not establish reuse rights",
         "map version must be dated"
-      ]
+      ],
+      "commercial_classification": "BLOCKED",
+      "technical_status": "LINK_ONLY_NO_INGESTION"
     },
     {
       "id": "INFONIEVE_ARCHIVE",
@@ -571,7 +590,8 @@
           "format": "GML INSPIRE",
           "url": "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-glaciares_erhih.zip"
         }
-      ]
+      ],
+      "commercial_classification": "OK_COMMERCIAL"
     },
     {
       "id": "MITECO_ERHIN_EBRO_BHS",
@@ -803,7 +823,7 @@
       "resolution": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
       "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
-      "commercial_use": "ECMWF Open Data is licensed CC BY 4.0 and permits commercial reuse with the required ECMWF attribution and terms-of-use disclaimer. Preserve product/cycle and source-file checksum. A normalized official-terms text extract and SHA-256 are archived; this is not a byte-identical HTML/WARC capture. Source remains DISCOVERED pending three distinct-cycle full-bundle probes, schema and value review.",
+      "commercial_use": "Applicable Open Data subset under CC BY 4.0 and ECMWF Terms of Use; attribution and disclaimer required. Not evidence of runtime integration.",
       "status": "DISCOVERED",
       "limits": [
         "IFS and AIFS are from the same provider; statistical independence must not be assumed.",
@@ -886,7 +906,9 @@
         "assuming IFS and AIFS independence",
         "assigning nearest grid value as piste measurement",
         "feeding unvalidated output into production snow model"
-      ]
+      ],
+      "commercial_classification": "OK_COMMERCIAL",
+      "technical_status": "LICENSE_CLEAR_RUNTIME_PERSISTENCE_NOT_VERIFIED"
     },
     {
       "id": "EARTH_SEARCH_SENTINEL2_C1_L2A",
@@ -1019,7 +1041,8 @@
         "UTM coordinates are preserved; source datum/EPSG not declared",
         "The SAIH host and documented mirrors timed out from CI; live status unavailable",
         "No run-level forecast backtest can be scored from summaries alone"
-      ]
+      ],
+      "commercial_classification": "CONDITIONAL"
     },
     {
       "id": "ERHIN_PUBLISHED_2008_2013_TNMS",
@@ -1042,7 +1065,8 @@
         "The paper filled <5% data gaps using nearby correlated telenivometers for retained series",
         "The benchmark is not paired with archived ECMWF forecast runs for 2008-2013",
         "Not piste-level measurements and not suitable alone for snowpack evolution calibration"
-      ]
+      ],
+      "commercial_classification": "CONDITIONAL"
     },
     {
       "id": "CANCER_POMAR_2023_UPPER_GALLEGO_STATIONS",
@@ -1132,7 +1156,7 @@
       "resolution": "Model-specific grid resolution; hourly output at a forecast point; not piste-scale",
       "cadence": "Hourly model updates; current production request obtains a 14-day hourly bundle",
       "license_status": "FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_REQUIRED",
-      "commercial_use": "Free hosted endpoint is for non-commercial use only. Not permitted for commercial products, promotional activities or business operations through the free hosted endpoint. Use the paid subscription/customer endpoint or another source with verified commercial rights. CC BY 4.0 for data does not override the free hosted API service restriction.",
+      "commercial_use": "Free hosted API is non-commercial only. Explicitly disabled for commercial builds.",
       "attribution": "Open-Meteo and the underlying weather model/provider as required by the applicable terms.",
       "status": "ACTIVE",
       "limits": [
@@ -1140,7 +1164,10 @@
         "Grid-cell values are not piste-scale measurements.",
         "The free hosted endpoint cannot be used for commercial products, promotional activities or business operations.",
         "Forecast snowfall or snow depth does not establish measured piste snow depth or SWE."
-      ]
+      ],
+      "commercial_classification": "BLOCKED",
+      "commercial_build_enabled": false,
+      "technical_status": "EXCLUDED_FROM_COMMERCIAL_BUILD"
     },
     {
       "id": "OPEN_METEO_ARCHIVED_FORECASTS",
@@ -1451,6 +1478,242 @@
         "gis.miteco.gob.es downloads blocked: robots.txt unverifiable (fail-closed)",
         "No coordinates are inferred for field campaigns"
       ]
+    }
+  ],
+  "required_runtime_catalog": [
+    {
+      "id": "AEMET_9445L",
+      "name": "AEMET Formigal-Sarrios 9445L",
+      "type": "station_observation",
+      "frequency": "Hourly publication; rolling last 24 h as exposed by the current adapter",
+      "expected_latency": "Up to one publication interval plus provider delay; exact latency unmeasured",
+      "unit": "Provider variables; preserve native units",
+      "license": "AEMET OpenData reuse terms; attribution and product-specific terms snapshot required",
+      "commercial_use": "Permitted subject to applicable AEMET terms and attribution; runtime key required",
+      "endpoint": "https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/9445L",
+      "status": "DEGRADED",
+      "notes": "Adapter present; live ingestion cadence and latency not verified."
+    },
+    {
+      "id": "AEMET_9451F",
+      "name": "AEMET Panticosa-Petrosos 9451F",
+      "type": "station_observation",
+      "frequency": "Hourly publication; rolling last 24 h as exposed by the current adapter",
+      "expected_latency": "Up to one publication interval plus provider delay; exact latency unmeasured",
+      "unit": "Provider variables; preserve native units",
+      "license": "AEMET OpenData reuse terms; attribution and product-specific terms snapshot required",
+      "commercial_use": "Permitted subject to applicable AEMET terms and attribution; runtime key required",
+      "endpoint": "https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/9451F",
+      "status": "DEGRADED",
+      "notes": "Adapter present; live ingestion cadence and latency not verified."
+    },
+    {
+      "id": "SAIH_EBRO_N014",
+      "name": "SAIH Ebro N014 Sarrios-Formigal",
+      "type": "station_observation",
+      "frequency": "15 minutes as published by SAIH",
+      "expected_latency": "15 minutes nominal cadence; delivery latency unmeasured",
+      "unit": "Provider-specific hydrometeorological units",
+      "license": "Product-level reuse terms require verification",
+      "commercial_use": "BLOCKED pending product-level commercial terms and station N014 endpoint verification",
+      "endpoint": "https://www.saihebro.com/datos/graficas",
+      "status": "BLOCKED",
+      "notes": "No claim of a live N014 feed; current commercial-mode adapter disables SAIH."
+    },
+    {
+      "id": "AEMET_BPA_PIRINEO_ARAGONES",
+      "name": "AEMET BPA Pirineo Aragonés",
+      "type": "avalanche_bulletin",
+      "frequency": "Daily in season; follow each bulletin's issue and validity timestamps",
+      "expected_latency": "Publication-dependent; no fixed SLA",
+      "unit": "Avalanche danger level and bulletin-specific variables",
+      "license": "Public bulletin; attribution and asset-level reuse terms to record",
+      "commercial_use": "Pending product-specific terms review",
+      "endpoint": "https://aludes.aragon.es/",
+      "status": "BLOCKED",
+      "notes": "Do not substitute AEMET mountain weather forecast for the avalanche bulletin."
+    },
+    {
+      "id": "ECMWF_AIFS",
+      "name": "ECMWF AIFS deterministic",
+      "type": "forecast",
+      "frequency": "Four model cycles daily at 00, 06, 12 and 18 UTC; 6-hourly requested lead steps",
+      "expected_latency": "Cycle and file publication dependent; measure per retrieved run",
+      "unit": "GRIB-native meteorological variables",
+      "license": "ECMWF Open Data CC BY 4.0 with attribution",
+      "commercial_use": "Allowed under applicable Open Data terms with attribution",
+      "endpoint": "https://data.ecmwf.int/forecasts/",
+      "status": "DEGRADED",
+      "notes": "Connector present; current configured deterministic lead steps stop at 120 h, not 15 days."
+    },
+    {
+      "id": "ECMWF_AIFS_ENS",
+      "name": "ECMWF AIFS Ensemble",
+      "type": "ensemble_forecast",
+      "frequency": "Model-cycle dependent; record actual run, member and lead availability",
+      "expected_latency": "Cycle and member publication dependent; measure per run",
+      "unit": "GRIB-native variables; retain member identity",
+      "license": "ECMWF Open Data CC BY 4.0 with attribution",
+      "commercial_use": "Allowed under applicable Open Data terms with attribution",
+      "endpoint": "https://data.ecmwf.int/forecasts/",
+      "status": "DEGRADED",
+      "notes": "No verified 15-day member archive, percentiles or CRPS-ready dataset in this release."
+    },
+    {
+      "id": "NOAA_GFS_025",
+      "name": "NOAA GFS 0.25 degree",
+      "type": "forecast",
+      "frequency": "Four cycles daily at 00, 06, 12 and 18 UTC; nominal 16-day horizon",
+      "expected_latency": "Cycle/file publication dependent; measure per retrieved run",
+      "unit": "GRIB-native meteorological variables",
+      "license": "NOAA public data; attribution and product terms review",
+      "commercial_use": "Public data; preserve provenance and confirm applicable terms",
+      "endpoint": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/",
+      "status": "BLOCKED",
+      "notes": "No GFS ingestion adapter/runtime proof identified in this branch."
+    },
+    {
+      "id": "CLMS_SCE_500M",
+      "name": "Copernicus CLMS Snow Cover Extent 500 m",
+      "type": "satellite_snow_cover",
+      "frequency": "Daily product cadence; acquisition and release not continuous",
+      "expected_latency": "Product publication dependent; exact latency unmeasured",
+      "unit": "Snow-cover extent percent / product QA",
+      "license": "Copernicus data policy; attribution and modification disclosure",
+      "commercial_use": "Allowed under applicable Copernicus terms with attribution",
+      "endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+      "status": "DEGRADED",
+      "notes": "CLMS raster adapter exists but credentials, persistent storage and live product acquisition are unverified."
+    },
+    {
+      "id": "CLMS_GFSC_20_60M",
+      "name": "Copernicus CLMS gap-filled fractional snow cover 20/60 m",
+      "type": "satellite_snow_cover",
+      "frequency": "Daily product; gap filling uses recent multi-day observations",
+      "expected_latency": "Product publication dependent; exact latency unmeasured",
+      "unit": "Fractional snow cover percent and QA",
+      "license": "Copernicus data policy; attribution and modification disclosure",
+      "commercial_use": "Allowed under applicable Copernicus terms with attribution",
+      "endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+      "status": "BLOCKED",
+      "notes": "No verified authenticated raster download or normalized ingestion for this product."
+    },
+    {
+      "id": "SENTINEL1_SAR_WET_SNOW",
+      "name": "Sentinel-1 SAR wet-snow detection",
+      "type": "satellite_radar",
+      "frequency": "Satellite-pass dependent; Sentinel-1A/B nominal revisit varies by latitude and orbit",
+      "expected_latency": "Acquisition plus processing/release latency; per-scene timestamps required",
+      "unit": "Backscatter / derived wet-snow class and QA",
+      "license": "Copernicus Sentinel data terms; attribution and product processing lineage",
+      "commercial_use": "Open data subject to applicable Sentinel terms",
+      "endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+      "status": "BLOCKED",
+      "notes": "No production scene processor or validated wet-snow classifier verified."
+    },
+    {
+      "id": "SENTINEL2_MSI",
+      "name": "Sentinel-2 MSI snow cover",
+      "type": "satellite_optical",
+      "frequency": "Pass/cloud dependent; nominal constellation revisit about 5 days",
+      "expected_latency": "Scene processing and cloud-dependent; per-scene latency unmeasured",
+      "unit": "Reflectance / fractional snow cover with cloud and shadow QA",
+      "license": "Copernicus Sentinel data terms",
+      "commercial_use": "Open data subject to applicable Sentinel terms",
+      "endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+      "status": "DEGRADED",
+      "notes": "STAC discovery code is present; scene download, masking and validated snow product are not verified."
+    },
+    {
+      "id": "SENTINEL3_SLSTR",
+      "name": "Sentinel-3 SLSTR",
+      "type": "satellite_thermal",
+      "frequency": "Satellite-pass dependent; near-daily global coverage",
+      "expected_latency": "Product-level processing latency; measure per scene",
+      "unit": "Land surface temperature and thermal bands",
+      "license": "Copernicus Sentinel data terms",
+      "commercial_use": "Open data subject to applicable Sentinel terms",
+      "endpoint": "https://catalogue.dataspace.copernicus.eu/odata/v1/Products",
+      "status": "BLOCKED",
+      "notes": "No sensor-specific ingestion or snow validation verified."
+    },
+    {
+      "id": "LANDSAT",
+      "name": "Landsat Collection 2",
+      "type": "satellite_optical_thermal",
+      "frequency": "16-day nominal revisit per satellite; cloud dependent",
+      "expected_latency": "Scene processing and publication dependent",
+      "unit": "Surface reflectance / surface temperature and QA",
+      "license": "USGS public data terms",
+      "commercial_use": "Public domain US government data, subject to USGS terms",
+      "endpoint": "https://landsatlook.usgs.gov/stac-server/",
+      "status": "BLOCKED",
+      "notes": "No Landsat ingestion adapter or normalized records verified."
+    },
+    {
+      "id": "NSIDC_AMSR2_SWE",
+      "name": "NSIDC AMSR2 snow water equivalent",
+      "type": "satellite_swe",
+      "frequency": "Daily gridded product",
+      "expected_latency": "Product release dependent; exact latency unmeasured",
+      "unit": "SWE in product-native units; retain grid resolution and QA",
+      "license": "NSIDC dataset-specific terms and citation requirements",
+      "commercial_use": "Dataset-specific terms review required",
+      "endpoint": "https://nsidc.org/data/",
+      "status": "BLOCKED",
+      "notes": "Regional coarse-grid SWE is not piste-level SWE; no ingestion adapter verified."
+    },
+    {
+      "id": "ERA5_LAND",
+      "name": "Copernicus ERA5-Land reanalysis",
+      "type": "reanalysis",
+      "frequency": "Hourly",
+      "expected_latency": "Typically several days behind real time; measure retrieval availability",
+      "unit": "Variable-specific SI/native units",
+      "license": "Copernicus Climate Data Store terms; attribution",
+      "commercial_use": "Allowed under applicable CDS terms with attribution",
+      "endpoint": "https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land",
+      "status": "BLOCKED",
+      "notes": "Historical reanalysis only; not current observations. Direct CDS access and ingestion not verified; do not use Open-Meteo hosted API."
+    },
+    {
+      "id": "CERRA_LAND",
+      "name": "Copernicus CERRA-Land reanalysis",
+      "type": "reanalysis",
+      "frequency": "Hourly historical reanalysis; finite archive ending 2021",
+      "expected_latency": "Not a live feed; archive availability only",
+      "unit": "Variable-specific SI/native units",
+      "license": "Copernicus Climate Data Store terms; attribution",
+      "commercial_use": "Allowed under applicable CDS terms with attribution",
+      "endpoint": "https://cds.climate.copernicus.eu/datasets/reanalysis-cerra-land",
+      "status": "BLOCKED",
+      "notes": "Historical only, not current conditions; direct CDS ingestion not verified."
+    },
+    {
+      "id": "COPERNICUS_DEM_30M",
+      "name": "Copernicus DEM GLO-30",
+      "type": "static_terrain",
+      "frequency": "Static dataset; edition/version dependent",
+      "expected_latency": "Not applicable",
+      "unit": "Elevation metres above geoid per product specification",
+      "license": "Copernicus DEM terms; attribution and product-specific conditions",
+      "commercial_use": "Subject to applicable Copernicus DEM licence",
+      "endpoint": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+      "status": "DEGRADED",
+      "notes": "Terrain data availability and complete piste coverage require separate validation."
+    },
+    {
+      "id": "OPENSTREETMAP_CONTEXT",
+      "name": "OpenStreetMap piste/lift context",
+      "type": "vector_context",
+      "frequency": "Continuous community edits; snapshot/version dependent",
+      "expected_latency": "Replication and extract latency; per-snapshot timestamp required",
+      "unit": "Vector geometry and tags",
+      "license": "ODbL 1.0; attribution and share-alike obligations",
+      "commercial_use": "Allowed subject to ODbL attribution and derivative database obligations",
+      "endpoint": "https://planet.openstreetmap.org/",
+      "status": "DEGRADED",
+      "notes": "No assumption that OSM piste/lift geometries are complete or operator-authoritative."
     }
   ]
 }

@@ -38,3 +38,24 @@
 - **CHE-SAIH:** históricos a solicitud; no se ha acreditado en esta revisión una licencia comercial/redistribución para la exportación concreta.
 
 La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La revisión no constituye asesoramiento jurídico ni sustituye confirmación del proveedor para cada dataset concreto.
+
+
+## Segunda revisión de derechos y decisión para build comercial — 19-12-2026
+
+| Fuente | Clasificación | Fundamento y condición operativa |
+|---|---|---|
+| AEMET OpenData | OK_COMMERCIAL (marco general) | La nota legal permite reutilización comercial de documentos sujetos a ella, con atribución, integridad semántica y metadatos. Excluir productos sujetos a condiciones adicionales hasta revisarlos. https://www.aemet.es/es/nota_legal |
+| ECMWF Open Data IFS/AIFS | OK_COMMERCIAL (subset abierto aplicable) | CC BY 4.0 + términos ECMWF; atribución completa, fuente, licencia, modificaciones y disclaimer. No confundir licencia con integración funcional. https://www.ecmwf.int/en/forecasts/datasets/open-data y https://apps.ecmwf.int/datasets/licences/general/ |
+| Copernicus CLMS | OK_COMMERCIAL (política general) | CLMS confirma uso para cualquier propósito, incluido comercial, con atribución de fuente y declaración de modificaciones/no endorsement. Ficha, DOI, versión y QA de cada producto deben acompañar el dato. https://land.copernicus.eu/en/data-policy |
+| Sentinel-1/2 | OK_COMMERCIAL (datos Sentinel aplicables) | Aplicar aviso legal Sentinel y atribución; no extender esta conclusión a contenido de portales o terceros ni a productos derivados con condiciones distintas. |
+| ERA5-Land/CERRA | OK_COMMERCIAL (producto Copernicus aplicable) | Reanálisis histórico con atribución y metadatos de versión; nunca observación actual ni ground truth local. |
+| MITECO ERHIN GIS | OK_COMMERCIAL (datasets cartográficos especificados) | Atribución MITECO. No extiende derechos a series de campo, telemetría ni documentos con derechos de terceros. |
+| ERHIN series de campo | CONDITIONAL | Revisar fichero/serie, procedencia, condiciones de reutilización y licencia del producto exacto. |
+| CHE-SAIH histórico | CONDITIONAL | No redistribuir ni integrar comercialmente hasta disponer de términos del export/serie concreta. |
+| Aramón | BLOCKED | No extracción, ingestión, caché ni redistribución. Solo enlace externo hasta autorización escrita. |
+| Open-Meteo Free API | BLOCKED | Términos restringen Free API a uso no comercial; excluido del build comercial. https://open-meteo.com/en/terms |
+| Open-Meteo de pago | BLOCKED por presupuesto | No hay plan/clave; no contratar ni consumir con presupuesto 0,00 €. |
+
+**Aclaración técnica:** en el SHA desplegado, el README registra que la previsión servida usa Open-Meteo público. La PR #191 intenta cerrar ese camino en modo comercial, pero está cerrada sin merge y sus checks no terminaron PASS. Por tanto, la política comercial queda definida, pero la exclusión a nivel de código del build comercial no está certificada en `main`. No presentar el despliegue actual como build comercial autorizado.
+
+La licencia general de CLMS es abierta para uso comercial, pero no se ha descargado ni validado aquí un raster CLMS concreto; estado técnico sigue NOT_LIVE.

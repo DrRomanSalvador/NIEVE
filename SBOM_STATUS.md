@@ -1,0 +1,13 @@
+# SBOM status — incomplete
+
+Current SBOM.json is a partial direct-declaration inventory only. It is not a complete transitively resolved SBOM and must not be used as a licence clearance certificate.
+
+A complete release SBOM must be generated from the exact isolated build environment and include:
+- all direct and transitive Python, Node, OS/container and vendored components;
+- exact resolved versions and package URLs;
+- SHA-256 hashes for distributed package artifacts where available;
+- declared and verified licence identifiers/texts;
+- dependency relationships and source locations;
+- excluded build-only tools clearly separated from shipped runtime components.
+
+The repository does not currently contain a reproducibly generated, complete SBOM from the exact commercial distribution environment. This remains a release blocker. Do not mark the IP or dependency gate complete.

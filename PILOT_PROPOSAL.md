@@ -1,45 +1,44 @@
-# Propuesta de piloto LIVE-ARAMON — Formigal y Panticosa
+# NIEVE — Propuesta de piloto de validación e implantación
 
-**Estado comercial:** BLOQUEADO / PREOFERTA CONDICIONADA.  
-**Duración objetivo:** 8 semanas, desde que estén habilitados datos, responsables, licencias y aceptación de seguridad.  
-**Ámbito objetivo:** Formigal y Panticosa.  
-**Precio objetivo interno:** 12.500 € + IVA si procede. **No es una oferta comercial emitida ni un precio actualmente defendible**: no debe cotizarse ni facturarse hasta superar las puertas de fuentes, producto, alertas, calidad y legal.
+**Precio propuesto:** 12.500 € + IVA.  
+**Duración:** 6 semanas desde el inicio efectivo y la entrega de los prerrequisitos.  
+**Pago:** 50 % (6.250 € + IVA) al inicio; 50 % (6.250 € + IVA) contra aceptación de los entregables pactados.  
+**Estado:** borrador comercial; no emitido, firmado ni aceptado.
 
-## Resultado que se pretende entregar
+## Objetivo
+Implantar para Formigal y Panticosa un entorno de información de montaña que consolide fuentes públicas autorizadas, exponga su procedencia y permita revisar y exportar observaciones, previsiones y productos satelitales. El piloto incluye evaluación de datos y un informe de validación o de no evaluabilidad. No presupone un predictor científicamente validado.
 
-Una vista única de operaciones para dos estaciones que reúna, con procedencia visible:
-- Parte oficial y estados de pistas/remontes, solo tras permiso de reutilización comercial.
-- Enlaces a webcams oficiales; imágenes no se copian ni incrustan sin licencia.
-- Nieve observada y espesor solo cuando la fuente lo mida y la licencia lo permita.
-- Meteorología y previsión diaria/horaria con fuente, ciclo, fecha y cobertura.
-- Historial operativo y meteorológico de siete días cuando la persistencia append-only esté habilitada.
-- Alertas deduplicadas en panel y email tras configurar y validar el canal.
-- Exportación CSV/PDF con procedencia, cobertura y limitaciones.
+## Alcance
+- Dos estaciones: Formigal y Panticosa.
+- Dashboard con tarjetas de temperatura, precipitación, nieve y viento cuando existan datos compatibles.
+- AIFS con horizonte objetivo de 15 días y paso nominal de 6 horas, únicamente si el ciclo y los datos están disponibles y persistidos; no se interpolan horas ausentes.
+- AEMET como observación/contraste de las últimas 48 horas, distinguiendo estación puntual de predicción regional.
+- CLMS como capa satelital independiente; no se interpreta como espesor de nieve ni como medida a pie de pista.
+- Trazabilidad por fuente: identificador, timestamp de adquisición/emisión, validez, unidad, cobertura, QC y estado.
+- Exportación CSV/PDF con procedencia, sujeta a pruebas de descarga y reapertura.
+- Informes, soporte durante el piloto y una sesión de formación/handover.
+- Backtest frente a persistencia y climatología solo con dataset independiente autorizado entregado por el cliente. Si no existe, se entrega informe de validación pendiente, sin métricas predictivas.
 
-## Trabajo de 8 semanas
+## Plan de seis semanas
+1. Prerrequisitos, inventario de datos, derechos, criterios de aceptación y baseline.
+2. Conectores y trazabilidad AEMET/AIFS; prueba de disponibilidad real.
+3. Capa CLMS, QA y panel de dos estaciones.
+4. Exportaciones, informes y pruebas funcionales.
+5. Backtest independiente si los datos autorizados están disponibles; en caso contrario, informe de no evaluabilidad.
+6. Formación, documentación, correcciones acordadas y aceptación.
 
-1. **Semana 1 — fuentes y derechos:** autorización Aramón; API keys AEMET si necesarias; lista de fuentes aprobadas; responsables y roles.
-2. **Semana 2 — conectores:** AEMET y ECMWF con datos comerciales reutilizables; Aramón solo por endpoint autorizado; ingestión con hash, frecuencia, fallback y QC.
-3. **Semana 3 — modelo/histórico:** estados de pistas/remontes, meteorología, nieve, ejecuciones de ingesta y cambios append-only; backup y restore ensayados.
-4. **Semana 4 — dashboard:** dos estaciones, sectores, cobertura, frescura y estado vacío; enlaces oficiales.
-5. **Semana 5 — alertas:** reglas acordadas, deduplicación, email, reintentos, ACK/resolución.
-6. **Semana 6 — exportación:** CSV/PDF probados con trazabilidad.
-7. **Semana 7 — validación:** 10 comparaciones con parte oficial, latencia, cobertura, discrepancias y fallos/fallback.
-8. **Semana 8 — aceptación:** revisión conjunta, documentación, formación y entrega.
+## Exclusiones expresas
+- Integración, copia o redistribución de datos, mapas, estados de pistas/remontes o webcams de Aramón sin autorización escrita.
+- Validación científica cerrada, calibración o afirmaciones de precisión si no existe dataset independiente suficiente.
+- SLA de disponibilidad/frescura de fuentes públicas o gratuitas.
+- Decisiones oficiales de apertura/cierre, seguridad, riesgo de aludes o recomendaciones operativas automatizadas.
+- Costes de proveedores, licencias, infraestructura, servicios de terceros o trabajo fuera del alcance.
 
-## Condiciones previas
+## Prerrequisitos del cliente
+Acceso legítimo a datos históricos con fechas, unidades, identificadores espaciales, QC y permiso expreso para validación; responsable técnico y operativo; aprobación de criterios de aceptación; y permisos/credenciales cuando un proveedor los exija. Sin dataset autorizado, la validación queda pendiente.
 
-- Permiso escrito de Aramón para reutilizar/almacenar el parte, estados de pistas/remontes y cualquier inventario/cartografía que se integre.
-- Datos históricos del operador con timestamps, unidades, identificadores, QC y derechos de uso.
-- Confirmación del responsable de estación y técnico de datos.
-- Acceso a secretos del proveedor por canal seguro; nunca en Git ni frontend.
-- Backup privado y restauración probada antes de cualquier migración de producción.
-- Proveedor de email y dominio de envío configurados; si no existe opción gratuita y adecuada, se cotiza aparte y no se activa con gasto cero.
+## Aceptación
+Se aceptarán los entregables documentales y funcionales enumerados en un anexo de pruebas firmado. Una fuente se considera integrada solo si existe respuesta real, metadatos de procedencia y evidencia de QA. Una respuesta vacía, timeout o 502 se clasifica NO_VERIFICABLE/UNAVAILABLE, nunca como dato cero. El backtest se acepta como ejecutado solo con dataset independiente identificado, autorizado, congelado y con resultados reproducibles.
 
-## Exclusiones y límites
-
-No es un sistema oficial de apertura, seguridad, avalanchas ni prevención de accidentes. No garantiza exactitud ni disponibilidad. La predicción física de nieve sigue experimental y no calibrada para el dominio local. El dashboard no inventa datos ausentes. La fase actual no acredita SLA ni uso comercial de contenidos Aramón.
-
-## Puertas de aceptación
-
-La oferta de 12.500 € solo se emite si fuentes, licencias, ingesta, dashboard, alertas deduplicadas, exportación, validación, seguridad y legal están en PASS. A fecha de este documento hay puertas BLOCKED/PARTIAL; por ello el precio es únicamente objetivo interno.
+## Condiciones
+El precio y calendario son una propuesta comercial sujeta a contrato, revisión legal, impuestos aplicables, protección de datos, propiedad intelectual, seguridad y definición de aceptación. No constituye garantía de validación científica ni oferta vinculante.

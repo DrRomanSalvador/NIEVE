@@ -84,6 +84,11 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
     async def aemet():
         return {"status": "LISTA_SIN_CLAVE", "stations": []}
 
+    async def persisted_evidence(resort):
+        return {"resort": resort, "sources": [
+            {"id": "ECMWF_OPEN_DATA", "status": "AVAILABLE", "numeric_model_input": False}
+        ], "pending_layers": []}
+
     async def weather_unavailable(*args):
         raise HTTPException(
             status_code=503,

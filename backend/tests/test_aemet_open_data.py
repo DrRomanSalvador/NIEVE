@@ -81,3 +81,21 @@ def test_aemet_daily_endpoint_rejects_invalid_date_range():
         params={"station_id": "1234A", "start_date": "2021-01-01", "end_date": "2020-01-01"},
     )
     assert response.status_code == 422
+
+
+def test_aemet_inventory_exposes_upstream_auth_http_status_without_secret(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("AEMET_OPEN_DATA_API_KEY", "never-print-this-key")
+    request = httpx.Request("GET", "https://opendata.aemet.es/opendata/api/test")
+    response = httpx.Response(401, request=request)
+    error = httpx.HTTPStatusError("upstream rejected request", request=request, response=response)
+
+    async def rejected(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(module, "_metadata_then_data", rejected)
+    result = asyncio.run(module.fetch_aemet_station_inventory(force_refresh=True))
+    assert result["status"] == "UNAVAILABLE"
+    assert result["upstream_status_code"] == 401
+    assert "never-print-this-key" not in str(result)

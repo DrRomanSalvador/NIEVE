@@ -81,3 +81,48 @@ def test_aemet_daily_endpoint_rejects_invalid_date_range():
         params={"station_id": "1234A", "start_date": "2021-01-01", "end_date": "2020-01-01"},
     )
     assert response.status_code == 422
+
+
+def test_aemet_inventory_exposes_upstream_auth_http_status_without_secret(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("AEMET_OPEN_DATA_API_KEY", "never-print-this-key")
+    request = httpx.Request("GET", "https://opendata.aemet.es/opendata/api/test")
+    response = httpx.Response(401, request=request)
+    error = httpx.HTTPStatusError("upstream rejected request", request=request, response=response)
+
+    async def rejected(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(module, "_metadata_then_data", rejected)
+    result = asyncio.run(module.fetch_aemet_station_inventory(force_refresh=True))
+    assert result["status"] == "UNAVAILABLE"
+    assert result["upstream_status_code"] == 401
+    assert "never-print-this-key" not in str(result)
+
+
+def test_aemet_inventory_uses_existing_railway_api_key_when_open_data_alias_is_absent(monkeypatch):
+    monkeypatch.delenv("AEMET_OPEN_DATA_API_KEY", raising=False)
+    monkeypatch.setenv("AEMET_API_KEY", "existing-railway-key")
+
+    async def accepted(path, *, api_key, params=None):
+        assert api_key == "existing-railway-key"
+        return {"estado": 200}, [{"indicativo": "1234A", "nombre": "Test station"}]
+
+    monkeypatch.setattr(module, "_metadata_then_data", accepted)
+    result = asyncio.run(module.fetch_aemet_station_inventory(force_refresh=True))
+    assert result["status"] == "AVAILABLE"
+    assert result["stations_returned"] == 1
+
+
+def test_aemet_json_decoder_falls_back_to_legacy_latin1_bytes():
+    import httpx
+
+    response = httpx.Response(
+        200,
+        content=b'[{"indicativo":"1234A","nombre":"Pe\xf1a"}]',
+        headers={"content-type": "application/json; charset=utf-8"},
+    )
+    assert module._decode_json_response(response) == [
+        {"indicativo": "1234A", "nombre": "Peña"}
+    ]

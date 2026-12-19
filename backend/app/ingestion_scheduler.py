@@ -457,6 +457,11 @@ async def ingest_aemet() -> dict:
 
 
 async def ingest_saih() -> dict:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        _set_status("saih_ebro", status="UNCONFIGURED",
+                    source_url="https://saihebro.es/datos/",
+                    detail="COMMERCIAL_TERMS_NOT_VERIFIED; no SAIH feed ingestion in pilot mode")
+        return {"status": "UNCONFIGURED", "reason": "COMMERCIAL_TERMS_NOT_VERIFIED"}
     if not SAIH_URL:
         _set_status("saih_ebro", status="UNCONFIGURED", detail="No verified public feed URL configured; no endpoint guessed.")
         return {"status": "UNCONFIGURED", "detail": "No verified public feed URL configured; endpoint not guessed."}

@@ -45,6 +45,7 @@ ENSEMBLE_MODEL = {
 }
 DETERMINISTIC_PARAMETERS = ("2t", "tp", "sf", "ssrd", "10u", "10v")
 DETERMINISTIC_STEPS_HOURS = (6, 12, 24, 48, 72, 96, 120)
+AIFS_STEPS_HOURS = tuple(range(6, 361, 6))
 ENSEMBLE_PARAMETERS = ("2t", "tp", "sf")
 ENSEMBLE_STEP_HOURS = 24
 ENSEMBLE_MEMBERS = tuple(range(1, 51))
@@ -260,9 +261,10 @@ def validate_ecmwf_bundle(bundle: dict, *, allow_probe_only: bool = False) -> di
                 raise ValueError("ecmwf_duplicate_forecast_value")
             seen_values.add(value_key)
         if run_key in {("ifs", "oper", "fc"), ("aifs-single", "oper", "fc")}:
+            expected_steps = AIFS_STEPS_HOURS if run_key[0] == "aifs-single" else DETERMINISTIC_STEPS_HOURS
             expected = {(parameter, step, "control")
                         for parameter in DETERMINISTIC_PARAMETERS
-                        for step in DETERMINISTIC_STEPS_HOURS}
+                        for step in expected_steps}
             found = {(row["parameter"], int(row["step_end_hours"]), str(row["member_id"]))
                      for row in values}
             if not expected.issubset(found):
@@ -609,7 +611,7 @@ async def fetch_ecmwf_open_data(
         },
         {
             "date": date_arg, "time": time_arg, "stream": "oper", "type": "fc",
-            "param": list(DETERMINISTIC_PARAMETERS), "step": list(DETERMINISTIC_STEPS_HOURS),
+            "param": list(DETERMINISTIC_PARAMETERS), "step": list(AIFS_STEPS_HOURS),
         },
         {
             "date": date_arg, "time": time_arg, "stream": "enfo", "type": "pf",
@@ -641,7 +643,8 @@ async def fetch_ecmwf_open_data(
     # ensemble is incomplete for any requested parameter at the selected step.
     for run in runs[:2]:
         found = {(row["parameter"], int(row["step_end_hours"])) for row in run["values"]}
-        expected = {(param, step) for param in DETERMINISTIC_PARAMETERS for step in DETERMINISTIC_STEPS_HOURS}
+        expected_steps = AIFS_STEPS_HOURS if run["model_id"] == "aifs-single" else DETERMINISTIC_STEPS_HOURS
+        expected = {(param, step) for param in DETERMINISTIC_PARAMETERS for step in expected_steps}
         if not expected.issubset(found):
             return {
                 "status": "INCOMPLETE_DETERMINISTIC_PRODUCT", "source_id": SOURCE_ID, "transport_mirror": mirror,

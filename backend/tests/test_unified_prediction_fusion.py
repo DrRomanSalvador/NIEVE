@@ -1,5 +1,6 @@
 import asyncio
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import aemet_open_data, geospatial_pipeline, openskidata
@@ -75,8 +76,20 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
     async def aemet():
         return {"status": "LISTA_SIN_CLAVE", "stations": []}
 
+    async def weather_unavailable(*args):
+        raise HTTPException(
+            status_code=503,
+            detail="Live weather source unavailable or invalid; synthetic fallback is disabled.",
+        )
+
+    async def snow_unavailable():
+        return {"source": "aramon_public_daily_snow_report", "status": "UNAVAILABLE",
+                "freshness": "unavailable", "observations": {}, "is_live": False}
+
     monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "true")
     monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.setattr(main, "_weather_for_request", weather_unavailable)
+    monkeypatch.setattr(main, "_snow_report_safe", snow_unavailable)
     monkeypatch.setattr(geospatial_pipeline, "fetch_osm_pistes", osm)
     monkeypatch.setattr(geospatial_pipeline, "fetch_sentinel_catalogue", sentinel)
     monkeypatch.setattr(openskidata, "openskidata_resort_area", area)
@@ -85,8 +98,16 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
     client = TestClient(main.app)
     response = client.get("/api/prediction/fusion?resort=panticosa")
 
-    assert response.status_code == 503, response.text
-    assert "synthetic fallback is disabled" in response.json()["detail"]
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["status"] == "PARTIAL"
+    assert payload["prediction_status"] == "UNAVAILABLE"
+    assert payload["prediction"] is None
+    assert "synthetic fallback is disabled" in payload["prediction_reason"]
+    assert {item["source_id"] for item in payload["evidence_layers"]} == {
+        "OPENSTREETMAP_PISTES", "COPERNICUS_STAC", "OPENSKIDATA_AREAS",
+        "AEMET_OPEN_DATA_STATION_INVENTORY",
+    }
 
 
 

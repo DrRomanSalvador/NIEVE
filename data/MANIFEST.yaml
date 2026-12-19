@@ -305,32 +305,19 @@ datasets:
     valid_at: null
     required_variables: [snow_depth_cm, snow_density_kg_m3, liquid_water_content]
     required_time_fields: [observed_at, timezone]
-
-  - dataset_id: miteco_erhin_historical_acquisition_2026_12_17
-    source: "MITECO Programa ERHIN (pages and documents on www.miteco.gob.es)"
+  - dataset_id: miteco_erhin_historical_acquisition
+    source: "MITECO Programa ERHIN (catalogue pages, reports, VAFN/ASTER, teledetección, glaciares)"
     url: https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html
-    license: "MITECO aviso legal: reuse with source citation; excludes third-party IP; no implied endorsement"
-    data_type: archived_documents_inventory_with_checksums
-    status: ACQUIRED_DOCUMENTS_NOT_PARSED_TO_SERIES
-    crs: "not applicable (documents)"
-    coverage: "170 weekly report archives containing 1091 PDF members; hydrological years 2019-2020 to 2025-2026 by literal file dates; basins Cantábrico, Duero, Ebro, Guadalquivir, Miño-Sil, Tajo, España total; 15 ASTER/VAFN documents; 12 remote-sensing documents; 6 glacier documents"
-    sha256: "f80e370de549eb3347037986734694d97d69ae70c44c054c08832dbf67ec3def"
-    sha256_scope: "data/erhin_historical_acquisition_manifest.json; per-document SHA-256 inside that file"
-    downloaded_at: "2026-12-17T04:45:08Z"
-    valid_at: null
-    notes: "Counts derive from acquired bytes, not catalogue listings. Weekly ASTER reports are modelled output, not ground truth. VAFN series PDFs are image-only and no numeric series was extracted. The four lyr-*.zip files are ArcGIS layer files (about 2 KB each), not geodata. Raw files are kept out of git (data/raw/, ignored); only the manifest is versioned."
-  - dataset_id: miteco_erhin_gis_downloads_gis_host
-    source: "gis.miteco.gob.es DescargaFichero (SHP/GML for stakes, telenivometers, sub-basins, glaciers)"
-    url: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
-    license: "Free use and reuse with attribution per MITECO cartography page"
-    data_type: official_snow_network_geospatial_inventory
-    status: BLOCKED_ROBOTS_UNVERIFIED
-    crs: "ETRS89; not read (no file retrieved)"
-    coverage: "Not retrieved"
-    sha256: null
-    downloaded_at: null
-    valid_at: null
-    notes: "On 2026-12-17 robots.txt of gis.miteco.gob.es could not be fetched (connection reset / server disconnected), so fail-closed: 8 downloads and 4 info PDFs were not requested. Exact blocker per URL is in data/erhin_historical_acquisition_manifest.json."
+    license: "MITECO public-sector information; reuse with attribution (aviso legal). Raw files NOT redistributed in repo."
+    attribution: "Fuente: MITECO, Programa ERHIN"
+    data_type: acquisition_manifest
+    status: ACQUIRED_DOCUMENTS_PARTIAL_PARSE
+    manifest: data/erhin_acquisition_manifest.json
+    sha256: null  # per-file SHA-256 are inside the manifest entries
+    downloaded_at: "2026-12-17"
+    coverage: "17 catalogue pages and 188 documents (2.24 GB) acquired; 12 gis.miteco.gob.es items blocked (robots.txt unreachable, fail-closed); 26 weekly ZIPs (2019-11..2020-06) not attempted (200-document cap). Numeric content parsed only by pre-existing parsers; 14 PDFs are graphic-only (no text layer)."
+    notes: "Discovery/acquisition only. No claim of historical completeness. ASTER/VAFN is MODEL_OUTPUT, not ground truth; cartographic items are inventory, not observations."
+
 initial_snow_anchors:
   admission_policy:
     default_kind: synthetic

@@ -12,10 +12,8 @@ for f in LICENSE PRIVACY.md REFUND.md PRICING.md SALES.md TERMS.md LEGAL_STATUS.
   test -s "dist/csv-audit-v1.0.0/$f"
 done
 grep -q "NO AUTORIZADO PARA COMERCIALIZACIÓN" dist/csv-audit-v1.0.0/LEGAL_STATUS.md
-grep -q "Dr.SalvadorRoman@gmail.com" dist/csv-audit-v1.0.0/TERMS.md
-grep -q "72100948L" dist/csv-audit-v1.0.0/TERMS.md
-grep -q "72100948L" dist/csv-audit-v1.0.0/SALES.md
-grep -q "72100948L" dist/csv-audit-v1.0.0/LEGAL_STATUS.md
+grep -q "\\[COMPLETAR: titular\\]" dist/csv-audit-v1.0.0/LICENSE
+grep -q "\\[COMPLETAR" dist/csv-audit-v1.0.0/LEGAL_STATUS.md
 (cd dist && zip -qr csv-audit-v1.0.0.zip csv-audit-v1.0.0)
 test -s dist/csv-audit-v1.0.0.zip
 sha256sum dist/csv-audit-v1.0.0.zip > SHA256.txt
@@ -31,6 +29,6 @@ cat > .factory/EVIDENCE.md <<EOF
 - Test fixtures: valid.csv, errors.csv, duplicates.csv.
 - Legal documents are included in ZIP and static packaging assertions pass.
 - Commercial gate: NOT AUTHORIZED. Tax position, VAT, compliant checkout/consent flow and independent legal/tax review remain unverified.
-- Seller name, NIF, address and email are published in customer documents with owner authorization.
+- Seller identity, NIF, address and contact are placeholders [COMPLETAR]; publication is not authorized or verified.
 - Cost: €0.00 workflow spend; GitHub plan quotas remain account-dependent.
 EOF

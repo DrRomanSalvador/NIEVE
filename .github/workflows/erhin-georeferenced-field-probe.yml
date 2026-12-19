@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   erhin-georeferenced-field-probe:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(fromJSON('["p1/erhin-georeferenced-field-v3-20261215", "product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216", "ci/erhin-georeferenced-field-probe-main-20261217"]'), github.head_ref)
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

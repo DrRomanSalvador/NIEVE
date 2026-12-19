@@ -72,7 +72,7 @@ Obtain the user-specific WAW3-1 EODATA S3 key pair from the CREODIAS/CloudFerro
 account or the transition instructions sent to its account holder. Store both
 values only as Railway secrets; never commit them to GitHub or print them in
 logs. The endpoint is eodata.cloudferro.com, region us-east-1, with
-AWS_VIRTUAL_HOSTING=FALSE. The current Railway environment has neither key.
+AWS_VIRTUAL_HOSTING=FALSE. The statement that Railway had neither key is a historical observation from the 2026-12-17 probe and is superseded by the 2026-12-19 Railway configuration audit: both variable names are now present. Their acceptance by the S3 service is not yet verified.
 
 The volume is shared with the ECMWF raw archive. CLMS writes only under the
 clms subdirectory; ECMWF uses ecmwf/raw. Do not provision a second volume.
@@ -151,3 +151,17 @@ and recorded.
 References: [WAW3-1 EODATA transition](https://creodias.eu/announcements/important-waw3-1-eodata-transition/);
 [CloudFerro S3 access configuration](https://creodias.docs.cloudferro.com/en/latest/eodata/How-to-access-EODATA-using-s3cmd-on-Creodias.html);
 [GDAL /vsis3 configuration](https://gdal.org/en/stable/user/virtual_file_systems.html).
+
+
+## Railway production audit — 2026-12-19
+
+Deployment `969dff84-d203-4d44-a587-b7eae327ba1d` runs from the canonical repository `aramonnieve/NIEVE`, branch `main`. The Railway environment reports `CLMS_RASTER_INGESTION_ENABLED=true`, both S3 credential variable names present, and `storage_mount_verified=true`. These checks establish configuration and mount availability only; they do not prove that Copernicus accepted the credentials.
+
+The deployed status check reports `UNAVAILABLE`, `has_last_success=false` and `all_asset_checksums_match=false`. The scheduled-ingestion verifier therefore fails. The 2026-12-17 catalogue probe documented 3,882 rows and a latest acquisition date of 2026-10-02, outside the connector's 14-day window. That is a plausible explanation for why the scheduler made no raster read, but the latest catalogue date must be read from the current run before treating it as the present cause. No authenticated S3 object read has been proven. Do not mark the credentials valid or the raster store persistent until a real object read, GeoTIFF write, sidecar checksum, PostgreSQL snapshot and post-restart recovery all pass.
+
+The runtime connector now reports `NO_RECENT_PRODUCTS` when no catalogue date falls within the 14-day acquisition window, and `UNAVAILABLE` when a current candidate exists but no raster asset can be acquired. This prevents a stale catalogue from being misreported as an authentication failure.
+
+
+### GitHub Actions probe — 2026-12-19 (run 50537152175)
+
+The live COG probe fetched the public catalogue successfully: 3,882 rows, catalogue SHA-256 `3bf13a99a2360b7e2a9ded7fc2906d6ed1b104e917a7fc2812e8de6a3757e5f1`, latest acquisition `2026-10-02`, 78 days old, with two candidate S3 objects. Its runner environment showed `CLMS_S3_ACCESS_KEY_ID`, `CLMS_S3_SECRET_ACCESS_KEY` and `CLMS_S3_SESSION_TOKEN` as empty. Result: `EODATA_S3_OBJECTS_DISCOVERED_AUTH_REQUIRED`; no raster pixels were downloaded and persistence was only a temporary-directory probe. This proves that the GitHub Actions secrets for this probe are absent in that run; it does not prove that Railway's separate CLMS secrets are invalid. It also confirms that the catalogue's latest product was outside the production connector's 14-day window.

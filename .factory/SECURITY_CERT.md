@@ -28,7 +28,7 @@ Gasto: 0,00 €.
 - Workflow `.github/workflows/mvp.yml`: incluía npm test, Playwright, empaquetado y upload-artifact; se modificó a `on: []` para congelarlo.
 - `.gitleaks.toml`: se retiraron las excepciones de allowlist para placeholders de desarrollo.
 - csv-audit-private: privado; sin commit/código en el momento de la comprobación.
-- Railway: los cinco perfiles conectados devolvieron lista de proyectos vacía; no se ha identificado desde esas conexiones un proyecto que pueda asociarse inequívocamente a NIEVE. No se han leído ni modificado variables de Railway.
+- Railway: proyecto `tranquil-wholeness`, entorno `production`, servicio `NIEVE` identificados por el destino de estado GitHub. Servicios asociados: `Postgres` y `nieve-db-backup-20261217`. Se consultaron nombres de variables; valores redactados por OAuth. No se modificaron variables. El entorno presenta un patch STAGED de dos cambios preexistente, no aplicado. Un deploy asociado al commit de documentación de seguridad quedó QUEUED durante la última consulta.
 
 ## Límites
 Este documento registra las comprobaciones realizadas y las acciones bloqueadas. No es una auditoría independiente, pentest ni garantía de ausencia de vulnerabilidades. Las puertas BLOCKED/PARTIAL requieren las acciones indicadas en `OWNER_ACTIONS.md`.

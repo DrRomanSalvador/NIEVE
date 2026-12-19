@@ -205,7 +205,7 @@ def _daily_date(value: str, fetched_at: datetime):
             month = MONTHS.get(match.group(1)[:3])
             day = int(match.group(2))
         else:
-            match = re.search(r"\\b(\\d{1,2})\\b", value_norm)
+            match = re.search(r"\b(\d{1,2})\b", value_norm)
             if match:
                 day = int(match.group(1))
                 month = local_now.month

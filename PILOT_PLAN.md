@@ -1,24 +1,34 @@
-# Plan LIVE-ARAMON — Formigal y Panticosa
+# Plan de ejecución — piloto NIEVE (8–12 semanas)
 
-**Duración objetivo:** 8 semanas. **Estado:** bloqueado antes de integración comercial completa.  
-**Responsable proveedor y responsable cliente:** por designar. No se ha recibido un dataset histórico de Aramón.
+**Ámbito:** una estación (Formigal-Sarrios, candidata) y temporada histórica 2025/26.  
+**Inicio del cómputo:** tras contrato, derechos de uso y recepción de datos.  
+**Modo:** sombra, sin conexión a decisiones operativas.
 
-| Semana | Hito | Actividades | Puerta de salida |
-|---|---|---|---|
-| 1 | Derechos y fuentes | Autorización Aramón; catálogo de productos/licencias; responsable técnico; endpoints y frecuencias | Fuentes activables con términos y cobertura |
-| 2 | Ingesta | Conectores por fuente; raw/normalizado/hash/timestamps; fallback; salud | Dos ciclos reproducibles por fuente |
-| 3 | Persistencia | Esquema PostgreSQL para estaciones/sectores/pistas/remontes, observaciones, partes, forecasts, alertas y ejecuciones; append-only | Migración probada en DB aislada; backup/restore |
-| 4 | Dashboard | Vista Formigal/Panticosa; estado vacío; frescura; cobertura; enlaces | Pruebas UI y accesibilidad |
-| 5 | Alertas | Reglas configurables, deduplicación persistente, panel y email | 10 repeticiones idempotentes y prueba de email |
-| 6 | Exportaciones | CSV/PDF con procedencia por dato | Ficheros descargados y reabiertos |
-| 7 | Validación | 10 comparaciones oficiales; latencia, cobertura, discrepancias y fallbacks | Informe reproducible |
-| 8 | Aceptación | Correcciones, manual, revisión legal y formación | Acta de aceptación del piloto |
+| Semana | Hito | Trabajo | Responsable principal | Salida / puerta |
+|---|---|---|---|---|
+| 1 | Inicio y gobierno | Confirmar estación/temporada, variables, objetivos, roles, tratamiento de datos y criterios preregistrados | Cliente + proveedor | Acta de alcance y matriz RACI |
+| 1–2 | Derechos y fuentes | Revisar autorización del cliente y términos por dataset; excluir fuentes no autorizadas | Cliente (derechos) + proveedor (inventario) | DATA_LICENSES y gate de datos |
+| 2–3 | Ingesta y QA | Carga controlada; encoding, unidades, timestamps, huecos, duplicados, rangos, QC y CRS | Proveedor; cliente valida semántica | Informe de calidad y dataset manifest |
+| 3–4 | Preparación del benchmark | Definir pares, soporte espacial, splits, persistencia y climatología; congelar holdout | Proveedor + revisor técnico | Protocolo de validación preregistrado |
+| 4–7 | Evaluación | Backtest temporal; MAE/RMSE para profundidad; precisión/recall/FPR para ROS si hay etiquetas; comparación idéntica con baselines | Proveedor | Resultados reproducibles o BLOCKED |
+| 6–9 | Configuración de producto | Dashboard de estación, procedencia, estados vacíos, exportaciones e historial solo si pasan aceptación | Proveedor; usuario técnico del cliente | Release candidate de piloto |
+| 9–10 | Verificación | Tests, revisión de seguridad, accesibilidad, trazabilidad y prueba de restauración del entorno de piloto | Proveedor + responsable TI cliente | EVIDENCE y SECURITY_CERT actualizados |
+| 10–12 | Transferencia y cierre | Formación, informe, limitaciones, decisión de continuar/no continuar | Proveedor + cliente | Dashboard, informe, manual y acta |
 
-## Bloqueos actuales
-- Sin permiso comercial de extracción/almacenamiento de parte, estado de pistas/remontes, mapa o webcams Aramón.
-- Open-Meteo Free excluido del piloto comercial; Open-Meteo comercial requiere gasto y clave.
-- ECMWF Open Data tiene licencia comercial CC BY 4.0, pero su persistencia en producción está bloqueada por schema/migración pendiente.
-- AEMET permite reutilización comercial con atribución; el adaptador del boletín histórico de 24 h ya existe, y la predicción diaria debe integrarse y probarse.
-- Sin proveedor de correo/dominio/destinatarios configurados.
-- Sin histórico append-only de cambios operativos de pistas/remontes.
-- Sin 10 comparaciones de estado, latencia de publicación ni cobertura verificadas.
+## Responsables
+
+- **Patrocinador/propietario del piloto (cliente):** por designar; aprueba alcance y criterios.
+- **Responsable de datos del cliente:** por designar; garantiza titularidad, licencia, unidades y calidad semántica.
+- **Responsable técnico del cliente:** por designar; valida integración y acceso.
+- **Responsable NIEVE:** proveedor; implementación, QA, evaluación, documentación y transferencia.
+- **Revisión jurídica/privacidad:** asesoría designada por las partes; no cubierta por este documento.
+
+## Dependencias críticas
+
+1. Dataset histórico autorizado de la temporada elegida.
+2. Observaciones independientes con timestamp y unidad compatibles.
+3. Definición operacional de eventos ROS, si se pretende puntuar ROS.
+4. Criterios de aceptación congelados antes del holdout.
+5. Entorno separado de producción para datos del cliente.
+
+Si una dependencia no se cumple, el hito afectado se declara BLOCKED; no se reemplaza por datos sintéticos ni por fuentes con derechos no verificados.

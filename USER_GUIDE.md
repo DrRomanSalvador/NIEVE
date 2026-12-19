@@ -1,29 +1,40 @@
-# NIEVE — guía de usuario LIVE-ARAMON
+# Manual de usuario — NIEVE (estado actual y piloto)
 
-## Estado y alcance
-La interfaz existente de NIEVE es una herramienta experimental de apoyo a decisiones. Este documento define cómo operar el piloto Formigal/Panticosa cuando sus puertas estén habilitadas; no afirma que todas las funciones estén desplegadas.
+## 1. Propósito y aviso
 
-## Lectura del panel
-- Separar Formigal y Panticosa en cada vista.
-- Cada tarjeta debe identificar fuente, licencia, cobertura, frecuencia, última publicación y última captura.
-- Mostrar por separado: parte oficial, estado de pistas, remontes, webcams, nieve observada, meteorología observada y previsión.
-- Si el dato no está autorizado o no se ha descargado: mostrar «Fuente no disponible para integración» y el enlace oficial.
-- Si se muestra un último dato conocido, mostrar «DESACTUALIZADO» y su fecha original.
-- «Sin datos» nunca significa «sin nieve», «cerrado» ni «sin riesgo».
+NIEVE es un prototipo de análisis y trazabilidad de información meteorológica/nival. En el piloto se utilizará en modo sombra para comparar datos y métodos. **Modelo experimental; no sustituye avisos oficiales ni decisiones de seguridad.**
 
-## Fuentes habilitadas y límites
-- AEMET: predicción regional diaria y observaciones explícitas de estación. No atribuir una estación a una pista.
-- ECMWF: solo cuando la persistencia de los ciclos y valores se confirme en PostgreSQL.
-- Aramón: enlace oficial a parte, pistas, remontes y webcams hasta autorización comercial.
-- Sentinel/CLMS: cobertura/estado superficial con fecha de adquisición y QA; no espesor ni estado de apertura.
-- Open-Meteo Free: no usar en un piloto comercial.
-- ERHIN/SAIH: contexto histórico/puntual solo con términos y cobertura por producto.
+No usar la interfaz para abrir/cerrar pistas, gestionar remontes, autorizar actividades, evaluar peligro de aludes, rescate ni ninguna decisión de seguridad.
 
-## Exportaciones
-La exportación de datos del piloto deberá incluir CSV con procedencia por fila. El PDF deberá indicar fecha de generación, fuentes, cobertura, datos stale, licencias y limitaciones. No se afirma que la exportación PDF del panel esté disponible hasta probar un fichero real.
+## 2. Estado de disponibilidad
 
-## Alertas
-No actuar sobre una alerta sin revisar su fuente, fecha, periodo de validez, cobertura y estado. Una alerta contextual de lluvia/temperatura no es un aviso de seguridad ni una decisión de apertura.
+La versión pública desplegada es una release de demostración/evaluación. No equivale al entorno de piloto configurado. No se ha confirmado que el dashboard actual incluya onboarding por cliente, carga histórica, roles admin/técnico/lector, exportación de incidencias o historial de cambios. Estas capacidades solo se describirán como disponibles cuando una versión de release las implemente y supere pruebas.
 
-## Incidencias
-Registrar endpoint, hora UTC, fuente, error, hash de payload si existe, estado anterior y fallback utilizado. No copiar secretos ni tokens en incidencias.
+Los datos ausentes se deben mostrar como **“sin datos”**, nunca como “sin nieve”. Los registros sintéticos, si se habilitan para pruebas de interfaz, deben quedar aislados y rotulados SIMULATED_NOT_OBSERVED; no se mezclan con resultados del piloto.
+
+## 3. Flujo de evaluación propuesto
+
+1. El responsable técnico confirma la estación y temporada incluidas en el acuerdo.
+2. El responsable de datos entrega ficheros y manifiestos autorizados por canal acordado.
+3. El proveedor valida formato, encoding, unidades, timestamps, zona horaria, rangos, QC, huecos, duplicados y CRS.
+4. El cliente revisa el informe de calidad y confirma el significado de cada variable.
+5. Se congela el protocolo de evaluación, los baselines y el holdout.
+6. Se consulta el dashboard y se compara con observaciones independientes; cada salida debe mostrar fuente, fecha de emisión, hora válida, unidad, soporte y estado de calidad.
+7. Se exportan los resultados aceptados y se revisan las limitaciones en el informe final.
+
+## 4. Procedencia
+
+Distinguir siempre: observación medida, previsión numérica, producto de reanálisis, producto satelital derivado, salida modelada y escenario sintético. No tratar FSC/NDSI o clases de nieve satelital como profundidad de nieve. No convertir valores de sector o estación en medidas por pista.
+
+## 5. Estados
+
+- OBSERVED: observación con fuente, timestamp, unidad y QC trazables.
+- FORECAST: previsión con proveedor, modelo, ciclo, lead y hora válida.
+- MODELLED: estimación derivada por el modelo; no es medición.
+- SYNTHETIC: fixture/escenario; solo sandbox.
+- MISSING / AUSENTE: no hay dato válido. No implica ausencia de nieve.
+- NOT_EVALUABLE: datos insuficientes o no compatibles para la métrica.
+
+## 6. Incidencias y soporte
+
+Registrar fecha/hora UTC, estación, variable, fuente, identificador de captura y mensaje de error. No adjuntar secretos, credenciales ni datos personales a incidencias o repositorios. El procedimiento de soporte, retención y contacto se fijará en el contrato del piloto.

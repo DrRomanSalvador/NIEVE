@@ -1,45 +1,58 @@
-# NIEVE — libro de evidencias del piloto
+# EVIDENCE — NIEVE pilot readiness
 
-**Corte:** 2026-12-19.  
-**Repositorio:** DrRomanSalvador/NIEVE, rama de documentación pilot/aramon-readiness-2026-12-19.  
-**Producción:** Railway tranquil-wholeness / production, servicio NIEVE.  
-**Commit observado en el despliegue más reciente:** 17c2a54250577ce4c570ffcf605c7f262de758ee.  
-**Deployment:** b8526acd-e08d-4dd8-b2f7-114db4f6f4d5, estado SUCCESS.
+**Corte:** 19-12-2026. Este registro separa evidencia observada, evidencia histórica del repositorio y elementos no disponibles.
 
-## Evidencia existente
-- README de main: documenta estado experimental, fuentes, licencias y gates científicos pendientes.
-- data/MANIFEST.yaml y data/SOURCES_REGISTRY.yaml: inventarios de fuente, cobertura, licencia declarada y estado de integración.
-- docs/agent/GATES.md: gates de aceptación científica.
-- docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md enlazado desde README: gates científicos no superados.
-- data/erhin_field_campaign_2013_2014.json: 44 registros, 22 sitios y 2 fechas.
-- data/saih_telenivometer_historical_summaries_2025_2026.json: estadísticas resumidas, no serie bruta completa.
-- Producción: el deployment consultado terminó SUCCESS; esto acredita despliegue, no validación científica ni aceptación funcional de piloto.
+## Identidad de código y despliegue
 
-## Métricas y pruebas
-No se adjuntan métricas de backtest del piloto: no hay dataset histórico del cliente. No se ha ejecutado aquí una nueva suite de pruebas, ni se han capturado screenshots, ni se ha generado un PDF de validación. Los informes futuros deben adjuntar logs de CI, artefactos, checksums y capturas reales con fecha y SHA.
+- Repositorio: DrRomanSalvador/NIEVE (privado).
+- Rama base observada: main.
+- SHA main: 17c2a54250577ce4c570ffcf605c7f262de758ee.
+- Árbol Git: 17c2a54250577ce4c570ffcf605c7f262de758ee → tree 3eaa9e617834e633b0ce3c4723bfb64db185e8ef.
+- Railway project: tranquil-wholeness; environment production.
+- Railway service NIEVE: 0f8b972f-afe8-4598-8159-85d8be65a15f.
+- Deployment actual consultado: b8526acd-e08d-4dd8-b2f7-114db4f6f4d5, SUCCESS, creado 2026-12-19 14:59:26 UTC, región SFO, commit 17c2a54250577ce4c570ffcf605c7f262de758ee.
+- PostgreSQL y servicio de backup también muestran deployments SUCCESS. Eso no demuestra restauración verificada.
 
-## Evidencia pendiente
-- Dataset de cliente autorizado y checksum; diccionario de datos.
-- Registro de validación de encoding, unidades, huecos y duplicados.
-- Protocolo de backtest congelado y particiones selladas.
-- Resultados MAE/RMSE y ROS con N y cobertura.
-- Capturas de dashboard con datos reales y etiqueta de procedencia.
-- PDF final, manual revisado, tests E2E y acta de aceptación.
-- Licencias/consentimientos escritos de cada fuente usada.
+## CI observado
 
-No se han inventado resultados, capturas, licencias ni datos de cliente.
+Para el SHA 17c2a54250577ce4c570ffcf605c7f262de758ee, los runs push consultados incluyen:
+- workflow tests, run 50502005235, conclusión global failure. Dentro del workflow: jobs test, postgis-schema-integration y w42-audit SUCCESS; postgres-integration SUCCESS; browser-e2e FAILURE en instalación de Playwright porque el runner ubuntu26.04-x64 no está soportado por Playwright 1.57.0; governance FAILURE al intentar subir el artefacto Gitleaks porque se alcanzó la cuota de almacenamiento de artefactos. El log de Gitleaks informa 1 commit escaneado y “no leaks found”; esto no es un escaneo del historial completo.
+- workflow mvp.yml, runs 50504091346, 50503977617, 50502834529, 50502004160, conclusión failure.
+- workflow free-execution-policy, run 50502005152, conclusión success.
+- Status de Railway para el SHA: success.
 
+No se declara CI verde. La suite backend y los jobs de integración citados sí pasaron; la comprobación E2E no se ejecutó por incompatibilidad del runner, y Gitleaks no pudo completar su publicación de artefacto por cuota agotada. El workflow MVP también falla. Deben corregirse/aislarse estos bloqueos y repetirse CI sobre el SHA de release.
 
-## Evidencia LIVE-ARAMON añadida — 19-12-2026
+## Evidencia de datos y validación
 
-- Repositorio y base de trabajo: `DrRomanSalvador/NIEVE`; rama `pilot/live-aramon-2026-12-19`, creada desde el head de la auditoría pública #187.
-- Documentos creados: `SOURCES.md`, `DATA_CONTRACTS.md`, `ALERTS.md`; actualizados `PILOT_PROPOSAL.md`, `PILOT_PLAN.md`, `USER_GUIDE.md`, `VALIDATION_REPORT.md`, `DATA_LICENSES.md`, `ARAMON_ONE_PAGER.md`.
-- AEMET: páginas oficiales observadas el 19-12-2026 para Formigal-Sarrios (9445L; 1800 m; 42.762500, -0.3927778) y Panticosa-Petrosos (9451F; 1850 m; 42.704444, -0.275278) muestran observaciones horarias de últimas 24 h y resúmenes diarios de últimos 7 días. La predicción de montaña del Pirineo Aragonés publica narrativa diaria de precipitación, cota de nieve, temperatura y viento. Se han añadido adaptadores para observación horaria y predicción diaria; no se ha verificado todavía una ejecución backend ni medido latencia de publicación a ingesta.
-- AEMET nota legal: permite reutilización comercial de documentos sujetos a la nota, con atribución y conservación de metadatos; productos con condiciones adicionales requieren revisión.
-- Open-Meteo Free: términos explícitos de no comercial; excluido de la vía comercial de piloto.
-- ECMWF Open Data: CC BY 4.0, reutilización comercial permitida con atribución; producción sigue con bloqueo de persistencia NWP según README.
-- Sentinel: aviso legal de datos permite uso comercial abierto con atribución; el raster no se ha descargado como parte de esta ejecución.
-- Aramón: derechos de extracción/redistribución comercial no acreditados; no se ha ingerido el parte actual, estados de pistas/remontes ni webcams en esta ejecución.
-- Código añadido en PR #188: parser AEMET diario, ingesta continua en PostgreSQL, estado de dos estaciones, vista frontend y exportaciones CSV/PDF con procedencia. Todo está pendiente de CI y no está desplegado en producción.\n- Capturas de UI, logs de ingesta de producción, descargas/reaperturas de PDF/CSV, prueba de email y diez comprobaciones oficiales: **no generadas/no ejecutadas**. No se inventan.
+- docs/validation/independent_backtest/artifacts/independent_backtest_report.md: generado 2026-12-17 11:52:25 UTC; resultado NO_EVALUABLE, N=0; sin observaciones, forecast archive ni pares compatibles.
+- docs/validation/ERHIN_ANNUAL_BASELINE_BACKTEST_2026-12-15.md: benchmark de acumulación anual ERHIN 2008–2013, no validación del predictor de espesor/ROS.
+- Métricas anuales del baseline temporal: N=20, MAE 185,083 cm, RMSE 215,731 cm, sesgo −185,083 cm.
+- Baseline espacial: N=60, MAE 184,393 cm, RMSE 220,844 cm, sesgo +6,486 cm.
+- Baseline combinado espacio-temporal: N=20, MAE 222,050 cm, RMSE 276,796 cm, sesgo −176,465 cm.
+- No hay métricas del predictor NIEVE de profundidad de nieve para el ámbito propuesto; no hay métricas ROS.
 
-La consulta de documentación y páginas públicas demuestra condiciones de licencia y disponibilidad de páginas, no que un conector haya ejecutado una ingesta o que el panel de producción haya sido actualizado.
+## Datos/licencias
+
+- El registro data/SOURCES_REGISTRY.yaml marca el parte histórico Aramón con derechos de reutilización no establecidos.
+- El registro marca Open-Meteo Free como no comercial y exige plan/clave para uso comercial.
+- ECMWF Open Data subset: CC BY 4.0 y términos ECMWF; el archivo histórico multi-temporada no está acreditado.
+- MITECO ERHIN cartografía: uso libre con atribución según página oficial; la geometría no equivale a observaciones de nieve.
+- Datos históricos del cliente: no recibidos.
+
+## Capturas y pruebas
+
+- Capturas actuales del dashboard: no adjuntas en este commit.
+- PDF de validación generado: no adjunto; el informe Markdown registra el estado y los resultados existentes.
+- Tests: código de tests presente; el estado CI exacto de main incluye fallos descritos arriba. No afirmar suite completa PASS.
+- Restauración de backup: no ejecutada ni verificada.
+
+## Próxima evidencia exigida
+
+1. CI verde en el SHA de release.
+2. Dataset autorizado con manifest y checksum.
+3. Backtest reproducible con pares y holdout congelado.
+4. Capturas del dashboard configurado.
+5. PDF de informe generado desde resultados reales.
+6. Prueba de restore en entorno aislado.
+7. Revisión de seguridad y legal cerrada.

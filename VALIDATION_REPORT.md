@@ -1,72 +1,54 @@
-# Informe de validación NIEVE — estado inicial
+# Informe de validación — NIEVE
 
-**Fecha de corte:** 2026-12-19  
-**Estado:** **BLOCKED — no existe validación de piloto sobre una temporada real del cliente.**
+**Fecha de corte documental:** 19-12-2026  
+**Estado global:** BLOCKED — NO VALIDADO PARA EL ÁMBITO DEL PILOTO  
+**Ámbito propuesto:** Formigal-Sarrios, temporada 2025/26; no se ha recibido un dataset de cliente que permita evaluarlo.
 
-## Evidencia disponible en el repositorio
-- El README de main indica que el motor físico-estadístico sigue siendo experimental/no calibrado para el ámbito local y que los gates DATA_READY, PRECALIBRATION_BACKTESTED, CALIBRATED, SEALED_OOS_EVALUATED y VALIDATED_FOR_SCOPE no están superados.
-- Dataset ERHIN de campaña 2013/14: 44 registros, 22 sitios y 2 fechas; no constituye una serie temporal completa de una temporada por estación/pista.
-- Los resúmenes históricos SAIH 2025–2026 son agregados diarios/mensuales/anuales; no equivalen a una serie bruta completa alineada con predicciones.
-- El inventario incluye productos modelados/reanálisis y satelitales; no son ground truth de profundidad local.
-- No se ha recibido un dataset histórico del operador ni etiquetas ROS operativas para este piloto.
+## 1. Resultado ejecutivo
 
-## Métricas
-| Métrica | Resultado |
-|---|---|
-| MAE profundidad (cm) | **N/D — sin conjunto de test elegible** |
-| RMSE profundidad (cm) | **N/D — sin conjunto de test elegible** |
-| ROS precision | **N/D — sin etiquetas de evento verificadas** |
-| ROS recall | **N/D — sin etiquetas de evento verificadas** |
-| ROS falsos positivos | **N/D — sin etiquetas de evento verificadas** |
-| Baseline persistencia | No ejecutado sobre datos del cliente |
-| Baseline climatología | No ejecutado sobre datos del cliente |
-| Calibración probabilística | No demostrada |
+El pipeline de backtest independiente está implementado, pero el último informe guardado en el repositorio (17-12-2026) devuelve NO_EVALUABLE, con **0 pares compatibles**. No hay forecast histórico archivado y emparejado con observaciones independientes elegibles. La calibración y la evaluación OOS sellada siguen bloqueadas.
 
-No se sustituyen métricas ausentes por cero ni se calculan métricas con datos sintéticos. No se afirma que el modelo supere un baseline.
+No se han calculado métricas válidas de NIEVE para profundidad de nieve en Formigal-Sarrios ni para ROS. Por tanto, no se declara precisión, recall, tasa de falsos positivos, MAE o RMSE del modelo NIEVE para ese ámbito.
 
-## Protocolo requerido
-1. Congelar variable objetivo, unidad, soporte espacial, horizonte, reglas QC y exclusiones.
-2. Separar entrenamiento y evaluación mediante validación temporal forward-chaining; mantener una temporada o bloque final sellado.
-3. Comparar modelo, persistencia y climatología sobre exactamente los mismos timestamps/casos.
-4. Reportar N, cobertura, missingness, bias, MAE, RMSE y skill; por estrato solo cuando N sea suficiente.
-5. Para ROS, definir evento y ventana antes del análisis; reportar matriz de confusión, precision, recall, tasa de falsos positivos y prevalencia.
-6. Si se publican probabilidades, comprobar fiabilidad y calibración con datos independientes; de lo contrario etiquetarlas como no calibradas.
+## 2. Evidencia cuantitativa existente — no equivale a validación del predictor
 
-## Limitaciones
-No predice apertura oficial de pistas, seguridad de personas, avalanchas ni condiciones locales no observadas. No mide directamente el espesor de cada pista a partir de reanálisis o píxeles satelitales. Un dato ausente significa desconocido, no ausencia de nieve.
+Existe un benchmark reproducible de acumulación anual de nieve ERHIN, usando una tabla publicada de 10 telenivómetros y seis años (2008–2013). Su variable objetivo son agregados anuales de acumulación de nevada en cm; no es espesor máximo, SWE, estado del manto ni profundidad por pista.
 
-**Conclusión:** no hay resultados cuantitativos válidos para sustentar una afirmación de skill o una validación comercial. La actividad posible es un piloto de adquisición y validación condicionado a datos reales del cliente.
+| Evaluación de referencia | N | MAE | RMSE | Sesgo |
+|---|---:|---:|---:|---:|
+| Temporal rolling-origin, holdout 2012–2013 | 20 | 185,083 cm | 215,731 cm | −185,083 cm |
+| Espacial leave-one-station-out | 60 | 184,393 cm | 220,844 cm | +6,486 cm |
+| Combinado espacio-temporal | 20 | 222,050 cm | 276,796 cm | −176,465 cm |
 
-## Auditoría ampliada de fuentes públicas — 19-12-2026
+Estos resultados pertenecen a baselines de acumulación anual publicados. La interpolación espacial usa estaciones de otros puntos en el mismo año y no es una previsión disponible por adelantado. No validan el modelo físico de NIEVE ni permiten inferir habilidad para espesor, SWE, fusión, ROS o estado de pistas.
 
-Se ha añadido `docs/agent/PUBLIC_DATA_VALIDATION_AUDIT_2026-12-19.md`, que identifica y clasifica las fuentes públicas AEMET, MITECO ERHIN, CHE-SAIH, ERA5-Land, CERRA y Copernicus CLMS. La auditoría distingue datos observados, reanálisis, productos satelitales y productos hidrológicos modelados, y registra las condiciones de acceso/licencia y las variables que cada fuente puede validar.
+## 3. Estado del backtest independiente
 
-Esta ampliación no modifica las métricas: no se ha descargado una nueva serie bruta de observaciones independiente, no se ha recibido autorización de Aramón y no se ha ejecutado un backtest nuevo. Por tanto, MAE, RMSE, ROS precision/recall/FPR y los gates científicos permanecen N/D o BLOCKED. La disponibilidad pública de un catálogo o servicio no se considera equivalente a una descarga verificable.
-
-
-## LIVE-ARAMON: estado operativo de dos estaciones — 19-12-2026
-
-Este alcance no sustituye el informe científico del motor de nieve. La auditoría legal y de producto está en `SOURCES.md`, `DATA_CONTRACTS.md` y `ALERTS.md`.
-
-| Comprobación | Estado | Evidencia actual |
+| Puerta | Estado | Evidencia |
 |---|---|---|
-| Parte oficial Aramón | BLOCKED | URL pública identificada; licencia de extracción/almacenamiento comercial no acreditada. Solo enlace. |
-| Pistas/remontes Formigal y Panticosa | BLOCKED | No existe fuente con licencia comercial acreditada para integrar sus estados en este piloto. |
-| Webcams | LINK_ONLY | No se ha acreditado derecho de embedding/copia; solo enlace. |
-| AEMET estación + montaña | PARTIAL | Adaptadores añadidos para observaciones horarias de Formigal-Sarrios (9445L) y Panticosa-Petrosos (9451F), boletín nivológico de 24 h y predicción regional diaria. CI, ingesta real y frescura aún no verificados. |
-| ECMWF Open Data | PARTIAL | CC BY 4.0 comercial permitido; persistencia NWP en producción sigue bloqueada por schema/migración. |
-| Open-Meteo Free | BLOCKED | Términos prohíben uso comercial. No usar para producto piloto. |
-| Sentinel/CLMS | PARTIAL | Licencia comercial abierta con atribución; catálogo y discovery existentes, pero descarga/QA raster no acreditados como pipeline live completo. |
-| Histórico 7 días | BLOCKED | Snapshot store actual no equivale a historial append-only de cada cambio operativo. |
-| Alertas panel/email | BLOCKED | No hay motor persistente deduplicado y proveedor email verificado para este alcance. |
-| Exportación CSV de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.csv` y enlace de UI añadidos en PR #188; CI y descarga/reapertura aún no verificados. |\n| Exportación PDF de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.pdf` con ReportLab y enlace de UI añadidos; CI y descarga/reapertura aún no verificados. |
+| Pipeline y tests | IMPLEMENTED | Código y tests en scripts/independent_backtest/ |
+| Datos reales listos | BLOCKED | 0 pares; mínimo de admisión interno: 30 pares en al menos 3 estaciones |
+| Backtest pre-calibración | BLOCKED | Sin forecast histórico emparejado |
+| Calibración | BLOCKED | No se ha ajustado con train real |
+| Holdout OOS sellado | BLOCKED | No existe holdout elegible congelado |
+| Validado para alcance | BLOCKED | Depende de OOS sellado |
 
-## Latencia, cobertura y discrepancias
+El mínimo 30 pares/3 estaciones es una regla de admisión técnica del pipeline, no una justificación formal de potencia estadística ni garantía de suficiencia para un uso concreto.
 
-- Latencia publicación→ingesta: **N/D**. AEMET expone fecha/validez en algunos productos, pero no se ha ejecutado una serie cronometrada de al menos 10 capturas.
-- Cobertura de pistas/remontes: **N/D**. No existe inventario autorizado completo que pueda usarse como denominador ni un feed autorizado con estados actuales.
-- Discrepancias contra el parte oficial: **N/D**. No se han ejecutado 10 comparaciones independientes con datos Aramón autorizados.
-- Alertas duplicadas: **N/D**. No se ha ejecutado la prueba idempotente 10x.
-- Forecast horario: **N/D para la vía AEMET montaña**, que publica predicción regional diaria. Open-Meteo Free queda excluido por licencia.
+## 4. Métricas que se calcularán con datos de cliente
 
-No se sustituyen estos resultados por 0, por fixtures sintéticos ni por el número de elementos del catálogo local.
+- **Profundidad de nieve:** N emparejado, faltantes, sesgo, MAE y RMSE en cm, desglosados por horizonte y soporte si el tamaño muestral lo permite.
+- **ROS:** matriz TP/FP/FN/TN; precisión = TP/(TP+FP), recall = TP/(TP+FN), falsos positivos = FP/(FP+TN). Se publicarán denominadores y prevalencia; si no hay etiquetas independientes y definición de evento, NOT_EVALUABLE.
+- **Baselines:** persistencia y climatología, sobre exactamente las mismas observaciones, claves temporales y pares que el modelo.
+- **Calibración:** solo después de evaluación pre-calibración, en train/validation; nunca sobre el holdout sellado.
+- **Incertidumbre:** no se publicarán intervalos como calibrados sin evaluación de cobertura y anchura en OOS.
+
+## 5. Limitaciones y no-predicciones
+
+El benchmark ERHIN anual no es una serie de profundidad de nieve por hora/día. Los registros de campaña ERHIN 2013/14 del repositorio (44 filas, 38 medidas, 6 sin lectura, 22 sitios y dos fechas) carecen de coordenadas verificadas para joins de estación; su estado se mantiene provisional. El inventario GIS de estaciones/pértigas localiza instrumentos, pero no crea observaciones. Los ciclos recientes de ECMWF no constituyen un archivo multitemporada de forecasts emitidos. Reanálisis CERRA/ERA5 no se tratarán como forecasts históricos ni como observaciones independientes.
+
+NIEVE no predice apertura oficial, seguridad, peligro de aludes, transitabilidad ni decisiones del operador. No se atribuye profundidad de nieve por pista a datos de estación o de sector.
+
+## 6. Decisión
+
+**No existe validación empírica del predictor para el piloto propuesto.** La puerta de modelo permanece BLOCKED hasta recibir datos autorizados, construir pares compatibles y completar la evaluación preregistrada. Si no se alcanza la suficiencia de datos, el entregable será un informe de no evaluabilidad y un plan de adquisición, no una declaración de precisión.

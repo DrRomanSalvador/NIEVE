@@ -1,40 +1,34 @@
 # Registro de licencias y derechos de datos — NIEVE
 
-**Corte:** 2026-12-19. El acceso público a una fuente no implica por sí mismo derecho de reutilización comercial, redistribución o almacenamiento. Cada producto debe superar revisión de licencia, términos, atribución, cuota y cobertura antes de activarse.
+**Corte:** 19-12-2026. Este registro distingue licencia identificada de disponibilidad técnica y de derecho efectivo para el uso concreto del piloto. La presencia de una URL pública no equivale a autorización de reutilización comercial.
 
-| Fuente/producto | Licencia / situación conocida | Cobertura y uso | Estado para piloto |
-|---|---|---|---|
-| ECMWF Open Data IFS/AIFS/ENS | CC BY 4.0 según documentación registrada en el proyecto; exige atribución y disclaimer | Forecast meteorológico GRIB; ciclos y variables concretos; no es observación nivológica ni profundidad medida | **Candidato**; persistencia/adaptador en producción incompletos según README |
-| MITECO cartografía ERHIN | Página de cartografía permite reutilización gratuita con atribución; excluir derechos de terceros | Inventario cartográfico nacional; no contiene por sí mismo observaciones | **Candidato para cartografía**, no para series |
-| MITECO informes ERHIN / ASTER-VAFN | Aviso de reutilización con cita, sujeto a derechos de terceros; ASTER/VAFN es salida modelada | Informes regionales/cuenca; no ground truth de pista | **Condicional**; documentos adquiridos no extraídos a series |
-| AEMET OpenData | Marco de reutilización de información pública; preservar significado técnico y atribuir AEMET; verificar condiciones de producto/endpoints | Observaciones puntuales de estación; acceso API requiere clave; cobertura temporal limitada por endpoint | **Condicional**; no configurado en producción |
-| Copernicus Sentinel | Datos Sentinel de uso abierto con atribución conforme a licencia aplicable | Cobertura satelital; nubes/sombras y resolución limitan; no mide directamente espesor | **Candidato**; validar producto/metadata y cadena de derechos |
-| Copernicus CLMS | Política de datos abiertos/producto y atribución; comprobar términos específicos | FSC/GFSC/SWE en resoluciones regionales; producto derivado, no observación de campo | **Condicional** por producto |
-| Copernicus ERA5-Land | Licencia Copernicus y términos CDS; atribución requerida | Reanálisis horario, rejilla aproximada 9 km; modelado | **Candidato**; descarga/credenciales pendientes |
-| Météo-France Open Data | Etalab Open Licence 2.0 según registro del proyecto; atribución requerida | Producto concreto debe verificarse y descargarse | **Candidato**; no integrado |
-| Open-Meteo gratuito | Condición de uso no comercial indicada en documentación del proyecto | Endpoint gratuito | **NO APTO para piloto comercial** |
-| Open-Meteo comercial | Requiere plan comercial y endpoint/clave autorizados | Solo tras verificar suscripción y condiciones | **NO CONFIGURADO / no activar** |
-| Parte oficial Aramón | Derechos de reutilización comercial no confirmados | No copiar, almacenar ni redistribuir sin autorización escrita | **EXCLUIDO hasta autorización** |
-| Datos históricos del operador | Titularidad/licencia y alcance contractual a acordar por escrito | Una estación/sector, una temporada; tratamiento limitado al piloto | **PENDIENTE DE RECEPCIÓN Y AUTORIZACIÓN** |
-| Datos SAIH/CHE | Condiciones específicas de reutilización no verificadas en el registro | Series de estación; resúmenes no equivalen a datos brutos completos | **NO APTO hasta verificación** |
+| Fuente | Datos / cobertura | Licencia o términos identificados | Estado para el piloto comercial | Limitaciones y decisión |
+|---|---|---|---|---|
+| ECMWF Open Data, subconjunto público IFS/AIFS | Forecast público en los parámetros/ciclos incluidos en el catálogo | CC BY 4.0 más Terms of Use ECMWF; uso comercial permitido para el subconjunto Open Data con atribución | CONDITIONAL — eligible subset only | Conservar atribución, modificaciones y disclaimer. No confundir Open Data con productos restringidos, servicios de entrega ni archivo histórico no disponible. Verificar campos, ciclo, cobertura y términos del producto descargado. |
+| MITECO / ERHIN — inventario cartográfico de pértigas y telenivómetros | Localización de instrumentos y cartografía nacional | La página oficial declara uso libre y gratuito con atribución: © Ministerio para la Transición Ecológica y el Reto Demográfico | PASS — cartography only | El inventario ubica sensores; no aporta series temporales ni medidas. La condición no se extiende automáticamente a informes, tablas de campo, sensores o productos distintos. |
+| AEMET OpenData | Catálogo de datos meteorológicos abiertos; cobertura y campos dependen del producto/estación | API pública y marco de reutilización identificado; condiciones y precios por producto según resolución aplicable | CONDITIONAL — product terms pending | No asumir que una serie histórica de espesor está disponible ni que todo producto tiene idénticas condiciones. Revisar resolución/condiciones del producto concreto, atribución, API key y disponibilidad antes de activarlo. |
+| Copernicus Sentinel | Sentinel-1/2 y Service Information | Acceso y uso abierto bajo marco legal UE, sujeto a limitaciones excepcionales y sin garantía | CONDITIONAL — product provenance pending | No hay garantía de calidad/adecuación. Registrar producto, fecha, procesamiento, resolución, QA, atribución y posibles derechos de terceros. No convierte imágenes en mediciones de espesor. |
+| Copernicus Land Monitoring Service (CLMS) | FSC, SWE y productos de estado de nieve | Términos de producto/documentación específicos; verificar versión concreta | BLOCKED — product terms snapshot required | No reutilizar hasta capturar y revisar condiciones exactas del producto descargado. No convertir FSC o clase wet-snow en espesor de nieve. |
+| Open-Meteo Free/Open Access | Forecast meteorológico | Uso no comercial únicamente; datos CC BY 4.0 no eliminan la restricción de uso comercial del servicio gratuito | BLOCKED — excluded from commercial pilot | No utilizar para demo promocional, piloto o actividad empresarial. |
+| Open-Meteo Commercial API | Forecast meteorológico en endpoint de cliente | La suscripción comercial concede licencia comercial y clave para customer-api.open-meteo.com | BLOCKED — no subscription/key verified | Solo activar tras contrato/plan, clave y endpoint del cliente; no se ha verificado plan ni clave en Railway. |
+| Parte público/archivo histórico Aramón | Partes por sector y estados históricos de pistas/remontes | Acceso público localizado; derechos de reutilización comercial no establecidos | BLOCKED — excluded | No extraer, redistribuir ni usar como base de demo comercial hasta autorización escrita o términos inequívocos. |
+| Datos históricos del cliente | Profundidad, meteorología, producción de nieve, pisado y etiquetas de evento | Debe acreditarse por contrato/anexo la titularidad o licencia y finalidad permitida | BLOCKED — not received | Requiere autorización, procedencia, unidades, QC, periodo, retención y restricciones de publicación. |
 
-## Reglas
-- Conservar fuente, URL, versión, fecha de adquisición, fecha válida, licencia, atribución, checksum, transformación y limitaciones.
-- No publicar datos del cliente ni entregarlos a terceros sin autorización contractual.
-- No activar Open-Meteo comercial sin prueba del plan/clave. No exponer claves al cliente ni al navegador.
-- No utilizar el parte de Aramón sin autorización comercial escrita.
-- Resolver licencias de cada capa y mosaico cartográfico por separado.
-- Este documento es un inventario técnico, no asesoramiento jurídico ni una opinión legal definitiva.
+## Atribuciones mínimas
 
+- ECMWF: “This service is based on data and products of the European Centre for Medium-Range Weather Forecasts (ECMWF)”; enlazar CC BY 4.0 e indicar modificaciones y disclaimer oficial.
+- MITECO ERHIN cartography: “Fuente: © Ministerio para la Transición Ecológica y el Reto Demográfico”.
+- Open-Meteo comercial (solo tras suscripción): “Weather data by Open-Meteo.com” y enlace a su licencia/condiciones.
+- Copernicus: atribución y condiciones de producto aplicables a cada descarga.
 
-## LIVE-ARAMON — revisión específica de reutilización comercial (19-12-2026)
+## Fuentes oficiales consultadas
 
-- **AEMET:** la nota legal general permite reutilización comercial de los documentos sujetos a ella, exige citar a AEMET, conservar metadatos/fechas y no sugerir patrocinio. Productos con condiciones adicionales requieren revisión propia. Fuente: https://www.aemet.es/es/nota_legal
-- **Open-Meteo Free API:** solo uso no comercial. Bloqueado para este piloto. El plan comercial requiere suscripción y clave. Fuentes: https://open-meteo.com/en/terms y https://open-meteo.com/en/pricing
-- **ECMWF Open Data:** subset público bajo CC BY 4.0; comercial permitido con atribución y disclaimer. La licencia del dato no acredita que el adaptador/persistencia esté operativo. Fuentes: https://www.ecmwf.int/en/forecasts/datasets/open-data y https://apps.ecmwf.int/datasets/licences/general/
-- **Sentinel:** reutilización comercial abierta con atribución según aviso legal; no implica licencia para cualquier otro contenido del portal CDSE. Fuente: https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice
-- **Aramón:** el acceso público a parte, pistas, remontes, mapa o webcams no acredita reutilización comercial. No ingerir ni redistribuir hasta permiso escrito. Fuente: https://www.aramon.com/transparencia-compliance.html
-- **MITECO ERHIN GIS:** reutilización con atribución confirmada para datasets cartográficos especificados; series de campaña/telemetría se revisan por producto.
-- **CHE-SAIH:** históricos a solicitud; no se ha acreditado en esta revisión una licencia comercial/redistribución para la exportación concreta.
+- ECMWF Open Data: https://www.ecmwf.int/en/forecasts/datasets/open-data
+- ECMWF Terms: https://apps.ecmwf.int/datasets/licences/general/
+- MITECO Programa ERHIN: https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html
+- AEMET OpenData: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData
+- Copernicus Sentinel data licence: https://cds.climate.copernicus.eu/licences/ec-sentinel
+- Open-Meteo terms: https://open-meteo.com/en/terms
+- Open-Meteo pricing/commercial licence: https://open-meteo.com/en/pricing
 
-La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La revisión no constituye asesoramiento jurídico ni sustituye confirmación del proveedor para cada dataset concreto.
+La verificación de una licencia no demuestra que el dato se haya descargado, que cubra la estación/temporada ni que exista skill predictivo. Actualizar este registro con URL exacta, fecha de consulta, versión, checksum y condiciones por cada dataset realmente usado.

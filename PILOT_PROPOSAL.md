@@ -1,45 +1,50 @@
-# Propuesta de piloto LIVE-ARAMON — Formigal y Panticosa
+# NIEVE — propuesta de piloto técnico en modo sombra
 
-**Estado comercial:** BLOQUEADO / PREOFERTA CONDICIONADA.  
-**Duración objetivo:** 8 semanas, desde que estén habilitados datos, responsables, licencias y aceptación de seguridad.  
-**Ámbito objetivo:** Formigal y Panticosa.  
-**Precio objetivo interno:** 12.500 € + IVA si procede. **No es una oferta comercial emitida ni un precio actualmente defendible**: no debe cotizarse ni facturarse hasta superar las puertas de fuentes, producto, alertas, calidad y legal.
+**Estado:** propuesta comercial; no es una oferta vinculante ni un compromiso de prestación hasta contrato firmado y revisión jurídica.  
+**Precio propuesto:** **9.500 €**.  
+**Duración:** **8–12 semanas** desde la recepción y aceptación de los datos.  
+**Ámbito cerrado:** una estación, **Formigal-Sarrios (candidata, pendiente de aceptación del cliente)**, y una temporada histórica, **2025/26**. No incluye otras estaciones ni extensión automática a otras temporadas.
 
-## Resultado que se pretende entregar
+## 1. Objetivo
 
-Una vista única de operaciones para dos estaciones que reúna, con procedencia visible:
-- Parte oficial y estados de pistas/remontes, solo tras permiso de reutilización comercial.
-- Enlaces a webcams oficiales; imágenes no se copian ni incrustan sin licencia.
-- Nieve observada y espesor solo cuando la fuente lo mida y la licencia lo permita.
-- Meteorología y previsión diaria/horaria con fuente, ciclo, fecha y cobertura.
-- Historial operativo y meteorológico de siete días cuando la persistencia append-only esté habilitada.
-- Alertas deduplicadas en panel y email tras configurar y validar el canal.
-- Exportación CSV/PDF con procedencia, cobertura y limitaciones.
+Determinar, con datos autorizados y observaciones independientes, si la integración de fuentes y los componentes experimentales de NIEVE aportan información técnicamente útil frente a referencias simples. El piloto valida cobertura, calidad de datos, trazabilidad y capacidad de evaluación; no promete precisión predictiva ni mejora operativa.
 
-## Trabajo de 8 semanas
+La estación y temporada propuestas son una hipótesis de alcance. No se afirma que exista ya una serie histórica 2025/26 utilizable para Formigal-Sarrios. El cliente debe confirmar la estación, la disponibilidad, la titularidad y el derecho de uso de cada dataset antes del inicio.
 
-1. **Semana 1 — fuentes y derechos:** autorización Aramón; API keys AEMET si necesarias; lista de fuentes aprobadas; responsables y roles.
-2. **Semana 2 — conectores:** AEMET y ECMWF con datos comerciales reutilizables; Aramón solo por endpoint autorizado; ingestión con hash, frecuencia, fallback y QC.
-3. **Semana 3 — modelo/histórico:** estados de pistas/remontes, meteorología, nieve, ejecuciones de ingesta y cambios append-only; backup y restore ensayados.
-4. **Semana 4 — dashboard:** dos estaciones, sectores, cobertura, frescura y estado vacío; enlaces oficiales.
-5. **Semana 5 — alertas:** reglas acordadas, deduplicación, email, reintentos, ACK/resolución.
-6. **Semana 6 — exportación:** CSV/PDF probados con trazabilidad.
-7. **Semana 7 — validación:** 10 comparaciones con parte oficial, latencia, cobertura, discrepancias y fallos/fallback.
-8. **Semana 8 — aceptación:** revisión conjunta, documentación, formación y entrega.
+## 2. Alcance y exclusiones
 
-## Condiciones previas
+Incluye una estación, una temporada histórica, un entorno de evaluación aislado y funcionamiento en modo sombra. La unidad de evaluación será la estación y el soporte real de cada variable; no se atribuirán mediciones puntuales a pistas individuales.
 
-- Permiso escrito de Aramón para reutilizar/almacenar el parte, estados de pistas/remontes y cualquier inventario/cartografía que se integre.
-- Datos históricos del operador con timestamps, unidades, identificadores, QC y derechos de uso.
-- Confirmación del responsable de estación y técnico de datos.
-- Acceso a secretos del proveedor por canal seguro; nunca en Git ni frontend.
-- Backup privado y restauración probada antes de cualquier migración de producción.
-- Proveedor de email y dominio de envío configurados; si no existe opción gratuita y adecuada, se cotiza aparte y no se activa con gasto cero.
+Quedan fuera: operación en tiempo real, automatización de apertura/cierre, seguridad, rescate, peligro de aludes, decisiones de explotación, SLA operativo, cobertura de todo el dominio, todas las estaciones, GIS oficial por pista no entregado, integración con sistemas de control del cliente y garantía de precisión o ahorro.
 
-## Exclusiones y límites
+## 3. Entregables
 
-No es un sistema oficial de apertura, seguridad, avalanchas ni prevención de accidentes. No garantiza exactitud ni disponibilidad. La predicción física de nieve sigue experimental y no calibrada para el dominio local. El dashboard no inventa datos ausentes. La fase actual no acredita SLA ni uso comercial de contenidos Aramón.
+1. Dashboard de piloto configurado para la estación y fuentes efectivamente autorizadas.
+2. Informe de validación con cobertura, calidad, N emparejado, faltantes, MAE, RMSE, sesgo y comparación contra persistencia/climatología; métricas ROS solo si existen etiquetas de evento válidas.
+3. Manual de uso y sesión de transferencia/formación.
+4. Registro de procedencia, licencias, cambios y última actualización.
+5. Exportación de resultados e incidencias cuando la función supere pruebas de aceptación. Las funciones de carga cliente, roles, exportación e historial no se consideran entregadas hasta que estén implementadas y probadas en la rama de release.
 
-## Puertas de aceptación
+## 4. Datos que debe facilitar el cliente
 
-La oferta de 12.500 € solo se emite si fuentes, licencias, ingesta, dashboard, alertas deduplicadas, exportación, validación, seguridad y legal están en PASS. A fecha de este documento hay puertas BLOCKED/PARTIAL; por ello el precio es únicamente objetivo interno.
+Exportación histórica 2025/26 de profundidad de nieve, meteorología, producción de nieve y pisado, si existen y si su cesión está autorizada. Cada fichero debe incluir identificador de estación/sector, timestamp y zona horaria, variable, unidad, método/instrumento, QC, coordenadas/CRS y metadatos de licencia. Para ROS se requiere definición del evento, ventana temporal y etiqueta observada independiente. Se acordará un responsable de datos.
+
+## 5. Método y aceptación
+
+Antes de puntuar se congelarán: variables, horizonte, exclusiones, umbrales de eventos, splits temporales, criterios de calidad y reglas de aceptación. Se validarán encoding, unidades, rangos, huecos, duplicados, timestamps, CRS y procedencia. El modelo se comparará sobre exactamente los mismos pares contra persistencia y climatología.
+
+Criterios de entrega: (a) inventario de datos y licencias; (b) informe reproducible con N y métricas o declaración INSUFFICIENT_DATA; (c) discrepancias y limitaciones documentadas; (d) dashboard/manual correspondientes al alcance aceptado; (e) revisión técnica final. No se fija un umbral de skill sin preregistro y acuerdo del cliente. Si faltan datos o derechos, la validación queda BLOCKED; no se sustituyen por simulaciones.
+
+## 6. Precio y calendario
+
+Precio propuesto cerrado: **9.500 €** por el alcance descrito, sujeto a impuestos, contratación, calendario de pagos y revisión jurídica. No incluye suscripciones de terceros, desplazamientos, hardware, licencias de datos de pago ni desarrollos fuera de alcance. Cualquier coste adicional requerirá aprobación escrita.
+
+El plazo de 8–12 semanas empieza cuando estén firmados el acuerdo y los anexos de datos, se hayan recibido los ficheros y se haya superado la puerta de licencias/calidad. Un bloqueo de datos suspende el calendario.
+
+## 7. Riesgo y responsabilidad
+
+**Aviso visible:** “Modelo experimental; no sustituye avisos oficiales ni decisiones de seguridad”. NIEVE es una herramienta de evaluación y apoyo analítico. El cliente mantiene todos sus procedimientos y decisiones operativas. Revisión jurídica, privacidad, responsabilidad, propiedad intelectual y tratamiento de datos: **CONDICIONAL / PENDIENTE**.
+
+## 8. Estado actual
+
+El repositorio contiene un dashboard y componentes experimentales, pero no acredita todavía un backtest de espesor de nieve ni de ROS para Formigal-Sarrios. El backtest independiente del pipeline de forecasts/observaciones devuelve NO_EVALUABLE con 0 pares. El benchmark histórico ERHIN disponible mide acumulación anual agregada 2008–2013 y no valida profundidad de nieve por hora/día, evolución del manto ni pistas. Por tanto, esta propuesta no presenta NIEVE como predictor validado ni producto operativo.

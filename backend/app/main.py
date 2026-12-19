@@ -550,9 +550,20 @@ async def unified_prediction_fusion(
             }
             prediction_reason = None
 
+    source_failures = [
+        item for item in source_results
+        if str(item.get("status", "UNKNOWN")).upper()
+        not in {"AVAILABLE", "ONLINE", "OK", "SUCCESS", "HISTORICAL_ONLY"}
+    ]
     return {
         "system": "NIEVE_UNIFIED_PREDICTION_EVIDENCE",
-        "status": "PARTIAL" if prediction_status != "AVAILABLE" or not geoprocessing_enabled else "AVAILABLE",
+        "status": "PARTIAL" if prediction_status != "AVAILABLE" or source_failures or not geoprocessing_enabled else "AVAILABLE",
+        "source_failure_count": len(source_failures),
+        "source_failures": [
+            {"source_id": item.get("source_id"), "status": item.get("status"),
+             "error_type": item.get("error_type")}
+            for item in source_failures
+        ],
         "resort": resort,
         "generated_at": datetime.now().astimezone().isoformat(),
         "prediction_status": prediction_status,

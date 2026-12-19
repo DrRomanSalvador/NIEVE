@@ -73,6 +73,41 @@
     return card("Fuentes públicas registradas", "AVAILABLE", body,
       "El acceso público no acredita por sí solo licencia comercial, cobertura completa ni idoneidad científica.");
   }
+
+  function renderLiveAramon(data) {
+    if (!data) return card("LIVE-ARAMON · Formigal + Panticosa", "UNAVAILABLE", "<p>No se pudo consultar el estado del piloto.</p>");
+    const resorts = data.resorts || {};
+    const lines = Object.entries(resorts).map(([key, item]) => {
+      const snow = item.snowfall_24h || {};
+      const snowText = snow.status === "AVAILABLE"
+        ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada")
+        : "Sin observación utilizable";
+      return '<div class="public-data-station"><strong>' + esc(key === "formigal" ? "Formigal" : "Panticosa") + '</strong>' +
+        '<ul><li>Pistas: ' + esc(item.pistes?.status || "Sin datos") + '</li>' +
+        '<li>Remontes: ' + esc(item.lifts?.status || "Sin datos") + '</li>' +
+        '<li>Nieve nueva AEMET: ' + snowText + '</li>' +
+        '<li>Espesor total: ' + esc(item.snow_depth?.status || "Sin datos") + '</li>' +
+        '<li>Previsión horaria: ' + esc(item.hourly_forecast?.status || "Sin datos") + '</li>' +
+        '<li>Histórico 7 días: ' + esc(item.history_7d?.status || "Sin datos") + '</li></ul>' +
+        '<p><a href="' + esc(item.official_part?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Parte oficial Aramón</a> · ' +
+        '<a href="' + esc(item.webcams?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Webcams oficiales</a></p></div>';
+    }).join("");
+    const forecast = resorts.formigal?.daily_mountain_forecast?.shared_regional_payload || {};
+    const days = Array.isArray(forecast.days) ? forecast.days : [];
+    const forecastRows = days.map(day =>
+      '<li><strong>' + esc(day.validity || "Validez no indicada") + '</strong><br>' +
+      esc(day.summary || "Sin detalle de previsión") + '</li>').join("");
+    const payload = '<p>Estado del producto: ' + esc(data.status || "Sin estado") + '.</p>' +
+      lines +
+      '<h4>Predicción regional AEMET · Pirineo Aragonés</h4>' +
+      (forecastRows ? '<ol>' + forecastRows + '</ol>' : '<p>Previsión diaria aún no disponible en el almacén.</p>') +
+      '<p>Alertas panel: ' + esc(data.alerts?.panel || "Sin datos") + ' · Email: ' +
+      esc(data.alerts?.email || "Sin datos") + ' · Exportación: ' +
+      esc(data.exports?.csv || "Sin datos") + ' / ' + esc(data.exports?.pdf || "Sin datos") + '</p>';
+    return card("LIVE-ARAMON · Formigal + Panticosa", data.status, payload,
+      'AEMET: fuente comercialmente reutilizable con atribución. Parte, pistas, remontes y webcams Aramón permanecen como enlaces: los derechos de ingesta comercial no están acreditados. La previsión AEMET es regional y diaria, no horaria ni por pista. <a href="https://www.aemet.es/es/nota_legal" target="_blank" rel="noopener noreferrer">Nota legal AEMET</a>.');
+  }
+
   function renderAemet(data) {
     if (!data) return card("AEMET · estaciones nivológicas", "UNAVAILABLE", "<p>No se pudo consultar el boletín público.</p>");
     const rows = Array.isArray(data.observations) ? data.observations : [];
@@ -222,11 +257,12 @@
       "/api/v1/observations/erhin/field-campaigns",
       "/api/v1/observations/erhin/national-vafn",
       "/api/v1/observations/aramon/public-history/2015-12-26",
-      "/api/v1/geospatial/icearagon/ski-stations"
+      "/api/v1/geospatial/icearagon/ski-stations",
+      "/api/pilot/live-aramon"
     ];
     const results = await Promise.allSettled(urls.map(getJson));
     const values = results.map(item => item.status === "fulfilled" ? item.value : null);
-    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice] = values;
+    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice,liveAramon] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
       const catalogCount = Number(catalog?.total_sources);
@@ -238,7 +274,8 @@
     }
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
-      renderErhin(erhin), renderNationalVafn(nationalVafn), renderAramon(aramon), renderIcearagon(ice)
+      renderErhin(erhin), renderNationalVafn(nationalVafn), renderAramon(aramon), renderIcearagon(ice),
+      renderLiveAramon(liveAramon)
     ].join("");
     if (button) button.disabled = false;
   }

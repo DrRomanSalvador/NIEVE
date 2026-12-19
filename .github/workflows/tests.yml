@@ -211,7 +211,7 @@ jobs:
           test -n "$CHROME_PATH"
           npx lighthouse http://127.0.0.1:8000 --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path=artifacts/lighthouse-report.json --quiet
       - name: Upload browser screenshots and report
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && vars.ARTIFACT_UPLOADS_ENABLED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: nieve-browser-e2e
@@ -227,7 +227,7 @@ jobs:
           rm -f .env
 
   commercial-package:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && vars.ARTIFACT_UPLOADS_ENABLED == 'true'
     needs: browser-e2e
     runs-on: ubuntu-latest
     steps:

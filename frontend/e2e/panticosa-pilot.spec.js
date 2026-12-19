@@ -1,9 +1,5 @@
 const { test, expect } = require("@playwright/test");
 
-test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-desktop", "Pilot resort switching is exercised on the Chromium desktop acceptance target.");
-});
-
 test("Panticosa is selectable and loads only its own piste inventory", async ({ page }) => {
   const requestedResorts = [];
   const horizons = Object.fromEntries(["24h", "48h", "72h", "7d", "14d"].map(key => [key, {

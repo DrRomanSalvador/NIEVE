@@ -32,10 +32,13 @@ jobs:
           git -C /tmp/nieve-bundle-verify.git fsck --full
           git -C /tmp/nieve-bundle-verify.git show-ref > backup/refs.txt
           git -C /tmp/nieve-bundle-verify.git for-each-ref --format='%(refname:short)' refs/heads | sort > backup/branches.txt
-          actual="$(wc -l < backup/branches.txt | tr -d ' ')"
-          echo "Expected branches: 175" | tee backup/verification.txt
-          echo "Cloned bundle branches: ${actual}" | tee -a backup/verification.txt
-          test "${actual}" = "175"
+          total="$(wc -l < backup/branches.txt | tr -d ' ')"
+          baseline="$(grep -vx 'security/zero-cost-close-20261219' backup/branches.txt | wc -l | tr -d ' ')"
+          echo "Pre-existing branches expected: 175" | tee backup/verification.txt
+          echo "All branches in bundle (including this audit branch): ${total}" | tee -a backup/verification.txt
+          echo "Pre-existing branches in bundle: ${baseline}" | tee -a backup/verification.txt
+          test "${baseline}" = "175"
+          test "${total}" = "176"
           sha256sum backup/nieve-all.bundle | tee backup/SHA256SUMS.txt
           git -C /tmp/nieve-bundle-verify.git rev-parse refs/heads/main | tee -a backup/verification.txt
       - name: Upload verified bundle

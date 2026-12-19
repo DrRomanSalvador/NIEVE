@@ -18,7 +18,7 @@ No valida semántica, reglas de negocio, exactitud factual, fórmulas, malware n
 ZIP descargable como artefacto técnico de CI. No hay checkout, precio definitivo, cobro ni oferta comercial activa. No aceptar pagos basándose en esta ficha.
 
 ## Titular y contacto
-Román Iglesias Salvador
-NIF: 72100948L
-Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
-Dr.SalvadorRoman@gmail.com
+[COMPLETAR: titular]
+NIF: [COMPLETAR: NIF]
+[COMPLETAR: domicilio].
+[COMPLETAR: correo de contacto]

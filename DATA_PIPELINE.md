@@ -9,7 +9,7 @@
 - `data/raw/manifest.json`: SHA-256/provenance/licence manifest. Each entry must include `file`, `source`, `url`, `downloaded_at`, `license`, `commercial_use: true`, `unit`, `coverage`, `sha256`.
 - `data/raw/`: exact source bytes. Do not commit raw documents unless redistribution is permitted; private raw files can be stored in controlled storage and their immutable checksum recorded.
 - `data/normalized/observations.csv`: normalized long table. Canonical units: cm, kg/m3, mm, degC, m/s, W/m2, m, or 1 for event/probability.
-- `backend/app/data_to_validation.py`: fail-closed evaluator.
+- `backend/app/data_to_validation.py`: fail-closed evaluator, coverage/QC summary and SVG diagnostics when matched independent pairs exist.
 - `backend/tests/test_data_to_validation.py`: deterministic tests for checksums, missing values, forward temporal split, baselines and ROS metrics.
 
 ## Execution
@@ -22,7 +22,7 @@ python -m app.data_to_validation --holdout-season 2025-2026
 pytest -q tests/test_data_to_validation.py
 ```
 
-The CLI writes `data/validation/backtest.json` and exits 2 while the evidence gate is blocked. Run it from the repository root with `PYTHONPATH=backend python -m app.data_to_validation --holdout-season 2025-2026` if preferred.
+The CLI writes `data/validation/backtest.json`, a station/time/variable/source/QC coverage summary, and (only when real matched pairs exist) `data/validation/plots/snow-depth-series.svg` plus `snow-depth-absolute-errors.svg`. It exits 2 while the evidence gate is blocked. Run it from the repository root with `PYTHONPATH=backend python -m app.data_to_validation --holdout-season 2025-2026` if preferred.
 
 ## Required normalized records
 

@@ -24,3 +24,8 @@ Two MITECO catalogue links returned TLS UnknownIssuer, and several CNIG/SAIH end
 ## Status
 
 CI is not globally green. No new run has been launched in this intervention because the account's free Actions allowance/storage situation is not confirmed as zero-cost for another runner. No paid runner has been used. No commercial ZIP or grep proof exists yet.
+
+
+## FULL-CLOSE branch changes
+
+The branch now applies the runtime commercial guard in the ingestion scheduler, continuous ingestion, prediction API and frontend. It adds regression tests and updated browser expectations. These changes have not been executed on the branch. Fast CI now excludes browser E2E; a separate workflow_dispatch E2E workflow retains a concise artifact for one day. The ZIP grep checker exists, but no commercial archive has been generated and physical removal of the legacy adapter is not implemented. SBOM remains partial.

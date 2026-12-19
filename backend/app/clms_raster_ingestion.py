@@ -414,18 +414,23 @@ def _candidate_urls_for_date(selected_rows: list[tuple[date, list[str]]], target
 async def _ingest_station_window_candidates(
     urls: list[str], station_id: str, acquired_on: date, root: Path, station: dict,
     semaphore: asyncio.Semaphore,
-) -> tuple[dict | None, list[str]]:
-    errors: list[str] = []
+) -> tuple[dict | None, list[str], list[str]]:
+    error_types: list[str] = []
+    error_details: list[str] = []
     for url in urls:
         try:
             async with semaphore:
                 saved = await asyncio.to_thread(
                     _extract_station_window, url, station_id, acquired_on, root, station,
                 )
-            return saved, errors
+            return saved, error_types, error_details
         except Exception as exc:
-            errors.append(type(exc).__name__)
-    return None, errors
+            error_types.append(type(exc).__name__)
+            # Import failures are actionable deployment diagnostics. Keep the
+            # message short and never include request headers or credential values.
+            if isinstance(exc, ImportError):
+                error_details.append(str(exc)[:180])
+    return None, error_types, error_details
 
 
 async def _ingest_clms_sce_rasters() -> dict:
@@ -488,7 +493,7 @@ async def _ingest_clms_sce_rasters() -> dict:
     task_index = 0
     for day in dates:
         for station_id in stations:
-            saved, station_errors = results[task_index]
+            saved, station_errors, station_error_details = results[task_index]
             task_index += 1
             if saved is not None:
                 assets.append(saved)
@@ -499,6 +504,7 @@ async def _ingest_clms_sce_rasters() -> dict:
                     "station_id": station_id,
                     "attempted_cog_count": len(candidate_urls),
                     "error_types": sorted(set(station_errors)),
+                    "error_details": sorted(set(station_error_details)),
                 })
 
     fetched_at = datetime.now(timezone.utc).isoformat()

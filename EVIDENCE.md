@@ -43,3 +43,5 @@ No se han inventado resultados, capturas, licencias ni datos de cliente.
 - Código añadido en PR #188: parser AEMET diario, ingesta continua en PostgreSQL, estado de dos estaciones, vista frontend y exportaciones CSV/PDF con procedencia. Todo está pendiente de CI y no está desplegado en producción.\n- Capturas de UI, logs de ingesta de producción, descargas/reaperturas de PDF/CSV, prueba de email y diez comprobaciones oficiales: **no generadas/no ejecutadas**. No se inventan.
 
 La consulta de documentación y páginas públicas demuestra condiciones de licencia y disponibilidad de páginas, no que un conector haya ejecutado una ingesta o que el panel de producción haya sido actualizado.
+
+- PR #189 añade parser de resúmenes diarios AEMET (últimos 7 días) y los incorpora al panel, CSV y PDF. La ejecución real del conector sigue pendiente de verificación del endpoint de producción.

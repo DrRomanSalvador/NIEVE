@@ -113,11 +113,20 @@ def build_aifs_hourly_weather(
     for parameter in INSTANT_PARAMETERS:
         if not set(range(0, 361, 6)).issubset(by_parameter[parameter]):
             raise ValueError(f"aifs_{parameter}_six_hour_coverage_incomplete")
+    accumulation_modes = {}
     for parameter in ACCUMULATED_PARAMETERS:
+        starts = []
         for end in range(6, 361, 6):
             row = by_parameter[parameter].get(end)
-            if row is None or int(row.get("step_start_hours", -1)) != end - 6:
+            if row is None:
                 raise ValueError(f"aifs_{parameter}_six_hour_accumulation_incomplete")
+            starts.append(int(row.get("step_start_hours", -1)))
+        if all(start == 0 for start in starts):
+            accumulation_modes[parameter] = "cumulative_from_forecast_start"
+        elif all(start == end - 6 for start, end in zip(starts, range(6, 361, 6))):
+            accumulation_modes[parameter] = "six_hour_interval"
+        else:
+            raise ValueError(f"aifs_{parameter}_accumulation_period_inconsistent")
 
     instant = {
         parameter: {step: _unit_value(row, parameter) for step, row in by_parameter[parameter].items()}
@@ -135,12 +144,27 @@ def build_aifs_hourly_weather(
         temperature = instant["2t"][lower] + (instant["2t"][upper] - instant["2t"][lower]) * fraction
         u_wind = instant["10u"][lower] + (instant["10u"][upper] - instant["10u"][lower]) * fraction
         v_wind = instant["10v"][lower] + (instant["10v"][upper] - instant["10v"][lower]) * fraction
-        precip_mm = max(0.0, accumulated["tp"][upper] / NATIVE_STEP_HOURS)
-        snowfall_swe_mm = max(0.0, accumulated["sf"][upper] / NATIVE_STEP_HOURS)
+        interval_amounts = {}
+        for parameter in ACCUMULATED_PARAMETERS:
+            current = accumulated[parameter][upper]
+            if accumulation_modes[parameter] == "cumulative_from_forecast_start":
+                previous = accumulated[parameter][lower] if lower else 0.0
+                amount = current - previous
+                if amount < -1e-6:
+                    raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased")
+                amount = max(0.0, amount)
+            else:
+                amount = current
+                if amount < -1e-6:
+                    raise ValueError(f"aifs_{parameter}_interval_accumulation_negative")
+                amount = max(0.0, amount)
+            interval_amounts[parameter] = amount
+        precip_mm = interval_amounts["tp"] / NATIVE_STEP_HOURS
+        snowfall_swe_mm = interval_amounts["sf"] / NATIVE_STEP_HOURS
         if snowfall_swe_mm > precip_mm + 1e-6:
             raise ValueError("aifs_snowfall_exceeds_total_precipitation")
         snowfall_swe_mm = min(snowfall_swe_mm, precip_mm)
-        radiation_wm2 = max(0.0, accumulated["ssrd"][upper] / (NATIVE_STEP_HOURS * 3600.0))
+        radiation_wm2 = interval_amounts["ssrd"] / (NATIVE_STEP_HOURS * 3600.0)
         rows.append({
             "time": (cycle + timedelta(hours=hour)).isoformat(),
             "temperature_c": temperature,

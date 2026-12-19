@@ -127,7 +127,7 @@ La rama `fix/valuation-gaps` incorpora el endpoint `GET /api/v1/sources/public` 
 
 ## Repository migration check — 2026-12-19
 
-The canonical repository is `aramonnieve/NIEVE`. Railway production is connected to that exact repository on branch `main`, with root directory empty and Dockerfile `backend/Dockerfile`; the active deployment audited on 2026-12-19 is commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`. Remaining `DrRomanSalvador/NIEVE` links in historical issues or copied docs are legacy references only; they are not the Railway source. Clone and issue links in this README now use `aramonnieve/NIEVE`.
+The canonical repository is `aramonnieve/NIEVE`. Railway production is connected to that exact repository on branch `main`, with root directory empty and Dockerfile `backend/Dockerfile`; the active deployment audited on 2026-12-19 is commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`. Remaining old-owner references in historical issue comments or copied documents are legacy references only; they are not the Railway source. Clone and issue links in this README now use `aramonnieve/NIEVE`.
 
 The Railway AEMET variable alias is configured, but the live station inventory remains `UNAVAILABLE`; the upstream HTTP status is now exposed by the connector so an actual rejection can be distinguished from parsing/network errors. CLMS S3 variables and the volume mount are configured, but no authenticated raster read or successful raster persistence is yet proven. The connector now returns `NO_RECENT_PRODUCTS` when the catalogue has no acquisitions in the 14-day window, separately from `UNAVAILABLE` when a current candidate exists but acquisition fails.
 

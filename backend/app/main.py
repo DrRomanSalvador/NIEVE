@@ -348,12 +348,24 @@ async def _result(piste, weather, snow_observation=None):
 
 
 
+FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS = 5.0
+
+
 async def _fusion_source(name, awaitable):
-    """Return source payloads without converting unavailable data into model inputs."""
+    """Bound optional context lookups; a slow source must not block the forecast."""
     try:
-        payload = await awaitable
+        payload = await asyncio.wait_for(
+            awaitable, timeout=FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS
+        )
         return {"source_id": name, "status": payload.get("status", payload.get("source_status", "AVAILABLE")),
                 "payload": payload}
+    except asyncio.TimeoutError:
+        return {
+            "source_id": name,
+            "status": "TIMEOUT",
+            "error_type": "TimeoutError",
+            "timeout_seconds": FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS,
+        }
     except Exception as exc:
         return {"source_id": name, "status": "UNAVAILABLE",
                 "error_type": type(exc).__name__}

@@ -239,7 +239,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
             matches = obs_index.get((forecast["station_id"], valid.isoformat(), "snow_depth_cm"), [])
             if not matches:
                 continue
-            observation_row = matches[-1]
+            observation_row = max(matches, key=lambda row: parse_dt(row["retrieved_at"]))
             if forecast["source"] == observation_row["source"]:
                 continue
             observed = float(observation_row["value"])

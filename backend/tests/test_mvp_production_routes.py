@@ -135,6 +135,9 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert board["resorts"]["panticosa"]["lifts"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
     assert board["resorts"]["formigal"]["weather_current"]["station_id"] == "9445L"
     assert board["resorts"]["formigal"]["weather_current"]["temperature_c"] == 0.9
+    assert board["resorts"]["formigal"]["weather_current"]["status"] == "STALE"
+    assert board["resorts"]["formigal"]["weather_current"]["observation_age_seconds"] > 2 * 60 * 60
+    assert board["resorts"]["panticosa"]["weather_current"]["status"] == "STALE"
     assert board["resorts"]["formigal"]["daily_mountain_forecast"]["shared_regional_payload"]["days"]
 
     csv_response = client.get("/api/pilot/live-aramon.csv")

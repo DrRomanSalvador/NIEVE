@@ -126,3 +126,63 @@ def test_aemet_json_decoder_falls_back_to_legacy_latin1_bytes():
     assert module._decode_json_response(response) == [
         {"indicativo": "1234A", "nombre": "Peña"}
     ]
+
+
+def test_aemet_hourly_observations_use_official_endpoint_and_preserve_units(monkeypatch):
+    monkeypatch.setenv("AEMET_OPEN_DATA_API_KEY", "test-hourly-key")
+
+    async def fake_metadata_then_data(path, *, api_key, params=None):
+        assert api_key == "test-hourly-key"
+        assert path == "observacion/convencional/datos/estacion/9445L"
+        assert params is None
+        return {"estado": 200}, [{
+            "idema": "9445L", "fint": "2026-12-19T10:00:00",
+            "ta": 1.4, "vv": 5.0, "dv": 270.0, "vmax": 8.0,
+            "prec": 0.6, "pliqtp": 0.2, "psolt": 0.4,
+            "pacutp": 0.5, "hr": 91.0, "pres": 806.2,
+        }]
+
+    monkeypatch.setattr(module, "_metadata_then_data", fake_metadata_then_data)
+    result = asyncio.run(module.fetch_aemet_hourly_observations("9445L", force_refresh=True))
+
+    assert result["status"] == "AVAILABLE"
+    assert result["coverage"] == "AEMET_ROLLING_LAST_12_HOURS"
+    assert result["observations_returned"] == 1
+    row = result["latest_observation"]
+    assert row["observed_at"] == "2026-12-19T10:00:00"
+    assert row["temperature_c"] == 1.4
+    assert row["wind_speed_ms"] == 5.0
+    assert row["wind_speed_kmh"] == 18.0
+    assert row["wind_direction_deg"] == 270.0
+    assert row["precipitation_mm"] == 0.6
+    assert row["liquid_precipitation_mm"] == 0.2
+    assert row["solid_precipitation_mm"] == 0.4
+    assert row["relative_humidity_pct"] == 91.0
+    assert row["pressure_hpa"] == 806.2
+    assert "snow_depth_cm" not in row
+
+
+def test_aemet_hourly_observations_are_key_gated(monkeypatch):
+    monkeypatch.delenv("AEMET_OPEN_DATA_API_KEY", raising=False)
+    monkeypatch.delenv("AEMET_API_KEY", raising=False)
+    result = asyncio.run(module.fetch_aemet_hourly_observations("9445L", force_refresh=True))
+    assert result["status"] == "LISTA_SIN_CLAVE"
+    assert result["observations"] == []
+
+
+def test_aemet_hourly_observations_expose_upstream_status_without_secret(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("AEMET_OPEN_DATA_API_KEY", "never-print-this-key")
+    request = httpx.Request("GET", "https://opendata.aemet.es/opendata/api/hourly")
+    response = httpx.Response(429, request=request)
+    error = httpx.HTTPStatusError("upstream rate limited", request=request, response=response)
+
+    async def rejected(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(module, "_metadata_then_data", rejected)
+    result = asyncio.run(module.fetch_aemet_hourly_observations("9445L", force_refresh=True))
+    assert result["status"] == "UNAVAILABLE"
+    assert result["upstream_status_code"] == 429
+    assert "never-print-this-key" not in str(result)

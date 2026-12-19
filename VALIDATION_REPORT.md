@@ -36,3 +36,9 @@ No se sustituyen métricas ausentes por cero ni se calculan métricas con datos 
 No predice apertura oficial de pistas, seguridad de personas, avalanchas ni condiciones locales no observadas. No mide directamente el espesor de cada pista a partir de reanálisis o píxeles satelitales. Un dato ausente significa desconocido, no ausencia de nieve.
 
 **Conclusión:** no hay resultados cuantitativos válidos para sustentar una afirmación de skill o una validación comercial. La actividad posible es un piloto de adquisición y validación condicionado a datos reales del cliente.
+
+## Auditoría ampliada de fuentes públicas — 19-12-2026
+
+Se ha añadido `docs/agent/PUBLIC_DATA_VALIDATION_AUDIT_2026-12-19.md`, que identifica y clasifica las fuentes públicas AEMET, MITECO ERHIN, CHE-SAIH, ERA5-Land, CERRA y Copernicus CLMS. La auditoría distingue datos observados, reanálisis, productos satelitales y productos hidrológicos modelados, y registra las condiciones de acceso/licencia y las variables que cada fuente puede validar.
+
+Esta ampliación no modifica las métricas: no se ha descargado una nueva serie bruta de observaciones independiente, no se ha recibido autorización de Aramón y no se ha ejecutado un backtest nuevo. Por tanto, MAE, RMSE, ROS precision/recall/FPR y los gates científicos permanecen N/D o BLOCKED. La disponibilidad pública de un catálogo o servicio no se considera equivalente a una descarga verificable.

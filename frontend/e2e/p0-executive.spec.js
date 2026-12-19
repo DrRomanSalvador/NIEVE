@@ -10,7 +10,7 @@ test("P0: escenarios editables, registro de decisión y exportación local", asy
   }));
   const json = body => ({status:200,contentType:"application/json",body:JSON.stringify(body)});
   await page.route("**/api/brand", route => route.fulfill(json({name:"NIEVE"})));
-  await page.route("**/api/health", route => route.fulfill(json({build_sha:"0123456789abcdef0123456789abcdef01234567"})));
+  await page.route("**/api/health", route => route.fulfill(json({build_sha:"0123456789abcdef0123456789abcdef01234567",pilot_commercial_mode:false,mode:"demo"})));
   await page.route("**/api/metadata", route => route.fulfill(json({forecast_mode:"demo",commercial_forecast_configured:false})));
   await page.route("**/api/pistes?**", route => route.fulfill(json([{
     id:"for-001",resort:"formigal",sector:"Anayet",name:"Pista fixture",difficulty:"blue",

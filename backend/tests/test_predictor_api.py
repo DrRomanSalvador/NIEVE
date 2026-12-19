@@ -55,3 +55,17 @@ def test_forecast_contract_accepts_panticosa_and_station_code(monkeypatch):
 def test_unknown_station_is_rejected():
     with pytest.raises(Exception):
         asyncio.run(predictor_api.build_station_forecast("unknown", aifs_adapter=FakeAifs()))
+
+
+def test_aemet_observations_are_separate_unit_labelled_rows():
+    rows = predictor_api._aemet_observation_rows([{
+        "station_id":"9445L", "observed_at":"2026-12-19T12:00:00",
+        "valid_time_utc":None, "quality":"TIMEZONE_OR_TIMESTAMP_UNKNOWN",
+        "temperature_c":-2.0, "precipitation_mm":None, "wind_speed_ms":4.0,
+    }])
+    assert len(rows) == 2
+    assert {row["source"] for row in rows} == {"AEMET_OPEN_DATA"}
+    assert all(row["data_type"] == "OBSERVATION" for row in rows)
+    assert all(row["lead_time_hours"] is None for row in rows)
+    assert {row["unit"] for row in rows} == {"degC","m_s-1"}
+    assert all(row["quality"] == "TIMEZONE_OR_TIMESTAMP_UNKNOWN" for row in rows)

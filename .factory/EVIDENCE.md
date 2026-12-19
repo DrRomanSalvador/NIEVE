@@ -59,3 +59,19 @@ See docs/MULTISOURCE_COMMERCIAL_GATE.md.
 - Latest branch head: `f885653716fd1b2b56a5d5788b047cbe708662e3`; 14 commits ahead of main, 0 behind. No PR, merge, main change or Railway deployment.
 - GitHub Actions reported one push run for `mvp.yml` with 0 jobs and conclusion failure; no test job ran and no test result is certified. No manual workflow was launched. No spend attributable to this code work: €0.00.
 - AEMET integration status: CODE IMPLEMENTED / RUNTIME AND TESTS UNVERIFIED / PREDICTION ENGINE NOT INTEGRATED.
+
+
+## PREDICTOR-REAL execution audit — 2026-12-19
+- STATUS: BLOQUEADO; no merge/deploy.
+- Branch compared against main: 15 commits ahead, 0 behind. Main SHA: 280ce77601d9e4aaab37ad70ed7f040da4445abc.
+- Railway service configuration verified read-only: source branch is `main`; therefore its GitHub autodeploy is scoped to main, not this feature branch. Live deployment unchanged; staged Railway patch exists but was not applied.
+- Actual prediction path remains `main.py::_weather_uncached -> weather.forecast_bundle`; `WeatherProvider` is not wired into it.
+- AIFS: existing `ecmwf_open_data.py` has AIFS model metadata, but deterministic steps are currently declared only through 120 h; no 60-step/360 h adapter or predictor integration verified.
+- AEMET: API client exists, but key is absent from Railway variable names. Observation timestamps remain source-native strings; no STALE >2 h logic, no 9445L/9451F station contract verified. No AEMET live call performed.
+- Resort routing remains `RESORTS={formigal: ...}`; Panticosa absent.
+- CLMS adapter returns catalogue metadata, not verified snow-cover raster values. ERA5-Land/CERRA adapters not present in the provider implementation inspected.
+- Tests: fixture parser tests exist for partial AEMET normalization only. No AIFS parser, 60-step, STALE, dual-station endpoint, or full commercial package exclusion tests verified. No tests/CI run; no pass claim.
+- Commercial exclusion: Dockerfile copies `backend/app` wholesale and `weather.py` retains Open-Meteo Free code path. Guard alone is not physical exclusion proof.
+- GitHub PR workflow contains Postgres/PostGIS and browser E2E jobs. Since Actions quota could not be verified, no runner was started. No screenshots/artifacts generated.
+- OWNER_ACTION.md created with the missing AEMET key step and the remaining technical gates.
+- No PR, merge, main change, production deployment, Railway variable/secret change. Spend: €0.00.

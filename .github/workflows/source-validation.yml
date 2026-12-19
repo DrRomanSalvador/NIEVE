@@ -2,7 +2,7 @@ name: source-validation-live
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/valuation-gaps]
   workflow_dispatch:
   schedule:
     - cron: "23 5 * * 1,4"

@@ -34,6 +34,6 @@ test("production public mode is selected from API health and is not labelled syn
   await page.goto("/");
   await expect(page.locator("#source")).toHaveValue("public");
   await expect(page.locator('#source option[value="public"]')).toBeEnabled();
-  await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toHaveAttribute("disabled", "");
   await expect(page.locator("#source-label")).toHaveText("Open-Meteo público");
 });

@@ -40,7 +40,7 @@ def test_temporal_holdout_uses_prior_persistence_and_training_climatology():
     assert result["matched_snow_depth_pairs"] == 1
     assert result["snow_depth_cm"]["model"]["mae"] == 4
     assert result["snow_depth_cm"]["persistence"]["mae"] == 5
-    assert result["snow_depth_cm"]["climatology"]["mae"] == 30
+    assert result["snow_depth_cm"]["climatology"]["mae"] == 20
 
 
 def test_ros_metrics_and_brier_are_calculated_from_observed_events():

@@ -78,6 +78,7 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
                 "pressure_hpa": latest.get("pressure_hpa"),
             } if latest else None),
             "measurement_support": "named AEMET station point; not piste-wide",
+            "has_usable_data": bool(latest or station.get("observations")),
         }
     if source_id == "AEMET_MOUNTAIN_BULLETIN":
         observations = [
@@ -89,6 +90,7 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
             "observations": observations[:10],
             "valid_at": payload.get("valid_at"),
             "semantics": payload.get("measurement_semantics"),
+            "has_usable_data": bool(observations),
         }
     if source_id == "AEMET_MOUNTAIN_FORECAST":
         return {
@@ -96,6 +98,7 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
             "days_returned": payload.get("days_returned", 0),
             "pages_requested": payload.get("pages_requested", []),
             "scope": "regional mountain forecast; not a piste forecast",
+            "has_usable_data": bool(payload.get("days_returned", 0)),
         }
     if source_id == "AEMET_DAILY_HISTORY":
         stations = payload.get("stations") if isinstance(payload.get("stations"), dict) else {}
@@ -104,6 +107,7 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
             "days_returned": station.get("days_returned", 0),
             "station_id": station.get("station_id"),
             "scope": "historical daily station context",
+            "has_usable_data": bool(station.get("days_returned", 0)),
         }
     if source_id == "SAIH_EBRO_TELENIVOMETERS":
         stations = payload.get("stations") if isinstance(payload.get("stations"), list) else []
@@ -121,7 +125,9 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
                 "historical_statistics_count": len(station.get("historical_statistics") or []),
                 "measurement_support": "telenivometer station point; spatial transfer to a piste is not implied",
             })
-        return {"station_count": len(summary), "stations": summary}
+        return {"station_count": len(summary), "stations": summary,
+                "has_usable_data": any(item["observation_count"] > 0 for item in summary),
+                "historical_only": any(item["historical_statistics_count"] > 0 for item in summary) and not any(item["observation_count"] > 0 for item in summary)}
     if source_id == "ECMWF_OPEN_DATA":
         return {
             "provider_status": payload.get("status"),
@@ -129,15 +135,17 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
             "retrieved_at_utc": payload.get("retrieved_at_utc"),
             "models": payload.get("models") or [],
             "numeric_forecast_values_in_snapshot": False,
+            "has_usable_data": bool(payload.get("run_issued_at_utc") or payload.get("models")),
             "note": "The continuous snapshot contains run metadata only; numeric NWP values are stored separately.",
         }
     if source_id == "CHE_ERHIN_WEEKLY":
         return {
             "payload_present": bool(payload),
+            "has_usable_data": bool(payload),
             "scope": "regional basin/hydrological model context; not resort or piste measurement",
         }
     if source_id == "ICEARAGON_SERVICES":
-        return {"payload_present": bool(payload), "scope": "official GIS service catalogue"}
+        return {"payload_present": bool(payload), "has_usable_data": bool(payload), "scope": "official GIS service catalogue"}
     if source_id == "COPERNICUS_CLMS_SCE":
         assets = payload.get("assets") if isinstance(payload.get("assets"), list) else []
         return {
@@ -147,6 +155,7 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
             "catalogue_latest_acquisition_date": payload.get("catalogue_latest_acquisition_date"),
             "scope": "500 m snow-cover extent; not snow depth or SWE",
             "limitations": payload.get("limitations") or [],
+            "has_usable_data": bool(assets),
         }
     return {"payload_present": bool(payload)}
 
@@ -160,8 +169,14 @@ def _state(snapshot: dict | None, max_age_seconds: int, summary: dict) -> str:
         return status
     if isinstance(age, (int, float)) and age > max_age_seconds:
         return "STALE"
+    if status in {"STALE_DATA", "STALE_DEGRADED"}:
+        return "STALE"
     if status in {"ERROR", "UNKNOWN"}:
         return "DEGRADED"
+    if summary.get("numeric_forecast_values_in_snapshot") is False:
+        return "METADATA_ONLY"
+    if summary.get("has_usable_data") is False:
+        return "HISTORICAL_ONLY" if summary.get("historical_only") else "NO_USABLE_DATA"
     if status not in {"ONLINE", "NO_NEW_SCENE", "DEGRADED", "DEGRADED_LAST_SUCCESS"}:
         return status
     if summary.get("observation_count") == 0 and summary.get("asset_count") == 0:
@@ -178,15 +193,15 @@ async def load_source_evidence(resort: str) -> dict:
     """Load persisted evidence snapshots without changing model output or DB state."""
     if resort not in {"formigal", "panticosa"}:
         raise ValueError("unsupported_resort")
-    async def read_one(key: str):
+    async def read_one(key: str, max_age_seconds: int):
         try:
             return await asyncio.to_thread(
-                continuous_store.get, key, max_age_seconds=None, allow_last_success=True
+                continuous_store.get, key, max_age_seconds=max_age_seconds, allow_last_success=True
             )
         except Exception as exc:
             return {"_read_error": type(exc).__name__}
 
-    snapshots = await asyncio.gather(*(read_one(spec[0]) for spec in _SOURCE_SPECS))
+    snapshots = await asyncio.gather(*(read_one(spec[0], spec[3]) for spec in _SOURCE_SPECS))
     sources = []
     for (store_key, source_id, category, max_age), snapshot in zip(_SOURCE_SPECS, snapshots):
         if isinstance(snapshot, dict) and snapshot.get("_read_error"):

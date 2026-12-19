@@ -173,7 +173,7 @@ def test_production_and_commercial_documents_preserve_open_meteo_license_boundar
     assert "NWP_SCHEMA_MISSING" in gates
     assert "NWP_SCHEMA_MISSING" in commercial
     assert 'current_sha: "0d2fcbb0baff0d2c3dddb80ad0915116752b95f5"' in state
-    assert 'id: "1d05f65a-fbb7-486c-9036-569031a5c5b9"' in state
+    assert 'id: "969dff84-d203-4d44-a587-b7eae327ba1d"' in state
     assert "OPEN_METEO_FREE_FORECAST_API_PRESENT" in state
     assert "FIX_PENDING_PR138" not in state
     assert "OPEN_METEO_FREE_FORECAST_API" in readme

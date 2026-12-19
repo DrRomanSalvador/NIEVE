@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
 from datetime import date
 
-from .catalog import PISTES
+from .catalog import PISTES, PISTES_CATALOG_METADATA
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
@@ -32,6 +32,7 @@ from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
 from .aragon_avalanche import router as aragon_avalanche_router
+from .aemet_alerts import router as aemet_alerts_router
 from .aemet_open_data import fetch_aemet_station_inventory, fetch_aemet_daily_climatology, validate_daily_query
 from .erhin_field_campaigns import load_erhin_field_campaigns, erhin_field_campaign_summary
 from .saih_snow_stations import load_saih_snow_stations, saih_snow_station_summary
@@ -93,6 +94,7 @@ if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes"
 app.include_router(ingestion_scheduler_router)
 app.include_router(clms_raster_ingestion_router)
 app.include_router(aragon_avalanche_router)
+app.include_router(aemet_alerts_router)
 app.include_router(mvp_production_router)
 
 
@@ -109,7 +111,10 @@ async def _stop_official_ingestion_scheduler():
 MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
-RESORTS = {"formigal": (42.77, -0.36), "panticosa": None}
+RESORTS = {
+    "formigal": (42.7625, -0.3927778),
+    "panticosa": (42.7044444, -0.2752778),
+}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 logger = logging.getLogger("nivo.performance")
@@ -195,8 +200,8 @@ def favicon():
 
 def _piste(piste_id):
     piste = next((item for item in PISTES if item.id == piste_id), None)
-    if piste is None or piste.resort != "formigal":
-        raise HTTPException(404, "Unknown piste id or resort not included in this release")
+    if piste is None:
+        raise HTTPException(404, "Unknown piste id")
     return piste
 
 
@@ -223,15 +228,10 @@ async def _weather_uncached(resort, mode):
     if coordinates is None:
         raise HTTPException(503, "Panticosa sin cobertura meteorológica configurada.")
     pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
-    if pilot_commercial:
-        raise HTTPException(
-            403,
-            "Legacy hourly forecast engine is disabled in commercial pilot mode. Use the AEMET station observations and daily mountain bulletin in /api/pilot/live-aramon.",
-        )
     try:
         result = await forecast_bundle(*coordinates, mode)
     except Exception as exc:
-        if mode in {"open_meteo", "public"}:
+        if pilot_commercial or mode in {"open_meteo", "public"}:
             logger.error("live_weather_unavailable mode=%s resort=%s error=%s; synthetic fallback disabled", mode, resort, type(exc).__name__)
             raise HTTPException(
                 status_code=503,
@@ -399,11 +399,16 @@ def metadata():
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},
-        "catalog_count": len([p for p in PISTES if p.resort == "formigal"]),
-        "scope": ["formigal"],
-        "scope_note": "Panticosa is excluded from this release because verified piste-level elevations and an independently supported forecast configuration are not available.",
+        "catalog_count": PISTES_CATALOG_METADATA["catalog_total"],
+        "catalog_count_by_resort": PISTES_CATALOG_METADATA["catalog_by_resort"],
+        "official_piste_inventory": PISTES_CATALOG_METADATA,
+        "scope": ["formigal", "panticosa"],
+        "scope_note": "Both resort inventories are included. Individual piste elevations, lengths and official geometries remain unverified/unavailable.",
         "catalog_provenance": {
-            "names_and_difficulty": "Transcribed from the public Aramon snow report; verify against current operator publication.",
+            "names_and_difficulty": "Compared against the official Aramón Formigal-Panticosa piste report and technical map, checked 2026-12-19.",
+            "official_inventory_url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=3",
+            "official_inventory_total": 147,
+            "official_inventory_by_resort": {"formigal": 101, "panticosa": 46},
             "elevation": "No verified individual-piste elevations are held in this catalogue.",
             "legacy_model_altitude": "Unverified internal proxy; not published as piste elevation.",
             "length": "not_available",
@@ -416,11 +421,11 @@ def metadata():
                 "source": "Aramon official map and technical sheet",
             },
         },
-        "operational_status": "unknown_no_official_feed",
+        "operational_status": "official_aemet_meteoalerta_feed_endpoint_configured; aramon_live_piste_status_not_ingested",
         "model_confidence": "low_unvalidated",
         "snow_observation_adapter": "aramon_live_sector_depth_parser_fail_closed",
         "historical_observation_adapter": "infonieve_catalogued_not_ingested",
-        "ingestion": "commercial_open_meteo_forecasts_fail_closed_or_explicit_synthetic_demo_and_fresh_aramon_sector_depths_persisted_idempotently",
+        "ingestion": "aemet_hourly_station_observations_and_regional_daily_mountain_forecast; no Open-Meteo Free or Customer API in commercial mode",
         "normalized_observation": "live_persistence_enabled_when_postgresql_connected",
 
     }

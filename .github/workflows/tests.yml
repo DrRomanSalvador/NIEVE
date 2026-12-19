@@ -16,6 +16,14 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
       - run: cd backend && pytest -q
+      - name: Assert backtest fails closed when no independent dataset is available
+        run: |
+          set +e
+          output="$(python scripts/backtest_nieve.py --dataset data/backtest/observations.template.csv 2>&1)"
+          status=$?
+          set -e
+          test "$status" -eq 2
+          printf '%s\n' "$output" | grep -F "dataset no disponible"
       - name: Lint SQL migrations for destructive statements
         run: python scripts/lint_migrations.py
       - name: Validate frontend JavaScript syntax

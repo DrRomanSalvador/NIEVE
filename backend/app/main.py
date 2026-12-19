@@ -27,6 +27,7 @@ from .ingestion import build_normalized_observations
 from .phase5_validation import router as phase5_validation_router
 from .operations_planning import router as operations_planning_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
+from .openskidata import router as openskidata_router
 from .downscale import build_piste_forcing
 from .public_sources import load_public_source_catalog, public_source_summary
 from .aemet_mountain import fetch_aemet_mountain_bulletin
@@ -88,6 +89,7 @@ app.include_router(phase5_validation_router)
 app.include_router(operations_planning_router)
 if os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"}:
     app.include_router(geospatial_pipeline_router)
+    app.include_router(openskidata_router)
 app.include_router(ingestion_scheduler_router)
 app.include_router(clms_raster_ingestion_router)
 app.include_router(aragon_avalanche_router)

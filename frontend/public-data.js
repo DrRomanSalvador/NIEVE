@@ -18,7 +18,7 @@
     ? new Intl.NumberFormat("es-ES", {maximumFractionDigits:digits}).format(Number(value))
     : "—";
   const labelStatus = value => ({
-    AVAILABLE:"Disponible", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
+    AVAILABLE:"Disponible", CONSULTING:"Consultando (máx. 10 s)", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
     NO_VALUES_REPORTED:"Sin valores publicados",
     NO_USABLE_STATION_OBSERVATIONS:"Sin observación utilizable",
     REVIEW_REQUIRED:"Revisión necesaria"

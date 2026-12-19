@@ -61,3 +61,14 @@ Referencias oficiales: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData ; h
 - **CHE-SAIH:** el portal permite seleccionar series de 15 minutos de los últimos 365 días; para datos anteriores indica que deben solicitarse. CHE informa que las descargas históricas personalizadas requieren registro gratuito. Los datos de telecontrol en tiempo real se transmiten cada 15 minutos, pero son provisionales y no deben utilizarse como dato oficial hasta su revisión/validación por Hidrología. Esto no resuelve por sí solo la licencia comercial de la exportación concreta: mantener el gate de permiso/condiciones. Referencias: https://www.saihebro.com/datos/graficas ; https://www.saihebro.com/info/datos-provisionales-ebro ; https://www.chebro.es/eu/web/guest/preguntas-frecuentes
 - **CERRA:** reanálisis europeo de aproximadamente 5,5 km; la cobertura de catálogo descrita por Copernicus para CERRA llega hasta el 30-06-2021. No cubre las temporadas 2023-2026 del piloto. Referencia: https://climate.copernicus.eu/copernicus-regional-reanalysis-europe-cerra
 - **CLMS:** el portal confirma uso comercial permitido y redistribución, con atribución. El producto SWE del hemisferio norte tiene resolución de 5 km; es demasiado grueso para validar espesor por pista. Referencias: https://land.copernicus.eu/en/faq ; https://land.copernicus.eu/en/products/snow
+
+
+## ERHIN — artículo y agregados publicados (separado de datos brutos)
+
+- Artículo: Navarro-Serrano, F. y López-Moreno, J.I. (2017), DOI 10.18172/cig.3042.
+- La política editorial de Cuadernos de Investigación Geográfica declara licencia CC BY 4.0 para los artículos publicados: https://publicaciones.unirioja.es/ojs/index.php/cig/es/about
+- Se permite reutilizar comercialmente el contenido del artículo bajo CC BY 4.0, con atribución a autores, revista y DOI.
+- El fichero data/erhin_published_annual_accumulation_2008_2013.json contiene agregados anuales publicados/transcritos de 10 telenivómetros para 2008–2013. No contiene telemetría bruta de 15 minutos ni series diarias originales.
+- Esta licencia se aplica al contenido del artículo y a los agregados publicados que se reproducen de él; no se extiende automáticamente a los datos brutos de ERHIN, exportaciones CHE-SAIH, GML, otros informes o productos ASTER/VAFN.
+- CERRA: la licencia y atribución del producto exacto utilizado en el experimento deben conservarse con el artefacto de descarga. En este corte el SHA del ZIP de resultados está registrado, pero no se afirma que ese ZIP sea una copia de los datos CERRA brutos ni que exista una autorización comercial independiente para cualquier redistribución.
+

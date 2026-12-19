@@ -95,6 +95,9 @@ def build_aifs_hourly_weather(
             raise ValueError("aifs_duplicate_parameter_step")
         if start < 0 or end < start or end > 360:
             raise ValueError("aifs_step_range_invalid")
+        valid_at = _utc(row.get("valid_at_utc"), "valid_at_utc")
+        if valid_at != cycle + timedelta(hours=end):
+            raise ValueError("aifs_valid_time_does_not_match_lead")
         distance = _finite(row.get("grid_distance_km"), "grid_distance_km")
         grid_lat = _finite(row.get("grid_latitude"), "grid_latitude")
         grid_lon = _finite(row.get("grid_longitude"), "grid_longitude")

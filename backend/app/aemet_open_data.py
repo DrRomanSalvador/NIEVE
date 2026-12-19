@@ -26,6 +26,14 @@ _series_cache: dict[str, tuple[float, dict]] = {}
 _lock = asyncio.Lock()
 
 
+def _configured_api_key() -> str:
+    """Prefer the explicit OpenData name; fall back to the existing Railway secret name."""
+    return (
+        os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()
+        or os.getenv("AEMET_API_KEY", "").strip()
+    )
+
+
 def validate_daily_query(station_id: str, start_date: str, end_date: str) -> tuple[str, str, str]:
     station = str(station_id or "").strip().upper()
     if not station or len(station) > 12 or not station.replace("-", "").isalnum():
@@ -78,7 +86,7 @@ async def _metadata_then_data(path: str, *, api_key: str, params: dict | None = 
 
 async def fetch_aemet_station_inventory(*, force_refresh: bool = False) -> dict:
     global _inventory_cache
-    api_key = os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()
+    api_key = _configured_api_key()
     if not api_key:
         return {
             "status": "LISTA_SIN_CLAVE",
@@ -140,7 +148,7 @@ async def fetch_aemet_daily_climatology(
     station_id: str, start_date: str, end_date: str, *, force_refresh: bool = False
 ) -> dict:
     station, start, end = validate_daily_query(station_id, start_date, end_date)
-    api_key = os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()
+    api_key = _configured_api_key()
     if not api_key:
         return {
             "status": "LISTA_SIN_CLAVE",

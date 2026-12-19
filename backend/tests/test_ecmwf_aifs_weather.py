@@ -91,3 +91,27 @@ def test_aifs_fails_closed_when_snowfall_exceeds_total_precipitation():
             row["value"] = 9.0
     with pytest.raises(ValueError, match="snowfall_exceeds_total_precipitation"):
         _build(rows)
+
+def test_aifs_cumulative_accumulations_are_differenced_before_hourly_allocation():
+    rows = _rows()
+    rates = {"tp": 6.0, "sf": 3.0, "ssrd": 21600000.0}
+    for row in rows:
+        parameter = row["parameter"]
+        if parameter in rates:
+            row["step_start_hours"] = 0
+            row["value"] = rates[parameter] * (row["step_end_hours"] / 6.0)
+    result = _build(rows)
+    first = result["data"][0]
+    assert first["precip_mm"] == pytest.approx(1.0)
+    assert first["snowfall_cm"] == pytest.approx(0.5)
+    assert first["rain_mm"] == pytest.approx(0.5)
+    assert first["radiation_wm2"] == pytest.approx(1000.0)
+
+
+def test_aifs_rejects_mixed_accumulation_period_conventions():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] == "tp" and row["step_end_hours"] == 12:
+            row["step_start_hours"] = 0
+    with pytest.raises(ValueError, match="tp_accumulation_period_inconsistent"):
+        _build(rows)

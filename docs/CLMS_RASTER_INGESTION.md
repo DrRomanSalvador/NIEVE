@@ -165,3 +165,10 @@ The runtime connector now reports `NO_RECENT_PRODUCTS` when no catalogue date fa
 ### GitHub Actions probe — 2026-12-19 (run 50537152175)
 
 The live COG probe fetched the public catalogue successfully: 3,882 rows, catalogue SHA-256 `3bf13a99a2360b7e2a9ded7fc2906d6ed1b104e917a7fc2812e8de6a3757e5f1`, latest acquisition `2026-10-02`, 78 days old, with two candidate S3 objects. Its runner environment showed `CLMS_S3_ACCESS_KEY_ID`, `CLMS_S3_SECRET_ACCESS_KEY` and `CLMS_S3_SESSION_TOKEN` as empty. Result: `EODATA_S3_OBJECTS_DISCOVERED_AUTH_REQUIRED`; no raster pixels were downloaded and persistence was only a temporary-directory probe. This proves that the GitHub Actions secrets for this probe are absent in that run; it does not prove that Railway's separate CLMS secrets are invalid. It also confirms that the catalogue's latest product was outside the production connector's 14-day window.
+
+
+## Bounded historical backfill and freshness semantics — 2026-12-19
+
+The connector prefers acquisitions within 14 days. When the catalogue contains no such acquisitions, it may attempt a bounded backfill from the preceding 90 days (maximum three dates). Backfilled assets are explicitly reported as `STALE_DATA` or `STALE_DEGRADED`; they are never reported as current `ONLINE` data. If the catalogue has no candidate in the 90-day window, the status is `NO_RECENT_PRODUCTS`. If candidate products exist but no raster can be read, the status is `UNAVAILABLE`.
+
+The 2026-12-19 public catalogue probe found the latest acquisition on 2026-10-02, 78 days before the probe, with two candidate S3 objects. This makes the bounded backfill eligible to attempt a real raster read. It does not prove that Railway's S3 credentials are accepted or that any raster has been persisted. A successful result still requires a downloaded GeoTIFF, sidecar SHA-256 match, PostgreSQL snapshot, and checksum recovery after restart/deployment.

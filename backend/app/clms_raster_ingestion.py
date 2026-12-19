@@ -34,7 +34,6 @@ CATALOGUE_URL = (
     "snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
 )
 ALLOWED_COG_HOSTS = frozenset({
-    "eodata.cloudferro.com",  # Legacy CREODIAS COG URLs retained for existing catalogue rows.
     "eodata.dataspace.copernicus.eu",
     "eodata.ams.dataspace.copernicus.eu",
 })

@@ -26,7 +26,8 @@ def test_aifs_normalizes_exactly_60_steps_without_interpolation(aifs_fixture_run
     assert len({r["valid_time"] for r in rows}) == 60
     assert len([r for r in rows if r["variable"] == "wind_speed"]) == 60
     assert all(r["data_type"] == "FORECAST" for r in rows)
-    assert all(r["quality"] == "NEAREST_GRID_NODE_NO_INTERPOLATION" for r in rows)
+    assert all(r["quality"] == "NEAREST_GRID_NODE_NO_INTERPOLATION" for r in rows if r["variable"] != "wind_speed")
+    assert all(r["quality"] == "DERIVED_FROM_AIFS_10U_10V_NO_INTERPOLATION" for r in rows if r["variable"] == "wind_speed")
     temperature = next(r for r in rows if r["variable"] == "temperature")
     assert temperature["value"] == pytest.approx(0.0)
     assert temperature["valid_time"] == "2026-12-19T06:00:00+00:00"

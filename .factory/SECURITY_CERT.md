@@ -50,3 +50,7 @@ State remains **PARTIAL / BLOCKED — NOT CERTIFIED**. Budget EUR 0.00. Producti
 | Production non-interference | PASS (scope-limited) | No Railway deployment, DB, variable, proxy or staged change touched. | Not a security certification. |
 
 All workflows are manual-only. Workflow files are not evidence of execution. No global PASS until Git bundle and PostgreSQL restore artifacts are verified and main has enforceable protection.
+
+## Execution constraint
+
+All four workflows are currently present only on isolated branch `security/zero-cost-close-20261219`. GitHub manual dispatch requires the workflow on the default branch. They were not merged or push-triggered because merging to `main` could trigger Railway production deployment, and Actions free quota/overage state was not verified. Thus no Git bundle, DB dump/restore, Gitleaks report or SBOM artifact has been generated. No production change and no Actions run were initiated.

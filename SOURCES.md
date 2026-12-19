@@ -53,3 +53,10 @@ Operational endpoints:
 - `/api/v1/forecasts/aemet/nivological` (required `area`; optional `force_refresh`)
 
 These routes are implemented in the feature branch only. No live request or production deployment has yet verified their operation. Commercial reuse must follow the exact product's AEMET legal notice, attribution and applicable free-product catalogue; the API key itself is free.
+
+
+## Predictor station references
+- Formigal, Sarrios: AEMET IDEMA 9445L; AEMET municipal forecast code 22204 (Sallent de Gállego). AEMET's official observation page identifies the station and its coordinates; the municipality forecast page lists Formigal, Sarrios as an associated observation station.
+- Panticosa, Petrosos: AEMET IDEMA 9451F; AEMET municipal forecast code 22170 (Panticosa). AEMET's municipality forecast page lists Panticosa, Petrosos as a belonging observation station; the decimal station coordinates in code are sourced from the published station registry mirror and require comparison with the live AEMET inventory before treating them as definitive.
+- AEMET municipal hourly forecasts are for the municipal capital and not piste-level forecasts. AEMET describes the hourly horizon as up to 48 hours; source-native local-time semantics must be normalized only with the official schema.
+- ECMWF AIFS Single open data: CC BY 4.0 with attribution. Current adapter requests 0.25° nearest grid node, six-hour steps to 360 h. The selected nearest grid node is not a piste observation and no spatial interpolation is performed.

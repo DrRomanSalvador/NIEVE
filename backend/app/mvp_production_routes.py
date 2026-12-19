@@ -28,6 +28,77 @@ async def realtime_situation():
     return _no_store(build_realtime_situation())
 
 
+
+
+@router.get("/api/pilot/live-aramon")
+async def live_aramon_pilot_status():
+    """Single provenance-first pilot status; unlicensed operator data stays link-only."""
+    from . import continuous_store
+
+    try:
+        forecast = continuous_store.get("aemet_mountain_forecast", max_age_seconds=12 * 60 * 60)
+        snow = continuous_store.get("aemet_mountain_bulletin", max_age_seconds=36 * 60 * 60)
+        sources = continuous_store.snapshot()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="pilot_postgres_store_unavailable") from exc
+
+    forecast_payload = (forecast or {}).get("payload") or (forecast or {}).get("last_success_payload")
+    snow_payload = (snow or {}).get("payload") or (snow or {}).get("last_success_payload")
+    observations = (snow_payload or {}).get("observations") or []
+    snowfall_by_resort = {}
+    for item in observations:
+        resort = item.get("resort")
+        if resort in {"formigal", "panticosa"}:
+            snowfall_by_resort[resort] = {
+                "status": "AVAILABLE",
+                "variable": "snowfall_24h",
+                "value_cm": item.get("value_cm"),
+                "valid_at": item.get("valid_at"),
+                "support": item.get("measurement_support"),
+                "source_url": item.get("source_url"),
+            }
+
+    resorts = {}
+    for resort in ("formigal", "panticosa"):
+        resorts[resort] = {
+            "official_part": {
+                "status": "LINK_ONLY_NOT_LICENSED_FOR_INGESTION",
+                "url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+            },
+            "pistes": {"status": "NOT_AVAILABLE_NOT_LICENSED"},
+            "lifts": {"status": "NOT_AVAILABLE_NOT_LICENSED"},
+            "webcams": {
+                "status": "LINK_ONLY",
+                "url": "https://www.aramon.com/formigal-panticosa",
+            },
+            "snowfall_24h": snowfall_by_resort.get(resort, {"status": "NOT_AVAILABLE"}),
+            "snow_depth": {"status": "NOT_AVAILABLE"},
+            "snow_quality": {"status": "NOT_AVAILABLE"},
+            "hourly_forecast": {"status": "NOT_AVAILABLE_COMMERCIAL_SOURCE_NOT_CONFIGURED"},
+            "daily_mountain_forecast": {
+                "status": (forecast or {}).get("status", "MISSING"),
+                "shared_regional_payload": forecast_payload,
+                "source_scope": "Pirineo Aragonés; not piste-level",
+            },
+            "history_7d": {"status": "NOT_IMPLEMENTED"},
+        }
+
+    return _no_store({
+        "product": "LIVE-ARAMON",
+        "status": "PARTIAL_SOURCE_GATED",
+        "evaluated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "resorts": resorts,
+        "sources": {
+            "aemet_mountain_forecast": forecast,
+            "aemet_mountain_bulletin": snow,
+            "continuous_store": sources,
+        },
+        "alerts": {"panel": "NOT_IMPLEMENTED", "email": "NOT_CONFIGURED", "deduplication": "NOT_IMPLEMENTED"},
+        "exports": {"csv": "NOT_IMPLEMENTED_FOR_PILOT", "pdf": "NOT_IMPLEMENTED_FOR_PILOT"},
+        "commercial_notice": "Aramón piste/lift/webcam content remains link-only until written commercial reuse permission is established. Open-Meteo Free is excluded.",
+    })
+
+
 @router.get("/api/ops/data-trust")
 async def ops_data_trust():
     from .data_trust import build_data_trust

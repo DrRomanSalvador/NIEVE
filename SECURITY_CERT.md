@@ -1,11 +1,11 @@
 # NIEVE — evaluación de seguridad del piloto
 
 **Estado: PARTIAL — NO ES UNA CERTIFICACIÓN DE SEGURIDAD.**  
-**Corte:** 2026-12-19.
+**Corte:** 2026-12-19.\n**Deployment de referencia verificado:** `1d05f65a-fbb7-486c-9036-569031a5c5b9` / `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`.
 
 ## Evidencia comprobada
-- Repositorio DrRomanSalvador/NIEVE: privado en GitHub en la comprobación de esta fecha.
-- Servicio Railway NIEVE en proyecto tranquil-wholeness, entorno production; despliegue más reciente observado: SUCCESS, commit 17c2a54250577ce4c570ffcf605c7f262de758ee.
+- Repositorio aramonnieve/NIEVE. La visibilidad y el inventario completo de colaboradores/ramas no se certifican en esta evaluación.
+- Servicio Railway NIEVE en proyecto tranquil-wholeness, entorno production; deployment observado: SUCCESS, commit 0d2fcbb0baff0d2c3dddb80ad0915116752b95f5, deployment 1d05f65a-fbb7-486c-9036-569031a5c5b9 (rama main; comprobado en Railway el 19-12-2026).
 - Servicio de aplicación tiene variables configuradas; la integración OAuth devuelve solo nombres y redacta valores. No se han leído ni divulgado secretos.
 - PostgreSQL y un servicio denominado nieve-db-backup-20261217 existen en el entorno. La mera existencia del servicio de backup no demuestra restauración probada.
 - La configuración del servicio monta un volumen persistente para raster. PostgreSQL tiene un volumen de datos.

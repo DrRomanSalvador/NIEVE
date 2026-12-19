@@ -234,3 +234,24 @@ def test_stale_backfill_date_resolves_urls_from_selected_stale_rows():
         "s3://eodata/first.tif",
         "s3://eodata/second.tif",
     ]
+
+
+@pytest.mark.asyncio
+async def test_raster_reader_retains_safe_import_error_detail(monkeypatch, tmp_path):
+    import asyncio
+
+    def missing_dependency(*args, **kwargs):
+        raise ImportError("No module named rasterio")
+
+    monkeypatch.setattr(module, "_extract_station_window", missing_dependency)
+    saved, error_types, error_details = await module._ingest_station_window_candidates(
+        ["s3://eodata/example.tif"],
+        "N002",
+        date(2026, 10, 2),
+        tmp_path,
+        {},
+        asyncio.Semaphore(1),
+    )
+    assert saved is None
+    assert error_types == ["ImportError"]
+    assert error_details == ["No module named rasterio"]

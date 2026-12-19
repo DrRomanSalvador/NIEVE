@@ -221,3 +221,64 @@ async def continuous_store_status():
         "source_count": len(sources),
         "sources": sources,
     })
+
+
+@router.get("/api/pilot/live-aramon.csv")
+async def live_aramon_pilot_csv():
+    """Export the current source-gated two-resort board with provenance."""
+    import csv
+    import io
+    import json
+    from fastapi import Response
+
+    response = await live_aramon_pilot_status()
+    payload = json.loads(response.body.decode("utf-8"))
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow([
+        "resort", "dataset", "status", "value", "unit", "source",
+        "source_url", "valid_at", "fetched_at", "age_seconds", "license_status",
+    ])
+    for resort, data in (payload.get("resorts") or {}).items():
+        writer.writerow([resort, "official_part", data.get("official_part", {}).get("status"),
+                         "", "", "Aramon", data.get("official_part", {}).get("url"),
+                         "", "", "", "NOT_CLEARED_LINK_ONLY"])
+        writer.writerow([resort, "pistes", data.get("pistes", {}).get("status"),
+                         "", "", "Aramon", data.get("official_part", {}).get("url"),
+                         "", "", "", "NOT_CLEARED_LINK_ONLY"])
+        writer.writerow([resort, "lifts", data.get("lifts", {}).get("status"),
+                         "", "", "Aramon", data.get("official_part", {}).get("url"),
+                         "", "", "", "NOT_CLEARED_LINK_ONLY"])
+        writer.writerow([resort, "webcams", data.get("webcams", {}).get("status"),
+                         "", "", "Aramon", data.get("webcams", {}).get("url"),
+                         "", "", "", "LINK_ONLY"])
+        snow = data.get("snowfall_24h") or {}
+        writer.writerow([resort, "snowfall_24h", snow.get("status"),
+                         snow.get("value_cm"), "cm", "AEMET" if snow.get("status") == "AVAILABLE" else "",
+                         snow.get("source_url", ""), snow.get("valid_at", ""),
+                         "", "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if snow.get("status") == "AVAILABLE" else ""])
+        writer.writerow([resort, "snow_depth", data.get("snow_depth", {}).get("status"),
+                         "", "cm", "", "", "", "", "", ""])
+        writer.writerow([resort, "snow_quality", data.get("snow_quality", {}).get("status"),
+                         "", "", "", "", "", "", "", ""])
+        writer.writerow([resort, "hourly_forecast", data.get("hourly_forecast", {}).get("status"),
+                         "", "", "", "", "", "", "", ""])
+        forecast = data.get("daily_mountain_forecast") or {}
+        forecast_payload = forecast.get("shared_regional_payload") or {}
+        forecast_days = forecast_payload.get("days") or []
+        if forecast_days:
+            for day in forecast_days:
+                writer.writerow([resort, "daily_mountain_forecast", day.get("status", "AVAILABLE"),
+                                 day.get("summary", ""), "", "AEMET", day.get("source_url", ""),
+                                 day.get("validity", ""), day.get("fetched_at", ""),
+                                 "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION"])
+        else:
+            writer.writerow([resort, "daily_mountain_forecast", forecast.get("status"),
+                             "", "", "AEMET", "", "", "", "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION"])
+        writer.writerow([resort, "history_7d", data.get("history_7d", {}).get("status"),
+                         "", "", "", "", "", "", "", ""])
+    headers = {
+        "Cache-Control": "no-store",
+        "Content-Disposition": 'attachment; filename="live-aramon-status.csv"',
+    }
+    return Response(content=output.getvalue(), media_type="text/csv; charset=utf-8", headers=headers)

@@ -145,3 +145,10 @@ def test_station_registry_uses_published_erhin_dataset_coordinates(monkeypatch):
 
 def test_catalogue_date_parser_accepts_slash_delimited_dates():
     assert module.row_date({"filename": "sce_2026/12/15_cog.tif"}) == date(2026, 12, 15)
+
+
+def test_ingestion_status_distinguishes_stale_catalogue_from_failed_raster_access():
+    assert module._classify_ingestion_status([], [], []) == "NO_RECENT_PRODUCTS"
+    assert module._classify_ingestion_status([], [{"error_types": ["HTTPError"]}], [date(2026, 12, 15)]) == "UNAVAILABLE"
+    assert module._classify_ingestion_status([{"sha256": "abc"}], [{"error_types": ["HTTPError"]}], [date(2026, 12, 15)]) == "DEGRADED"
+    assert module._classify_ingestion_status([{"sha256": "abc"}], [], [date(2026, 12, 15)]) == "ONLINE"

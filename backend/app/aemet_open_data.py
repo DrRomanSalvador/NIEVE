@@ -106,7 +106,7 @@ async def fetch_aemet_station_inventory(*, force_refresh: bool = False) -> dict:
             "status": "LISTA_SIN_CLAVE",
             "source_id": "AEMET_OPEN_DATA",
             "api_key_required": True,
-            "required_environment_variable": "AEMET_OPEN_DATA_API_KEY",
+            "required_environment_variable": "AEMET_OPEN_DATA_API_KEY or AEMET_API_KEY",
             "stations": [],
             "notice": "AEMET OpenData station inventory requires an owner-provided API key. No station identifiers are inferred.",
         }
@@ -171,7 +171,7 @@ async def fetch_aemet_daily_climatology(
             "start_date": start,
             "end_date": end,
             "api_key_required": True,
-            "required_environment_variable": "AEMET_OPEN_DATA_API_KEY",
+            "required_environment_variable": "AEMET_OPEN_DATA_API_KEY or AEMET_API_KEY",
             "observations": [],
             "notice": "AEMET daily climatological history requires an owner-provided API key and a station ID confirmed in the official inventory. These variables are meteorological context, not snow-depth observations.",
         }

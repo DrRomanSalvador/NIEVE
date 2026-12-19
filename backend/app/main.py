@@ -879,6 +879,7 @@ async def prediction(
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
     result = await _result(piste, weather, snow_observation)
     geo = (await get_piste_geospatial([piste.id])).get(piste.id, {})
+    source_evidence = await load_source_evidence(piste.resort)
     normalized = build_normalized_observations(piste.resort, weather_bundle, snow_report)
     await persist_predictions([(piste, result)], selected_mode, normalized)
     return {
@@ -933,7 +934,6 @@ async def prediction(
             "anchor_date": snow_observation.get("observed_at") if snow_observation else None,
         },
         "explanatory_factors": _build_explanatory_factors(weather_bundle, piste, geo),
-        "source_evidence": source_evidence,
         "result": result,
     }
 
@@ -954,10 +954,9 @@ async def all_predictions(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
         for p in pistes_for_resort
     ))
-    source_evidence = await load_source_evidence(resort)
-    source_evidence = await load_source_evidence(resort)
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
     await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
+    source_evidence = await load_source_evidence(resort)
     snow_observations = {
         piste.id: sector_observation(snow_report, piste.resort, piste.sector)
         for piste in pistes_for_resort
@@ -972,6 +971,7 @@ async def all_predictions(
         "model_version": MODEL_VERSION,
         "count": len(pistes_for_resort),
         "snow_observation_status": snow_report.get("status"),
+        "source_evidence": source_evidence,
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
         "weather_snapshot": weather_bundle["metadata"],
@@ -1183,6 +1183,7 @@ async def alerts(
             for piste, result in zip(pistes_for_resort, results)
         ],
         "snow_observation_status": snow_report.get("status"),
+        "source_evidence": source_evidence,
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
         "weather_snapshot": weather_bundle["metadata"],

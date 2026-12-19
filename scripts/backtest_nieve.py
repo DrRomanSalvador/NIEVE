@@ -123,8 +123,8 @@ def run_backtest(rows: list[dict[str, Any]], ros_threshold: float = 0.5) -> dict
     seasons = sorted({row["season"] for row in rows}, key=lambda s: min(
         r["_timestamp"] for r in rows if r["season"] == s
     ))
-    if len(seasons) < 2:
-        fail("dataset no disponible: se requieren al menos dos temporadas para split temporal")
+    if len(seasons) < 5:
+        fail("dataset no disponible: se requieren al menos cinco temporadas para split temporal")
     test_season = seasons[-1]
     train = [r for r in rows if r["season"] != test_season]
     test = [r for r in rows if r["season"] == test_season]

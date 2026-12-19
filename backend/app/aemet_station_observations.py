@@ -248,12 +248,12 @@ def parse_aemet_daily_summaries(html: str, *, resort: str, fetched_at: datetime 
         return next((i for i, header in enumerate(headers) if any(term in header for term in terms)), None)
 
     date_col = 0
-    tmax_col = column("tmax", "temperatura maxima")
-    tmin_col = column("tmin", "temperatura minima")
-    tmean_col = column("tmed", "temperatura media")
+    tmax_col = column("tmax", "t. max", "t max", "temperatura maxima")
+    tmin_col = column("tmin", "t. min", "t min", "temperatura minima")
+    tmean_col = column("tmed", "t. med", "t med", "temperatura media")
     gust_col = column("racha")
     wind_col = column("v. max", "v max", "velocidad maxima")
-    precip_col = column("pr. 00-24", "pr 00-24", "precipitacion acumulada", "precipitacion 00-24")
+    precip_col = column("pr. 00-24", "pr 00-24", "pr. 00 - 24", "pr 00 - 24", "precipitacion acumulada", "precipitacion 00-24", "precipitacion 00 - 24")
     summaries = []
     for row in rows[header_index + 1:]:
         if len(row) <= date_col:

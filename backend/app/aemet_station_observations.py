@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -67,6 +68,15 @@ class _Tables(HTMLParser):
             self.cell.append(data.strip())
 
 
+def _csv_rows(content: str) -> list[list[str]]:
+    lines = [line for line in content.splitlines() if line.strip()]
+    for delimiter in (";", ",", "\\t"):
+        parsed = list(csv.reader(lines, delimiter=delimiter))
+        if any(len(row) >= 8 for row in parsed):
+            return parsed
+    return []
+
+
 def _number(value: str) -> float | None:
     value = value.strip().replace(",", ".")
     if not value or value in {"-", "—", "–", "Ip"}:
@@ -125,7 +135,7 @@ def parse_aemet_station_observations(html: str, *, resort: str, fetched_at: date
         raise ValueError("fetched_at_must_be_timezone_aware")
     parser = _Tables()
     parser.feed(html)
-    rows = parser.rows
+    rows = parser.rows or _csv_rows(html)
     observations = []
     for row in rows:
         if len(row) < 8:
@@ -222,7 +232,7 @@ def parse_aemet_daily_summaries(html: str, *, resort: str, fetched_at: datetime 
         raise ValueError("fetched_at_must_be_timezone_aware")
     parser = _Tables()
     parser.feed(html)
-    rows = parser.rows
+    rows = parser.rows or _csv_rows(html)
     header_index = None
     headers = []
     for index, row in enumerate(rows):

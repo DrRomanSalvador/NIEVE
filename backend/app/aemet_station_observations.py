@@ -70,7 +70,7 @@ class _Tables(HTMLParser):
 
 def _csv_rows(content: str) -> list[list[str]]:
     lines = [line for line in content.splitlines() if line.strip()]
-    for delimiter in (";", ",", "\\t"):
+    for delimiter in (";", ","):
         parsed = list(csv.reader(lines, delimiter=delimiter))
         if any(len(row) >= 8 for row in parsed):
             return parsed

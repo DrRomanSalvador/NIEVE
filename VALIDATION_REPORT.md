@@ -42,3 +42,31 @@ No predice apertura oficial de pistas, seguridad de personas, avalanchas ni cond
 Se ha añadido `docs/agent/PUBLIC_DATA_VALIDATION_AUDIT_2026-12-19.md`, que identifica y clasifica las fuentes públicas AEMET, MITECO ERHIN, CHE-SAIH, ERA5-Land, CERRA y Copernicus CLMS. La auditoría distingue datos observados, reanálisis, productos satelitales y productos hidrológicos modelados, y registra las condiciones de acceso/licencia y las variables que cada fuente puede validar.
 
 Esta ampliación no modifica las métricas: no se ha descargado una nueva serie bruta de observaciones independiente, no se ha recibido autorización de Aramón y no se ha ejecutado un backtest nuevo. Por tanto, MAE, RMSE, ROS precision/recall/FPR y los gates científicos permanecen N/D o BLOCKED. La disponibilidad pública de un catálogo o servicio no se considera equivalente a una descarga verificable.
+
+
+## LIVE-ARAMON: estado operativo de dos estaciones — 19-12-2026
+
+Este alcance no sustituye el informe científico del motor de nieve. La auditoría legal y de producto está en `SOURCES.md`, `DATA_CONTRACTS.md` y `ALERTS.md`.
+
+| Comprobación | Estado | Evidencia actual |
+|---|---|---|
+| Parte oficial Aramón | BLOCKED | URL pública identificada; licencia de extracción/almacenamiento comercial no acreditada. Solo enlace. |
+| Pistas/remontes Formigal y Panticosa | BLOCKED | No existe fuente con licencia comercial acreditada para integrar sus estados en este piloto. |
+| Webcams | LINK_ONLY | No se ha acreditado derecho de embedding/copia; solo enlace. |
+| AEMET montaña | PARTIAL | Reutilización comercial permitida con atribución; existe adaptador para boletín pasado 24 h. Predicción diaria aún no está conectada al panel. |
+| ECMWF Open Data | PARTIAL | CC BY 4.0 comercial permitido; persistencia NWP en producción sigue bloqueada por schema/migración. |
+| Open-Meteo Free | BLOCKED | Términos prohíben uso comercial. No usar para producto piloto. |
+| Sentinel/CLMS | PARTIAL | Licencia comercial abierta con atribución; catálogo y discovery existentes, pero descarga/QA raster no acreditados como pipeline live completo. |
+| Histórico 7 días | BLOCKED | Snapshot store actual no equivale a historial append-only de cada cambio operativo. |
+| Alertas panel/email | BLOCKED | No hay motor persistente deduplicado y proveedor email verificado para este alcance. |
+| Exportación PDF/CSV de panel | BLOCKED | No hay evidencia de ficheros PDF/CSV del panel probados y reabiertos. |
+
+## Latencia, cobertura y discrepancias
+
+- Latencia publicación→ingesta: **N/D**. AEMET expone fecha/validez en algunos productos, pero no se ha ejecutado una serie cronometrada de al menos 10 capturas.
+- Cobertura de pistas/remontes: **N/D**. No existe inventario autorizado completo que pueda usarse como denominador ni un feed autorizado con estados actuales.
+- Discrepancias contra el parte oficial: **N/D**. No se han ejecutado 10 comparaciones independientes con datos Aramón autorizados.
+- Alertas duplicadas: **N/D**. No se ha ejecutado la prueba idempotente 10x.
+- Forecast horario: **N/D para la vía AEMET montaña**, que publica predicción regional diaria. Open-Meteo Free queda excluido por licencia.
+
+No se sustituyen estos resultados por 0, por fixtures sintéticos ni por el número de elementos del catálogo local.

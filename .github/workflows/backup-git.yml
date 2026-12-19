@@ -1,0 +1,52 @@
+name: ZERO-COST Git bundle backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-cost-git-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout all history and refs
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build, verify and independently clone Git bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          git fetch --all --tags --prune
+          git bundle create backup/nieve-all.bundle --all
+          git bundle verify backup/nieve-all.bundle
+          git clone --mirror backup/nieve-all.bundle /tmp/nieve-bundle-verify.git
+          git -C /tmp/nieve-bundle-verify.git fsck --full
+          git -C /tmp/nieve-bundle-verify.git show-ref > backup/refs.txt
+          git -C /tmp/nieve-bundle-verify.git for-each-ref --format='%(refname:short)' refs/heads | sort > backup/branches.txt
+          actual="$(wc -l < backup/branches.txt | tr -d ' ')"
+          echo "Expected branches: 175" | tee backup/verification.txt
+          echo "Cloned bundle branches: ${actual}" | tee -a backup/verification.txt
+          test "${actual}" = "175"
+          sha256sum backup/nieve-all.bundle | tee backup/SHA256SUMS.txt
+          git -C /tmp/nieve-bundle-verify.git rev-parse refs/heads/main | tee -a backup/verification.txt
+      - name: Upload verified bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-git-backup-${{ github.run_id }}
+          path: |
+            backup/nieve-all.bundle
+            backup/SHA256SUMS.txt
+            backup/branches.txt
+            backup/refs.txt
+            backup/verification.txt
+          if-no-files-found: error
+          retention-days: 90

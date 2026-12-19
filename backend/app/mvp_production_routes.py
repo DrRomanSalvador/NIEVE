@@ -46,7 +46,7 @@ def _current_snowmaking_screen(weather: dict[str, Any]) -> dict[str, Any]:
         "station_elevation_m": elevation,
         "pressure_reference": "measured_station_pressure_at_station_elevation",
         "threshold_wet_bulb_c": -2.0,
-        "threshold_semantics": "configurable screening threshold; actual machine limits may differ",
+        "threshold_semantics": "provisional screening threshold; not calibrated or validated against the installed snowmaking equipment",
         "future_window_status": "UNAVAILABLE_AEMET_MOUNTAIN_FORECAST_IS_DAILY",
         "forecast_resolution": "daily_regional_narrative_not_hourly",
     }

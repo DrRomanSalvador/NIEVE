@@ -260,11 +260,11 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--raw-dir", type=Path, default=Path("data/raw"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/raw/manifest.json"))
-    parser.add_argument("--normalized", type=Path, default=Path("data/normalized/observations.csv"))
+    parser.add_argument("--raw-dir", type=Path, default=Path(__file__).resolve().parents[2] / "data/raw")
+    parser.add_argument("--manifest", type=Path, default=Path(__file__).resolve().parents[2] / "data/raw/manifest.json")
+    parser.add_argument("--normalized", type=Path, default=Path(__file__).resolve().parents[2] / "data/normalized/observations.csv")
     parser.add_argument("--holdout-season", required=True, help="e.g. 2025-2026")
-    parser.add_argument("--output", type=Path, default=Path("data/validation/backtest.json"))
+    parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] / "data/validation/backtest.json")
     args = parser.parse_args()
     result = run(args.raw_dir, args.manifest, args.normalized, args.holdout_season)
     args.output.parent.mkdir(parents=True, exist_ok=True)

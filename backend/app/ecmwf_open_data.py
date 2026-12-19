@@ -86,7 +86,7 @@ def _get(codes, handle, key: str, default=None):
 
 def _step_start_from_range(step_range: str, start_step: int, end_step: int) -> int:
     """Prefer the explicit GRIB stepRange bounds over an inconsistent startStep key."""
-    match = re.fullmatch(r"\\s*(\\d+)\\s*-\\s*(\\d+)\\s*", str(step_range or ""))
+    match = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", str(step_range or ""))
     if not match:
         return int(start_step)
     range_start, range_end = (int(value) for value in match.groups())

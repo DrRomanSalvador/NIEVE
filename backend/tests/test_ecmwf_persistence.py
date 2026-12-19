@@ -8,7 +8,7 @@ import pytest
 from app.db import persist_nwp_forecast_bundle
 from app.ecmwf_open_data import (
     ATTRIBUTION, LICENCE_STATUS, MIRROR_SOURCE, SOURCE_ID, SOURCE_URL,
-    DETERMINISTIC_PARAMETERS, DETERMINISTIC_STEPS_HOURS,
+    DETERMINISTIC_PARAMETERS, DETERMINISTIC_STEPS_HOURS, AIFS_DETERMINISTIC_STEPS_HOURS,
     ENSEMBLE_PARAMETERS, ENSEMBLE_MEMBERS, ENSEMBLE_STEP_HOURS,
 )
 
@@ -34,7 +34,7 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
             members = [
                 ("control", parameter, step)
                 for parameter in DETERMINISTIC_PARAMETERS
-                for step in DETERMINISTIC_STEPS_HOURS
+                for step in (AIFS_DETERMINISTIC_STEPS_HOURS if model == "aifs-single" else DETERMINISTIC_STEPS_HOURS)
             ]
         values = []
         for member, parameter, step in members:
@@ -76,7 +76,7 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
     assert first["persisted"] is True
     assert second["persisted"] is True
     assert first["runs"] == second["runs"] == 3
-    assert first["values"] == second["values"] == 234
+    assert first["values"] == second["values"] == 558
     assert [item["run_id"] for item in first["model_runs"]] == [
         item["run_id"] for item in second["model_runs"]
     ]
@@ -92,4 +92,4 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
     after_rejection = asyncio.run(persist_nwp_forecast_bundle(bundle))
     assert after_rejection["persisted"] is True
     assert after_rejection["runs"] == 3
-    assert after_rejection["values"] == 234
+    assert after_rejection["values"] == 558

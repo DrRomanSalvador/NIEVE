@@ -21,9 +21,10 @@ from .catalog import PISTES, PISTES_CATALOG_METADATA
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
-from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
+from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status, load_latest_aifs_single_values,
                  get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
+from .ecmwf_aifs_weather import build_aifs_hourly_weather
 from .source_evidence import load_source_evidence
 from .phase5_validation import router as phase5_validation_router
 from .operations_planning import router as operations_planning_router
@@ -311,6 +312,30 @@ async def _weather(resort, mode, cycle_id=None):
 
 
 async def _weather_for_request(resort, mode, cycle_id=None):
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial and mode is None:
+        if resort != "formigal":
+            raise HTTPException(503, "ECMWF AIFS Single is not yet ingested for Panticosa.")
+        stored = await load_latest_aifs_single_values(max_age_hours=15.0)
+        if stored is None:
+            raise HTTPException(503, "Fresh persisted ECMWF AIFS Single forecast unavailable for Formigal.")
+        try:
+            return build_aifs_hourly_weather(
+                stored["values"],
+                run_issued_at_utc=stored["run_issued_at_utc"],
+                retrieved_at_utc=stored["retrieved_at_utc"],
+                raw_sha256=stored["raw_sha256"],
+                license_status=stored["license_status"],
+                attribution=stored["attribution"],
+                expected_latitude=42.77,
+                expected_longitude=-0.36,
+                max_grid_distance_km=25.0,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.error("aifs_hourly_forcing_rejected resort=%s error=%s", resort, type(exc).__name__)
+            raise HTTPException(503, "Persisted ECMWF AIFS data failed hourly forcing validation.") from exc
+    if pilot_commercial and mode in {"demo", "open_meteo", "public"}:
+        raise HTTPException(403, "Demo and Open-Meteo providers are excluded from commercial mode; use the configured ECMWF AIFS provider.")
     if cycle_id is None:
         return await _weather(resort, mode)
     return await _weather(resort, mode, cycle_id)
@@ -479,8 +504,10 @@ async def unified_prediction_fusion(
     # bounded by the slowest independent source, not their summed durations.
     weather_task = None
     if RESORTS.get(resort) is not None:
+        pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+        requested_mode = mode if mode is not None else (None if pilot_commercial else MODE)
         weather_task = asyncio.gather(
-            _weather_for_request(resort, mode or MODE),
+            _weather_for_request(resort, requested_mode),
             _snow_report_safe(),
         )
     source_results = await asyncio.gather(
@@ -495,11 +522,13 @@ async def unified_prediction_fusion(
 
     prediction_status = "AVAILABLE"
     prediction = None
+    weather_bundle = None
+    snow_report = None
     if RESORTS.get(resort) is None:
         prediction_status = "UNAVAILABLE"
         prediction_reason = "No independently configured hourly weather coordinates/provider for this resort."
     else:
-        selected_mode = mode or MODE
+        selected_mode = "ecmwf_aifs_single" if (mode is None and pilot_commercial) else (mode or MODE)
         try:
             weather_bundle, snow_report = await weather_task
         except HTTPException as exc:
@@ -507,34 +536,45 @@ async def unified_prediction_fusion(
             prediction_status = "UNAVAILABLE"
             prediction_reason = str(exc.detail)
         else:
-            weather = weather_bundle["data"]
-            pistes = [item for item in PISTES if item.resort == resort]
-            results = await asyncio.gather(*(
-                _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
-                for item in pistes
-            ))
-            normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-            await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
-            prediction = {
-                "mode": selected_mode,
-                "model_version": MODEL_VERSION,
-                "weather_provenance": weather_bundle.get("metadata", {}),
-                "snow_report_provenance": {
-                    "source": snow_report.get("source", "aramon_public_daily_snow_report"),
-                    "status": snow_report.get("status"),
-                    "report_issued_at": snow_report.get("report_issued_at"),
-                    "freshness": snow_report.get("freshness"),
-                    "is_live": snow_report.get("is_live", False),
-                    "stale": snow_report.get("stale", False),
-                },
-                "piste_count": len(pistes),
-                "pistes": [
-                    {"piste_id": item.id, "sector": item.sector, "name": item.name,
-                     "horizons": result.get("horizons", {})}
-                    for item, result in zip(pistes, results)
-                ],
-            }
-            prediction_reason = None
+            if weather_bundle.get("metadata", {}).get("source") == "ecmwf_aifs_single" and not (
+                snow_report.get("freshness") == "fresh"
+                and snow_report.get("stale") is not True
+                and any(
+                    item.get("resort") == resort
+                    for item in (snow_report.get("observations") or {}).values()
+                )
+            ):
+                prediction_status = "UNAVAILABLE"
+                prediction_reason = "A fresh Aramon sector snow-depth observation is required; synthetic initial snowpack is disabled for commercial AIFS predictions."
+            else:
+                weather = weather_bundle["data"]
+                pistes = [item for item in PISTES if item.resort == resort]
+                results = await asyncio.gather(*(
+                    _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
+                    for item in pistes
+                ))
+                normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+                await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
+                prediction = {
+                    "mode": selected_mode,
+                    "model_version": MODEL_VERSION,
+                    "weather_provenance": weather_bundle.get("metadata", {}),
+                    "snow_report_provenance": {
+                        "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+                        "status": snow_report.get("status"),
+                        "report_issued_at": snow_report.get("report_issued_at"),
+                        "freshness": snow_report.get("freshness"),
+                        "is_live": snow_report.get("is_live", False),
+                        "stale": snow_report.get("stale", False),
+                    },
+                    "piste_count": len(pistes),
+                    "pistes": [
+                        {"piste_id": item.id, "sector": item.sector, "name": item.name,
+                         "horizons": result.get("horizons", {})}
+                        for item, result in zip(pistes, results)
+                    ],
+                }
+                prediction_reason = None
 
     accepted_source_statuses = {"AVAILABLE", "ONLINE", "OK", "SUCCESS", "HISTORICAL_ONLY"}
     source_failures = [
@@ -562,6 +602,9 @@ async def unified_prediction_fusion(
         "prediction_status": prediction_status,
         "prediction_reason": prediction_reason,
         "prediction": prediction,
+        "weather_forecast_status": "AVAILABLE" if isinstance(weather_bundle, dict) and len(weather_bundle.get("data", [])) == 336 else "UNAVAILABLE",
+        "weather_forecast_hourly_rows": len(weather_bundle.get("data", [])) if isinstance(weather_bundle, dict) else 0,
+        "weather_forecast_provenance": weather_bundle.get("metadata", {}) if isinstance(weather_bundle, dict) else None,
         "prediction_inputs_current_engine": [
             "hourly_weather_forecast",
             "aramon_sector_snow_depth_observation",
@@ -576,7 +619,7 @@ async def unified_prediction_fusion(
             "CNIG MDT05: terrain elevation/slope/aspect around resort station; no verified piste geometry to sample.",
             "OpenStreetMap/OpenSkiData community geometry: not operator-certified piste alignments.",
             "Sentinel-1 STAC catalogue metadata: no remotely acquired and processed raster features in this route.",
-            "ECMWF IFS/AIFS/ENS NWP values persisted separately in PostgreSQL.",
+            "ECMWF IFS/AIFS/ENS raw NWP values persist separately; AIFS Single is consumed as hourly forcing only for Formigal in commercial mode, while IFS/ENS are not assimilated."
             "GNSS client tracks: no customer-supplied validated track in this request.",
         ],
         "limitations": [

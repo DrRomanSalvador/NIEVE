@@ -1,6 +1,16 @@
 (() => {
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
+  const API_TIMEOUT_MS = 10000;
+  async function fetchWithTimeout(input, options = {}) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      return await fetchWithTimeout(input, { ...options, signal: controller.signal });
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[ch]);
@@ -19,7 +29,7 @@
     '</span></div><div class="public-data-card-body">' + body +
     '</div>' + (extra ? '<p class="public-data-note">' + extra + '</p>' : '') + '</section>';
   async function getJson(url) {
-    const response = await fetch(url, {cache:"no-store", headers:{"Accept":"application/json"}});
+    const response = await fetchWithTimeout(url, {cache:"no-store", headers:{"Accept":"application/json"}});
     if (!response.ok) throw new Error("HTTP " + response.status);
     return response.json();
   }

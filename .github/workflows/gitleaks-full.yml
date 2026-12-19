@@ -1,0 +1,47 @@
+name: ZERO-COST full-history secret scan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout all history and branches
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Gitleaks release
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=8.24.2
+          curl --fail --location --silent --show-error "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+      - name: Scan complete Git history without allowlist
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p security
+          set +e
+          gitleaks detect --source . --log-opts="--all" --no-banner --redact=100 --report-format json --report-path security/gitleaks-report.json --exit-code 0
+          code=$?
+          set -e
+          echo "GITLEAKS_COMMAND_EXIT=${code}" > security/gitleaks-status.txt
+          test -s security/gitleaks-report.json || printf '[]\n' > security/gitleaks-report.json
+      - name: Upload redacted scan report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-gitleaks-full-history-${{ github.run_id }}
+          path: |
+            security/gitleaks-report.json
+            security/gitleaks-status.txt
+          if-no-files-found: error
+          retention-days: 90

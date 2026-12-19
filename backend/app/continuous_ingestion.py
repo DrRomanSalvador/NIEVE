@@ -33,19 +33,28 @@ async def _retry(name: str, factory):
 
 
 async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
+    """Legacy Open-Meteo adapter is unavailable in every commercial pilot build.
+
+    Commercial weather ingestion is provided by independently licensed adapters.
+    This guard executes before importing the legacy Open-Meteo client.
+    """
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial:
+        continuous_store.put(
+            f"weather_{resort}", None, status="DISABLED",
+            extra={
+                "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD",
+                "provider": "open_meteo",
+                "free_api_disabled": True,
+                "paid_api_disabled": True,
+            },
+        )
+        return {"status": "DISABLED", "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"}
     from .weather import forecast_bundle
     lat, lon = RESORTS[resort]
     key = os.getenv("OPEN_METEO_API_KEY", "").strip()
     base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
     mode = "open_meteo" if key and base.startswith("https://customer-api.open-meteo.com/") else "public"
-    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
-    if pilot_commercial and not (key and base.startswith("https://customer-api.open-meteo.com/")):
-        continuous_store.put(
-            f"weather_{resort}", None, status="DISABLED",
-            source_url="https://api.open-meteo.com/v1/forecast",
-            extra={"reason": "COMMERCIAL_LICENSE_REQUIRED", "free_api_disabled": True},
-        )
-        return {"status": "DISABLED", "reason": "COMMERCIAL_LICENSE_REQUIRED"}
     try:
         async def _run():
             return await forecast_bundle(lat, lon, mode)
@@ -137,6 +146,41 @@ async def ingest_aemet_station_observations() -> dict[str, Any]:
         return {"status": status, "stations": len(payload.get("stations") or {})}
     except Exception as exc:
         continuous_store.put("aemet_station_observations", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_daily_history() -> dict[str, Any]:
+    """Persist AEMET's rolling seven-day daily summaries for both stations."""
+    try:
+        from .aemet_daily_history import fetch_aemet_daily_history
+        payload = await _retry("aemet_daily_history", fetch_aemet_daily_history)
+        status = payload.get("status")
+        if status not in {"ONLINE", "DEGRADED"}:
+            status = "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_daily_history",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url="https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?datos=det&k=arn&l=9445L&w=2",
+            extra={
+                "station_ids": ["9445L", "9451F"],
+                "days_requested": 7,
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {
+            "status": status,
+            "days_returned": {
+                key: value.get("days_returned", 0)
+                for key, value in (payload.get("stations") or {}).items()
+            },
+        }
+    except Exception as exc:
+        continuous_store.put(
+            "aemet_daily_history", None, status="UNAVAILABLE",
+            extra={"error": type(exc).__name__},
+        )
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
@@ -243,11 +287,12 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_aemet_mountain(),
         ingest_aemet_station_observations(),
         ingest_aemet_mountain_forecast(),
+        ingest_aemet_daily_history(),
         ingest_ecmwf(),
         ingest_che_erhin(),
         ingest_icearagon(),
     ]
-    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "ecmwf", "che_erhin", "icearagon"]
+    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

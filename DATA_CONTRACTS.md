@@ -34,7 +34,7 @@ Separar:
 - Observación de estación (valor medido, cota y ubicación del sensor).
 - Predicción de montaña AEMET (texto/valores previstos para una región y fecha).
 - Forecast numérico ECMWF (modelo, ciclo, lead time, grid cell, variable y unidad).
-- Forecast Open-Meteo (solo cuando el plan comercial esté contratado; no usar Free API en este piloto).
+- En el modo comercial NIEVE no se invoca ningún adaptador Open-Meteo, Free ni Customer. El módulo legado queda fuera del ciclo comercial.
 
 No presentar predicción regional como medición por pista. No generar probabilidad de nieve si la fuente no publica probabilidad cuantitativa calibrada. Cota de nieve, temperatura, viento y precipitación conservan su semántica y altitud de referencia.
 

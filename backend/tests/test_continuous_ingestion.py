@@ -45,8 +45,10 @@ def test_ingest_weather_disables_free_api_in_commercial_pilot(monkeypatch):
 
     result = asyncio.run(continuous_ingestion.ingest_weather("formigal"))
 
-    assert result == {"status": "DISABLED", "reason": "COMMERCIAL_LICENSE_REQUIRED"}
+    assert result == {"status": "DISABLED", "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"}
     assert captured[0][0] == "weather_formigal"
     assert captured[0][1] is None
     assert captured[0][2]["status"] == "DISABLED"
     assert captured[0][2]["extra"]["free_api_disabled"] is True
+    assert captured[0][2]["extra"]["paid_api_disabled"] is True
+    assert captured[0][2]["extra"]["reason"] == "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"

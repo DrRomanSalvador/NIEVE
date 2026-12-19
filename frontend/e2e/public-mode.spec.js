@@ -3,7 +3,7 @@ const { test, expect } = require("@playwright/test");
 test("production public mode is selected from API health and is not labelled synthetic", async ({ page }) => {
   await page.route("**/api/health", route => route.fulfill({
     status: 200, contentType: "application/json",
-    body: JSON.stringify({ status: "ok", mode: "public", build_sha: "0123456789abcdef0123456789abcdef01234567" })
+    body: JSON.stringify({ status: "ok", mode: "public", pilot_commercial_mode: false, build_sha: "0123456789abcdef0123456789abcdef01234567" })
   }));
   await page.route("**/api/metadata", route => route.fulfill({
     status: 200, contentType: "application/json",

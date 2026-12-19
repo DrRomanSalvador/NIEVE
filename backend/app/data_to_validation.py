@@ -145,6 +145,28 @@ def _seasonal_climatology(training: list[dict[str, str]], station_id: str, valid
     return statistics.median(candidates) if candidates else None
 
 
+
+def _calibration_summary(pairs: list[tuple[int, float]], bins: int = 10) -> dict[str, Any]:
+    if not pairs:
+        return {"expected_calibration_error": None, "bins": []}
+    grouped = [[] for _ in range(bins)]
+    for observed, probability in pairs:
+        index = min(bins - 1, int(probability * bins))
+        grouped[index].append((observed, probability))
+    summary = []
+    weighted_error = 0.0
+    total = len(pairs)
+    for index, values in enumerate(grouped):
+        if values:
+            mean_probability = sum(p for _, p in values) / len(values)
+            observed_frequency = sum(y for y, _ in values) / len(values)
+            weighted_error += len(values) / total * abs(mean_probability - observed_frequency)
+        else:
+            mean_probability = None
+            observed_frequency = None
+        summary.append({"lower": index / bins, "upper": (index + 1) / bins, "n": len(values), "mean_probability": mean_probability, "observed_frequency": observed_frequency})
+    return {"expected_calibration_error": weighted_error, "bins": summary}
+
 def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
     holdout_start = season_start(holdout_season)
     observations = [

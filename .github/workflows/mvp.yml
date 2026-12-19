@@ -2,7 +2,7 @@ name: CSV Audit MVP factory
 on:
   push:
     branches: [main]
-    paths: ['csv-audit/**','tests/**','demo/**','docs/**','scripts/**','package.json','playwright.csv-audit.config.js','.github/workflows/mvp.yml','README-CSV-AUDIT.md','CHANGELOG-CSV-AUDIT.md','.factory/**']
+    paths: ['csv-audit/**','tests/**','demo/**','docs/**','scripts/**','package.json','playwright.csv-audit.config.js','.github/workflows/mvp.yml','README-CSV-AUDIT.md','CHANGELOG-CSV-AUDIT.md']
   workflow_dispatch:
 permissions:
   contents: read

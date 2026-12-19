@@ -1,0 +1,150 @@
+{
+  "schema_version": "1.0",
+  "experiment_id": "ERHIN_CERRA_ANNUAL_ACCUMULATION_OOS_2026-12-17",
+  "status": "EXPLORATORY_ONLY_NOT_NIEVE_PREDICTOR_VALIDATION",
+  "source_data": {
+    "file": "data/erhin_published_annual_accumulation_2008_2013.json",
+    "sha256": "948641051b902c34974528c5787ab4cdf2ad0614fe05744728adacbe9e56c8f5",
+    "bytes": 6705,
+    "source_id": "ERHIN_PUBLISHED_2008_2013_TNMS",
+    "doi": "10.18172/cig.3042",
+    "publication": "Navarro-Serrano & López-Moreno (2017), Cuadernos de Investigación Geográfica 43(1), 233–254",
+    "journal_license_policy": "CC BY 4.0",
+    "license_reference": "https://publicaciones.unirioja.es/ojs/index.php/cig/es/about",
+    "reuse_scope": "Published annual accumulation aggregates extracted from the article; not raw ERHIN telemetry.",
+    "commercial_use_for_article_derived_aggregates": true,
+    "raw_sensor_series_included": false
+  },
+  "forcing": {
+    "product": "CERRA reanalysis",
+    "variables": [
+      "snowfall_sum",
+      "precipitation_sum",
+      "temperature_2m_mean",
+      "wind_speed_10m_mean"
+    ],
+    "years": [
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013
+    ],
+    "stations": 10,
+    "paired_station_year_cases": 60,
+    "daily_coverage": "365/366 valid days per variable in each scored station-year case; zero missing days reported",
+    "license_status": "Exact product-level Copernicus terms snapshot not attached to this run; commercial clearance not asserted.",
+    "forecast_archive": false
+  },
+  "splits": {
+    "temporal_oos": {
+      "test_years": [
+        2012,
+        2013
+      ],
+      "n": 20,
+      "baseline": {
+        "mae_cm": 185.083,
+        "rmse_cm": 215.731,
+        "bias_cm": -185.083
+      },
+      "cerra_raw": {
+        "mae_cm": 161.512,
+        "rmse_cm": 215.067,
+        "bias_cm": 57.398,
+        "correlation": 0.2231
+      },
+      "cerra_corrected": {
+        "mae_cm": 162.185,
+        "rmse_cm": 190.857,
+        "bias_cm": -116.157,
+        "correlation": 0.2056
+      },
+      "cerra_multivariate": {
+        "mae_cm": 148.941,
+        "rmse_cm": 176.627,
+        "bias_cm": -100.381,
+        "correlation": 0.3796
+      },
+      "multivariate_mae_improvement_vs_baseline_cm": 36.142
+    },
+    "spatial_leave_one_station_out": {
+      "n_baseline": 60,
+      "baseline": {
+        "mae_cm": 184.393,
+        "rmse_cm": 220.844,
+        "bias_cm": 6.486
+      },
+      "cerra_raw": {
+        "mae_cm": 150.074,
+        "rmse_cm": 205.598,
+        "bias_cm": 56.517,
+        "correlation": 0.5081
+      },
+      "cerra_corrected": {
+        "mae_cm": 149.34,
+        "rmse_cm": 179.752,
+        "bias_cm": 3.113,
+        "correlation": 0.3567
+      },
+      "cerra_multivariate": {
+        "n": 50,
+        "mae_cm": 120.14,
+        "rmse_cm": 150.846,
+        "bias_cm": 2.064,
+        "correlation": 0.5971
+      },
+      "comparability_note": "Multivariate has n=50 versus n=60 for baseline/raw/corrected; do not compare as same-case metric."
+    },
+    "combined_spatiotemporal_oos": {
+      "test_years": [
+        2012,
+        2013
+      ],
+      "n": 20,
+      "baseline": {
+        "mae_cm": 222.05,
+        "rmse_cm": 276.796,
+        "bias_cm": -176.465
+      },
+      "cerra_raw": {
+        "mae_cm": 161.512,
+        "rmse_cm": 215.067,
+        "bias_cm": 57.398,
+        "correlation": 0.2231
+      },
+      "cerra_corrected": {
+        "mae_cm": 178.485,
+        "rmse_cm": 208.633,
+        "bias_cm": -112.808,
+        "correlation": -0.0559
+      },
+      "cerra_multivariate": {
+        "mae_cm": 166.212,
+        "rmse_cm": 197.342,
+        "bias_cm": -100.352,
+        "correlation": 0.1112
+      },
+      "multivariate_mae_improvement_vs_baseline_cm": 55.838,
+      "model_vs_raw_cerra_mae_cm": 4.7
+    }
+  },
+  "workflow": {
+    "run_id": 49977999470,
+    "run_url": "https://github.com/DrRomanSalvador/NIEVE/actions/runs/49977999470",
+    "artifact_id": 17080973037,
+    "artifact_name": "nieve-erhin-georeferenced-field-probe.zip",
+    "artifact_sha256": "e9b412ffd22880fbebbc425e1c557b61cfce4c2718e003599d45984cfd898310",
+    "artifact_bytes": 50930
+  },
+  "interpretation": [
+    "Target is published annual snowfall accumulation in cm, not daily snow depth, SWE, density, melt or ROS.",
+    "CERRA values are reanalysis for the target year, not archived operational forecasts.",
+    "Temporal multivariate MAE improves on the annual-accumulation baseline by 36.142 cm, but retains a -100.381 cm bias.",
+    "Combined multivariate MAE improves on the baseline but is 4.7 cm worse than raw CERRA MAE.",
+    "The benchmark is not the NIEVE physical snowpack predictor and cannot validate Formigal/Panticosa piste-level forecasts.",
+    "The experiment does not satisfy the DATA-TO-VALIDATION GO gate."
+  ],
+  "product_go_eligible": false
+}

@@ -186,7 +186,7 @@ def test_aifs_tiny_snowfall_excess_is_capped_and_reported_as_roundoff():
     assert first["precip_mm"] == pytest.approx(1.0)
     assert first["snowfall_cm"] == pytest.approx(1.0)
     assert first["rain_mm"] == pytest.approx(0.0)
-    assert result["metadata"]["snowfall_precipitation_roundoff_tolerance_mm_per_hour"] == pytest.approx(0.01)
+    assert result["metadata"]["snowfall_precipitation_roundoff_tolerance_mm_per_hour"] == pytest.approx(0.0105)
     assert result["metadata"]["snowfall_precipitation_roundoff_adjustments"] == 1
     assert result["metadata"]["max_snowfall_precipitation_roundoff_delta_mm_per_hour"] == pytest.approx(0.005)
 
@@ -215,3 +215,16 @@ def test_aifs_large_cumulative_snowfall_decrease_still_fails_closed():
                 row["value"] = 2.9
     with pytest.raises(ValueError, match=r"sf_cumulative_accumulation_decreased:step=12"):
         _build(rows)
+
+def test_aifs_single_source_quantum_snowfall_excess_is_accepted_and_recorded():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] == "tp" and row["step_end_hours"] == 6:
+            row["value"] = 1.5
+        if row["parameter"] == "sf" and row["step_end_hours"] == 6:
+            row["value"] = 1.5625
+    result = _build(rows)
+    assert result["data"][0]["precip_mm"] == pytest.approx(0.25)
+    assert result["data"][0]["snowfall_cm"] == pytest.approx(0.25)
+    assert result["metadata"]["snowfall_precipitation_roundoff_tolerance_mm_per_hour"] == pytest.approx(0.0105)
+    assert result["metadata"]["max_snowfall_precipitation_roundoff_delta_mm_per_hour"] == pytest.approx(0.0104166667)

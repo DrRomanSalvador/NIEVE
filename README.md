@@ -110,3 +110,8 @@ La primera API stateless de planificación usa un baseline histórico por mismo 
 The deployed `main` build is not certified for commercial distribution. The README's production snapshot records the legacy Open-Meteo public endpoint; Open-Meteo's Free hosted API is non-commercial only. This valuation branch excludes it from the commercial source registry, but the code-level guard has not been merged or tested on `main`. PR #191 is closed without merge and its checks failed. Do not treat this branch or the current production deployment as a commercially cleared release.
 
 Aramón report, piste/lift status, map and webcam content remain link-only pending written commercial permission. AEMET, ECMWF Open Data and CLMS have commercial reuse paths with attribution, but their live ingestion/persistence/QA are not all verified. The predictor remains unvalidated on independent local snow-depth/ROS data.
+
+
+## API pública (rama de corrección)
+
+La rama `fix/valuation-gaps` incorpora el endpoint `GET /api/v1/sources/public` para exponer el registro de fuentes públicas y su estado de integración. Esta ruta forma parte de la candidata de corrección; no debe interpretarse como desplegada en producción hasta que el PR se integre y el deployment correspondiente se verifique.

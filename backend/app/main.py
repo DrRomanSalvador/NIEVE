@@ -332,8 +332,8 @@ async def _weather_for_request(resort, mode, cycle_id=None):
         except (KeyError, TypeError, ValueError) as exc:
             logger.error("aifs_hourly_forcing_rejected resort=%s error=%s", resort, type(exc).__name__)
             raise HTTPException(503, "Persisted ECMWF AIFS data failed hourly forcing validation.") from exc
-    if pilot_commercial and mode in {"open_meteo", "public"}:
-        raise HTTPException(403, "Open-Meteo is excluded from commercial mode.")
+    if pilot_commercial and mode in {"demo", "open_meteo", "public"}:
+        raise HTTPException(403, "Demo and Open-Meteo providers are excluded from commercial mode; use the configured ECMWF AIFS provider.")
     if cycle_id is None:
         return await _weather(resort, mode)
     return await _weather(resort, mode, cycle_id)
@@ -532,34 +532,45 @@ async def unified_prediction_fusion(
             prediction_status = "UNAVAILABLE"
             prediction_reason = str(exc.detail)
         else:
-            weather = weather_bundle["data"]
-            pistes = [item for item in PISTES if item.resort == resort]
-            results = await asyncio.gather(*(
-                _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
-                for item in pistes
-            ))
-            normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-            await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
-            prediction = {
-                "mode": selected_mode,
-                "model_version": MODEL_VERSION,
-                "weather_provenance": weather_bundle.get("metadata", {}),
-                "snow_report_provenance": {
-                    "source": snow_report.get("source", "aramon_public_daily_snow_report"),
-                    "status": snow_report.get("status"),
-                    "report_issued_at": snow_report.get("report_issued_at"),
-                    "freshness": snow_report.get("freshness"),
-                    "is_live": snow_report.get("is_live", False),
-                    "stale": snow_report.get("stale", False),
-                },
-                "piste_count": len(pistes),
-                "pistes": [
-                    {"piste_id": item.id, "sector": item.sector, "name": item.name,
-                     "horizons": result.get("horizons", {})}
-                    for item, result in zip(pistes, results)
-                ],
-            }
-            prediction_reason = None
+            if weather_bundle.get("metadata", {}).get("source") == "ecmwf_aifs_single" and not (
+                snow_report.get("freshness") == "fresh"
+                and snow_report.get("stale") is not True
+                and any(
+                    item.get("resort") == resort
+                    for item in (snow_report.get("observations") or {}).values()
+                )
+            ):
+                prediction_status = "UNAVAILABLE"
+                prediction_reason = "A fresh Aramon sector snow-depth observation is required; synthetic initial snowpack is disabled for commercial AIFS predictions."
+            else:
+                weather = weather_bundle["data"]
+                pistes = [item for item in PISTES if item.resort == resort]
+                results = await asyncio.gather(*(
+                    _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
+                    for item in pistes
+                ))
+                normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+                await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
+                prediction = {
+                    "mode": selected_mode,
+                    "model_version": MODEL_VERSION,
+                    "weather_provenance": weather_bundle.get("metadata", {}),
+                    "snow_report_provenance": {
+                        "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+                        "status": snow_report.get("status"),
+                        "report_issued_at": snow_report.get("report_issued_at"),
+                        "freshness": snow_report.get("freshness"),
+                        "is_live": snow_report.get("is_live", False),
+                        "stale": snow_report.get("stale", False),
+                    },
+                    "piste_count": len(pistes),
+                    "pistes": [
+                        {"piste_id": item.id, "sector": item.sector, "name": item.name,
+                         "horizons": result.get("horizons", {})}
+                        for item, result in zip(pistes, results)
+                    ],
+                }
+                prediction_reason = None
 
     accepted_source_statuses = {"AVAILABLE", "ONLINE", "OK", "SUCCESS", "HISTORICAL_ONLY"}
     source_failures = [

@@ -1,0 +1,52 @@
+name: e2e-manual
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-manual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start clean-clone one-command demo
+        run: scripts/demo.sh
+      - name: Verify clean-clone demo readiness
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
+          curl --fail --silent --show-error http://127.0.0.1:8000/ready
+      - name: Reconcile RC1 F1 alert projection and PostGIS fixture counts
+        run: docker compose -p nieve-demo exec -T api pytest -q -s /app/tests/test_rc1_f1_reconciliation.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright browsers
+        run: |
+          npm install --no-save @playwright/test axe-core lighthouse
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Run browser E2E tests across three engines and three viewports
+        run: npx playwright test
+      - name: Preserve concise E2E report
+        if: always()
+        run: |
+          mkdir -p artifacts
+          if [ -f playwright-report/index.html ]; then cp playwright-report/index.html artifacts/playwright-report.html; fi
+          printf 'commit=%s\n' "$GITHUB_SHA" > artifacts/run-context.txt
+          printf 'run_id=%s\n' "$GITHUB_RUN_ID" >> artifacts/run-context.txt
+          find test-results -type f -name 'test-failed-1.png' -print 2>/dev/null | head -20 > artifacts/failure-screenshots.txt || true
+      - name: Upload minimal E2E evidence (1-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieve-e2e-summary
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 1
+      - name: Stop Docker Compose
+        if: always()
+        run: |
+          docker compose -p nieve-demo down -v
+          rm -f .env

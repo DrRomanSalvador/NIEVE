@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
 from datetime import date
 
-from .catalog import PISTES
+from .catalog import PISTES, PISTES_CATALOG_METADATA
 from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
@@ -399,8 +399,9 @@ def metadata():
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},
-        "catalog_count": len(PISTES),
-        "catalog_count_by_resort": {name: len([p for p in PISTES if p.resort == name]) for name in ("formigal", "panticosa")},
+        "catalog_count": PISTES_CATALOG_METADATA["catalog_total"],
+        "catalog_count_by_resort": PISTES_CATALOG_METADATA["catalog_by_resort"],
+        "official_piste_inventory": PISTES_CATALOG_METADATA,
         "scope": ["formigal", "panticosa"],
         "scope_note": "Both resort inventories are included. Individual piste elevations, lengths and official geometries remain unverified/unavailable.",
         "catalog_provenance": {

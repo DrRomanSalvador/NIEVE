@@ -28,7 +28,7 @@ The CLI writes `data/validation/backtest.json`, a station/time/variable/source/Q
 
 Every row includes station ID, valid time (timezone-aware ISO 8601), variable, numeric value or blank, canonical unit, source, licence, retrieval timestamp, quality flag, record type, explicit source type, issue time for forecasts, and hydrological season. Source types are `in_situ_observation`, `operator_observation`, `reanalysis`, `satellite_derived`, `forecast` or `model_output`. Observations and forecasts remain separate. Reanalysis and satellite-derived records are never accepted as ground-truth labels. Every matched forecast must come from a different provider identifier than the in-situ/operator observation. Blank values remain missing. Rejected/missing QC rows are not used in metrics.
 
-For snow-depth forecasts, the evaluator requires a matching observation at the same station and valid time, a persistence observation strictly before forecast issue time, and a climatology calculated only from earlier training seasons. The holdout season is forward in time and never randomly split. ROS requires observed `ros_event` labels paired to forecast `ros_probability`; event labels must come from observations, not inferred forecasts.
+For snow-depth forecasts, the evaluator requires a matching observation at the same station and valid time, a persistence observation with valid time before and retrieval time no later than forecast issue time, and a climatology calculated only from earlier training seasons. The holdout season is forward in time and never randomly split. ROS requires observed `ros_event` labels paired to forecast `ros_probability`; event labels must come from observations, not inferred forecasts.
 
 ## Interpretation
 

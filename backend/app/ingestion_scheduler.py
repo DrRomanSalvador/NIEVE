@@ -426,7 +426,9 @@ async def _aemet_get_json(client: httpx.AsyncClient, path: str, api_key: str) ->
     if isinstance(payload, dict) and payload.get("estado") == 200 and payload.get("datos"):
         data_response = await client.get(payload["datos"])
         data_response.raise_for_status()
-        return data_response.json()
+        if len(data_response.content) > 20 * 1024 * 1024:
+            raise ValueError("aemet_data_payload_oversized")
+        return json.loads(data_response.content.decode("iso-8859-15"))
     return payload
 
 

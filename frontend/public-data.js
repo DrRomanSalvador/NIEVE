@@ -752,6 +752,6 @@
       });
     });
     document.querySelectorAll('a[href="#data-tab"]').forEach(link => link.addEventListener("click", startOnce));
-    if (window.location.hash === "#data-tab") startOnce();
+    startOnce();
   });
 })();

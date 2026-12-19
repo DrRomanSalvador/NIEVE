@@ -42,7 +42,7 @@ def _bundle():
             rows = [
                 _value("control", parameter, step)
                 for parameter in ecmwf.DETERMINISTIC_PARAMETERS
-                for step in (ecmwf.AIFS_DETERMINISTIC_STEPS_HOURS if model_id == "aifs-single" else ecmwf.DETERMINISTIC_STEPS_HOURS)
+                for step in (ecmwf.AIFS_DETERMINISTIC_STEPS_HOURS if model == "aifs-single" else ecmwf.DETERMINISTIC_STEPS_HOURS)
             ]
         runs.append({
             "source_id": ecmwf.SOURCE_ID, "model_id": model,
@@ -212,7 +212,7 @@ def test_latest_cycles_select_common_older_cycle_without_mixing():
         return [
             _value("control", parameter, step)
             for parameter in ecmwf.DETERMINISTIC_PARAMETERS
-            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+            for step in (ecmwf.AIFS_DETERMINISTIC_STEPS_HOURS if model_id == "aifs-single" else ecmwf.DETERMINISTIC_STEPS_HOURS)
         ]
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
@@ -252,7 +252,7 @@ def test_same_cycle_fetches_ifs_aifs_and_full_50_member_ensemble():
         return [
             _value("control", parameter, step)
             for parameter in ecmwf.DETERMINISTIC_PARAMETERS
-            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+            for step in (ecmwf.AIFS_DETERMINISTIC_STEPS_HOURS if model_id == "aifs-single" else ecmwf.DETERMINISTIC_STEPS_HOURS)
         ]
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
@@ -308,7 +308,7 @@ def test_explicit_transport_mirror_is_used_in_client_and_provenance(monkeypatch)
         return [
             _value("control", parameter, step)
             for parameter in ecmwf.DETERMINISTIC_PARAMETERS
-            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+            for step in (ecmwf.AIFS_DETERMINISTIC_STEPS_HOURS if model_id == "aifs-single" else ecmwf.DETERMINISTIC_STEPS_HOURS)
         ]
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(
@@ -454,7 +454,7 @@ def test_cycle_lag_hours_selects_older_exact_common_cycle():
         return [
             _value("control", parameter, step)
             for parameter in ecmwf.DETERMINISTIC_PARAMETERS
-            for step in ecmwf.DETERMINISTIC_STEPS_HOURS
+            for step in (ecmwf.AIFS_DETERMINISTIC_STEPS_HOURS if model_id == "aifs-single" else ecmwf.DETERMINISTIC_STEPS_HOURS)
         ]
 
     result = asyncio.run(ecmwf.fetch_ecmwf_open_data(

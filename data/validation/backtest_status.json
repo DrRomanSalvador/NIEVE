@@ -9,7 +9,9 @@
     "normalized_observation_rows": 0,
     "forecast_observation_pairs": 0,
     "independent_holdout_seasons": 0,
-    "raw_manifest_status": "BLOCKED_NO_RAW_FILES"
+    "raw_manifest_status": "BLOCKED_NO_RAW_FILES",
+    "validation_authorized_raw_files": 0,
+    "commercially_cleared_raw_files": 0
   },
   "metrics": {
     "snow_depth_mae_cm": null,
@@ -18,9 +20,10 @@
     "ros_precision": null,
     "ros_recall": null,
     "ros_false_positives": null,
-    "ros_brier": null
+    "ros_brier": null,
+    "ros_expected_calibration_error": null
   },
-  "reason": "No verified raw historical station dataset and no matched independent forecast-observation holdout. Null metrics mean not calculable, not zero.",
+  "reason": "No raw source files with validation-use authorization are present; commercial rights are also not cleared. Metrics are not calculable.",
   "synthetic_test_fixtures_are_not_validation_evidence": true,
   "coverage": {
     "total_rows": 0,
@@ -40,5 +43,6 @@
   "plots": {
     "status": "NOT_GENERATED_NO_MATCHED_PAIRS",
     "files": []
-  }
+  },
+  "commercial_use_ready": false
 }

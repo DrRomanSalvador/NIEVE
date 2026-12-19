@@ -95,7 +95,29 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
         }],
     }
     def fake_get(source, **kwargs):
-        payload = forecast_payload if source == "aemet_mountain_forecast" else {"observations": []}
+        if source == "aemet_mountain_forecast":
+            payload = forecast_payload
+        elif source == "aemet_station_observations":
+            payload = {"stations": {
+                "formigal": {
+                    "status": "AVAILABLE", "station_id": "9445L", "station_name": "Formigal, Sarrios",
+                    "elevation_m": 1800, "latitude": 42.7625, "longitude": -0.3927778,
+                    "source_url": "https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?l=9445L",
+                    "latest_observation": {
+                        "observed_at": "2026-12-19T08:00:00+00:00", "temperature_c": 0.9,
+                        "wind": {"speed_kmh": 6.0}, "gust": {"speed_kmh": 17.0},
+                        "precipitation_mm": 2.0,
+                    },
+                    "observations": [{"observed_at": "2026-12-19T08:00:00+00:00"}],
+                },
+                "panticosa": {
+                    "status": "AVAILABLE", "station_id": "9451F", "station_name": "Panticosa, Petrosos",
+                    "elevation_m": 1850, "latest_observation": {"observed_at": "2026-12-19T04:00:00+00:00"},
+                    "observations": [{"observed_at": "2026-12-19T04:00:00+00:00"}],
+                },
+            }}
+        else:
+            payload = {"observations": []}
         return {
             "source": source, "status": "ONLINE", "fetched_at": "2026-12-19T10:00:00+00:00",
             "last_success_at": "2026-12-19T10:00:00+00:00", "age_seconds": 60,
@@ -111,6 +133,8 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert set(board["resorts"]) == {"formigal", "panticosa"}
     assert board["resorts"]["formigal"]["pistes"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
     assert board["resorts"]["panticosa"]["lifts"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
+    assert board["resorts"]["formigal"]["weather_current"]["station_id"] == "9445L"
+    assert board["resorts"]["formigal"]["weather_current"]["temperature_c"] == 0.9
     assert board["resorts"]["formigal"]["daily_mountain_forecast"]["shared_regional_payload"]["days"]
 
     csv_response = client.get("/api/pilot/live-aramon.csv")
@@ -119,6 +143,8 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert "license_status" in csv_response.text
     assert "NOT_CLEARED_LINK_ONLY" in csv_response.text
     assert "AEMET" in csv_response.text
+    assert "temperature" in csv_response.text
+    assert "0.9" in csv_response.text
 
     pdf_response = client.get("/api/pilot/live-aramon.pdf")
     assert pdf_response.status_code == 200

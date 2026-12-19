@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import os
 import time
 from datetime import date, datetime, timezone
@@ -60,12 +61,25 @@ def _metadata_url(payload: dict) -> str:
     return value
 
 
+def _decode_json_response(response: httpx.Response) -> dict | list:
+    try:
+        return response.json()
+    except UnicodeDecodeError:
+        # AEMET's legacy station inventory can contain ISO-8859-1 bytes despite
+        # being served as JSON. Decode those bytes explicitly instead of
+        # failing the entire inventory on Spanish station names.
+        try:
+            return json.loads(response.content.decode("latin-1"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("aemet_json_encoding_invalid") from exc
+
+
 async def _fetch_json(client: httpx.AsyncClient, url: str, *, params: dict | None = None) -> dict | list:
     response = await client.get(url, params=params)
     response.raise_for_status()
     if len(response.content) > MAX_RESPONSE_BYTES:
         raise ValueError("aemet_response_oversized")
-    return response.json()
+    return _decode_json_response(response)
 
 
 async def _metadata_then_data(path: str, *, api_key: str, params: dict | None = None) -> tuple[dict, list | dict]:

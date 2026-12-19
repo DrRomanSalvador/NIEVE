@@ -58,6 +58,7 @@ STATION_REGISTRY_FILENAME = "erhin_published_annual_accumulation_2008_2013.json"
 WINDOW_HALF_WIDTH_M = 10_000.0
 MAX_WINDOW_PIXELS = 20_000
 MAX_DATES_PER_RUN = 3
+MAX_STALE_BACKFILL_DAYS = 90
 MAX_CATALOGUE_BYTES = 50 * 1024 * 1024
 _scheduler_task: asyncio.Task | None = None
 _scheduler_stop: asyncio.Event | None = None
@@ -164,6 +165,18 @@ def row_date(row: dict[str, str]) -> date | None:
         if candidates:
             return max(candidates)
     return None
+
+
+def _classify_ingestion_status(
+    assets: list[dict], errors: list[dict], candidate_dates: list[date], *, stale: bool = False,
+) -> str:
+    if not candidate_dates:
+        return "NO_RECENT_PRODUCTS"
+    if not assets:
+        return "UNAVAILABLE"
+    if stale:
+        return "STALE_DEGRADED" if errors else "STALE_DATA"
+    return "DEGRADED" if errors else "ONLINE"
 
 
 def candidate_cog_urls(row: dict[str, str]) -> list[str]:
@@ -414,12 +427,24 @@ async def _ingest_clms_sce_rasters() -> dict:
     today = date.today()
     oldest = today - timedelta(days=14)
     dated_rows = []
+    stale_rows = []
     for row in rows:
         day = row_date(row)
         urls = candidate_cog_urls(row)
-        if day is not None and oldest <= day <= today and urls:
+        if day is None or not urls or day > today:
+            continue
+        if oldest <= day <= today:
             dated_rows.append((day, urls))
-    dates = sorted({item[0] for item in dated_rows}, reverse=True)[:MAX_DATES_PER_RUN]
+        elif today - timedelta(days=MAX_STALE_BACKFILL_DAYS) <= day < oldest:
+            stale_rows.append((day, urls))
+    catalogue_dates = [day for row in rows if (day := row_date(row)) is not None]
+    latest_catalogue_date = max(catalogue_dates).isoformat() if catalogue_dates else None
+    # Prefer fresh acquisitions. If none exist, perform a bounded historical
+    # backfill so real S3 access and persistent raster storage can still be
+    # exercised without mislabelling old observations as current.
+    selected_rows = dated_rows if dated_rows else stale_rows
+    stale_backfill = bool(selected_rows) and not bool(dated_rows)
+    dates = sorted({item[0] for item in selected_rows}, reverse=True)[:MAX_DATES_PER_RUN]
     assets: list[dict] = []
     errors: list[dict] = []
     for day in dates:
@@ -447,12 +472,7 @@ async def _ingest_clms_sce_rasters() -> dict:
                 })
 
     fetched_at = datetime.now(timezone.utc).isoformat()
-    if not assets:
-        status = "UNAVAILABLE"
-    elif errors:
-        status = "DEGRADED"
-    else:
-        status = "ONLINE"
+    status = _classify_ingestion_status(assets, errors, dates, stale=stale_backfill)
     payload = {
         "status": status,
         "source_id": SOURCE_ID,
@@ -460,7 +480,13 @@ async def _ingest_clms_sce_rasters() -> dict:
         "catalogue_url": CATALOGUE_URL,
         "catalogue_sha256": catalogue_sha256,
         "catalogue_row_count": len(rows),
+        "catalogue_latest_acquisition_date": latest_catalogue_date,
+        "freshness_window_days": 14,
+        "stale_backfill_window_days": MAX_STALE_BACKFILL_DAYS,
+        "freshness_status": "STALE_OVER_14_DAYS" if stale_backfill else ("WITHIN_14_DAYS" if dates else "NO_CANDIDATE_WITHIN_90_DAYS"),
         "catalogue_dates_found_last_14_days": len({item[0] for item in dated_rows}),
+        "catalogue_dates_found_last_90_days": len({item[0] for item in dated_rows + stale_rows}),
+        "authenticated_raster_read_attempted": bool(dates),
         "dates_processed": [day.isoformat() for day in dates],
         "assets_written_or_verified": len(assets),
         "errors": errors,
@@ -477,7 +503,7 @@ async def _ingest_clms_sce_rasters() -> dict:
     }
     continuous_store.put(
         "clms_sce_raster_ingestion",
-        payload if assets else None,
+        payload,
         status=status,
         source_url=CATALOGUE_URL,
         extra={

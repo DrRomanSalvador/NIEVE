@@ -18,9 +18,10 @@ from typing import Any
 
 REQUIRED_COLUMNS = {
     "station_id", "valid_time", "variable", "value", "unit", "source",
-    "license", "retrieved_at", "quality_flag", "record_type", "issue_time",
+    "license", "retrieved_at", "quality_flag", "record_type", "source_type", "issue_time",
     "season",
 }
+ALLOWED_SOURCE_TYPES = {"in_situ_observation", "operator_observation", "reanalysis", "satellite_derived", "forecast", "model_output"}
 ALLOWED_VARIABLES = {
     "snow_depth_cm", "snow_density_kg_m3", "swe_mm", "precipitation_mm",
     "temperature_c", "wind_speed_ms", "shortwave_radiation_w_m2",
@@ -109,6 +110,13 @@ def read_normalized(path: Path) -> list[dict[str, str]]:
                 raise ValueError("forecast_issue_time_missing_line_" + str(line))
             if row.get("record_type") not in {"observation", "forecast"}:
                 raise ValueError(f"invalid_record_type_line_{line}")
+            source_type = row.get("source_type")
+            if source_type not in ALLOWED_SOURCE_TYPES:
+                raise ValueError(f"invalid_source_type_line_{line}:{source_type}")
+            if row["record_type"] == "observation" and source_type not in {"in_situ_observation", "operator_observation", "reanalysis", "satellite_derived"}:
+                raise ValueError(f"observation_source_type_mismatch_line_{line}")
+            if row["record_type"] == "forecast" and source_type not in {"forecast", "model_output"}:
+                raise ValueError(f"forecast_source_type_mismatch_line_{line}")
             season_start(row.get("season", ""))
             if row.get("value", "").strip() and not math.isfinite(float(row["value"])):
                 raise ValueError("non_finite_value_line_" + str(line))
@@ -171,11 +179,13 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
     holdout_start = season_start(holdout_season)
     observations = [
         r for r in rows if r["record_type"] == "observation"
+        and r["source_type"] in {"in_situ_observation", "operator_observation"}
         and r["quality_flag"].lower() in GOOD_FLAGS and r["value"].strip()
     ]
     training = [r for r in observations if season_start(r["season"]) < holdout_start]
     test_forecasts = [
         r for r in rows if r["record_type"] == "forecast"
+        and r["source_type"] in {"forecast", "model_output"}
         and r["season"] == holdout_season and r["value"].strip()
         and r["quality_flag"].lower() in GOOD_FLAGS
     ]
@@ -199,7 +209,10 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
             matches = obs_index.get((forecast["station_id"], forecast["valid_time"], "snow_depth_cm"), [])
             if not matches:
                 continue
-            observed = float(matches[-1]["value"])
+            observation_row = matches[-1]
+            if forecast["source"] == observation_row["source"]:
+                continue
+            observed = float(observation_row["value"])
             prior = [
                 r for r in observations
                 if r["station_id"] == forecast["station_id"]
@@ -221,7 +234,10 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
             matches = obs_index.get((forecast["station_id"], forecast["valid_time"], "ros_event"), [])
             if not matches:
                 continue
-            truth = int(float(matches[-1]["value"]) >= 0.5)
+            observation_row = matches[-1]
+            if forecast["source"] == observation_row["source"]:
+                continue
+            truth = int(float(observation_row["value"]) >= 0.5)
             probability = float(forecast["value"])
             if not 0 <= probability <= 1:
                 raise ValueError("ros_probability_out_of_range")
@@ -281,6 +297,7 @@ def coverage_summary(rows: list[dict[str, str]]) -> dict[str, Any]:
         "temporal_start_utc": min(valid_times).isoformat() if valid_times else None,
         "temporal_end_utc": max(valid_times).isoformat() if valid_times else None,
         "variables": {key: sum(row["variable"] == key for row in rows) for key in sorted({row["variable"] for row in rows})},
+        "source_types": {key: sum(row["source_type"] == key for row in rows) for key in sorted({row["source_type"] for row in rows})},
         "sources": sorted({row["source"] for row in rows}),
         "quality_flags": {key: sum(row["quality_flag"].lower() == key for row in rows) for key in sorted({row["quality_flag"].lower() for row in rows})},
         "missing_value_rows": sum(not row["value"].strip() for row in rows),

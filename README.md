@@ -97,6 +97,7 @@ La demo local utiliza fixtures sintéticos y PostGIS local; no representa observ
 - Mantener PERSISTENCE_AUTO_INIT=false y readiness de solo lectura; no ejecutar DDL/DML de prueba contra producción.
 - No activar scheduler, conectores o endpoints geoespaciales sin gates de licencia, estabilidad y seguridad.
 - Open-Meteo gratuito no se utiliza en un servicio comercial; requiere plan y endpoint comerciales autorizados.
+- La fuente `OPEN_METEO_FREE_FORECAST_API` corresponde al endpoint alojado gratuito y permanece clasificada como `NONCOMMERCIAL_ONLY`; no está habilitada para distribución comercial.
 - ECMWF Open Data requiere atribución y cumplimiento de CC BY 4.0.
 - Sentinel/Copernicus, CNIG, MITECO, AEMET y SAIH se revisan por producto, licencia, términos, atribución, cuota y redistribución.
 - OSM/OpenSnowMap es cartografía comunitaria, no GIS certificado de Aramón.

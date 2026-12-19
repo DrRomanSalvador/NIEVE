@@ -51,7 +51,7 @@ Esta rama parte exactamente del commit desplegado. No modifica `main`, Railway, 
 - Fast CI workflow has been separated from manual E2E, but no current-branch run has completed; CI is not PASS.
 - Browser E2E assertions remain unresolved; the historical 18 failures are documented in CI_FINAL_LOG.md.
 - Commercial ZIP and grep proof have not been generated. A ZIP scanner script exists, but no archive is certified.
-- Open-Meteo runtime block from PR #191 has not been merged or applied to this branch's application code. The commercial build remains blocked; legacy adapter remains in source.
+- Open-Meteo runtime fail-closed gate from PR #191 has been copied selectively into this branch's backend and frontend code; it has not been tested or merged to main. Physical removal of the legacy adapter has not been done; the commercial ZIP remains blocked.
 - DATA_REQUEST_PACK.md contains formal drafts for ERHIN, CHE-SAIH and Aramón; they have not been sent and no permission is claimed.
 - scripts/backtest_nieve.py is prepared for independent data and fails closed on empty/ineligible data or fewer than five seasons; no real backtest has run.
 - SBOM remains partial and non-transitive; AUTHORS.md records the 100-commit and branch-ref audit scope and limits.

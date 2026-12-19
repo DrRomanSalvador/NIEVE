@@ -79,11 +79,18 @@
     const resorts = data.resorts || {};
     const lines = Object.entries(resorts).map(([key, item]) => {
       const snow = item.snowfall_24h || {};
+      const weather = item.weather_current || {};
+      const weatherText = weather.status === "AVAILABLE"
+        ? fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
+          " km/h · racha " + fmt(weather.gust?.speed_kmh,0) + " km/h · precip. " +
+          fmt(weather.precipitation_mm,1) + " mm · obs. " + esc(weather.observed_at || "sin fecha")
+        : "Sin observación meteorológica utilizable";
       const snowText = snow.status === "AVAILABLE"
         ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada")
         : "Sin observación utilizable";
       return '<div class="public-data-station"><strong>' + esc(key === "formigal" ? "Formigal" : "Panticosa") + '</strong>' +
-        '<ul><li>Pistas: ' + esc(item.pistes?.status || "Sin datos") + '</li>' +
+        '<ul><li>Meteorología AEMET: ' + weatherText + '</li>' +
+        '<li>Pistas: ' + esc(item.pistes?.status || "Sin datos") + '</li>' +
         '<li>Remontes: ' + esc(item.lifts?.status || "Sin datos") + '</li>' +
         '<li>Nieve nueva AEMET: ' + snowText + '</li>' +
         '<li>Espesor total: ' + esc(item.snow_depth?.status || "Sin datos") + '</li>' +

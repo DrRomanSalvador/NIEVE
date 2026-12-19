@@ -57,6 +57,7 @@ def test_ros_metrics_and_brier_are_calculated_from_observed_events():
     assert result["ros"]["recall"] == 1
     assert result["ros"]["false_positives"] == 0
     assert result["ros"]["brier"] == pytest.approx(0.04)
+    assert result["ros"]["calibration"]["expected_calibration_error"] == pytest.approx(0.2)
 
 
 def test_missing_values_are_not_zero_filled_and_bad_qc_is_excluded(tmp_path):

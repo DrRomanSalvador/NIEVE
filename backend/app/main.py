@@ -107,7 +107,7 @@ async def _stop_official_ingestion_scheduler():
 MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
-RESORTS = {"formigal": (42.77, -0.36)}
+RESORTS = {"formigal": (42.77, -0.36), "panticosa": None}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 logger = logging.getLogger("nivo.performance")
@@ -217,6 +217,9 @@ async def _weather_uncached(resort, mode):
     started = time.perf_counter()
     if mode not in ("demo", "open_meteo", "public"):
         raise HTTPException(422, "mode must be demo, open_meteo or public")
+    coordinates = RESORTS.get(resort)
+    if coordinates is None:
+        raise HTTPException(503, "Panticosa sin cobertura meteorológica configurada.")
     pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
     if pilot_commercial:
         raise HTTPException(
@@ -224,7 +227,7 @@ async def _weather_uncached(resort, mode):
             "Legacy hourly forecast engine is disabled in commercial pilot mode. Use the AEMET station observations and daily mountain bulletin in /api/pilot/live-aramon.",
         )
     try:
-        result = await forecast_bundle(*RESORTS[resort], mode)
+        result = await forecast_bundle(*coordinates, mode)
     except Exception as exc:
         if mode in {"open_meteo", "public"}:
             logger.error("live_weather_unavailable mode=%s resort=%s error=%s; synthetic fallback disabled", mode, resort, type(exc).__name__)
@@ -356,6 +359,8 @@ async def health():
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},
         "pistes_seeded": len([p for p in PISTES if p.resort == "formigal"]),
+        "pistes_catalog_total": len(PISTES),
+        "pistes_by_resort": {name: len([p for p in PISTES if p.resort == name]) for name in ("formigal", "panticosa")},
         "persistence": {
             **persistence_status(),
             "state": (readiness := await persistence_readiness())["status"],
@@ -714,15 +719,27 @@ async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS
 
 @app.get("/api/stations")
 def stations():
+    labels = {"formigal": "Formigal", "panticosa": "Panticosa"}
     return [
-        {"id": "formigal", "name": "Formigal", "sectors": ["Sextas-Tres Hombres", "Izas-Sarrios", "Anayet", "Portalet"]},
+        {
+            "id": resort,
+            "name": labels[resort],
+            "sectors": sorted({p.sector for p in PISTES if p.resort == resort}),
+            "piste_count": sum(1 for p in PISTES if p.resort == resort),
+            "weather_coverage": "CONFIGURED" if RESORTS.get(resort) is not None else "NOT_CONFIGURED",
+            "coverage_note": None if RESORTS.get(resort) is not None else "Panticosa sin cobertura meteorológica configurada",
+        }
+        for resort in ("formigal", "panticosa")
     ]
 
 
 @app.get("/api/pistes")
-async def pistes(resort: str = "formigal", sector: str | None = None):
-    if resort.lower() not in RESORTS:
-        raise HTTPException(422, "resort must be formigal")
+async def pistes(resort: str = "formigal", sector: str | None = None, station: str | None = None):
+    if station and resort != "formigal" and station.lower() != resort.lower():
+        raise HTTPException(422, "resort and station query parameters conflict")
+    resort = (station or resort).lower()
+    if resort not in RESORTS:
+        raise HTTPException(422, "resort must be formigal or panticosa")
     rows = [p for p in PISTES if p.resort == resort.lower()]
     if sector:
         rows = [p for p in rows if p.sector.lower() == sector.lower()]
@@ -918,7 +935,7 @@ async def prediction(
 
 @app.get("/api/predictions")
 async def all_predictions(
-    resort: str = Query(pattern="^formigal$"),
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):
@@ -1120,7 +1137,7 @@ def _build_alert_contract(pistes, results, weather_metadata, snow_report, snow_o
 
 @app.get("/api/alerts")
 async def alerts(
-    resort: str = Query(pattern="^formigal$"),
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):
@@ -1173,10 +1190,53 @@ async def alerts(
     }
 
 
+@app.get("/api/snapshot")
+async def snapshot(resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$")):
+    """Read the latest persisted weather capture; never triggers ingestion or writes."""
+    coordinates = RESORTS.get(resort)
+    if coordinates is None:
+        return {
+            "status": "EMPTY", "station": resort, "generated_at": None,
+            "horizons": [], "source": None,
+            "reason": "Panticosa sin cobertura meteorológica configurada",
+        }
+    comparison = await latest_weather_capture_comparison(*coordinates)
+    current = comparison.get("current")
+    if current is None:
+        captures = comparison.get("captures") or []
+        current = captures[0] if captures else None
+    if current:
+        return {
+            "status": "SUCCESS", "station": resort,
+            "generated_at": current.get("ingested_at") or current.get("fetched_at"),
+            "snapshot_at": current.get("snapshot_at"),
+            "snapshot_sha256": current.get("snapshot_sha256"),
+            "capture_id": current.get("capture_id"),
+            "source": current.get("source"),
+            "provenance_status": current.get("provenance_status"),
+            "synthetic": current.get("synthetic"),
+            "stale": current.get("stale"),
+            "hour_count": current.get("hour_count"),
+            "horizons": [],
+            "reason": None,
+        }
+    status = "ERROR" if comparison.get("status") == "unavailable" else "EMPTY"
+    return {
+        "status": status, "station": resort, "generated_at": None,
+        "horizons": [], "source": None,
+        "reason": comparison.get("reason") or (
+            "No existe ninguna captura meteorológica persistida para esta estación."
+        ),
+    }
+
+
 @app.get("/api/captures/comparison")
 async def captures_comparison(resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$")):
     """Compare the latest two persisted captures for one resort; read-only."""
-    return await latest_weather_capture_comparison(*RESORTS[resort])
+    coordinates = RESORTS.get(resort)
+    if coordinates is None:
+        return {"status": "unavailable", "reason": "panticosa_weather_coverage_not_configured"}
+    return await latest_weather_capture_comparison(*coordinates)
 
 
 @app.get("/")

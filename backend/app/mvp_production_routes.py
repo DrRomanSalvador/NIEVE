@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Query
@@ -86,7 +87,7 @@ async def live_aramon_pilot_status():
     return _no_store({
         "product": "LIVE-ARAMON",
         "status": "PARTIAL_SOURCE_GATED",
-        "evaluated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "resorts": resorts,
         "sources": {
             "aemet_mountain_forecast": forecast,

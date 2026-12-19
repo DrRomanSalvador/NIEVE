@@ -50,3 +50,27 @@ def test_ingest_weather_disables_free_api_in_commercial_pilot(monkeypatch):
     assert captured[0][1] is None
     assert captured[0][2]["status"] == "DISABLED"
     assert captured[0][2]["extra"]["free_api_disabled"] is True
+
+
+def test_ecmwf_large_download_is_disabled_by_default_in_commercial_pilot(monkeypatch):
+    captured = []
+
+    def fake_put(source, payload, **kwargs):
+        captured.append((source, payload, kwargs))
+        return {"source": source, "backend": "postgresql"}
+
+    async def forbidden_retry(*args, **kwargs):
+        raise AssertionError("ECMWF download must not be attempted")
+
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.setenv("PILOT_ECMWF_ENABLED", "false")
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "put", fake_put)
+    monkeypatch.setattr(continuous_ingestion, "_retry", forbidden_retry)
+
+    result = asyncio.run(continuous_ingestion.ingest_ecmwf())
+
+    assert result == {"status": "DISABLED", "reason": "PILOT_ECMWF_NOT_ENABLED"}
+    assert captured[0][0] == "ecmwf_open_data"
+    assert captured[0][2]["status"] == "DISABLED"
+    assert captured[0][2]["extra"]["reason"] == "PILOT_ECMWF_NOT_ENABLED"

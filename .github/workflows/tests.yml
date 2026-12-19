@@ -353,6 +353,26 @@ jobs:
               echo "ingestion_scheduler_enabled=${scheduler_enabled}"
               echo "geoprocessing_api_enabled=${geospatial_enabled}"
               echo "commercial_forecast_configured=${commercial_configured}"
+              pilot_json=""
+              for pilot_attempt in $(seq 1 12); do
+                pilot_json="$(curl --silent --show-error --fail --max-time 15 "${base_url}/api/pilot/live-aramon" 2>/dev/null || true)"
+                if printf '%s' "${pilot_json}" | jq -e '.resorts.formigal and .resorts.panticosa' >/dev/null 2>&1; then
+                  break
+                fi
+                sleep 5
+              done
+              printf '%s' "${pilot_json}" | jq -e '.commercial_mode_enabled == true' >/dev/null
+              printf '%s' "${pilot_json}" | jq -e '.resorts.formigal and .resorts.panticosa' >/dev/null
+              echo "pilot_status=$(printf '%s' "${pilot_json}" | jq -r '.status')"
+              echo "aemet_station_status=$(printf '%s' "${pilot_json}" | jq -r '.sources.aemet_station_observations.status // "MISSING"')"
+              echo "aemet_daily_forecast_status=$(printf '%s' "${pilot_json}" | jq -r '.sources.aemet_mountain_forecast.status // "MISSING"')"
+              curl --silent --show-error --fail --max-time 20 "${base_url}/api/pilot/live-aramon.csv" -o /tmp/live-aramon.csv
+              grep -q '^resort,dataset,status,value,unit,source,source_url,valid_at,fetched_at,age_seconds,license_status' /tmp/live-aramon.csv
+              curl --silent --show-error --fail --max-time 20 "${base_url}/api/pilot/live-aramon.pdf" -o /tmp/live-aramon.pdf
+              test "$(head -c 5 /tmp/live-aramon.pdf)" = "%PDF-"
+              echo "pilot_board=ready"
+              echo "pilot_csv=ready"
+              echo "pilot_pdf=ready"
               exit 0
             fi
             sleep 5

@@ -54,3 +54,10 @@ La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La r
 | Aramón | No, hasta permiso escrito de uso comercial | Licencia contractual y alcance de almacenamiento/derivados/display | Excluido |
 
 Referencias oficiales: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData ; https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html ; https://www.saihebro.com/datos/graficas ; https://ewds.climate.copernicus.eu/licences/licence-to-use-copernicus-products ; https://land.copernicus.eu/en/products/snow .
+
+
+## Aclaraciones de acceso verificadas en fuentes oficiales (19-12-2026)
+
+- **CHE-SAIH:** el portal permite seleccionar series de 15 minutos de los últimos 365 días; para datos anteriores indica que deben solicitarse. CHE informa que las descargas históricas personalizadas requieren registro gratuito. Los datos de telecontrol en tiempo real se transmiten cada 15 minutos, pero son provisionales y no deben utilizarse como dato oficial hasta su revisión/validación por Hidrología. Esto no resuelve por sí solo la licencia comercial de la exportación concreta: mantener el gate de permiso/condiciones. Referencias: https://www.saihebro.com/datos/graficas ; https://www.saihebro.com/info/datos-provisionales-ebro ; https://www.chebro.es/eu/web/guest/preguntas-frecuentes
+- **CERRA:** reanálisis europeo de aproximadamente 5,5 km; la cobertura de catálogo descrita por Copernicus para CERRA llega hasta el 30-06-2021. No cubre las temporadas 2023-2026 del piloto. Referencia: https://climate.copernicus.eu/copernicus-regional-reanalysis-europe-cerra
+- **CLMS:** el portal confirma uso comercial permitido y redistribución, con atribución. El producto SWE del hemisferio norte tiene resolución de 5 km; es demasiado grueso para validar espesor por pista. Referencias: https://land.copernicus.eu/en/faq ; https://land.copernicus.eu/en/products/snow

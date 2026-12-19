@@ -1,6 +1,8 @@
 name: source-validation-live
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "23 5 * * 1,4"

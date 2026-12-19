@@ -157,7 +157,8 @@ def build_aifs_hourly_weather(
                         # accumulated counter at a forecast-day boundary.
                         # A reset is recorded, never silently treated as a
                         # negative hourly flux.
-                        accumulation_resets[parameter].append(upper)
+                        if upper not in accumulation_resets[parameter]:
+                            accumulation_resets[parameter].append(upper)
                         amount = current
                     else:
                         raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased")

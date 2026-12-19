@@ -15,7 +15,7 @@ from collections import OrderedDict
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
-from datetime import date
+from datetime import date, datetime
 
 from .catalog import PISTES
 from .weather import forecast_bundle

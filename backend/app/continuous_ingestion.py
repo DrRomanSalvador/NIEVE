@@ -63,6 +63,13 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
 
 
 async def ingest_aramon() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put(
+            "aramon_snow_report", None, status="DISABLED",
+            source_url="https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+            extra={"reason": "COMMERCIAL_REUSE_RIGHTS_NOT_ESTABLISHED", "mode": "LINK_ONLY"},
+        )
+        return {"status": "DISABLED", "reason": "COMMERCIAL_REUSE_RIGHTS_NOT_ESTABLISHED"}
     from .snow_observations import fetch_aramon_report
     try:
         report = await _retry("aramon", lambda: fetch_aramon_report(force_refresh=True))

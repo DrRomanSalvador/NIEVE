@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "probe_date": "2026-12-17",
+  "status": "BLOCKED_ROBOTS_UNVERIFIED",
+  "workflow": {
+    "run_id": 49977999470,
+    "run_url": "https://github.com/DrRomanSalvador/NIEVE/actions/runs/49977999470",
+    "artifact_id": 17080973037,
+    "artifact_sha256": "e9b412ffd22880fbebbc425e1c557b61cfce4c2718e003599d45984cfd898310"
+  },
+  "wms": {
+    "status": "PARTIAL",
+    "available_services": 3,
+    "feature_info_status": "QUERIED",
+    "feature_info_feature_count": 2
+  },
+  "gis_inventory": {
+    "status": "ROBOTS_UNVERIFIED",
+    "datasets_parsed": null,
+    "download_attempted": false
+  },
+  "field_validation": {
+    "matched_point_count": 0,
+    "eligible_independent_point_validation_count": 0,
+    "unmatched_or_excluded_count": 44
+  },
+  "cerra_daily_snow_depth": {
+    "status": "NO_VALID_CANDIDATE_SAMPLES",
+    "candidates": [
+      {
+        "station": "N001",
+        "status": "REQUEST_OR_DATA_VALIDATION_FAILED",
+        "model_grid": null,
+        "dates": []
+      },
+      {
+        "station": "N004",
+        "status": "REQUEST_OR_DATA_VALIDATION_FAILED",
+        "model_grid": null,
+        "dates": []
+      }
+    ]
+  },
+  "conclusion": "The probe did not download GML or produce a point-level field validation dataset."
+}

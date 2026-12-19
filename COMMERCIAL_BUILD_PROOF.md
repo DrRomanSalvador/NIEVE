@@ -24,3 +24,7 @@ Audited source commit: `c53cec541df4d3677bd12ba3865eacce5f7f7a76`
 5. Do not mark the product commercially cleared until the above checks and application-level tests pass.
 
 No CI run, ZIP generation, ZIP scan, PR, merge, or production deployment was performed in this audit. Cost: €0.00.
+
+
+## AEMET OpenData update — 2026-12-19
+AEMET's free OpenData API now has a read-only client and routes for conventional station observations, municipal daily/hourly forecasts and the official nivological forecast. This does not change the commercial-artifact status above: no API probe, test execution, ZIP build, archive scan or physical Open-Meteo exclusion has been verified. AEMET products remain separate from the 336-hour simulation input until a source-native, schema-validated hourly forecast adapter is implemented.

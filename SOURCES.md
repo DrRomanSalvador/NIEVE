@@ -35,3 +35,21 @@ Review date: 2026-12-19. Conservative engineering classification; not a legal op
 - Open-Meteo pricing: https://open-meteo.com/en/pricing
 
 Unresolved: AEMET channel-specific legal note; ERHIN legacy GIS/field licences; CHE-SAIH series licence; Aramón permission; proof of any Open-Meteo paid subscription.
+
+
+## AEMET OpenData API integration notes
+The backend now exposes the following free OpenData products (API key obtained through AEMET's free registration):
+- Conventional observations, all stations: `/api/observacion/convencional/todas`.
+- Conventional observations, one IDEMA station: `/api/observacion/convencional/datos/estacion/{idema}`.
+- Municipal daily forecast: `/api/prediccion/especifica/municipio/diaria/{municipio}`.
+- Municipal hourly forecast: `/api/prediccion/especifica/municipio/horaria/{municipio}`.
+- Official nivological forecast: `/api/prediccion/especifica/nivologica/{area}`.
+
+NIEVe's routes return observations and forecasts as separate source-native products. Station values retain their timestamp, station identity and original payload; missing or trace values are null, not zero. Daily forecasts, narrative nivological bulletins and station observations are not converted into synthetic hourly forcing. The API client uses a 60-second cache and explicitly decodes the documented ISO-8859-15 payload encoding. API key variable: `AEMET_OPEN_DATA_API_KEY`; never store the key in source control or an artifact.
+
+Operational endpoints:
+- `/api/v1/observations/aemet/live` (optional `station_id`, `force_refresh`)
+- `/api/v1/forecasts/aemet/municipal` (required `municipality_id`; optional `hourly`, `force_refresh`)
+- `/api/v1/forecasts/aemet/nivological` (required `area`; optional `force_refresh`)
+
+These routes are implemented in the feature branch only. No live request or production deployment has yet verified their operation. Commercial reuse must follow the exact product's AEMET legal notice, attribution and applicable free-product catalogue; the API key itself is free.

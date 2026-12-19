@@ -45,3 +45,17 @@ See docs/MULTISOURCE_COMMERCIAL_GATE.md.
 - Source operational status: AEMET = CONDITIONAL (existing source parsers/adapters, incomplete variable normalization and wiring); ECMWF = CONDITIONAL (real forecast ingestion module, not connected to production predictor); ERA5-Land = BLOCKED (no normalized ingestion adapter verified); CERRA = BLOCKED (no normalized ingestion adapter verified); CLMS = BLOCKED for operational snow values (catalogue adapter only; no verified raster values in predictor); ERHIN = BLOCKED (dataset-specific commercial reuse unresolved); CHE-SAIH = BLOCKED (commercial reuse unresolved); Aramón = BLOCKED for integration (official link only; no licensed feed).
 - Product gates not verified: provenance in prediction endpoint, freshness/source per variable, visible fallback, CSV/PDF provenance export, alert gating, Formigal/Panticosa screenshots, and a commercial ZIP scan.
 - No PR opened, no merge, no main-branch change, no Railway/production changes, no secrets/variables changed, no Actions minutes consumed; spend attributable to this audit: €0.00.
+
+
+## AEMET OpenData live integration — 2026-12-19 (code committed; runtime not yet verified)
+- Branch: `feat/multisource-free-main-20261219`; commit: `f885653716fd1b2b56a5d5788b047cbe708662e3`.
+- Added `backend/app/aemet_live.py`: free OpenData API client for conventional station observations, municipal daily/hourly forecasts, and official nivological forecasts. Uses only `AEMET_OPEN_DATA_API_KEY`; no paid AEMET or Open-Meteo subscription.
+- Added read-only routes: `/api/v1/observations/aemet/live`, `/api/v1/forecasts/aemet/municipal`, `/api/v1/forecasts/aemet/nivological`.
+- Added AEMET adapter methods for current observations, municipal forecast and nivological forecast; all preserve native product semantics and source attribution. Added tests for normalization, null/trace handling and parameter validation.
+- Station observation normalization preserves original payload, station ID, timestamp, coordinates, elevation, temperature, precipitation, wind, humidity and pressure when supplied. Unavailable or trace values remain null; no zero imputation.
+- API metadata and payload decoding explicitly uses ISO-8859-15, as documented by AEMET OpenData.
+- Critical boundary: these products are not yet wired into `main.py::_weather_uncached` or the 336-hour simulation forcing. AEMET station observations are not forecasts; municipal/nivological products are returned in native structures and are not fabricated into hourly numeric rows.
+- API key value was not read, created or changed. Live API probe not run. Tests not executed.
+- Latest branch head: `f885653716fd1b2b56a5d5788b047cbe708662e3`; 14 commits ahead of main, 0 behind. No PR, merge, main change or Railway deployment.
+- GitHub Actions reported one push run for `mvp.yml` with 0 jobs and conclusion failure; no test job ran and no test result is certified. No manual workflow was launched. No spend attributable to this code work: €0.00.
+- AEMET integration status: CODE IMPLEMENTED / RUNTIME AND TESTS UNVERIFIED / PREDICTION ENGINE NOT INTEGRATED.

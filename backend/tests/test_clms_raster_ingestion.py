@@ -221,3 +221,16 @@ def test_continuous_store_does_not_mark_empty_stale_attempt_as_last_success(monk
     assert result["last_success_at"] is None
     assert connection.insert_params[6] is None
     assert connection.insert_params[7] is None
+
+
+def test_stale_backfill_date_resolves_urls_from_selected_stale_rows():
+    stale_day = date(2026, 10, 2)
+    stale_rows = [
+        (stale_day, ["s3://eodata/first.tif", "s3://eodata/second.tif"]),
+        (stale_day, ["s3://eodata/first.tif"]),
+        (date(2026, 10, 1), ["s3://eodata/older.tif"]),
+    ]
+    assert module._candidate_urls_for_date(stale_rows, stale_day) == [
+        "s3://eodata/first.tif",
+        "s3://eodata/second.tif",
+    ]

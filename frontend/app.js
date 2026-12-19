@@ -3,10 +3,23 @@ const API_TIMEOUT_MS = 10000;
 async function fetchWithTimeout(input, options = {}) {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  const clearTimer = () => window.clearTimeout(timer);
   try {
-    return await fetch(input, { ...options, signal: controller.signal });
-  } finally {
-    window.clearTimeout(timer);
+    const response = await fetch(input, { ...options, signal: controller.signal });
+    // Keep the timeout active after headers arrive, until the caller consumes the body.
+    // This covers response.json()/text() stalls in every API-backed widget.
+    for (const method of ["json", "text", "arrayBuffer", "blob", "formData"]) {
+      const original = response[method]?.bind(response);
+      if (!original) continue;
+      response[method] = (...args) => original(...args).finally(clearTimer);
+    }
+    return response;
+  } catch (error) {
+    clearTimer();
+    if (error && error.name === "AbortError") {
+      throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
+    }
+    throw error;
   }
 }
 const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };

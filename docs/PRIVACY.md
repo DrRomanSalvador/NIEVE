@@ -3,9 +3,9 @@
 **Versión documental: 19-12-2026.**
 
 ## 1. Responsable
-Responsable: Román Iglesias Salvador.
-Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
-Contacto para privacidad: Dr.SalvadorRoman@gmail.com.
+Responsable: [COMPLETAR: titular].
+Domicilio: [COMPLETAR: domicilio].
+Contacto para privacidad: [COMPLETAR: correo de contacto].
 
 ## 2. Datos tratados por la aplicación
 CSV Audit 1.0.0 se ejecuta localmente en el navegador. El archivo CSV seleccionado, sus filas y el informe generado se procesan en el dispositivo del usuario. El código de la aplicación no incorpora cuentas, analítica, telemetría ni llamadas de red para transmitir el CSV. El informe se genera localmente y el usuario decide dónde guardarlo.

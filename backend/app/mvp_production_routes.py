@@ -71,8 +71,27 @@ async def live_aramon_pilot_status():
         weather_status = station.get("status", "NOT_AVAILABLE")
         if weather_status == "AVAILABLE" and (station_weather or {}).get("status") == "DEGRADED_LAST_SUCCESS":
             weather_status = "STALE"
+        observation_age_seconds = None
+        observed_at = latest_weather.get("observed_at")
+        if observed_at:
+            try:
+                observed_dt = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+                if observed_dt.tzinfo is None or observed_dt.utcoffset() is None:
+                    weather_status = "UNVERIFIED_TIMESTAMP"
+                else:
+                    observation_age_seconds = (datetime.now(timezone.utc) - observed_dt.astimezone(timezone.utc)).total_seconds()
+                    if observation_age_seconds < -300:
+                        weather_status = "UNVERIFIED_TIMESTAMP"
+                    elif observation_age_seconds > 2 * 60 * 60 and weather_status == "AVAILABLE":
+                        weather_status = "STALE"
+                    observation_age_seconds = max(0.0, observation_age_seconds)
+            except (TypeError, ValueError):
+                weather_status = "UNVERIFIED_TIMESTAMP"
+        elif weather_status == "AVAILABLE":
+            weather_status = "UNVERIFIED_TIMESTAMP"
         weather_current = {
             "status": weather_status,
+            "observation_age_seconds": observation_age_seconds,
             "station_id": station.get("station_id"),
             "station_name": station.get("station_name"),
             "elevation_m": station.get("elevation_m"),

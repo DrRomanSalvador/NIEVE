@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -19,6 +20,8 @@ from pathlib import Path
 from typing import Callable
 
 SOURCE_ID = "ECMWF_OPEN_DATA"
+
+logger = logging.getLogger("nivo.ecmwf_open_data")
 PRODUCER_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
 SOURCE_URL = PRODUCER_URL
 VALID_MIRRORS = frozenset({"aws", "google", "azure", "ecmwf"})
@@ -150,6 +153,11 @@ def decode_grib_nearest(
                     raise ValueError("ecmwf_grib_nearest_gridpoint_non_finite")
                 if distance_km > max_distance_km:
                     raise ValueError("ecmwf_nearest_gridpoint_outside_spatial_support")
+                if model_id == "aifs-single" and parameter == "ssrd" and end_step in {30, 36, 42}:
+                    logger.info(
+                        "aifs_ssrd_grib_metadata step=%s start_step=%s step_range=%s step_type=%s value=%.6g units=%s",
+                        end_step, start_step, raw_step_range or "missing", step_type, value, units,
+                    )
                 member_number = _get(eccodes, handle, "number")
                 if member_number is None:
                     member_number = _get(eccodes, handle, "perturbationNumber")

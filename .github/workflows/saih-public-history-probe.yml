@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   discover-public-history:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(fromJSON('["product/nieveops-buyer-ready-20261215", "p1/aramon-science-probes-20261215", "fix/scientific-demo-data-boundary-20261216", "fix/fail-closed-commercial-weather-20261216", "ci/saih-public-history-probe-main-20261217"]'), github.head_ref)
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

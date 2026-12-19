@@ -3,7 +3,7 @@ test('01 válido',()=>assert.equal(audit('name,age\nAna,31\n','v.csv',16).issues
 test('02 encabezados duplicados',()=>assert.equal(audit('a,a\n1,2\n','x',8).duplicateHeaders.length,1));
 test('03 encabezados vacíos',()=>assert.equal(audit('a,\n1,2\n','x',8).emptyHeaders.length,1));
 test('04 filas inconsistentes',()=>assert.equal(audit('a,b\n1\n','x',8).inconsistent.length,1));
-test('05 celdas vacías',()=>assert.equal(audit('a,b\n1,\n','x',8).missing,1));
+test('05 celdas vacías con fila y columna',()=>{const r=audit('a,b\n1,\n','x',8);assert.equal(r.missing,1);assert.deepEqual(r.emptyCells,[{line:2,column:2}]);assert.equal(r.issues,1);});
 test('06 registros duplicados',()=>assert.deepEqual(audit('a,b\n1,2\n1,2\n','x',12).duplicateRows,[3]));
 test('07 CSV vacío',()=>assert.throws(()=>audit('','x',0),/vacío/));
 test('08 CSV corrupto',()=>assert.throws(()=>parseCSV('a,b\n"bad,2'),/sin cerrar/));

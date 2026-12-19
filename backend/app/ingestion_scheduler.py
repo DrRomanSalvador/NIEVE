@@ -198,10 +198,12 @@ async def ingest_ecmwf() -> dict:
     that mount is configured, NWP rows continue to persist in PostgreSQL and
     the source is explicitly marked DEGRADED (no raw archive retained).
     """
-    if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    pilot_ecmwf_enabled = os.getenv("PILOT_ECMWF_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if (pilot_commercial and not pilot_ecmwf_enabled) or os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status("ecmwf_open_data", status="DISABLED",
                     source_url="https://registry.opendata.aws/ecmwf-forecasts/",
-                    detail="Explicit feature flag is false; no external request or persistence attempted.")
+                    detail="ECMWF is disabled by the commercial pilot zero-cost gate or explicit feature flag; no external request or persistence attempted.")
         return {"status": "DISABLED", "persisted": False}
     try:
         raw_archive_setting = os.getenv("ECMWF_RAW_ARCHIVE_DIR", "").strip()

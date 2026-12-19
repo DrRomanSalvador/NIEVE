@@ -167,9 +167,15 @@ async def ingest_aemet_mountain_forecast() -> dict[str, Any]:
 
 async def ingest_ecmwf() -> dict[str, Any]:
     """Best-effort ECMWF open data probe into continuous_store (no DB required)."""
-    if os.getenv("ECMWF_OPEN_DATA_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
-        continuous_store.put("ecmwf_open_data", None, status="DISABLED", source_url="https://registry.opendata.aws/ecmwf-forecasts/")
-        return {"status": "DISABLED"}
+    ecmwf_enabled = os.getenv("ECMWF_OPEN_DATA_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    pilot_ecmwf_enabled = os.getenv("PILOT_ECMWF_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if not ecmwf_enabled or (pilot_commercial and not pilot_ecmwf_enabled):
+        reason = "PILOT_ECMWF_NOT_ENABLED" if pilot_commercial else "ECMWF_OPEN_DATA_DISABLED"
+        continuous_store.put("ecmwf_open_data", None, status="DISABLED",
+                             source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+                             extra={"reason": reason})
+        return {"status": "DISABLED", "reason": reason}
     try:
         from .ecmwf_open_data import fetch_ecmwf_open_data
         lat, lon = RESORTS["formigal"]

@@ -59,7 +59,7 @@ Este alcance no sustituye el informe científico del motor de nieve. La auditor�
 | Sentinel/CLMS | PARTIAL | Licencia comercial abierta con atribución; catálogo y discovery existentes, pero descarga/QA raster no acreditados como pipeline live completo. |
 | Histórico 7 días | BLOCKED | Snapshot store actual no equivale a historial append-only de cada cambio operativo. |
 | Alertas panel/email | BLOCKED | No hay motor persistente deduplicado y proveedor email verificado para este alcance. |
-| Exportación CSV de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.csv` y enlace de UI añadidos en PR #188; CI y descarga/reapertura aún no verificados. |\n| Exportación PDF de panel | BLOCKED | No existe generador PDF del panel ni fichero probado y reabierto. |
+| Exportación CSV de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.csv` y enlace de UI añadidos en PR #188; CI y descarga/reapertura aún no verificados. |\n| Exportación PDF de estado | PARTIAL | Endpoint `/api/pilot/live-aramon.pdf` con ReportLab y enlace de UI añadidos; CI y descarga/reapertura aún no verificados. |
 
 ## Latencia, cobertura y discrepancias
 

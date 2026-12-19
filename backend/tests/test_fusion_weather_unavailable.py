@@ -2,6 +2,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import app.main as main_module
+import app.aemet_open_data as aemet_module
 
 
 def test_fusion_returns_partial_unavailable_when_commercial_weather_provider_is_absent(monkeypatch):
@@ -19,7 +20,7 @@ def test_fusion_returns_partial_unavailable_when_commercial_weather_provider_is_
 
     monkeypatch.setattr(main_module, "_weather_for_request", unavailable_weather)
     monkeypatch.setattr(main_module, "_snow_report_safe", snow_report)
-    monkeypatch.setattr(main_module, "fetch_aemet_station_inventory", aemet_inventory, raising=False)
+    monkeypatch.setattr(aemet_module, "fetch_aemet_station_inventory", aemet_inventory)
 
     response = TestClient(main_module.app).get("/api/prediction/fusion?resort=formigal")
 

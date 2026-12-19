@@ -122,7 +122,7 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
     assert layers["PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"]["payload"]["sources"][0]["id"] == "ECMWF_OPEN_DATA"
     assert {item["source_id"] for item in payload["evidence_layers"]} == {
         "OPENSTREETMAP_PISTES", "COPERNICUS_STAC", "OPENSKIDATA_AREAS",
-        "AEMET_OPEN_DATA_STATION_INVENTORY",
+        "AEMET_OPEN_DATA_STATION_INVENTORY", "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
     }
 
 

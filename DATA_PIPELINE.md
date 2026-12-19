@@ -32,4 +32,4 @@ For snow-depth forecasts, the evaluator requires a matching observation at the s
 
 ## Interpretation
 
-MAE/RMSE/bias are in centimetres for the canonical snow-depth target. ROS precision/recall/false positives and Brier score are emitted only when paired event observations and probabilities exist. A missing metric is null/not calculable, never zero. Reanalysis and satellite products may be covariates or independent comparisons, but not in-situ snow-depth labels. One spatial point does not validate all pistes or both resorts.
+MAE/RMSE/bias are in centimetres for the canonical snow-depth target. ROS precision/recall/false positives, Brier score and 10-bin reliability summary with expected calibration error are emitted only when paired event observations and probabilities exist. GO additionally requires at least two prior training seasons and a lower model MAE than at least one baseline. A missing metric is null/not calculable, never zero. Reanalysis and satellite products may be covariates or independent comparisons, but not in-situ snow-depth labels. One spatial point does not validate all pistes or both resorts.

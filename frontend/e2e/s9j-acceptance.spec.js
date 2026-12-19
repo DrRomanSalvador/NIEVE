@@ -243,7 +243,7 @@ test("T5: la fuente comercial permanece bloqueada sin plan y clave", async ({ pa
   await setupApp(page, 1);
   await page.goto("/");
   await expect(page.locator("#source")).toHaveValue("demo");
-  await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toHaveAttribute("disabled", "");
   await expect(page.locator('#source option[value="open_meteo"]')).toContainText("requiere plan y clave");
 });
 

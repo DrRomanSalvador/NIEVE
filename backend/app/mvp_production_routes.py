@@ -138,6 +138,7 @@ async def live_aramon_pilot_status():
     return _no_store({
         "product": "LIVE-ARAMON",
         "status": "PARTIAL_SOURCE_GATED",
+        "commercial_mode_enabled": os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"},
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "resorts": resorts,
         "sources": {

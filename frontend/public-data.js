@@ -80,6 +80,11 @@
     const lines = Object.entries(resorts).map(([key, item]) => {
       const snow = item.snowfall_24h || {};
       const weather = item.weather_current || {};
+      const history = item.weather_history_7d || {};
+      const dailyHistoryRows = (history.summaries || []).map(day =>
+        '<li>' + esc(day.date || "") + ': Tmax ' + fmt(day.tmax_c,1) + ' °C · Tmin ' +
+        fmt(day.tmin_c,1) + ' °C · racha ' + fmt(day.gust_kmh,0) + ' km/h · precip. ' +
+        fmt(day.precipitation_00_24_mm,1) + ' mm</li>').join("");
       const weatherText = ["AVAILABLE","STALE"].includes(weather.status)
         ? esc(weather.station_name || weather.station_id || "Estación AEMET") + " (" + fmt(weather.elevation_m,0) + " m) · " + fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
           " km/h · racha " + fmt(weather.gust?.speed_kmh,0) + " km/h · precip. " +

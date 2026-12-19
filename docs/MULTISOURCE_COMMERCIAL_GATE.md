@@ -14,7 +14,7 @@
 - ERHIN and CHE-SAIH adapters are blocked commercially pending dataset-specific terms.
 - AEMET adapter is limited to mountain bulletin and retains the logo/legal-note requirement.
 - No health endpoint, UI freshness indicator, PDF provenance report, alert deduplication, piste/lift commercial status, screenshots or end-to-end live fallback test.
-- Open-Meteo Free is blocked in its adapter, but the legacy product path has not yet been removed or switched to the resolver. Therefore no claim is made that the commercial build is free of Open-Meteo Free.
+- Added a fail-closed guard: when COMMERCIAL_BUILD=true, legacy mode=public raises instead of calling Open-Meteo Free. The deployment/build pipeline does not yet enforce this variable, and the production forecast path is not yet routed through the resolver. Therefore the guard is not proof that an existing deployment or artifact excludes Open-Meteo Free.
 - Tests have not been run. No workflow or Railway deployment was run. No production service, database, secrets or variables were changed.
 
 ## Decision

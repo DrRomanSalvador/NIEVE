@@ -29,9 +29,31 @@
     '</span></div><div class="public-data-card-body">' + body +
     '</div>' + (extra ? '<p class="public-data-note">' + extra + '</p>' : '') + '</section>';
   async function getJson(url) {
-    const response = await fetchWithTimeout(url, {cache:"no-store", headers:{"Accept":"application/json"}});
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json();
+    // Keep the timeout active through response-body consumption and JSON parsing.
+    // fetch() resolves on headers; response.json() can otherwise remain pending indefinitely.
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        cache: "no-store",
+        headers: { "Accept": "application/json" },
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const body = await response.text();
+      try {
+        return JSON.parse(body);
+      } catch (_) {
+        throw new Error("Respuesta JSON no válida");
+      }
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        throw new Error("Timeout tras " + (API_TIMEOUT_MS / 1000) + " s");
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
   function renderCatalog(data) {
     if (!data) return card("Fuentes públicas registradas", "UNAVAILABLE", "<p>El registro de fuentes no está disponible.</p>");
@@ -752,6 +774,6 @@
       });
     });
     document.querySelectorAll('a[href="#data-tab"]').forEach(link => link.addEventListener("click", startOnce));
-    if (window.location.hash === "#data-tab") startOnce();
+    startOnce();
   });
 })();

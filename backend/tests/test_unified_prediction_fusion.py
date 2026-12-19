@@ -56,7 +56,7 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     assert layers["OPENSTREETMAP_PISTES"]["payload"]["features"]
     assert layers["OPENSKIDATA_AREAS"]["payload"]["feature_count"] == 1
     assert layers["COPERNICUS_STAC"]["payload"]["processing_status"].endswith("NO_PIXELS_PROCESSED")
-    assert "CNIG/IGN MDT05 terrain raster" in payload["not_yet_used_as_numerical_prediction_inputs"]
+    assert "CNIG/IGN MDT05 terrain raster and derived terrain features" in payload["not_yet_used_as_numerical_prediction_inputs"]
 
 
 def test_unified_prediction_fusion_uses_hourly_weather_for_panticosa(monkeypatch):

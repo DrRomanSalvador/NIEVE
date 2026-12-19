@@ -148,6 +148,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
+      - name: Generate transitive CycloneDX SBOM for backend Python runtime
+        run: |
+          mkdir -p artifacts
+          python -m venv /tmp/nieve-sbom-env
+          /tmp/nieve-sbom-env/bin/pip install -r backend/requirements.txt
+          python -m pip install cyclonedx-bom
+          cyclonedx-py environment /tmp/nieve-sbom-env --spec-version 1.7 --add-python-runtime --output-format JSON --output-file artifacts/nieve-python-runtime.cdx.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          bom=json.loads(Path("artifacts/nieve-python-runtime.cdx.json").read_text())
+          assert bom.get("bomFormat") == "CycloneDX"
+          assert bom.get("specVersion") == "1.7"
+          assert len(bom.get("components",[])) > 0
+          assert len(bom.get("dependencies",[])) > 0
+          print(json.dumps({"format":bom["bomFormat"],"specVersion":bom["specVersion"],"components":len(bom["components"]),"dependency_nodes":len(bom["dependencies"])},indent=2))
+          PY
       - name: Probe public AEMET station observations (read-only, no persistence)
         continue-on-error: true
         run: |

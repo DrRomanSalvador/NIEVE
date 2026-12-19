@@ -45,3 +45,12 @@ No se han inventado resultados, capturas, licencias ni datos de cliente.
 La consulta de documentación y páginas públicas demuestra condiciones de licencia y disponibilidad de páginas, no que un conector haya ejecutado una ingesta o que el panel de producción haya sido actualizado.
 
 - PR #189 añade parser de resúmenes diarios AEMET (últimos 7 días) y los incorpora al panel, CSV y PDF. La ejecución real del conector sigue pendiente de verificación del endpoint de producción.
+
+
+## Railway production configuration — 19-12-2026
+
+- Railway project `tranquil-wholeness`, production service `NIEVE`; deployment of commit `280ce77601d9e4aaab37ad70ed7f040da4445abc` reached SUCCESS.
+- `PILOT_COMMERCIAL_MODE=true` set in production variables and a redeploy was run so the application process loads it.
+- `INGESTION_SCHEDULER_ENABLED=true` is set; the production readiness audit reported scheduler enabled.
+- Runtime logs showed repeated ECMWF GRIB downloads of approximately 51.4 MB each. To preserve the zero-cost/resource gate, `ECMWF_OPEN_DATA_ENABLED=false` and `PILOT_ECMWF_ENABLED=false` were set in production, followed by redeploy. ECMWF is licensed but disabled until explicitly opted in and persistence/usefulness is justified. No billing action was taken; the log evidence is network traffic, not a monetary invoice.
+- This does not yet prove AEMET records have been ingested successfully; the production read-only probe for the LIVE-ARAMON endpoint is being added to the main-push audit in PR #189.

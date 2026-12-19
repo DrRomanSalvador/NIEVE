@@ -416,37 +416,58 @@ async def unified_prediction_fusion(
         prediction_reason = "No independently configured hourly weather coordinates/provider for this resort."
     else:
         selected_mode = mode or MODE
-        weather_bundle, snow_report = await asyncio.gather(
-            _weather_for_request(resort, selected_mode),
-            _snow_report_safe(),
-        )
-        weather = weather_bundle["data"]
-        pistes = [item for item in PISTES if item.resort == resort]
-        results = await asyncio.gather(*(
-            _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
-            for item in pistes
-        ))
-        normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-        await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
-        prediction = {
-            "mode": selected_mode,
-            "model_version": MODEL_VERSION,
-            "weather_provenance": weather_bundle.get("metadata", {}),
-            "snow_report_provenance": {
-                "source": snow_report.get("source", "aramon_public_daily_snow_report"),
-                "status": snow_report.get("status"),
-                "report_issued_at": snow_report.get("report_issued_at"),
-                "freshness": snow_report.get("freshness"),
-                "is_live": snow_report.get("is_live", False),
-                "stale": snow_report.get("stale", False),
-            },
-            "piste_count": len(pistes),
-            "pistes": [
-                {"piste_id": item.id, "sector": item.sector, "name": item.name,
-                 "horizons": result.get("horizons", {})}
-                for item, result in zip(pistes, results)
-            ],
-        }
+        try:
+            weather_bundle, snow_report = await asyncio.gather(
+                _weather_for_request(resort, selected_mode),
+                _snow_report_safe(),
+            )
+    
+        except HTTPException as exc:
+            prediction_status = "UNAVAILABLE"
+            prediction_reason = "weather_provider_unavailable"
+            source_results.append({
+                "source_id": "NUMERICAL_WEATHER_FORECAST",
+                "status": "UNAVAILABLE",
+                "http_status": exc.status_code,
+                "error_type": "HTTPException",
+            })
+        except Exception as exc:
+            prediction_status = "UNAVAILABLE"
+            prediction_reason = "weather_provider_unavailable"
+            source_results.append({
+                "source_id": "NUMERICAL_WEATHER_FORECAST",
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+            })
+        else:
+            weather = weather_bundle["data"]
+            pistes = [item for item in PISTES if item.resort == resort]
+            results = await asyncio.gather(*(
+                _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
+                for item in pistes
+            ))
+            normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+            await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
+            prediction = {
+                "mode": selected_mode,
+                "model_version": MODEL_VERSION,
+                "weather_provenance": weather_bundle.get("metadata", {}),
+                "snow_report_provenance": {
+                    "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+                    "status": snow_report.get("status"),
+                    "report_issued_at": snow_report.get("report_issued_at"),
+                    "freshness": snow_report.get("freshness"),
+                    "is_live": snow_report.get("is_live", False),
+                    "stale": snow_report.get("stale", False),
+                },
+                "piste_count": len(pistes),
+                "pistes": [
+                    {"piste_id": item.id, "sector": item.sector, "name": item.name,
+                     "horizons": result.get("horizons", {})}
+                    for item, result in zip(pistes, results)
+                ],
+            }
+
         prediction_reason = None
 
     return {

@@ -46,3 +46,15 @@ No production deployment or database mutation performed.
 ## Current conclusion
 
 CI PASS is not established. Workflow design has been changed but has not been executed on the current branch. The browser E2E assertions themselves remain unresolved; moving them to manual execution does not make them pass. No final successful run log exists for this branch.
+
+
+## Subsequent branch changes
+
+After recording the historical failure, the branch now contains:
+- runtime fail-closed commercial-mode changes copied from PR #191 into backend ingestion/scheduler/API paths and frontend;
+- regression tests and updated E2E expectations from PR #191;
+- governance classifier correction for HTTP access/parameter restrictions and TLS failures;
+- fast workflow split and manual E2E workflow with one-day artifact retention;
+- empty-dataset backtest fail-closed assertion in fast CI.
+
+None of these changes has been executed in GitHub Actions on this branch. They are implementation changes, not test results. The 18 historical browser failures are not marked fixed until a manual E2E run passes. The PR #191 CI itself had failed checks; its code was copied selectively and remains unverified.

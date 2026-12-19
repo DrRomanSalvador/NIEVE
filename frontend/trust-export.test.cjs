@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { buildCsv } = require("./trust-export.js");
 const GENERATED_AT = "2026-12-19T14:00:00.000Z";
-const csv = (payload) => buildCsv(payload, GENERATED_AT).replace(/^\\uFEFF/, "");
+const csv = (payload) => buildCsv(payload, GENERATED_AT).replace(/^\uFEFF/, "");
 
 test("CSV reports a fresh source", () => {
   const output = csv({

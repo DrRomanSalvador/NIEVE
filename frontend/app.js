@@ -1261,7 +1261,15 @@ async function load() {
     }
   } finally {
     state.busy = false;
-    $("#refresh").disabled = false;
+    // The commercial pilot must remain read-only after every async load.
+    $("#refresh").disabled = state.pilotCommercialMode;
+    $("#source").disabled = state.pilotCommercialMode;
+    if (state.pilotCommercialMode) {
+      const publicOption = document.querySelector('#source option[value="public"]');
+      const commercialOption = document.querySelector('#source option[value="open_meteo"]');
+      if (publicOption) publicOption.disabled = true;
+      if (commercialOption) commercialOption.disabled = true;
+    }
   }
 }
 $("#refresh").addEventListener("click", load);

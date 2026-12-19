@@ -1,7 +1,15 @@
 FROM python:3.12-slim
 WORKDIR /app
+
+# Rasterio's bundled GDAL runtime links against expat. Keep the system
+# dependency explicit so CLMS COG reads work in the production image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libexpat1 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -c "import rasterio; from rasterio.windows import from_bounds; print('rasterio_runtime_ok=' + rasterio.__version__)"
 COPY backend/app ./app
 COPY data/SOURCES_REGISTRY.json /app/data/SOURCES_REGISTRY.json
 COPY data/erhin_field_campaign_2013_2014.json /app/data/erhin_field_campaign_2013_2014.json

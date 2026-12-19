@@ -160,3 +160,18 @@ def test_aifs_ssrd_cumulative_counter_reset_is_recorded_and_rebased():
     assert result["data"][18]["radiation_wm2"] == pytest.approx(500.0)
     assert result["data"][24]["radiation_wm2"] == pytest.approx(1000.0)
     assert result["metadata"]["accumulation_reset_leads_hours"]["ssrd"] == [24]
+
+def test_aifs_snowfall_excess_reports_exact_lead_and_hourly_amounts():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] in {"tp", "sf"}:
+            row["step_start_hours"] = 0
+            rate = 6.0 if row["parameter"] == "tp" else 3.0
+            row["value"] = rate * (row["step_end_hours"] / 6.0)
+            if row["step_end_hours"] == 12:
+                row["value"] = 6.0
+    with pytest.raises(
+        ValueError,
+        match=r"aifs_snowfall_exceeds_total_precipitation:step=12:tp_mm_per_hour=0:sf_swe_mm_per_hour=0.5",
+    ):
+        _build(rows)

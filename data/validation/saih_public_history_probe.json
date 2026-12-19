@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "probe_date": "2026-12-17",
+  "status": "NO_HISTORICAL_SERIES_FOUND",
+  "workflow": {
+    "run_id": 49977894190,
+    "run_url": "https://github.com/DrRomanSalvador/NIEVE/actions/runs/49977894190",
+    "artifact_id": 17080509458,
+    "artifact_name": "nieve-saih-public-history-discovery.zip",
+    "artifact_sha256": "634a02d5ebf6920a1bd9fb15a75bcfbda7f4bf01107d5b4d2e137f2d3ee5ef06",
+    "artifact_bytes": 1267
+  },
+  "discovery": {
+    "historical_chart_ui_http_status": null,
+    "candidate_endpoint_count": 0,
+    "output": "artifacts/saih-public-history-probe.json"
+  },
+  "stations": [
+    {
+      "station_id": "N003",
+      "name": "Canal Roya",
+      "status": "UNAVAILABLE",
+      "observation_count": 0,
+      "non_null_observation_count": 0,
+      "historical_statistic_count": 0
+    },
+    {
+      "station_id": "N004",
+      "name": "Bachimaña",
+      "status": "UNAVAILABLE",
+      "observation_count": 0,
+      "non_null_observation_count": 0,
+      "historical_statistic_count": 0
+    }
+  ],
+  "conclusion": "No raw or historical SAIH series was obtained. Request station-specific historical export and terms from CHE."
+}

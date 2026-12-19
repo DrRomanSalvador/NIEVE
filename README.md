@@ -4,7 +4,7 @@
 
 > **Estado técnico de producción (19-12-2026):** Railway production ejecuta el commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5` en el deployment `1d05f65a-fbb7-486c-9036-569031a5c5b9` (`SUCCESS`), rama `main`, servicio `NIEVE` del proyecto `tranquil-wholeness`. Esta identificación procede del registro de deployments de Railway; no equivale a una nueva prueba funcional de cada endpoint. En este commit, el catálogo Python contiene 147 pistas distribuidas entre Formigal y Panticosa, pero la API principal sigue limitando `RESORTS`, `/api/stations` y `/api/pistes` a Formigal; por tanto, la cobertura de Panticosa no está habilitada de extremo a extremo. Existe `/api/predictions`; no se ha acreditado un contrato `GET /api/forecast`. CI exacto del commit: `fast-ci` run `50526625611` y `free-execution-policy` run `50526625664` terminaron en SUCCESS; los jobs `test`, `postgres-integration` y `postgis-schema-integration` del primero terminaron en SUCCESS. No se ha encontrado un run E2E Chromium desktop/móvil acreditado para este SHA. Open-Meteo Free sigue clasificado como no comercial y no habilita distribución comercial. El motor de nieve continúa experimental y sin backtest independiente local suficiente.
 
-La persistencia de la aplicación utiliza PostgreSQL (`persistencia `postgresql`` como backend durable); la disponibilidad efectiva se debe comprobar en `/ready` y `/api/health` para cada deployment.
+La persistencia `postgresql` se utiliza como almacén durable; la disponibilidad efectiva se debe comprobar en `/ready` y `/api/health` para cada deployment.
 
 ## Producto
 

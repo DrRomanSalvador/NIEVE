@@ -4,8 +4,8 @@
   "status": "EXPLORATORY_ONLY_NOT_NIEVE_PREDICTOR_VALIDATION",
   "source_data": {
     "file": "data/erhin_published_annual_accumulation_2008_2013.json",
-    "sha256": "948641051b902c34974528c5787ab4cdf2ad0614fe05744728adacbe9e56c8f5",
-    "bytes": 6705,
+    "sha256": "55cb86ae7fcec05035762c188e5d21898e2c3e6ec9b3dae150e30e18396ce503",
+    "bytes": 7196,
     "source_id": "ERHIN_PUBLISHED_2008_2013_TNMS",
     "doi": "10.18172/cig.3042",
     "publication": "Navarro-Serrano & López-Moreno (2017), Cuadernos de Investigación Geográfica 43(1), 233–254",
@@ -13,7 +13,8 @@
     "license_reference": "https://publicaciones.unirioja.es/ojs/index.php/cig/es/about",
     "reuse_scope": "Published annual accumulation aggregates extracted from the article; not raw ERHIN telemetry.",
     "commercial_use_for_article_derived_aggregates": true,
-    "raw_sensor_series_included": false
+    "raw_sensor_series_included": false,
+    "license_status": "CC-BY-4.0_JOURNAL_POLICY"
   },
   "forcing": {
     "product": "CERRA reanalysis",

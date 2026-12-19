@@ -1,7 +1,13 @@
 FROM python:3.12-slim
+# Rasterio/GDAL wheels need the system Expat shared library at runtime.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libexpat1 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Fail the image build if the native raster runtime dependency is absent.
+RUN python -c "import ctypes, rasterio; ctypes.CDLL('libexpat.so.1'); rasterio.Env().start()"
 COPY backend/app ./app
 COPY data/SOURCES_REGISTRY.json /app/data/SOURCES_REGISTRY.json
 COPY data/erhin_field_campaign_2013_2014.json /app/data/erhin_field_campaign_2013_2014.json

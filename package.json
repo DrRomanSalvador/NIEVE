@@ -5,10 +5,8 @@
   "description": "Auditor estructural CSV local y offline",
   "scripts": {
     "test": "node --test tests/unit/*.test.js",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --config=playwright.csv-audit.config.js",
     "package": "bash scripts/package.sh"
   },
-  "devDependencies": {
-    "@playwright/test": "1.57.0"
-  }
+  "devDependencies": { "@playwright/test": "1.57.0" }
 }

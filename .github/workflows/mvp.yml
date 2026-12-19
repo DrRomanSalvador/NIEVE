@@ -136,7 +136,7 @@ jobs:
 
   live-probes:
     name: Optional read-only source probes
-    if: github.event_name == 'workflow_dispatch' && inputs.run_live_probes == 'true'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_live_probes == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -148,7 +148,24 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
+      - name: Probe public AEMET station observations (read-only, no persistence)
+        continue-on-error: true
+        run: |
+          mkdir -p artifacts
+          python - <<'PY'
+          import asyncio, json, sys
+          from pathlib import Path
+          sys.path.insert(0, "backend")
+          from app.aemet_station_observations import fetch_aemet_station_observations
+          try:
+              payload=asyncio.run(fetch_aemet_station_observations())
+          except Exception as exc:
+              payload={"status":"UNAVAILABLE","error_type":type(exc).__name__}
+          Path("artifacts/aemet-stations-probe.json").write_text(json.dumps(payload,ensure_ascii=False,indent=2,default=str)+"\\n")
+          print(json.dumps({"status":payload.get("status"),"stations":{k:v.get("status") for k,v in (payload.get("stations") or {}).items()}},indent=2))
+          PY
       - name: Probe public ECMWF open-data acquisition (no production persistence)
+        continue-on-error: true
         run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json --raw-dir artifacts/raw-grib
       - uses: actions/upload-artifact@v4
         if: always()

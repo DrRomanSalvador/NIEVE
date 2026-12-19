@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import math
 import os
 import time
 from datetime import date, datetime, timezone
@@ -22,6 +23,7 @@ TIMEOUT = httpx.Timeout(20.0, connect=6.0)
 MAX_DAYS = 366
 MAX_RESPONSE_BYTES = 20 * 1024 * 1024
 CACHE_TTL = 3600
+HOURLY_CACHE_TTL = 300
 _inventory_cache: tuple[float, dict] | None = None
 _series_cache: dict[str, tuple[float, dict]] = {}
 _lock = asyncio.Lock()
@@ -95,6 +97,111 @@ async def _metadata_then_data(path: str, *, api_key: str, params: dict | None = 
     if not isinstance(data, (list, dict)):
         raise ValueError("aemet_data_payload_invalid")
     return metadata, data
+
+
+def _number_or_none(value) -> float | None:
+    if value in (None, "", "-", "—"):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+async def fetch_aemet_hourly_observations(
+    station_id: str, *, force_refresh: bool = False
+) -> dict:
+    """Fetch AEMET's official rolling hourly station observations (last 12h)."""
+    station = str(station_id or "").strip().upper()
+    if not station or len(station) > 12 or not station.replace("-", "").isalnum():
+        raise ValueError("aemet_station_id_invalid")
+    api_key = _configured_api_key()
+    if not api_key:
+        return {
+            "status": "LISTA_SIN_CLAVE",
+            "source_id": "AEMET_OPEN_DATA_HOURLY_OBSERVATIONS",
+            "station_id": station,
+            "api_key_required": True,
+            "required_environment_variable": "AEMET_OPEN_DATA_API_KEY or AEMET_API_KEY",
+            "observations": [],
+        }
+
+    cache_key = f"hourly:{station}"
+    now = time.monotonic()
+    cached = _series_cache.get(cache_key)
+    if not force_refresh and cached and now < cached[0]:
+        result = copy.deepcopy(cached[1])
+        result["served_from_cache"] = True
+        return result
+
+    async with _lock:
+        try:
+            metadata, data = await _metadata_then_data(
+                f"observacion/convencional/datos/estacion/{station}",
+                api_key=api_key,
+            )
+            if not isinstance(data, list):
+                raise ValueError("aemet_hourly_observations_not_array")
+            observations = []
+            for item in data:
+                if not isinstance(item, dict):
+                    continue
+                returned_station = str(item.get("idema") or station).strip().upper()
+                if returned_station != station:
+                    continue
+                vv = _number_or_none(item.get("vv"))
+                observations.append({
+                    "observed_at": item.get("fint"),
+                    "station_id": returned_station,
+                    "temperature_c": _number_or_none(item.get("ta")),
+                    "wind_speed_ms": vv,
+                    "wind_speed_kmh": vv * 3.6 if vv is not None else None,
+                    "wind_direction_deg": _number_or_none(item.get("dv")),
+                    "gust_speed_ms": _number_or_none(item.get("vmax")),
+                    "precipitation_mm": _number_or_none(item.get("prec")),
+                    "liquid_precipitation_mm": _number_or_none(item.get("pliqtp")),
+                    "solid_precipitation_mm": _number_or_none(item.get("psolt")),
+                    "disdrometer_precipitation_mm": _number_or_none(item.get("pacutp")),
+                    "relative_humidity_pct": _number_or_none(item.get("hr")),
+                    "pressure_hpa": _number_or_none(item.get("pres")),
+                    "raw": item,
+                    "quality_semantics": "AEMET_REALTIME_QC_FIELDS_PRESERVED",
+                })
+            observations.sort(key=lambda item: str(item.get("observed_at") or ""))
+            result = {
+                "status": "AVAILABLE" if observations else "NO_VALUES_REPORTED",
+                "source_id": "AEMET_OPEN_DATA_HOURLY_OBSERVATIONS",
+                "source_owner": "Agencia Estatal de Meteorología",
+                "station_id": station,
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "coverage": "AEMET_ROLLING_LAST_12_HOURS",
+                "nominal_frequency": "HOURLY",
+                "observations_returned": len(observations),
+                "observations": observations,
+                "latest_observation": observations[-1] if observations else None,
+                "metadata_state": metadata.get("estado"),
+                "measurement_semantics": "Hourly station-point weather observations. Solid/liquid precipitation fields are precipitation amounts, not snow depth or SWE.",
+                "license_reference": "https://www.aemet.es/es/nota_legal",
+                "attribution": "Fuente: AEMET. Información elaborada utilizando datos y predicciones de la Agencia Estatal de Meteorología.",
+                "served_from_cache": False,
+            }
+            _series_cache[cache_key] = (
+                time.monotonic() + HOURLY_CACHE_TTL, copy.deepcopy(result)
+            )
+            return result
+        except (httpx.HTTPError, ValueError) as exc:
+            return {
+                "status": "UNAVAILABLE",
+                "source_id": "AEMET_OPEN_DATA_HOURLY_OBSERVATIONS",
+                "source_owner": "Agencia Estatal de Meteorología",
+                "station_id": station,
+                "error_code": type(exc).__name__,
+                "upstream_status_code": exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None,
+                "observations": [],
+                "notice": "AEMET hourly station observations could not be fetched or validated; no values were imputed.",
+            }
+
 
 
 async def fetch_aemet_station_inventory(*, force_refresh: bool = False) -> dict:

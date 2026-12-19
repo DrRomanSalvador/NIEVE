@@ -103,7 +103,7 @@
       (forecastRows ? '<ol>' + forecastRows + '</ol>' : '<p>Previsión diaria aún no disponible en el almacén.</p>') +
       '<p>Alertas panel: ' + esc(data.alerts?.panel || "Sin datos") + ' · Email: ' +
       esc(data.alerts?.email || "Sin datos") + ' · PDF: ' + esc(data.exports?.pdf || "Sin datos") + '</p>' +
-      '<p><a href="/api/pilot/live-aramon.csv">Descargar CSV de estado y procedencia</a></p>';
+      '<p><a href="/api/pilot/live-aramon.csv">Descargar CSV de estado y procedencia</a> · <a href="/api/pilot/live-aramon.pdf">Descargar informe PDF</a></p>';
     return card("LIVE-ARAMON · Formigal + Panticosa", data.status, payload,
       'AEMET: fuente comercialmente reutilizable con atribución. Parte, pistas, remontes y webcams Aramón permanecen como enlaces: los derechos de ingesta comercial no están acreditados. La previsión AEMET es regional y diaria, no horaria ni por pista. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=3" target="_blank" rel="noopener noreferrer">Predicción AEMET</a> · <a href="https://www.aemet.es/es/nota_legal" target="_blank" rel="noopener noreferrer">Nota legal AEMET</a>.');
   }

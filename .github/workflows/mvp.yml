@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths: ['csv-audit/**','tests/**','demo/**','docs/**','scripts/**','package.json','playwright.csv-audit.config.js','.github/workflows/mvp.yml','README-CSV-AUDIT.md','CHANGELOG-CSV-AUDIT.md']
   workflow_dispatch:
+concurrency:
+  group: csv-audit-mvp-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

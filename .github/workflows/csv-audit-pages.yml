@@ -1,4 +1,4 @@
-name: CSV Audit — test and deploy
+name: CSV Audit — tests
 on:
   push:
     branches: [main]
@@ -6,11 +6,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: csv-audit-pages
-  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,18 +15,3 @@ jobs:
         with:
           node-version: 22
       - run: cd csv-audit && npm test
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main'
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: csv-audit
-      - id: deployment
-        uses: actions/deploy-pages@v4

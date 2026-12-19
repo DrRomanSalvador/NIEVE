@@ -133,3 +133,23 @@ pg_restore --exit-on-error --no-owner --no-acl --dbname=nieve_restore_test nieve
 
 ### C. Puertas bloqueadas
 No ejecutar Gitleaks global, git-filter-repo, force-push, rotación, borrado de ramas, publicación de ZIP/release ni migración de CSV Audit hasta que A y B hayan pasado y exista restauración probada. El commit de este documento no equivale a backup ni a purga de historial.
+
+
+## DATA-PIPELINE — solicitudes pendientes de datos primarios
+
+Las siguientes solicitudes exactas están preparadas, pero **no se han enviado** por esta automatización.
+
+### AEMET (9445L Formigal-Sarrios y 9451F Panticosa-Petrosos)
+Solicitar histórico horario completo de observaciones para ambos indicativos, desde la primera fecha conservada hasta el final de 2025-2026; CSV/JSON original; diccionario de variables/unidades; QC y códigos missing; coordenadas, elevación, metadatos/cambios de sensor; timezone; permiso de reutilización comercial de los datos descargados y derivados; atribución; ruta de descarga masiva/API key vigente.
+
+### MITECO ERHIN
+Solicitar ficheros originales machine-readable de campañas de campo y series de telenivómetros para Pirineos, priorizando Izas/Canal Roya y Bachimaña/Panticosa. Por registro: ID, coordenadas, elevación, timestamp, espesor, densidad, SWE, unidad, método, instrumento/calibración, QC y códigos missing. Solicitar derechos de uso comercial y atribución por dataset. No aceptar VAFN/ASTER agregados como observaciones.
+
+### CHE-SAIH (N003 Canal Roya y N004 Bachimaña)
+Solicitar series brutas 15-minuto (o máxima resolución disponible) de al menos tres temporadas completas; variables de espesor, SWE, precipitación, temperatura y diagnósticos; timestamps y timezone; unidades; metadatos/calibración; QC/mantenimiento; gaps; export original; permiso comercial, retención y redistribución.
+
+### Aramón
+Solicitar licencia escrita para una temporada completa: estados y timestamps de apertura/cierre/preparación por pista y remonte, historial de revisiones/publicaciones, espesor por punto fijo con coordenadas/elevación/método/QC, intervenciones de pisado/innivación, diccionario/API/export y derechos para almacenamiento, validación, derivados y visualización comercial.
+
+### Copernicus
+Solicitar/activar credenciales CDS y CDSE solo si se va a descargar ERA5-Land/CERRA/CLMS. Estas fuentes no sustituyen observaciones de campo.

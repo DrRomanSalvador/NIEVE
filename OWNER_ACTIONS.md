@@ -90,3 +90,46 @@ En GitHub: Settings → Code security and analysis → activar Secret scanning y
 
 ### 10. Cierre
 No declarar el repositorio “100% seguro”. La certificación solo podrá pasar a BLINDAJE VERIFICADO cuando exista backup comprobado, escaneo completo, control de accesos, protección de main, dependencias auditadas, build reproducible y monitorización activa.
+
+
+## TOTAL-RECOVERY — instrucciones operativas verificables (2026-12-19)
+
+### A. Git bundle: ejecutar fuera de la integración
+La integración disponible no proporciona un shell Git autenticado ni un checkout local; por tanto, el agente no puede ejecutar ni certificar el bundle. En un equipo con Git instalado y autenticación GitHub:
+```bash
+git clone https://github.com/DrRomanSalvador/NIEVE.git NIEVE-recovery
+cd NIEVE-recovery
+git fetch --all --prune
+git bundle create ../nieve-all.bundle --all
+git bundle verify ../nieve-all.bundle
+mkdir ../nieve-bundle-restore
+git clone ../nieve-all.bundle ../nieve-bundle-restore
+cd ../nieve-bundle-restore
+git branch -a
+git for-each-ref --format='%(refname:short)' refs/heads | wc -l
+sha256sum ../nieve-all.bundle
+```
+Comprueba que el clon contiene `main` y compara la lista completa de refs con el inventario remoto tomado en la misma ventana. Guarda `nieve-all.bundle` y su SHA-256 en almacenamiento cifrado fuera del repositorio. El número histórico de 175 ramas debe revalidarse; no lo uses como única prueba de integridad. Si el conteo/lista no coincide, el backup no pasa.
+
+### B. PostgreSQL: habilitar acceso temporal en ventana controlada
+La auditoría Railway no encontró backups ni schedules en los volúmenes de NIEVE, Postgres y el servicio llamado backup. El servicio `nieve-db-backup-20261217` ejecuta `sleep infinity`; no es un proceso de backup. No hay evidencia de un dump PostgreSQL restaurable.
+No aplicar el parche staged de producción existente. Para una extracción temporal, el propietario debe elegir una de estas vías en Railway → proyecto `tranquil-wholeness` → `production` → servicio `Postgres`:
+1. Preferida si está disponible: habilitar TCP Proxy temporal para el puerto PostgreSQL 5432, anotar host/puerto y restringir el uso a la IP/equipo de recuperación. No compartir la URL ni contraseña por chat.
+2. Alternativa: habilitar temporalmente `DATABASE_PUBLIC_URL` mediante el mecanismo oficial de Railway, con acceso limitado y credencial de mínimo privilegio.
+3. Tras obtener conectividad desde un equipo controlado, ejecutar:
+```bash
+umask 077
+pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" --file=nieve-$(date -u +%Y%m%dT%H%M%SZ).dump
+pg_restore --list nieve-*.dump > dump-contents.txt
+sha256sum nieve-*.dump
+```
+4. Restaurar el dump en una instancia PostgreSQL aislada y vacía, nunca sobre producción:
+```bash
+createdb nieve_restore_test
+pg_restore --exit-on-error --no-owner --no-acl --dbname=nieve_restore_test nieve-<timestamp>.dump
+```
+5. Comparar inventario de esquemas/tablas y recuentos de filas de las tablas críticas entre origen y restauración; guardar salida sin datos personales. Solo entonces declarar backup restaurable.
+6. Revocar/deshabilitar el acceso público temporal y eliminar el proxy una vez completada la extracción, después de comprobar que no queda ninguna dependencia operativa.
+
+### C. Puertas bloqueadas
+No ejecutar Gitleaks global, git-filter-repo, force-push, rotación, borrado de ramas, publicación de ZIP/release ni migración de CSV Audit hasta que A y B hayan pasado y exista restauración probada. El commit de este documento no equivale a backup ni a purga de historial.

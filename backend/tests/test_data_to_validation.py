@@ -103,7 +103,7 @@ def test_empty_repository_dataset_is_no_go_not_zero_metrics(tmp_path):
     assert result["evaluation"]["snow_depth_cm"]["model"]["mae"] is None
 
 
-def test_raw_manifest_rejects_noncommercial_source(tmp_path):
+def test_raw_manifest_separates_validation_and_commercial_permission(tmp_path):
     raw = tmp_path / "raw"
     raw.mkdir()
     content = b"not licensed for commercial use"

@@ -469,6 +469,33 @@ async def live_aramon_pilot_pdf():
             ]))
     else:
         story.append(Paragraph("No hay boletín diario almacenado en el momento de generación.", styles["BodyText"]))
+    story.append(Paragraph("Histórico meteorológico diario AEMET · últimos días publicados", styles["Heading2"]))
+    for resort, data in (payload.get("resorts") or {}).items():
+        history = data.get("weather_history_7d") or {}
+        summaries = history.get("summaries") or []
+        story.append(Paragraph(escape(resort.title()) + " · " + escape(str(history.get("status", "UNKNOWN"))), styles["Heading3"]))
+        if summaries:
+            daily_rows = [["Fecha", "Tmax °C", "Tmin °C", "Tmedia °C", "Racha km/h", "Precip. mm"]]
+            for day in summaries:
+                daily_rows.append([
+                    str(day.get("date", "")),
+                    str(day.get("tmax_c") if day.get("tmax_c") is not None else "—"),
+                    str(day.get("tmin_c") if day.get("tmin_c") is not None else "—"),
+                    str(day.get("tmean_c") if day.get("tmean_c") is not None else "—"),
+                    str(day.get("gust_kmh") if day.get("gust_kmh") is not None else "—"),
+                    str(day.get("precipitation_00_24_mm") if day.get("precipitation_00_24_mm") is not None else "—"),
+                ])
+            daily_table = Table(daily_rows, colWidths=[25*mm, 22*mm, 22*mm, 25*mm, 28*mm, 25*mm], repeatRows=1)
+            daily_table.setStyle(TableStyle([
+                ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#40566d")),
+                ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+                ("FONTSIZE", (0,0), (-1,-1), 7),
+                ("GRID", (0,0), (-1,-1), 0.3, colors.HexColor("#9aa7b4")),
+                ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f2f5f8")]),
+            ]))
+            story.append(daily_table)
+        else:
+            story.append(Paragraph("Sin resúmenes diarios disponibles.", styles["SmallNote"]))
     story.extend([
         Spacer(1, 4 * mm),
         Paragraph("Parte oficial, estados de pistas/remontes y webcams Aramón: enlace únicamente; no se han reproducido contenidos porque no se ha acreditado permiso de reutilización comercial.", styles["SmallNote"]),

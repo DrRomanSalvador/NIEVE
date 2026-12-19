@@ -82,6 +82,11 @@ async def ingest_aramon() -> dict[str, Any]:
 
 
 async def ingest_saih() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("saih_telenivometers", None, status="DISABLED",
+                             source_url="https://saihebro.es/datos/",
+                             extra={"reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"}
     from .saih_telenivometers import fetch_saih_telenivometers
     try:
         payload = await _retry("saih", lambda: fetch_saih_telenivometers(force_refresh=True))
@@ -166,6 +171,11 @@ async def ingest_ecmwf() -> dict[str, Any]:
 
 
 async def ingest_che_erhin() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("che_erhin_weekly", None, status="DISABLED",
+                             source_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/",
+                             extra={"reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"}
     try:
         from .che_erhin_weekly import che_erhin_weekly_summary
         payload = await _retry("che", lambda: asyncio.to_thread(che_erhin_weekly_summary) if not asyncio.iscoroutinefunction(che_erhin_weekly_summary) else che_erhin_weekly_summary())
@@ -180,6 +190,11 @@ async def ingest_che_erhin() -> dict[str, Any]:
 
 
 async def ingest_icearagon() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("icearagon_services", None, status="DISABLED",
+                             source_url="https://idearagon.aragon.es/",
+                             extra={"reason": "COMMERCIAL_REUSE_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "COMMERCIAL_REUSE_TERMS_NOT_VERIFIED"}
     try:
         from .icearagon_services import fetch_icearagon_official_services
         payload = await _retry("icearagon", lambda: fetch_icearagon_official_services())

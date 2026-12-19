@@ -167,7 +167,18 @@ def _state(snapshot: dict | None, max_age_seconds: int, summary: dict) -> str:
     age = snapshot.get("age_seconds")
     if status in {"DISABLED", "UNCONFIGURED", "AUTH_REQUIRED", "BLOCKED", "UNAVAILABLE"}:
         return status
-    if isinstance(age, (int, float)) and age > max_age_seconds:
+    last_success_at = snapshot.get("last_success_at")
+    if last_success_at:
+        try:
+            last_success = datetime.fromisoformat(str(last_success_at).replace("Z", "+00:00"))
+            if last_success.tzinfo is None:
+                last_success = last_success.replace(tzinfo=timezone.utc)
+            success_age = max(0.0, (datetime.now(timezone.utc) - last_success).total_seconds())
+        except (TypeError, ValueError):
+            success_age = None
+        if success_age is not None and success_age > max_age_seconds:
+            return "STALE"
+    elif isinstance(age, (int, float)) and age > max_age_seconds:
         return "STALE"
     if status in {"STALE_DATA", "STALE_DEGRADED"}:
         return "STALE"

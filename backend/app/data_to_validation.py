@@ -140,7 +140,7 @@ def _metrics(pairs: list[tuple[float, float]]) -> dict[str, float | int | None]:
     }
 
 
-def _seasonal_climatology(training: list[dict[str, str]], station_id: str, valid_time: datetime) -> float | None:
+def _seasonal_climatology(training: list[dict[str, str]], station_id: str, valid_time: datetime, issue_time: datetime) -> float | None:
     candidates = []
     for row in training:
         if row["station_id"] != station_id or row["variable"] != "snow_depth_cm":
@@ -148,6 +148,8 @@ def _seasonal_climatology(training: list[dict[str, str]], station_id: str, valid
         if row["quality_flag"].lower() not in GOOD_FLAGS or not row["value"].strip():
             continue
         dt = parse_dt(row["valid_time"])
+        if dt >= issue_time or parse_dt(row["retrieved_at"]) > issue_time:
+            continue
         if (dt.month, dt.day) == (valid_time.month, valid_time.day):
             candidates.append(float(row["value"]))
     return statistics.median(candidates) if candidates else None
@@ -218,11 +220,12 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
                 if r["station_id"] == forecast["station_id"]
                 and r["variable"] == "snow_depth_cm"
                 and parse_dt(r["valid_time"]) < issue
+                and parse_dt(r["retrieved_at"]) <= issue
             ]
             if not prior:
                 continue
             persistence_row = max(prior, key=lambda r: parse_dt(r["valid_time"]))
-            climatology = _seasonal_climatology(training, forecast["station_id"], valid)
+            climatology = _seasonal_climatology(training, forecast["station_id"], valid, issue)
             if climatology is None:
                 continue
             depth_pairs["model"].append((observed, float(forecast["value"])))

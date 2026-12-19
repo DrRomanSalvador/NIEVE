@@ -77,7 +77,20 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
         if relative.is_absolute() or ".." in relative.parts:
             errors.append(f"entry_{index}_unsafe_path")
             continue
+        try:
+            parse_dt(entry["downloaded_at"])
+        except (TypeError, ValueError):
+            errors.append(f"entry_{index}_invalid_downloaded_at")
+            continue
+        if not str(entry["url"]).startswith("https://"):
+            errors.append(f"entry_{index}_non_https_source_url")
+            continue
         path = raw_dir / relative
+        resolved_root = raw_dir.resolve()
+        resolved_path = path.resolve()
+        if not resolved_path.is_relative_to(resolved_root):
+            errors.append(f"entry_{index}_unsafe_resolved_path")
+            continue
         if not path.is_file():
             errors.append(f"entry_{index}_file_missing:{entry['file']}")
             continue

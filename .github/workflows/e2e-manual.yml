@@ -38,7 +38,8 @@ jobs:
           if [ -f playwright-report/index.html ]; then cp playwright-report/index.html artifacts/playwright-report.html; fi
           printf 'commit=%s\n' "$GITHUB_SHA" > artifacts/run-context.txt
           printf 'run_id=%s\n' "$GITHUB_RUN_ID" >> artifacts/run-context.txt
-          find test-results -type f -name 'test-failed-1.png' -print 2>/dev/null | head -20 > artifacts/failure-screenshots.txt || true
+          find test-results -type f -name '*.png' -print 2>/dev/null | while IFS= read -r file; do mkdir -p "artifacts/screenshots/$(dirname "$file")"; cp "$file" "artifacts/screenshots/$file"; done
+          find artifacts/screenshots -type f -name '*.png' -print 2>/dev/null | sort > artifacts/screenshots.txt || true
       - name: Upload minimal E2E evidence (1-day retention)
         if: always()
         uses: actions/upload-artifact@v4

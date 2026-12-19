@@ -18,8 +18,11 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
       - run: npm ci
       - run: npm test
-      - name: Static privacy and injection guard\n        run: |\n          ! grep -R -nE 'innerHTML|\\beval\\b|XMLHttpRequest|\\bfetch\\s*\\(' csv-audit\n      - run: npx playwright install --with-deps chromium
-      - run: mkdir -p evidence
+      - name: Static privacy and injection guard
+        run: |
+          ! grep -R -nE 'innerHTML|eval|XMLHttpRequest|fetch[[:space:]]*\\(' csv-audit
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p evidence .factory
       - run: npm run test:e2e
       - run: npm run package
       - name: Verify ZIP and SHA

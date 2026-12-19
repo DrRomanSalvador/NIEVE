@@ -37,7 +37,6 @@ def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrus
     })
     assert urls == [
         s3_path,
-        "https://eodata.cloudferro.com/eodata/CLMS/other.tif",
         "s3://eodata/CLMS/SCE/product_cog.tif",
     ]
     assert module.EODATA_S3_ENDPOINT == "eodata.dataspace.copernicus.eu"

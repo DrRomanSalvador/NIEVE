@@ -17,9 +17,13 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[ch]);
-  const fmt = (value, digits = 1) => Number.isFinite(Number(value))
-    ? new Intl.NumberFormat("es-ES", {maximumFractionDigits:digits}).format(Number(value))
-    : "—";
+  const fmt = (value, digits = 1) => {
+    if (value === null || value === undefined || value === "") return "—";
+    const number = Number(value);
+    return Number.isFinite(number)
+      ? new Intl.NumberFormat("es-ES", {maximumFractionDigits:digits}).format(number)
+      : "—";
+  };
   const labelStatus = value => ({
     AVAILABLE:"Disponible", CONSULTING:"Consultando (máx. 10 s)", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
     NO_VALUES_REPORTED:"Sin valores publicados",
@@ -133,7 +137,9 @@
       const weatherText = ["AVAILABLE","STALE"].includes(weather.status)
         ? esc(weather.station_name || weather.station_id || "Estación AEMET") + " (" + fmt(weather.elevation_m,0) + " m) · " + fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
           " km/h · racha " + fmt(weather.gust?.speed_kmh,0) + " km/h · precip. " +
-          fmt(weather.precipitation_mm,1) + " mm · obs. " + esc(weather.observed_at || "sin fecha") + (weather.status === "STALE" ? " · DESACTUALIZADO" : "")
+          fmt(weather.precipitation_mm,1) + " mm · humedad " + fmt(weather.relative_humidity_pct,0) +
+          " % · presión local " + fmt(weather.pressure_hpa,1) + " hPa (" + fmt(weather.elevation_m,0) +
+          " m) · obs. " + esc(weather.observed_at || "sin fecha") + (weather.status === "STALE" ? " · DESACTUALIZADO" : "")
         : "Sin observación meteorológica utilizable";
       const snowText = ["AVAILABLE","STALE"].includes(snow.status)
         ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada") + (snow.status === "STALE" ? " · DESACTUALIZADO" : "")
@@ -164,8 +170,14 @@
       '<h4>Predicción regional AEMET · Pirineo Aragonés · ' + esc(forecast.status || "Sin estado") + '</h4>' +
       (forecast.fetched_at ? '<p>Última captura: ' + esc(forecast.fetched_at) + (forecast.status === "STALE" ? ' · DESACTUALIZADO' : '') + '</p>' : '') +
       (forecastRows ? '<ol>' + forecastRows + '</ol>' : '<p>Previsión diaria aún no disponible en el almacén.</p>') +
-      '<p>Alertas panel: ' + esc(data.alerts?.panel || "Sin datos") + ' · Email: ' +
-      esc(data.alerts?.email || "Sin datos") + ' · PDF: ' + esc(data.exports?.pdf || "Sin datos") + '</p>' +
+      '<p>Alertas oficiales AEMET: ' + esc(data.alerts?.status || "Sin datos") +
+      ' · avisos activos para Pirineo oscense: ' + fmt(data.alerts?.active_count,0) + '</p>' +
+      '<ul>' + (Array.isArray(data.alerts?.items) ? data.alerts.items.map(item =>
+        '<li><strong>' + esc(item.event || item.title || "Aviso oficial") + '</strong> · ' +
+        esc(item.severity || "Severidad no publicada") + ' · ' + esc(item.expires || "caducidad no indicada") +
+        (item.url ? ' · <a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">AEMET</a>' : '') + '</li>'
+      ).join("") : "") + '</ul>' +
+      '<p>Email: ' + esc(data.alerts?.email || "NO_CONFIGURADO") + ' · PDF: ' + esc(data.exports?.pdf || "Sin datos") + '</p>' +
       '<p><a href="/api/pilot/live-aramon.csv">Descargar CSV de estado y procedencia</a> · <a href="/api/pilot/live-aramon.pdf">Descargar informe PDF</a></p>';
     return card("LIVE-ARAMON · Formigal + Panticosa", data.status, payload,
       'AEMET: fuente comercialmente reutilizable con atribución. Parte, pistas, remontes y webcams Aramón permanecen como enlaces: los derechos de ingesta comercial no están acreditados. La previsión AEMET es regional y diaria, no horaria ni por pista. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=3" target="_blank" rel="noopener noreferrer">Predicción AEMET</a> · <a href="https://www.aemet.es/es/nota_legal" target="_blank" rel="noopener noreferrer">Nota legal AEMET</a>.');

@@ -310,16 +310,21 @@ async def fetch_aemet_station_observations() -> dict:
             client.get(DAILY_URL.format(station_id=station["station_id"])),
             return_exceptions=True,
         )
-        if isinstance(hourly_response, Exception):
-            hourly = {"status": "UNAVAILABLE", "observations": [], "latest_observation": None}
-        else:
+        try:
+            if isinstance(hourly_response, Exception):
+                raise hourly_response
             hourly_response.raise_for_status()
             hourly = parse_aemet_station_observations(hourly_response.text, resort=resort, fetched_at=fetched_at)
-        if isinstance(daily_response, Exception):
-            daily = {"status": "UNAVAILABLE", "summaries": []}
-        else:
+        except Exception as exc:
+            hourly = {"status": "UNAVAILABLE", "observations": [], "latest_observation": None,
+                      "error_type": type(exc).__name__}
+        try:
+            if isinstance(daily_response, Exception):
+                raise daily_response
             daily_response.raise_for_status()
             daily = parse_aemet_daily_summaries(daily_response.text, resort=resort, fetched_at=fetched_at)
+        except Exception as exc:
+            daily = {"status": "UNAVAILABLE", "summaries": [], "error_type": type(exc).__name__}
         hourly_status = hourly.get("status", "UNAVAILABLE")
         daily_status = daily.get("status", "UNAVAILABLE")
         overall = "AVAILABLE" if hourly_status == "AVAILABLE" or daily_status == "AVAILABLE" else "NO_VALUES_REPORTED"

@@ -68,7 +68,7 @@ async def live_aramon_pilot_status():
     for resort in ("formigal", "panticosa"):
         station = station_rows.get(resort) or {}
         latest_weather = station.get("latest_observation") or {}
-        weather_status = station.get("status", "NOT_AVAILABLE")
+        weather_status = station.get("hourly_status", station.get("status", "NOT_AVAILABLE"))
         if weather_status == "AVAILABLE" and (station_weather or {}).get("status") == "DEGRADED_LAST_SUCCESS":
             weather_status = "STALE"
         observation_age_seconds = None
@@ -121,6 +121,13 @@ async def live_aramon_pilot_status():
             },
             "weather_current": weather_current,
             "weather_history_24h": station.get("observations") or [],
+            "weather_history_7d": {
+                "status": station.get("daily_status", "NOT_AVAILABLE"),
+                "summaries": station.get("daily_summaries") or [],
+                "source_url": station.get("daily_source_url"),
+                "fetched_at": (station_weather or {}).get("last_success_at") or (station_weather or {}).get("fetched_at"),
+                "age_seconds": (station_weather or {}).get("age_seconds"),
+            },
             "snowfall_24h": snowfall_by_resort.get(resort, {"status": "NOT_AVAILABLE"}),
             "snow_depth": {"status": "NOT_AVAILABLE"},
             "snow_quality": {"status": "NOT_AVAILABLE"},

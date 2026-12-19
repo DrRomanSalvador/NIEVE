@@ -20,7 +20,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 
 from .weather import forecast_bundle
-from .continuous_ingestion import run_continuous_cycle
+from .continuous_ingestion import run_continuous_cycle, ingest_aemet_station_observations
 from .db import (persist_weather_snapshot, persist_normalized_observations,
                  persist_nwp_forecast_bundle, nwp_persistence_status)
 from .ingestion import build_normalized_observations
@@ -34,8 +34,9 @@ RESORTS = {"formigal": (42.77, -0.36)}
 STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search"
 AEMET_BASE = "https://opendata.aemet.es/opendata/api"
 SAIH_URL = os.getenv("SAIH_EBRO_FEED_URL")
-WEATHER_INTERVAL = 3 * 60 * 60
-SATELLITE_INTERVAL = 48 * 60 * 60
+OBSERVATION_INTERVAL = 60 * 60
+WEATHER_INTERVAL = 6 * 60 * 60
+SATELLITE_INTERVAL = 24 * 60 * 60
 TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 
 _state: dict[str, dict[str, Any]] = {}
@@ -555,8 +556,14 @@ async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
         return {"official": official, "continuous": continuous}
 
 
+async def run_hourly_observation_cycle() -> dict:
+    """Persist both AEMET station observations independently of the 6-hour forecast cycle."""
+    return await ingest_aemet_station_observations()
+
+
 async def _worker_loop() -> None:
     last_weather = 0.0
+    last_observation = 0.0
     last_satellite = 0.0
     # Startup grace period avoids coupling application readiness to remote providers.
     if _stop_event is not None:
@@ -566,14 +573,24 @@ async def _worker_loop() -> None:
             pass
     while _stop_event is not None and not _stop_event.is_set():
         now = time.monotonic()
-        if now - last_weather >= WEATHER_INTERVAL:
+        weather_due = now - last_weather >= WEATHER_INTERVAL
+        observation_due = now - last_observation >= OBSERVATION_INTERVAL
+        if weather_due:
+            include_satellite = now - last_satellite >= SATELLITE_INTERVAL
             try:
-                await run_mvp_ingestion_cycle(include_satellite=(now - last_satellite >= SATELLITE_INTERVAL))
+                await run_mvp_ingestion_cycle(include_satellite=include_satellite)
                 last_weather = now
-                if now - last_satellite >= SATELLITE_INTERVAL:
+                last_observation = now
+                if include_satellite:
                     last_satellite = now
             except Exception:
                 logger.exception("ingestion_cycle_unexpected_failure")
+        elif observation_due:
+            try:
+                await run_hourly_observation_cycle()
+                last_observation = now
+            except Exception:
+                logger.exception("hourly_aemet_observation_cycle_unexpected_failure")
         try:
             await asyncio.wait_for(_stop_event.wait(), timeout=60.0)
         except asyncio.TimeoutError:
@@ -614,7 +631,7 @@ async def ingestion_status():
     # Report NWP persistence from PostgreSQL itself, not only in-memory scheduler state.
     nwp_status = await nwp_persistence_status()
     return {"scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
-            "interval_seconds": {"weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
+            "interval_seconds": {"observations": OBSERVATION_INTERVAL, "weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
             "sources": _snapshot_status(),
             "nwp_persistence": nwp_status,
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),

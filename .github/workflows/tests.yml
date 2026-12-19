@@ -16,6 +16,28 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
       - run: cd backend && pytest -q
+      - name: Run independent ERHIN annual snowfall baseline
+        run: python scripts/backtest_erhin_annual_accumulation_baseline.py
+      - name: Require calculable baseline metrics
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("artifacts/erhin-annual-baseline-backtest.json").read_text())
+          assert report["status"] == "BASELINE_BACKTEST_COMPLETED"
+          for name in ("temporal_rolling_origin","spatial_leave_one_station_out","combined_spatiotemporal_holdout"):
+              metrics=report[name]["metrics"]
+              assert metrics["n"] > 0
+              assert all(isinstance(metrics[k],(int,float)) for k in ("mae_cm","rmse_cm","bias_cm"))
+          print(json.dumps({name:report[name]["metrics"] for name in ("temporal_rolling_origin","spatial_leave_one_station_out","combined_spatiotemporal_holdout")},indent=2))
+          print("SCOPE=annual_snowfall_accumulation_baseline_only")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nieve-independent-annual-baseline
+          path: artifacts/erhin-annual-baseline-backtest.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Assert backtest fails closed when no independent dataset is available
         run: |
           set +e

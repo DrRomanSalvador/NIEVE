@@ -28,6 +28,7 @@ def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrus
     urls = module.candidate_cog_urls({
         "s3_path": s3_path,
         "a": "https://eodata.cloudferro.com/eodata/CLMS/other.tif",
+        "cdse": "https://eodata.dataspace.copernicus.eu/eodata/CLMS/SCE/product_cog.tif",
         "b": "https://evil.example/eodata/a.tif",
         "c": "http://eodata.cloudferro.com/eodata/a.tif",
         "d": "s3://other-bucket/a.tif",
@@ -36,8 +37,9 @@ def test_candidate_cog_urls_preserves_trusted_eodata_s3_paths_and_rejects_untrus
     })
     assert urls == [
         s3_path,
-        "https://eodata.cloudferro.com/eodata/CLMS/other.tif",
+        "s3://eodata/CLMS/SCE/product_cog.tif",
     ]
+    assert module.EODATA_S3_ENDPOINT == "eodata.dataspace.copernicus.eu"
 
 
 def test_s3_raster_access_fails_closed_without_eodata_credentials(monkeypatch, tmp_path):

@@ -33,8 +33,11 @@ CATALOGUE_URL = (
     "https://s3.waw3-1.cloudferro.com/swift/v1/CatalogueCSV/bio-geophysical/"
     "snow_cover_extent/sce_europe_500m_daily_v1/sce_europe_500m_daily_v1_cog.csv"
 )
-ALLOWED_COG_HOST = "eodata.cloudferro.com"
-EODATA_S3_ENDPOINT = "eodata.cloudferro.com"
+ALLOWED_COG_HOSTS = frozenset({
+    "eodata.dataspace.copernicus.eu",
+    "eodata.ams.dataspace.copernicus.eu",
+})
+EODATA_S3_ENDPOINT = "eodata.dataspace.copernicus.eu"
 EODATA_S3_BUCKET = "eodata"
 DATASET_ID = "clms_sce_europe_500m_daily_v1"
 DOI = "10.2909/e2dd658f-8835-4b17-bcd5-eeb921a79a61"
@@ -201,11 +204,22 @@ def candidate_cog_urls(row: dict[str, str]) -> list[str]:
         else:
             continue
         parsed = urlparse(url)
-        if parsed.scheme != "https" or parsed.hostname != ALLOWED_COG_HOST:
+        if parsed.scheme != "https" or parsed.hostname not in ALLOWED_COG_HOSTS:
             continue
         if not parsed.path.startswith("/eodata/"):
             continue
-        urls.append(url)
+        if parsed.hostname in {
+            "eodata.dataspace.copernicus.eu",
+            "eodata.ams.dataspace.copernicus.eu",
+        }:
+            # Route CDSE object URLs through authenticated /vsis3/ access.
+            # The endpoint host itself is not an anonymous HTTPS file server.
+            object_key = parsed.path.removeprefix("/eodata/")
+            if not object_key or ".." in object_key.split("/") or "\\" in object_key:
+                continue
+            urls.append(f"s3://eodata/{object_key}")
+        else:
+            urls.append(url)
     return list(dict.fromkeys(urls))
 
 
@@ -284,7 +298,7 @@ def _extract_station_window(
             "AWS_ACCESS_KEY_ID": access_key,
             "AWS_SECRET_ACCESS_KEY": secret_key,
             "AWS_S3_ENDPOINT": EODATA_S3_ENDPOINT,
-            "AWS_REGION": "us-east-1",
+            "AWS_REGION": "default",
             "AWS_VIRTUAL_HOSTING": "FALSE",
             "AWS_HTTPS": "YES",
             "AWS_NO_SIGN_REQUEST": "NO",

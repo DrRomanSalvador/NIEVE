@@ -16,6 +16,27 @@
       "STALE": "Previously live data exists but exceeds its freshness window",
       "DEGRADED": "Adapter or metadata exists but runtime, cadence, quality or coverage is not fully verified",
       "BLOCKED": "Access, licence, credentials, adapter or product-level gate prevents use"
+    },
+    "normalized_source_contract": {
+      "required_fields": [
+        "id",
+        "source_type",
+        "frequency",
+        "latency",
+        "unit",
+        "license",
+        "commercial_use",
+        "endpoint",
+        "state"
+      ],
+      "allowed_states": [
+        "LIVE",
+        "DEGRADED",
+        "STALE",
+        "BLOCKED"
+      ],
+      "live_rule": "LIVE requires a successful acquisition, validation and durable persistence record with verified_persisted_at, retrieved_at_utc, valid_time_utc and payload_sha256.",
+      "no_inference_rule": "Catalogue discovery, HTTP 200, adapter presence, fixture tests or temporary downloads never qualify as LIVE."
     }
   },
   "sources": [
@@ -51,7 +72,14 @@
         "activation_rule": "Resolve station ID from the official AEMET inventory; do not infer Formigal-Sarrios or Panticosa-Petrosos IDs"
       },
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED"
+      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED",
+      "source_type": "FORECAST",
+      "frequency": "Product-specific",
+      "latency": "NOT_MEASURED",
+      "unit": "Station and mountain-area product; product-specific",
+      "license": "PUBLIC_REUSE_FRAMEWORK_IDENTIFIED_TERMS_SNAPSHOT_REQUIRED",
+      "endpoint": "https://opendata.aemet.es/opendata",
+      "state": "DEGRADED"
     },
     {
       "id": "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE",
@@ -75,7 +103,14 @@
         "archive completeness unknown"
       ],
       "commercial_classification": "BLOCKED",
-      "technical_status": "LINK_ONLY_NO_INGESTION"
+      "technical_status": "LINK_ONLY_NO_INGESTION",
+      "source_type": "CONTEXT",
+      "frequency": "Daily report archive; date coverage not yet enumerated",
+      "latency": "NOT_MEASURED",
+      "unit": "Sector-level; report-specific",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
+      "endpoint": "https://partesnieve.aramon.com/Ficheros/ARAMON-FORMIGAL/Historico/",
+      "state": "BLOCKED"
     },
     {
       "id": "CHE_ERHIN",
@@ -135,7 +170,14 @@
           "status": "DIGITIZED_IN_REPOSITORY"
         }
       ],
-      "commercial_classification": "CONDITIONAL"
+      "commercial_classification": "CONDITIONAL",
+      "source_type": "SATELLITE",
+      "frequency": "Campaign and seasonal reports",
+      "latency": "NOT_MEASURED",
+      "unit": "Field campaign snow depth and density at stake locations; telenivometer temperature/precipitation/snow-density data; sub-basin modeled SWE",
+      "license": "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS",
+      "endpoint": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
+      "state": "DEGRADED"
     },
     {
       "id": "COPERNICUS_CLMS_HR_WSI",
@@ -272,7 +314,14 @@
       "catalogue_api_status": "METADATA_SEARCH_IMPLEMENTED_NO_CREDENTIALS_REQUIRED",
       "download_status": "LISTA_SIN_CLAVE",
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "CATALOGUE_METADATA_ONLY_RASTER_PIPELINE_NOT_VERIFIED"
+      "technical_status": "CATALOGUE_METADATA_ONLY_RASTER_PIPELINE_NOT_VERIFIED",
+      "source_type": "SATELLITE",
+      "frequency": "Satellite revisit and product release; not continuous",
+      "latency": "NOT_MEASURED",
+      "unit": "20 m fractional snow cover; 60 m gap-filled cover and SAR wet snow products",
+      "license": "COPERNICUS_OPEN_DATA_POLICY_TERMS_SNAPSHOT_REQUIRED",
+      "endpoint": "https://land.copernicus.eu/en/products/snow",
+      "state": "DEGRADED"
     },
     {
       "id": "ICEARAGON_IGEAR",
@@ -294,7 +343,14 @@
         "terrain DEM is not snow surface",
         "public terrain data does not establish official Aramón piste geometry",
         "epoch and vertical datum must be preserved"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Dataset survey epoch",
+      "latency": "NOT_MEASURED",
+      "unit": "MDT 5 m epochs; LiDAR 2010, 2016-2021 and 2023 at dataset-specific densities",
+      "license": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET",
+      "endpoint": "https://icearagon.aragon.es/portal/descargas.jsp",
+      "state": "DEGRADED"
     },
     {
       "id": "SAIH_EBRO",
@@ -319,7 +375,14 @@
         "historical chart exports require a free SAIH account; no account or credentials are created or assumed",
         "raw historical data older than the 365-day public chart window may require a separate request to CHE"
       ],
-      "commercial_classification": "CONDITIONAL"
+      "commercial_classification": "CONDITIONAL",
+      "source_type": "OBSERVATION",
+      "frequency": "Current values published every 15 minutes; public station-page summary statistics; historical data access is account-gated",
+      "latency": "NOT_MEASURED",
+      "unit": "Point station; 15-minute current data where published; station-level monthly/annual summary statistics; 15-minute archive window up to 365 days",
+      "license": "REUSE_WITH_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED",
+      "endpoint": "https://www.saihebro.com/datos/graficas",
+      "state": "BLOCKED"
     },
     {
       "id": "ARAMON_OFFICIAL_RESORT_MAP",
@@ -342,7 +405,14 @@
         "map version must be dated"
       ],
       "commercial_classification": "BLOCKED",
-      "technical_status": "LINK_ONLY_NO_INGESTION"
+      "technical_status": "LINK_ONLY_NO_INGESTION",
+      "source_type": "CONTEXT",
+      "frequency": "Version-specific",
+      "latency": "NOT_MEASURED",
+      "unit": "Scale and georeferencing not yet inspected",
+      "license": "PUBLIC_VIEW_DOWNLOAD_REUSE_RIGHTS_NOT_ESTABLISHED",
+      "endpoint": "https://www.aramon.com/formigal-panticosa/conoce-la-estacion-formigal-panticosa.html?cat=38",
+      "state": "BLOCKED"
     },
     {
       "id": "INFONIEVE_ARCHIVE",
@@ -363,7 +433,14 @@
         "some snowfall statistics are forecast/model-derived, not measured precipitation",
         "secondary transcription can omit or misstate source data",
         "not an official operator feed"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Seasonal archive",
+      "latency": "NOT_MEASURED",
+      "unit": "Daily and seasonal",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
+      "endpoint": "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/",
+      "state": "BLOCKED"
     },
     {
       "id": "CNIG_MDT05",
@@ -425,7 +502,14 @@
           "access": "CNIG tile download; coverage must be verified by tile",
           "license": "CC-BY-4.0"
         }
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Dataset acquisition/edition-specific; catalogue metadata last updated 2017-09-01",
+      "latency": "NOT_MEASURED",
+      "unit": "5 m; WCS coverage Elevacion25830_5 in EPSG:25830",
+      "license": "CC_BY_4_0_CONFIRMED",
+      "endpoint": "https://datos.gob.es/es/catalogo/e00125901-spaignmdt05",
+      "state": "DEGRADED"
     },
     {
       "id": "ICEARAGON_OMA_SKISTATIONS",
@@ -453,7 +537,14 @@
         "resort inventory is not an individual piste/lift GIS",
         "WFS feature type and exact geometry have not yet been probed",
         "public access does not prove commercial reuse rights"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Catalogue update 2025-01",
+      "latency": "NOT_MEASURED",
+      "unit": "Resort-level feature; exact feature type and geometry must be discovered from WFS GetCapabilities",
+      "license": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://icearagon.aragon.es/fichaDescarga/fichaDescarga_22204000201.html",
+      "state": "DEGRADED"
     },
     {
       "id": "MAPA_NIEVE_ARCHIVE",
@@ -481,7 +572,14 @@
         "robots.txt is checked and crawling stops if the path is disallowed or robots cannot be verified",
         "document-level rights and scientific status must be retained for every report"
       ],
-      "resolution": "Bibliographic metadata and report PDF links; no spatial resolution"
+      "resolution": "Bibliographic metadata and report PDF links; no spatial resolution",
+      "source_type": "SATELLITE",
+      "frequency": "Historical archive; no publication cadence guaranteed",
+      "latency": "NOT_MEASURED",
+      "unit": "Bibliographic metadata and report PDF links; no spatial resolution",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE_PER_DOCUMENT",
+      "endpoint": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=1&tipo=materia",
+      "state": "BLOCKED"
     },
     {
       "id": "MAPA_ERHIN_BASIN_HISTORICALS",
@@ -512,7 +610,14 @@
         "basin summaries must not be assigned to piste-level snow depth or SWE",
         "only reports with extractable text are parsed; scanned PDFs require separate OCR validation",
         "field-measurement PDFs may contain station tables requiring a separate parser"
-      ]
+      ],
+      "source_type": "OBSERVATION",
+      "frequency": "Historical archive; no publication cadence guaranteed",
+      "latency": "NOT_MEASURED",
+      "unit": "Basin and elevation-band aggregates; not individual pistes",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_TO_VALIDATE_PER_DOCUMENT",
+      "endpoint": "https://www.mapa.gob.es/biblioteca/articulos/art_lista.asp?materia=Nieve&page=56&tipo=materia",
+      "state": "BLOCKED"
     },
     {
       "id": "MITECO_ERHIN_GIS",
@@ -591,7 +696,14 @@
           "url": "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=gml-glaciares_erhih.zip"
         }
       ],
-      "commercial_classification": "OK_COMMERCIAL"
+      "commercial_classification": "OK_COMMERCIAL",
+      "source_type": "CONTEXT",
+      "frequency": "Cartographic inventory updated 2022-03-02; not a live observation feed",
+      "latency": "NOT_MEASURED",
+      "unit": "Vector point networks and snow sub-basin polygons; published scale 1:25,000",
+      "license": "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED",
+      "endpoint": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html",
+      "state": "DEGRADED"
     },
     {
       "id": "MITECO_ERHIN_EBRO_BHS",
@@ -626,7 +738,14 @@
         "The archive index lists hydrological seasons 2018-2019 through 2025-2026; only archives successfully downloaded and parsed are counted in a given response",
         "Weekly ZIPs may contain PDFs for multiple confederations; only PDFs with validated Ebro sub-basin sections are retained",
         "No OCR is attempted for scanned or image-only PDFs; such members remain unparsed"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Weekly during snow season; report availability varies by hydrological year",
+      "latency": "NOT_MEASURED",
+      "unit": "Basin summaries and elevation-band aggregates; not individual pistes",
+      "license": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
+      "state": "BLOCKED"
     },
     {
       "id": "MITECO_ERHIN_VAFN_PYRENEES_1987_2021",
@@ -654,7 +773,14 @@
         "VAFN is basin/mountain-system water volume in snow, not snow depth or piste-level SWE",
         "No exact annual values are digitized from the chart; visual estimates must not be presented as measurements",
         "Underlying values are derived from ERHIN field campaigns and methodology; retain model/aggregation provenance"
-      ]
+      ],
+      "source_type": "OBSERVATION",
+      "frequency": "Annual campaign summary; some years have multiple campaign stages",
+      "latency": "NOT_MEASURED",
+      "unit": "Regional mountain-system aggregate, hm3; not station or piste scale",
+      "license": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://www.miteco.gob.es/content/dam/miteco/es/agua/publicaciones/vafn-pirineos-serie-1987-2021_tcm30-540622.pdf",
+      "state": "BLOCKED"
     },
     {
       "id": "MITECO_ERHIN_WEEKLY_ARCHIVE_2011_2014",
@@ -686,7 +812,14 @@
         "Only extractable basin summaries are included; non-Ebro or unextractable files remain unparsed",
         "Basin summaries are not piste-level measurements and must not be assigned to individual pistes",
         "Public access does not establish commercial reuse rights for each publication"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Weekly archive; direct report URLs unresolved",
+      "latency": "NOT_MEASURED",
+      "unit": "Historical basin reports; report-specific scale to be established from each file",
+      "license": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://origin.miteco.gob.es/app/publicaciones/rev_numero.asp?codrevista=ERNE",
+      "state": "BLOCKED"
     },
     {
       "id": "MITECO_ERHIN_BOOK_1984_2008",
@@ -715,7 +848,14 @@
         "Tables and figures require structured extraction and source-page validation before numerical use",
         "ASTER model outputs, direct field measurements and glacier observations must remain separate",
         "No values may be assigned to ski pistes without independent spatial and scientific validation"
-      ]
+      ],
+      "source_type": "OBSERVATION",
+      "frequency": "Historical compendium",
+      "latency": "NOT_MEASURED",
+      "unit": "Regional/sub-basin, field campaign and glacier report scales vary by chapter",
+      "license": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/Libro%20ERHIN_tcm30-215000.pdf",
+      "state": "BLOCKED"
     },
     {
       "id": "MITECO_ERHIN_REPORT_2010_03_31",
@@ -742,7 +882,14 @@
         "ASTER model outputs are not direct snow-depth measurements",
         "Graphical time-series values are not digitized; no exact numeric series is asserted",
         "Basin-scale outputs are not piste-level SWE or snow depth"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Single historical report",
+      "latency": "NOT_MEASURED",
+      "unit": "Basin and mountain-system aggregates; time-series graphs",
+      "license": "PUBLIC_ACCESS_CONFIRMED_DOCUMENT_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://www.miteco.gob.es/content/dam/miteco/es/agua/temas/evaluacion-de-los-recursos-hidricos/Informe_de_recursos_nivales_totales_31-03-2010_tcm30-215194.pdf",
+      "state": "BLOCKED"
     },
     {
       "id": "ICEARAGON_IGEAR_OFFICIAL_RASTER_SERVICES",
@@ -781,7 +928,14 @@
         "TILE_COVERAGE_AND_CRS_CHECK",
         "DATASET_LICENCE_AND_ATTRIBUTION_SNAPSHOT",
         "RASTER_QA_BEFORE_USE"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Dataset- and flight-specific; not a continuous feed",
+      "latency": "NOT_MEASURED",
+      "unit": "MDT 5 m and 20 m; aspect/slope 20 m; LiDAR 2016 catalogued at 1 point/m² where available",
+      "license": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET",
+      "endpoint": "https://icearagon.aragon.es/portal/descargas.jsp",
+      "state": "DEGRADED"
     },
     {
       "id": "MITECO_ERHIN_NATIONAL_VAFN_SNAPSHOTS_2011_2013",
@@ -805,7 +959,14 @@
         "The national total includes four mountain systems and cannot be assigned to the Gállego or Formigal",
         "No graph digitization or spatial disaggregation was performed",
         "Exact values are transcribed from the official table"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Three dated snapshots in the cited table: 2011-06-30, 2012-06-02, 2013-04-07",
+      "latency": "NOT_MEASURED",
+      "unit": "National aggregate; 72 programme basins; not basin/piste-specific",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://www.miteco.gob.es/content/dam/miteco/es/calidad-y-evaluacion-ambiental/publicaciones/PAE_2012_completo_baja_tcm30-185199.pdf",
+      "state": "BLOCKED"
     },
     {
       "id": "ECMWF_OPEN_DATA",
@@ -908,7 +1069,14 @@
         "feeding unvalidated output into production snow model"
       ],
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "LICENSE_CLEAR_RUNTIME_PERSISTENCE_NOT_VERIFIED"
+      "technical_status": "LICENSE_CLEAR_RUNTIME_PERSISTENCE_NOT_VERIFIED",
+      "source_type": "FORECAST",
+      "frequency": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
+      "latency": "NOT_MEASURED",
+      "unit": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
+      "license": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
+      "endpoint": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
+      "state": "DEGRADED"
     },
     {
       "id": "EARTH_SEARCH_SENTINEL2_C1_L2A",
@@ -993,7 +1161,14 @@
           "7e1bdb17200d3725721bc1fc890a6b3cdf28a6766fd0cb45dcc22f7d995d47b0"
         ],
         "note": "All three scenes are tile 30TYN; technical acquisition gate passes, but this is not spatially independent validation and does not resolve licensing metadata conflict."
-      }
+      },
+      "source_type": "SATELLITE",
+      "frequency": "Sentinel-2 revisit and cloud-dependent scene availability; not continuous",
+      "latency": "NOT_MEASURED",
+      "unit": "B03 10 m; B11 and SCL 20 m; processed to common 20 m window",
+      "license": "OPEN_LEGAL_NOTICE_STAC_METADATA_CONFLICT_REVIEW_REQUIRED",
+      "endpoint": "https://earth-search.aws.element84.com/v1/search",
+      "state": "BLOCKED"
     },
     {
       "id": "CHE_ERHIN_WEEKLY_REPORTS",
@@ -1017,7 +1192,14 @@
         "basin values are not Panticosa resort or piste measurements",
         "do not spatially downscale to piste level",
         "public access does not establish commercial reuse rights"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Weekly in snow season (November-May)",
+      "latency": "NOT_MEASURED",
+      "unit": "Basin/control-point aggregates",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://chebro.es/es/web/guest/parte-semanal-de-nieve",
+      "state": "BLOCKED"
     },
     {
       "id": "SAIH_EBRO_TELENIVOMETER_HISTORICAL_SUMMARIES",
@@ -1042,7 +1224,14 @@
         "The SAIH host and documented mirrors timed out from CI; live status unavailable",
         "No run-level forecast backtest can be scored from summaries alone"
       ],
-      "commercial_classification": "CONDITIONAL"
+      "commercial_classification": "CONDITIONAL",
+      "source_type": "OBSERVATION",
+      "frequency": "Monthly/annual summaries; raw 15-minute data advertised for the latest 365 days",
+      "latency": "NOT_MEASURED",
+      "unit": "Monthly and annual station summary statistics; raw series not ingested",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://www.saihebro.com/datos/graficas",
+      "state": "BLOCKED"
     },
     {
       "id": "ERHIN_PUBLISHED_2008_2013_TNMS",
@@ -1066,7 +1255,14 @@
         "The benchmark is not paired with archived ECMWF forecast runs for 2008-2013",
         "Not piste-level measurements and not suitable alone for snowpack evolution calibration"
       ],
-      "commercial_classification": "CONDITIONAL"
+      "commercial_classification": "CONDITIONAL",
+      "source_type": "OBSERVATION",
+      "frequency": "Annual hydrological aggregates for 2008-2013",
+      "latency": "NOT_MEASURED",
+      "unit": "Annual accumulated snowfall by station (cm), plus event percentiles; raw 15-minute data not included",
+      "license": "OPEN_ACCESS_REUSE_TERMS_TO_VALIDATE",
+      "endpoint": "https://publicaciones.unirioja.es/ojs/index.php/cig/en/article/download/3042/2892/6088",
+      "state": "BLOCKED"
     },
     {
       "id": "CANCER_POMAR_2023_UPPER_GALLEGO_STATIONS",
@@ -1091,7 +1287,14 @@
         "CHE-SAIH daily basin snow volume is a regional hydrological product, not an independent point measurement",
         "Station locations are not ski-piste geometry",
         "The published data do not provide a complete operational forecast verification dataset"
-      ]
+      ],
+      "source_type": "CONTEXT",
+      "frequency": "Published daily series visualizations and basin summaries for 2015-2016 through 2021-2022",
+      "latency": "NOT_MEASURED",
+      "unit": "Station coordinates in ETRS89 UTM zone 30; charted daily snow-depth curves for Bachimaña and Casa de Piedra (2015-09 to 2022-09); daily basin SWE-equivalent snow volume from CHE-SAIH",
+      "license": "CC_BY_4_0",
+      "endpoint": "https://doi.org/10.3390/geosciences13020040",
+      "state": "DEGRADED"
     },
     {
       "id": "OPEN_METEO_CERRA_HISTORICAL_HINDCAST",
@@ -1117,7 +1320,14 @@
         "The 5 km grid cannot resolve individual pistes or local wind redistribution",
         "A reanalysis-forced hindcast is not operational forecast skill or validation of the full snowpack evolution model",
         "CERRA historical coverage ends in June 2021"
-      ]
+      ],
+      "source_type": "REANALYSIS",
+      "frequency": "Daily; retrieved for hydrological years 2008-2013",
+      "latency": "NOT_MEASURED",
+      "unit": "CERRA 5 km grid; daily snowfall_sum, precipitation_sum, temperature_2m_mean and wind_speed_10m_mean",
+      "license": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
+      "endpoint": "https://archive-api.open-meteo.com/v1/archive",
+      "state": "BLOCKED"
     },
     {
       "id": "OPEN_METEO_ERA5_LAND_SNOW_DEPTH",
@@ -1141,7 +1351,14 @@
         "ERA5-Land Historical Weather API does not expose snowfall or precipitation variables; do not use it as snowfall forcing",
         "Snow depth may be overestimated in complex terrain",
         "Grid resolution cannot resolve pistes or local wind redistribution"
-      ]
+      ],
+      "source_type": "REANALYSIS",
+      "frequency": "Hourly; available from 1950 to present",
+      "latency": "NOT_MEASURED",
+      "unit": "ERA5-Land 0.1 degree (~9-11 km); hourly snow_depth in metres",
+      "license": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
+      "endpoint": "https://archive-api.open-meteo.com/v1/archive",
+      "state": "BLOCKED"
     },
     {
       "id": "OPEN_METEO_FREE_FORECAST_API",
@@ -1167,7 +1384,14 @@
       ],
       "commercial_classification": "BLOCKED",
       "commercial_build_enabled": false,
-      "technical_status": "EXCLUDED_FROM_COMMERCIAL_BUILD"
+      "technical_status": "EXCLUDED_FROM_COMMERCIAL_BUILD",
+      "source_type": "FORECAST",
+      "frequency": "Hourly model updates; current production request obtains a 14-day hourly bundle",
+      "latency": "NOT_MEASURED",
+      "unit": "Model-specific grid resolution; hourly output at a forecast point; not piste-scale",
+      "license": "FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_REQUIRED",
+      "endpoint": "https://api.open-meteo.com/v1/forecast",
+      "state": "BLOCKED"
     },
     {
       "id": "OPEN_METEO_ARCHIVED_FORECASTS",
@@ -1193,7 +1417,14 @@
         "Model availability and variable coverage vary by model and date.",
         "Snow depth and snowfall are model outputs, not independent observations or piste measurements.",
         "Grid-cell elevation and representativeness must be audited against each station and piste elevation band."
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "Historical Forecast stitches initial forecast hours into a continuous series; Previous Runs provides fixed lead-time offsets; Single Runs preserves individual initialisation cycles and full forecast horizons",
+      "latency": "NOT_MEASURED",
+      "unit": "Model-specific; ECMWF IFS HRES 9 km hourly; other models vary by provider and domain",
+      "license": "DATA_CC_BY_4_0_FREE_HOSTED_API_NONCOMMERCIAL_ONLY_PAID_COMMERCIAL_API_LICENSE_REQUIRED",
+      "endpoint": "https://historical-forecast-api.open-meteo.com/v1/forecast",
+      "state": "BLOCKED"
     },
     {
       "id": "AEMET_AVALANCHE_BULLETIN_ARAGON",
@@ -1230,7 +1461,14 @@
         "REGION_GEOMETRY_MATCH",
         "STRUCTURED_TEXT_AND_MAP_QA",
         "ATTRIBUTION_AND_REUSE_REVIEW"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "Bulletin issue/update cadence; validity interval must be read from each bulletin.",
+      "latency": "NOT_MEASURED",
+      "unit": "Regional/microregional danger assessment with stated elevation/aspect bands; not a piste snow-depth observation or resort operational status.",
+      "license": "PUBLIC_ACCESS_ATTRIBUTION_AND_REUSE_TERMS_TO_BE_RECORDED_PER_ASSET",
+      "endpoint": "https://aludes.aragon.es/",
+      "state": "BLOCKED"
     },
     {
       "id": "METEOFRANCE_BRA_PYRENEES",
@@ -1264,7 +1502,14 @@
         "LIVE_XML_PDF_PROBE",
         "ISSUE_VALIDITY_QA",
         "LICENSE_REVIEW"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "Daily in the winter season, subject to bulletin publication.",
+      "latency": "NOT_MEASURED",
+      "unit": "Massif-level danger rating and avalanche-problem descriptors; not piste-level snow depth.",
+      "license": "API_ACCESS_AND_PRODUCT_TERMS_REVIEW_REQUIRED",
+      "endpoint": "https://portail-api.meteofrance.fr/web/fr/api/DonneesPubliquesBRA",
+      "state": "BLOCKED"
     },
     {
       "id": "METEOFRANCE_AROME",
@@ -1301,7 +1546,14 @@
         "CYCLE_LEAD_TIME_AND_LEVEL_QA",
         "LICENSE_REVIEW",
         "MATCHED_OBSERVATION_BACKTEST"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "Operational model cycles and lead times are product-specific; store exact initialization and lead time.",
+      "latency": "NOT_MEASURED",
+      "unit": "Documented AROME products at 0.025° (~2.5 km) and 0.01° (~1.3 km); product/domain/variable-specific.",
+      "license": "OPEN_ETALAB_LICENSE_REPORTED_API_ACCESS_REQUIRED_TERMS_SNAPSHOT_REQUIRED",
+      "endpoint": "https://portail-api.meteofrance.fr/web/fr/api/AROME",
+      "state": "BLOCKED"
     },
     {
       "id": "DWD_ICON_EU_GLOBAL",
@@ -1337,7 +1589,14 @@
         "GRIB_CHECKSUM_AND_DECODE_QA",
         "LICENSE_REVIEW",
         "DEPENDENCE_AND_SKILL_EVALUATION"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "ICON Global typically 00/06/12/18 UTC; ICON-EU cycles more frequent; verify actual available cycle and file inventory at acquisition time.",
+      "latency": "NOT_MEASURED",
+      "unit": "Approximate model grid spacing: ICON Global ~13 km; ICON-EU ~6.5 km. Preserve native grid and projection metadata.",
+      "license": "OPEN_DATA_TERMS_AND_ATTRIBUTION_SNAPSHOT_REQUIRED",
+      "endpoint": "https://opendata.dwd.de/weather/nwp/",
+      "state": "BLOCKED"
     },
     {
       "id": "NOAA_GFS_GEFS",
@@ -1373,7 +1632,14 @@
         "TARGET_GRID_COVERAGE",
         "LICENSE_REVIEW",
         "DEPENDENCE_AND_SKILL_EVALUATION"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "GFS four synoptic cycles daily; GEFS cycle and member availability must be recorded per run.",
+      "latency": "NOT_MEASURED",
+      "unit": "GFS 0.25° global grid; GEFS 0.25° control and perturbed ensemble products as documented in NCEP inventory.",
+      "license": "NOAA_PUBLIC_DATA_TERMS_AND_ATTRIBUTION_REVIEW_REQUIRED",
+      "endpoint": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/",
+      "state": "BLOCKED"
     },
     {
       "id": "METEOCAT_PIRINEU_COTES",
@@ -1409,7 +1675,14 @@
         "VALID_TIME_AND_UPDATE_QA",
         "GEOGRAPHIC_SCOPE_GATE",
         "LICENSE_REVIEW"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "Mountain forecast updated daily; peak forecast has sub-daily valid times as documented.",
+      "latency": "NOT_MEASURED",
+      "unit": "Peak forecast exposes cotes (e.g. 1500–3000 m in documented examples), temperature, humidity, wind direction/speed and freezing-level indicators; exact available bands are endpoint-specific.",
+      "license": "CC0_DATASET_REPORTED_API_TERMS_AND_CREDENTIALS_TO_CONFIRM",
+      "endpoint": "https://api.meteo.cat/pronostic/v1",
+      "state": "BLOCKED"
     },
     {
       "id": "ARAGON_AVALANCHE_BULLETIN",
@@ -1450,7 +1723,14 @@
         "assigning regional danger ratings to individual pistes",
         "blending avalanche danger with snow-depth forecasts",
         "claiming a piste-level hazard score"
-      ]
+      ],
+      "source_type": "FORECAST",
+      "frequency": "Normally daily in winter; special updates may occur",
+      "latency": "NOT_MEASURED",
+      "unit": "Regional expert danger ratings, elevation references, aspect references and avalanche problems",
+      "license": "PUBLIC_ACCESS_CONFIRMED_DATA_LICENCE_SCOPE_REQUIRES_REVIEW",
+      "endpoint": "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+      "state": "BLOCKED"
     },
     {
       "id": "MITECO_ERHIN_HISTORICAL_ACQUISITION_2026_12_17",
@@ -1477,7 +1757,14 @@
         "VAFN series PDFs are image-only, no numeric series extracted",
         "gis.miteco.gob.es downloads blocked: robots.txt unverifiable (fail-closed)",
         "No coordinates are inferred for field campaigns"
-      ]
+      ],
+      "source_type": "SATELLITE",
+      "frequency": "Weekly in season",
+      "latency": "NOT_MEASURED",
+      "unit": "Basin/mountain-system aggregate documents",
+      "license": "MITECO_AVISO_LEGAL_REUSE_WITH_CITATION_THIRD_PARTY_IP_EXCLUDED",
+      "endpoint": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
+      "state": "BLOCKED"
     }
   ],
   "required_runtime_catalog": [

@@ -43,3 +43,18 @@ No se han inventado resultados, capturas, licencias ni datos de cliente.
 - Código añadido en PR #188: parser AEMET diario, ingesta continua en PostgreSQL, estado de dos estaciones, vista frontend y exportaciones CSV/PDF con procedencia. Todo está pendiente de CI y no está desplegado en producción.\n- Capturas de UI, logs de ingesta de producción, descargas/reaperturas de PDF/CSV, prueba de email y diez comprobaciones oficiales: **no generadas/no ejecutadas**. No se inventan.
 
 La consulta de documentación y páginas públicas demuestra condiciones de licencia y disponibilidad de páginas, no que un conector haya ejecutado una ingesta o que el panel de producción haya sido actualizado.
+
+
+## MULTISOURCE-FREE — ejecución técnica inicial (19-12-2026)
+
+- Rama aislada: `feature/multisource-free-20261219`, creada desde main `280ce77601d9e4aaab37ad70ed7f040da4445abc`.
+- `SOURCES.md` reemplazado por un registro de variable, cobertura, refresh, licencia, atribución, fallback y estado comercial para AEMET, ECMWF, ERA5-Land, CERRA, CLMS, MITECO ERHIN, CHE-SAIH, Aramón y Open-Meteo.
+- Añadido `backend/app/weather_provider.py`: protocolo `WeatherProvider` con `current`, `forecast`, `historical`, `snow`; adaptadores AEMET, ECMWF, ERA5-Land, CERRA, CLMS, ERHIN, CHE-SAIH, Aramón y Open-Meteo Free; prioridad por variable; procedencia (fuente, timestamp, clase de dato, licencia, atribución), fallback marcado y `null`/«no disponible» al agotarse proveedores.
+- Añadido `backend/tests/test_weather_provider.py`: pruebas de fallback, bloqueo comercial y ausencia como `null`, pendientes de ejecución.
+- Añadido `backend/tests/test_commercial_weather_gate.py`; `weather.py` ahora falla cerrado ante modo Open-Meteo Free cuando `PILOT_COMMERCIAL_MODE=true`.
+- Adaptadores AEMET y ECMWF llaman a conectores ya presentes. ERA5-Land/CERRA exponen el límite de adquisición no conectada; CLMS reconoce licencia comercial pero no afirma raster/QA conectado; ERHIN campaña, CHE-SAIH y Aramón quedan bloqueados por licencia/derechos no acreditados.
+- **No está probado:** ejecución de tests, health check upstream, fallback real entre feeds, ingesta histórica, raster CLMS, PDF, capturas, latencia o funcionamiento del motor de predicción con la interfaz nueva.
+- **No se ha afirmado integración end-to-end:** `weather_provider.py` aún no sustituye el flujo de `main.py`/motor; la aplicación existente conserva su ruta legacy. La integración con el motor requiere normalizadores validados por variable/unidad/clase temporal.
+- **No se ha eliminado físicamente** el código legacy de Open-Meteo del repositorio; se bloquea el endpoint Free en modo comercial. El build comercial no puede certificarse hasta retirar/aislar esa ruta y ejecutar CI/build.
+- No se ha tocado Railway, producción, base de datos, variables ni dominio. No se han ejecutado workflows/CI para preservar el presupuesto 0,00 €.
+- Commits de la rama: SOURCES `b0afeda89f702b24761f0560bf03270647dafa19`; provider `d3a0788a8df654863aa4445948dcdc13034c2b34`; tests fallback `9ca1fae7507fbce8371d91b30a297502b7b8d40a`; gate Open-Meteo `b3358f1cd1417780f784293c9489f6dc6de324d1`; test gate `c7f91ea7cba57c73b859eb96dd5aaa6366429789`.

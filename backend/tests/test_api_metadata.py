@@ -40,8 +40,8 @@ def test_metadata_endpoint_states_current_integration_boundaries():
     response = client.get("/api/metadata")
     assert response.status_code == 200
     metadata = response.json()
-    assert metadata["catalog_count"] == 101
-    assert metadata["scope"] == ["formigal"]
+    assert metadata["catalog_count"] == 147
+    assert metadata["scope"] == ["formigal", "panticosa"]
     assert metadata["forecast_mode"] == "demo"
     assert metadata["ingestion_scheduler_enabled"] is False
     assert metadata["geoprocessing_api_enabled"] is False
@@ -321,3 +321,78 @@ def test_open_meteo_source_metadata_discloses_fail_closed_commercial_mode(monkey
     assert source["commercial_credentials_configured"] is False
     assert source["synthetic_fallback_in_commercial_mode"] is False
     assert "http_503_no_synthetic_fallback" in source["resilience"]
+
+
+def test_station_inventory_exposes_formigal_and_panticosa_with_coordinate_provenance():
+    response = client.get("/api/stations")
+    assert response.status_code == 200
+    stations = {item["id"]: item for item in response.json()}
+    assert set(stations) == {"formigal", "panticosa"}
+    panticosa = stations["panticosa"]
+    assert panticosa["latitude"] == pytest.approx(42.72153738696629)
+    assert panticosa["longitude"] == pytest.approx(-0.2805988204381857)
+    assert panticosa["elevation_m"] == 1145
+    assert panticosa["coordinate_original_crs"] == "ETRS89 / UTM zone 30N (EPSG:25830)"
+    assert panticosa["coordinate_source_url"].startswith("https://observatoriomontanaragon.com/")
+
+
+def test_panticosa_pistes_api_returns_its_46_catalogue_entries_without_geometry_claims():
+    response = client.get("/api/pistes?resort=panticosa")
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 46
+    assert all(row["resort"] == "panticosa" for row in rows)
+    assert all(row["geometry_geojson"] is None for row in rows)
+    assert all(row["geometry_status"] == "unverified_proxy" for row in rows)
+
+
+@pytest.mark.parametrize("resort", ["formigal", "panticosa"])
+def test_forecast_contract_returns_station_source_and_data_for_each_resort(monkeypatch, resort):
+    import app.main as main_module
+
+    async def fake_weather(selected_resort, mode, cycle_id=None):
+        assert selected_resort == resort
+        return {
+            "metadata": {
+                "source": "fixture_provider",
+                "generated_at": "2026-12-19T12:00:00Z",
+                "provenance_status": "valid",
+            },
+            "data": [{"valid_at": "2026-12-19T13:00:00Z", "temperature_c": -2.0}],
+        }
+
+    monkeypatch.setattr(main_module, "_weather_for_request", fake_weather)
+    response = client.get(f"/api/forecast?resort={resort}&mode=demo")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["station"]["id"] == resort
+    assert payload["generated_at"] == "2026-12-19T12:00:00Z"
+    assert payload["sources"]["weather"] == "fixture_provider"
+    assert payload["sources"]["snow_observation"] is None
+    assert payload["data"][0]["temperature_c"] == -2.0
+
+
+@pytest.mark.parametrize("resort", ["formigal", "panticosa"])
+def test_forecast_contract_preserves_nulls_when_weather_source_is_unavailable(monkeypatch, resort):
+    import app.main as main_module
+    from fastapi import HTTPException
+
+    async def unavailable(*args, **kwargs):
+        raise HTTPException(status_code=503, detail="source unavailable")
+
+    monkeypatch.setattr(main_module, "_weather_for_request", unavailable)
+    response = client.get(f"/api/forecast?resort={resort}&mode=public")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["station"]["id"] == resort
+    assert payload["generated_at"] is None
+    assert payload["sources"]["weather"] is None
+    assert payload["data"] == []
+    assert payload["status"] == "unavailable"
+
+
+@pytest.mark.parametrize("resort", ["formigal", "panticosa"])
+def test_public_hourly_forecast_remains_blocked_in_commercial_pilot_mode(monkeypatch, resort):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    response = client.get(f"/api/forecast?resort={resort}&mode=public")
+    assert response.status_code == 403

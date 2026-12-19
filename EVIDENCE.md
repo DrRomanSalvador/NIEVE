@@ -77,3 +77,17 @@ La consulta de documentación y páginas públicas demuestra condiciones de lice
 - No se ha fusionado ni desplegado. Sin cambios en main, Railway o PostgreSQL.
 
 **Resultado de recuperación:** BLOCKED. La causa de los fallos CI no es observable con los logs/steps que GitHub expone a esta conexión. No afirmar CI verde ni coste cero total.
+
+
+## P0-RAILWAY-CLOSE — actualización 2026-12-19
+
+- Repositorio verificado: `aramonnieve/NIEVE`; la cuenta conectada `aramonnieve` no tiene acceso al repositorio alternativo `DrRomanSalvador/NIEVE`. Rama: `valuation-up-20261219`.
+- Commit base de esta intervención: `de0a50b63cf8ee093dfca3b286bd8318739f84f5`.
+- P0: inspección de `frontend/app.js` confirma que `configureRuntimeMode()` solo habilita modo no comercial si `/api/health` contiene explícitamente `pilot_commercial_mode: false`. El fixture anterior solo enviaba `build_sha`; el frontend entraba en modo comercial y no solicitaba predicción. Corregido el fixture en `frontend/e2e/p0-executive.spec.js` para incluir `pilot_commercial_mode:false` y `mode:"demo"`. La aserción de línea 43 se conserva sin cambios.
+- Commit de corrección P0: `89f6cef69667aa8fd7040f01abc8e419ac50b8a5`.
+- E2E previo a la corrección, run `50524458875`: Chromium desktop y móvil; 34 passed, 2 failed (ambos P0), 6 skipped. Evidencia: [run 50524458875](https://github.com/aramonnieve/NIEVE/actions/runs/50524458875), artefacto [nieve-e2e-summary](https://github.com/aramonnieve/NIEVE/actions/runs/50524458875/artifacts/17323609481), SHA-256 `3ed03eebf8fb658b76b644e8001f76c05c71e486e0ae0b0615b096a39cb20214`. Logs confirman screenshot y trace para desktop y móvil.
+- CI en commit base, run `50524464859` (`fast-ci`): jobs `test`, `postgres-integration` y `postgis-schema-integration` todos SUCCESS. No corresponde al commit de corrección P0; se debe esperar el run nuevo tras el push.
+- Fuentes según `data/SOURCES_REGISTRY.json`: AEMET 9445L/9451F DEGRADED; ECMWF AIFS/AIFS ENS DEGRADED; CLMS SCE 500m DEGRADED; Sentinel-2 DEGRADED; Copernicus DEM y OSM DEGRADED. SAIH, BPA, NOAA GFS, GFSC, Sentinel-1, Sentinel-3, Landsat, NSIDC AMSR2, ERA5-Land y CERRA-Land BLOCKED. Estos estados son inventario declarado, no prueba de ejecución live ni dictamen legal.
+- ZIP comercial, allowlist, grep de cero coincidencias y SHA-256 del ZIP: NO GENERADOS / NO VERIFICADOS.
+- Railway: workspace en plan TRIAL. Lectura de facturación: uso a precio de lista $0.32, bill actual $0.00 por créditos aplicados, saldo de créditos $4.36 y proyección actual $0.00. Esto no garantiza coste cero futuro ni coste marginal cero de un staging. No se ha creado staging, servicio, volumen ni base de datos. Estado: `DEPLOY_BLOCKED`; producción y PostgreSQL de producción no modificados.
+- No se declara gasto total de GitHub Actions de 0,00 €; no se ha verificado el billing de GitHub.

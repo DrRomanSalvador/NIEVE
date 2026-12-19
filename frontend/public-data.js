@@ -81,7 +81,7 @@
       const snow = item.snowfall_24h || {};
       const weather = item.weather_current || {};
       const weatherText = ["AVAILABLE","STALE"].includes(weather.status)
-        ? fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
+        ? esc(weather.station_name || weather.station_id || "Estación AEMET") + " (" + fmt(weather.elevation_m,0) + " m) · " + fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
           " km/h · racha " + fmt(weather.gust?.speed_kmh,0) + " km/h · precip. " +
           fmt(weather.precipitation_mm,1) + " mm · obs. " + esc(weather.observed_at || "sin fecha") + (weather.status === "STALE" ? " · DESACTUALIZADO" : "")
         : "Sin observación meteorológica utilizable";

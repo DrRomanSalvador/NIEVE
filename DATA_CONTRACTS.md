@@ -73,3 +73,25 @@ Orden por fuente, no por valor:
 3. `UNAVAILABLE` / `NOT_AUTHORIZED`.
 
 Nunca sustituir nieve ausente por cero, estado ausente por cerrado, observación por forecast, espesor por cobertura satelital o dato de una estación por dato de pista.
+
+
+## 8. Entidades y tablas objetivo para el piloto
+
+Modelo lógico requerido (no todas estas tablas están implementadas en producción):
+- `resorts`: id estable, nombre, operador, timezone, coordenadas de referencia.
+- `sectors`: id, resort_id, nombre, geometría solo si hay licencia, fuente de geometría.
+- `pistes` y `lifts`: id del operador, resort_id, sector_id, nombre, tipo, fuente y estado de autorización.
+- `source_registry`: source_id, URL, licencia, commercial_use, refresh_interval, coverage, fallback, enabled.
+- `ingestion_runs`: run_id, source_id, started_at, finished_at, result, error, payload_sha256, parser_version.
+- `weather_observations`: source_id, resort/estación, variable, raw_value, normalized_value, unit, observed_at, retrieved_at, QC.
+- `snow_observations`: source_id, station/sector, variable (snowfall_24h/snow_depth/SWE/snow_cover), raw/normalized, unit, valid_at, retrieved_at, QC.
+- `piste_status_events` y `lift_status_events`: entidad, estado anterior/nuevo, fuente, published_at, ingested_at, payload_hash.
+- `forecasts`: source_id, model, cycle, lead_time, valid_at, variable, value, unit, grid/support, QC.
+- `alerts` y `alert_deliveries`: dedup_key único, regla, valores, fuente, validez, estado, canal, delivery_id y errores.
+- `audit_log`: actor, role, action, resource, timestamp, request_id; sin secretos.
+
+Las tablas de eventos, alertas y auditoría deben ser append-only o usar historial versionado; actualizaciones/correcciones se registran como nuevos eventos, no borran el anterior. No se aplica esta migración a producción en esta PR.
+
+## 9. Estado actual del esquema
+
+La base existente contiene snapshots de feeds, snapshots meteorológicos y registros normalizados con procedencia. `continuous_feed_snapshots` es un upsert de último estado y último éxito, no historial inmutable de cada polling. No se ha verificado en producción un esquema completo de resorts/sectores/pistas/remontes/alertas/audit-log ni una restauración de backup. Por eso el histórico operativo de 7 días y la auditoría de cambios siguen BLOCKED.

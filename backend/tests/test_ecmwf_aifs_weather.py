@@ -1,0 +1,87 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from app.ecmwf_aifs_weather import build_aifs_hourly_weather
+
+
+def _rows():
+    rows = []
+    common = {
+        "member_id": "control",
+        "grid_latitude": 42.75,
+        "grid_longitude": -0.25,
+        "grid_distance_km": 4.0,
+        "spatial_support": "NEAREST_ECMWF_0P25_GRID_NODE_NO_INTERPOLATION",
+    }
+    for parameter, units, value in (
+        ("2t", "K", 273.15),
+        ("10u", "m s**-1", 3.0),
+        ("10v", "m s**-1", 4.0),
+    ):
+        for step in range(0, 361, 6):
+            rows.append({
+                **common, "parameter": parameter, "step_start_hours": 0,
+                "step_end_hours": step, "value": value, "units": units,
+            })
+    for parameter, units, value in (
+        ("tp", "kg m**-2", 6.0),
+        ("sf", "kg m**-2", 3.0),
+        ("ssrd", "J m**-2", 21600000.0),
+    ):
+        for end in range(6, 361, 6):
+            rows.append({
+                **common, "parameter": parameter, "step_start_hours": end - 6,
+                "step_end_hours": end, "value": value, "units": units,
+            })
+    return rows
+
+
+def _build(rows=None):
+    return build_aifs_hourly_weather(
+        _rows() if rows is None else rows,
+        run_issued_at_utc=datetime(2026, 12, 19, 0, tzinfo=timezone.utc),
+        retrieved_at_utc=datetime(2026, 12, 19, 1, tzinfo=timezone.utc),
+        raw_sha256="a" * 64,
+        expected_latitude=42.77,
+        expected_longitude=-0.36,
+    )
+
+
+def test_aifs_six_hourly_fields_produce_exactly_336_hourly_rows():
+    result = _build()
+    assert len(result["data"]) == 336
+    assert result["data"][0]["time"] == "2026-12-19T01:00:00+00:00"
+    assert result["data"][-1]["time"] == "2027-01-02T00:00:00+00:00"
+    first = result["data"][0]
+    assert first["temperature_c"] == pytest.approx(0.0)
+    assert first["precip_mm"] == pytest.approx(1.0)
+    assert first["snowfall_cm"] == pytest.approx(0.5)
+    assert first["rain_mm"] == pytest.approx(0.5)
+    assert first["wind_kmh"] == pytest.approx(18.0)
+    assert first["radiation_wm2"] == pytest.approx(1000.0)
+    assert result["metadata"]["source"] == "ecmwf_aifs_single"
+    assert result["metadata"]["synthetic"] is False
+    assert result["metadata"]["native_temporal_resolution_hours"] == 6
+
+
+def test_aifs_fails_closed_when_one_six_hour_accumulation_is_missing():
+    rows = [row for row in _rows() if not (row["parameter"] == "tp" and row["step_end_hours"] == 18)]
+    with pytest.raises(ValueError, match="tp_six_hour_accumulation_incomplete"):
+        _build(rows)
+
+
+def test_aifs_fails_closed_when_point_is_outside_spatial_support():
+    rows = _rows()
+    rows[0]["grid_distance_km"] = 25.1
+    with pytest.raises(ValueError, match="outside_spatial_support"):
+        _build(rows)
+
+
+def test_aifs_fails_closed_when_snowfall_exceeds_total_precipitation():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] == "sf":
+            row["value"] = 9.0
+    with pytest.raises(ValueError, match="snowfall_exceeds_total_precipitation"):
+        _build(rows)

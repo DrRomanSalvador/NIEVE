@@ -199,7 +199,16 @@ PISTES_CATALOG_METADATA = {
         resort: sum(1 for piste in PISTES if piste.resort == resort)
         for resort in ("formigal", "panticosa")
     },
+    "official_difficulty_totals": {"green": 11, "blue": 40, "red": 50, "black": 41, "itinerary": 5},
+    "catalog_difficulty_totals": {
+        difficulty: sum(1 for piste in PISTES if piste.difficulty == difficulty)
+        for difficulty in ("green", "blue", "red", "black", "itinerary")
+    },
     "inventory_count_match": len(PISTES) == 147
         and sum(1 for piste in PISTES if piste.resort == "formigal") == 101
-        and sum(1 for piste in PISTES if piste.resort == "panticosa") == 46,
+        and sum(1 for piste in PISTES if piste.resort == "panticosa") == 46
+        and {
+            difficulty: sum(1 for piste in PISTES if piste.difficulty == difficulty)
+            for difficulty in ("green", "blue", "red", "black", "itinerary")
+        } == {"green": 11, "blue": 40, "red": 50, "black": 41, "itinerary": 5},
 }

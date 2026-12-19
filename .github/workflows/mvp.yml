@@ -1,0 +1,47 @@
+name: CSV Audit MVP factory
+on:
+  push:
+    branches: [main]
+    paths: ['csv-audit/**','tests/**','demo/**','docs/**','scripts/**','package.json','playwright.config.js','.github/workflows/mvp.yml','README.md','CHANGELOG.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-test-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p evidence
+      - run: npm run test:e2e
+      - run: npm run package
+      - name: Verify ZIP and SHA
+        run: |
+          test -s dist/csv-audit-v1.0.0.zip
+          expected="$(cut -d' ' -f1 SHA256.txt)"
+          actual="$(sha256sum dist/csv-audit-v1.0.0.zip | cut -d' ' -f1)"
+          test "$expected" = "$actual"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csv-audit-v1.0.0
+          path: |
+            dist/csv-audit-v1.0.0.zip
+            SHA256.txt
+            evidence/
+            .factory/EVIDENCE.md
+          if-no-files-found: error
+          retention-days: 30
+      - name: Summary
+        run: |
+          echo "## CSV Audit 1.0.0" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Unit tests: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Playwright desktop/mobile: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $(cut -d' ' -f1 SHA256.txt)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Legal gate: CONDITIONAL — identity [COMPLETAR]" >> "$GITHUB_STEP_SUMMARY"

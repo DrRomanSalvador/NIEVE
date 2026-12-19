@@ -69,7 +69,14 @@ def test_stale_snapshot_is_not_promoted_to_available(monkeypatch):
             }, age_seconds=10_000)
         return None
 
-    monkeypatch.setattr(source_evidence.continuous_store, "get", fake_get)
+    original_get = fake_get
+    def stale_success_get(source, **kwargs):
+        result = original_get(source, **kwargs)
+        if result is not None:
+            result["last_success_at"] = "2026-12-01T10:00:00+00:00"
+        return result
+
+    monkeypatch.setattr(source_evidence.continuous_store, "get", stale_success_get)
     result = asyncio.run(source_evidence.load_source_evidence("formigal"))
     item = next(x for x in result["sources"] if x["id"] == "AEMET_STATION_OBSERVATIONS")
     assert item["status"] == "STALE"

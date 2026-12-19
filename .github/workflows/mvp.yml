@@ -51,6 +51,39 @@ jobs:
           print(f"registry_sources={len(ids)}; states=fail-closed")
           PY
 
+  production-read-only-smoke:
+    name: Production read-only HTTP smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check health endpoint
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://nieve-production.up.railway.app/api/health -o /tmp/health.json
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/health.json"))
+          assert p.get("status") == "ok", p
+          print(json.dumps({k:p.get(k) for k in ("status","mode","build_sha","pilot_commercial_mode","ingestion_scheduler_enabled","pistes_seeded")}, indent=2))
+          PY
+      - name: Check both resort payloads without mutating production
+        run: |
+          curl --fail --silent --show-error --max-time 30 https://nieve-production.up.railway.app/api/pilot/live-aramon -o /tmp/pilot.json
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/pilot.json"))
+          resorts=p.get("resorts") or {}
+          assert {"formigal","panticosa"}.issubset(resorts), sorted(resorts)
+          print(json.dumps({"status":p.get("status"),"resorts":sorted(resorts),"evaluated_at":p.get("evaluated_at")},indent=2))
+          PY
+      - name: Read scheduler status
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://nieve-production.up.railway.app/api/ingestion/status -o /tmp/ingestion.json
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/ingestion.json"))
+          print(json.dumps({"scheduler_enabled":p.get("scheduler_enabled"),"interval_seconds":p.get("interval_seconds"),"sources":p.get("sources")},indent=2))
+          PY
+
   independent-annual-baseline:
     name: ERHIN annual snowfall baseline (not operational model validation)
     runs-on: ubuntu-latest

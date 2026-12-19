@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.data_to_validation import evaluate, read_normalized, run, verify_raw_manifest
+from app.data_to_validation import coverage_summary, evaluate, read_normalized, run, verify_raw_manifest, write_diagnostic_plots
 
 FIELDS = [
     "station_id", "valid_time", "variable", "value", "unit", "source",
@@ -118,3 +118,39 @@ def test_raw_manifest_rejects_noncommercial_source(tmp_path):
     result = verify_raw_manifest(raw, manifest)
     assert result["status"] == "BLOCKED"
     assert "entry_0_commercial_use_not_cleared" in result["errors"]
+
+
+
+def test_coverage_summary_reports_station_time_qc_and_missing_without_zero_fill():
+    rows = [
+        row("AEMET-9445L", "2025-01-01T00:00:00Z", "snow_depth_cm", "", "observation", "", "2024-2025", "missing"),
+        row("AEMET-9445L", "2025-01-02T00:00:00Z", "temperature_c", -2, "observation", "", "2024-2025"),
+        row("CHE-N003", "2025-01-03T00:00:00Z", "snow_depth_cm", 45, "forecast", "2025-01-02T12:00:00Z", "2024-2025"),
+    ]
+    summary = coverage_summary(rows)
+    assert summary["total_rows"] == 3
+    assert summary["observation_rows"] == 2
+    assert summary["forecast_rows"] == 1
+    assert summary["station_count"] == 2
+    assert summary["temporal_start_utc"] == "2025-01-01T00:00:00+00:00"
+    assert summary["temporal_end_utc"] == "2025-01-03T00:00:00+00:00"
+    assert summary["missing_value_rows"] == 1
+    assert summary["coordinates_available"] is False
+
+
+def test_diagnostic_plots_are_only_written_for_real_matched_pairs(tmp_path):
+    blocked = write_diagnostic_plots({"diagnostic_series": []}, tmp_path / "empty")
+    assert blocked == {"status": "NOT_GENERATED_NO_MATCHED_PAIRS", "files": []}
+    rows = [
+        row("S1", "2024-01-01T00:00:00Z", "snow_depth_cm", 100, "observation", "", "2023-2024"),
+        row("S1", "2024-01-02T00:00:00Z", "snow_depth_cm", 110, "observation", "", "2023-2024"),
+        row("S1", "2025-01-01T00:00:00Z", "snow_depth_cm", 120, "observation", "", "2024-2025"),
+        row("S1", "2025-01-02T00:00:00Z", "snow_depth_cm", 125, "observation", "", "2024-2025"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 130, "observation", "", "2025-2026"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 126, "forecast", "2025-12-31T12:00:00Z", "2025-2026"),
+    ]
+    result = evaluate(rows, "2025-2026")
+    generated = write_diagnostic_plots(result, tmp_path / "plots")
+    assert generated["status"] == "GENERATED"
+    assert generated["n"] == 1
+    assert all(Path(path).is_file() for path in generated["files"])

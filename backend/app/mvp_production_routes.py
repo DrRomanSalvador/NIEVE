@@ -57,6 +57,8 @@ async def live_aramon_pilot_status():
                 "valid_at": item.get("valid_at"),
                 "support": item.get("measurement_support"),
                 "source_url": item.get("source_url"),
+                "fetched_at": (snow or {}).get("last_success_at") or (snow or {}).get("fetched_at"),
+                "age_seconds": (snow or {}).get("age_seconds"),
             }
 
     resorts = {}
@@ -256,7 +258,7 @@ async def live_aramon_pilot_csv():
         writer.writerow([resort, "snowfall_24h", snow.get("status"),
                          snow.get("value_cm"), "cm", "AEMET" if snow.get("status") == "AVAILABLE" else "",
                          snow.get("source_url", ""), snow.get("valid_at", ""),
-                         (snow or {}).get("fetched_at", ""), (snow or {}).get("age_seconds", ""), "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if snow.get("status") == "AVAILABLE" else ""])
+                         snow.get("fetched_at", ""), snow.get("age_seconds", ""), "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if snow.get("status") == "AVAILABLE" else ""])
         writer.writerow([resort, "snow_depth", data.get("snow_depth", {}).get("status"),
                          "", "cm", "", "", "", "", "", ""])
         writer.writerow([resort, "snow_quality", data.get("snow_quality", {}).get("status"),

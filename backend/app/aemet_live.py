@@ -61,10 +61,39 @@ def _number(value):
     return result if result == result and abs(result) != float("inf") else None
 
 
-def normalize_station_observation(item: dict) -> dict:
-    """Normalize known AEMET conventional-station fields without imputing values."""
+def _parse_aware_utc(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def observation_freshness(observed_at: str | None, *, now: datetime | None = None) -> dict:
+    """STALE only when an explicitly timezone-aware timestamp proves age > 2 h."""
+    valid_time = _parse_aware_utc(observed_at)
+    if valid_time is None:
+        return {"quality": "TIMEZONE_OR_TIMESTAMP_UNKNOWN", "valid_time_utc": None, "age_hours": None}
+    reference = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    age_hours = (reference - valid_time).total_seconds() / 3600
+    if age_hours > 2:
+        quality = "STALE"
+    elif age_hours < -0.25:
+        quality = "FUTURE_TIMESTAMP"
+    else:
+        quality = "FRESH"
+    return {"quality": quality, "valid_time_utc": valid_time.isoformat(), "age_hours": age_hours}
+
+
+def normalize_station_observation(item: dict, *, now: datetime | None = None) -> dict:
+    """Normalize station values; timezone-naive timestamps remain unverified."""
     if not isinstance(item, dict):
         raise ValueError("aemet_observation_record_invalid")
+    freshness = observation_freshness(item.get("fint"), now=now)
     return {
         "source_id": "AEMET_OPEN_DATA",
         "data_type": "STATION_OBSERVATION",
@@ -72,6 +101,7 @@ def normalize_station_observation(item: dict) -> dict:
         "station_name": item.get("ubi") or item.get("nombre"),
         "province": item.get("provincia"),
         "observed_at": item.get("fint"),
+        **freshness,
         "latitude": _number(item.get("lat")),
         "longitude": _number(item.get("lon")),
         "station_elevation_m": _number(item.get("alt")),

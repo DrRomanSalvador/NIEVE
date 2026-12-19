@@ -37,7 +37,8 @@
       ],
       "live_rule": "LIVE requires a successful acquisition, validation and durable persistence record with verified_persisted_at, retrieved_at_utc, valid_time_utc and payload_sha256.",
       "no_inference_rule": "Catalogue discovery, HTTP 200, adapter presence, fixture tests or temporary downloads never qualify as LIVE."
-    }
+    },
+    "commercial_build_excludes_open_meteo_customer_api": true
   },
   "sources": [
     {
@@ -1765,6 +1766,30 @@
       "license": "MITECO_AVISO_LEGAL_REUSE_WITH_CITATION_THIRD_PARTY_IP_EXCLUDED",
       "endpoint": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
       "state": "BLOCKED"
+    },
+    {
+      "id": "AEMET_METEOALERTA_CAP",
+      "name": "AEMET Meteoalerta CAP / Atom feed — Pirineo oscense",
+      "owner": "Agencia Estatal de Meteorología",
+      "class": [
+        "OFFICIAL_METEOROLOGICAL_ALERT"
+      ],
+      "url": "https://www.aemet.es/es/rss_info/avisos/arn",
+      "coverage": "Feed regional resuelto desde el índice RSS/Atom oficial de Aragón para Pirineo oscense/Huesca",
+      "access": "Public AEMET RSS/Atom index; CAP 1.2 XML messages and compressed state archives",
+      "resolution": "Official warning zones; not individual pistes",
+      "cadence": "Updated when AEMET issues, updates or cancels an official warning",
+      "license_status": "OFFICIAL_PUBLIC_FEED_REUSE_TERMS_REVIEW_REQUIRED",
+      "commercial_use": "Preserve AEMET attribution and verify current reuse terms for each distribution context.",
+      "status": "DISCOVERED",
+      "limits": [
+        "regional meteorological alerts, not piste-specific avalanche risk",
+        "warning-zone coverage is not piste geometry",
+        "feed absence or retrieval failure is not proof of no risk",
+        "CAP Update and Cancel references must be reconciled by identifier"
+      ],
+      "commercial_classification": "REVIEW_REQUIRED",
+      "technical_status": "ADAPTER_AND_ENDPOINT_ADDED_RUNTIME_FEED_FETCH_NOT_YET_VERIFIED"
     }
   ],
   "required_runtime_catalog": [

@@ -109,6 +109,7 @@ BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") o
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
 RESORTS = {
     "formigal": (42.77, -0.36),
+    # Forecast point is the published station base, not a piste centroid or piste geometry.
     # Panticosa base station coordinate derived from Gobierno de Aragón OMA
     # inventory (UTM ETRS89 / EPSG:25830, X=722659, Y=4733479, Z=1145 m).
     "panticosa": (42.72153738696629, -0.2805988204381857),

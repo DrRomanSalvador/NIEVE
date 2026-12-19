@@ -372,6 +372,14 @@ async def live_aramon_pilot_pdf():
     ]
     table_rows = [["Estación", "Dato", "Estado", "Valor / detalle", "Fuente"]]
     for resort, data in (payload.get("resorts") or {}).items():
+        weather = data.get("weather_current") or {}
+        weather_value = (str(weather.get("temperature_c")) + " °C; wind " +
+                         str((weather.get("wind") or {}).get("speed_kmh")) + " km/h; gust " +
+                         str((weather.get("gust") or {}).get("speed_kmh")) + " km/h") if weather.get("status") == "AVAILABLE" else "Sin dato"
+        table_rows.append([
+            resort.title(), "Meteorología", str(weather.get("status", "UNKNOWN")),
+            weather_value, "AEMET " + str(weather.get("station_id") or ""),
+        ])
         snow = data.get("snowfall_24h") or {}
         table_rows.append([
             resort.title(), "Pistas", str(data.get("pistes", {}).get("status", "UNKNOWN")), "—", "Aramón · enlace",

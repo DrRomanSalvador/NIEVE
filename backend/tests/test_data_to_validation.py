@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from app.data_to_validation import evaluate, read_normalized, run, verify_raw_manifest
+
+FIELDS = [
+    "station_id", "valid_time", "variable", "value", "unit", "source",
+    "license", "retrieved_at", "quality_flag", "record_type", "issue_time", "season",
+]
+
+
+def row(station, valid, variable, value, record_type, issue, season, quality="good"):
+    return {
+        "station_id": station, "valid_time": valid, "variable": variable,
+        "value": str(value), "unit": "cm" if variable == "snow_depth_cm" else "1",
+        "source": "fixture-only", "license": "SYNTHETIC_TEST_FIXTURE",
+        "retrieved_at": "2026-12-19T12:00:00Z", "quality_flag": quality,
+        "record_type": record_type, "issue_time": issue, "season": season,
+    }
+
+
+def test_temporal_holdout_uses_prior_persistence_and_training_climatology():
+    rows = [
+        row("S1", "2024-01-01T00:00:00Z", "snow_depth_cm", 100, "observation", "", "2023-2024"),
+        row("S1", "2024-01-02T00:00:00Z", "snow_depth_cm", 110, "observation", "", "2023-2024"),
+        row("S1", "2025-01-01T00:00:00Z", "snow_depth_cm", 120, "observation", "", "2024-2025"),
+        row("S1", "2025-01-02T00:00:00Z", "snow_depth_cm", 125, "observation", "", "2024-2025"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 130, "observation", "", "2025-2026"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 126, "forecast", "2025-12-31T12:00:00Z", "2025-2026"),
+    ]
+    result = evaluate(rows, "2025-2026")
+    assert result["status"] == "EVALUABLE"
+    assert result["training_observation_rows"] == 4
+    assert result["matched_snow_depth_pairs"] == 1
+    assert result["snow_depth_cm"]["model"]["mae"] == 4
+    assert result["snow_depth_cm"]["persistence"]["mae"] == 5
+    assert result["snow_depth_cm"]["climatology"]["mae"] == 30
+
+
+def test_ros_metrics_and_brier_are_calculated_from_observed_events():
+    rows = [
+        row("S1", "2024-01-01T00:00:00Z", "ros_event", 0, "observation", "", "2023-2024"),
+        row("S1", "2024-01-02T00:00:00Z", "ros_event", 1, "observation", "", "2023-2024"),
+        row("S1", "2025-01-01T00:00:00Z", "ros_event", 1, "observation", "", "2024-2025"),
+        row("S1", "2026-01-01T00:00:00Z", "ros_event", 1, "observation", "", "2025-2026"),
+        row("S1", "2026-01-01T00:00:00Z", "ros_probability", 0.8, "forecast", "2025-12-31T12:00:00Z", "2025-2026"),
+    ]
+    result = evaluate(rows, "2025-2026")
+    assert result["ros"]["n"] == 1
+    assert result["ros"]["precision"] == 1
+    assert result["ros"]["recall"] == 1
+    assert result["ros"]["false_positives"] == 0
+    assert result["ros"]["brier"] == pytest.approx(0.04)
+
+
+def test_missing_values_are_not_zero_filled_and_bad_qc_is_excluded(tmp_path):
+    path = tmp_path / "observations.csv"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerow(row("S1", "2025-01-01T00:00:00Z", "snow_depth_cm", "", "observation", "", "2024-2025", "missing"))
+        writer.writerow(row("S1", "2025-01-02T00:00:00Z", "snow_depth_cm", 0, "observation", "", "2024-2025", "rejected"))
+    loaded = read_normalized(path)
+    assert loaded[0]["value"] == ""
+    assert loaded[0]["quality_flag"] == "missing"
+    assert loaded[1]["quality_flag"] == "rejected"
+
+
+def test_raw_manifest_checks_sha256_and_required_provenance(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    content = b"raw,source,data\n"
+    (raw / "a.csv").write_bytes(content)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"entries": [{
+        "file": "a.csv", "source": "AEMET", "url": "https://example.invalid/a.csv",
+        "downloaded_at": "2026-12-19T12:00:00Z", "license": "public terms",
+        "unit": "cm", "coverage": "station S1, dates 2020-2021",
+        "sha256": hashlib.sha256(content).hexdigest(),
+    }]}))
+    assert verify_raw_manifest(raw, manifest)["status"] == "PASS"
+    (raw / "a.csv").write_bytes(b"tampered")
+    assert verify_raw_manifest(raw, manifest)["status"] == "BLOCKED"
+
+
+def test_empty_repository_dataset_is_no_go_not_zero_metrics(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    manifest = raw / "manifest.json"
+    manifest.write_text(json.dumps({"entries": []}))
+    normalized = tmp_path / "observations.csv"
+    normalized.write_text(",".join(FIELDS) + "\n")
+    result = run(raw, manifest, normalized, "2025-2026")
+    assert result["decision"] == "NO-GO"
+    assert result["evaluation"]["matched_snow_depth_pairs"] == 0
+    assert result["evaluation"]["snow_depth_cm"]["model"]["mae"] is None

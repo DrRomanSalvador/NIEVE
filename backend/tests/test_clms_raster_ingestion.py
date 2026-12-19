@@ -181,6 +181,7 @@ def test_continuous_store_keeps_successful_stale_raster_as_last_success(monkeypa
 
     connection = FakeConnection()
     monkeypatch.setattr(continuous_store, "_connect", lambda: connection)
+    monkeypatch.setattr(continuous_store, "_ensure_schema", lambda conn: None)
     result = continuous_store.put(
         "clms_sce_raster_ingestion",
         {"assets": [{"station_id": "N004", "sha256": "abc"}]},
@@ -211,6 +212,7 @@ def test_continuous_store_does_not_mark_empty_stale_attempt_as_last_success(monk
 
     connection = FakeConnection()
     monkeypatch.setattr(continuous_store, "_connect", lambda: connection)
+    monkeypatch.setattr(continuous_store, "_ensure_schema", lambda conn: None)
     result = continuous_store.put(
         "clms_sce_raster_ingestion",
         {"assets": [], "errors": [{"station_id": "N004"}]},

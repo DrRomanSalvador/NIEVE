@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import io
 import os
+import tarfile
 import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -109,6 +111,10 @@ def parse_cap_message(xml_text: str, *, now: datetime | None = None) -> dict:
     infos = [node for node in root if _local(node.tag) == "info"]
     records = []
     now = now or datetime.now(timezone.utc)
+    references = []
+    for value in [child.text for child in root if _local(child.tag) == "references" and child.text]:
+        parts = [part.strip() for part in value.split(",")]
+        references.extend(parts[index] for index in range(1, len(parts), 3) if index < len(parts))
     for info in infos:
         areas = [
             child.text.strip()
@@ -129,6 +135,7 @@ def parse_cap_message(xml_text: str, *, now: datetime | None = None) -> dict:
                 active = False
         records.append({
             "identifier": _child_text(root, "identifier"),
+            "references": references,
             "sender": _child_text(root, "sender"),
             "sent": _child_text(root, "sent"),
             "status": _child_text(root, "status"),
@@ -190,38 +197,72 @@ async def fetch_official_aemet_alerts(*, force_refresh: bool = False) -> dict:
                 except ET.ParseError as exc:
                     raise ValueError("aemet_alert_feed_xml_invalid") from exc
                 entries = [node for node in feed_root.iter() if _local(node.tag) in {"entry", "item"}]
-                alerts = []
-                errors = []
-                seen = set()
+                links = []
                 for entry in entries[:50]:
                     href = next((
                         value for child in entry.iter() if _local(child.tag) == "link"
                         for key, value in child.attrib.items()
                         if _local(key) == "href" and value
                     ), None)
-                    if not href:
-                        continue
-                    message_url = urljoin(feed_url, href)
-                    parsed = urlparse(message_url)
-                    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-                        continue
-                    if not parsed.path.lower().endswith(".xml"):
-                        continue
+                    if href:
+                        message_url = urljoin(feed_url, href)
+                        parsed = urlparse(message_url)
+                        if parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS:
+                            links.append(message_url)
+
+                semaphore = asyncio.Semaphore(6)
+                async def fetch_cap(url: str) -> tuple[list[dict], str | None]:
+                    parsed_path = urlparse(url).path.lower()
                     try:
-                        message_response = await client.get(message_url)
-                        message_response.raise_for_status()
-                        if len(message_response.content) > MAX_BYTES:
+                        async with semaphore:
+                            response = await client.get(url)
+                            response.raise_for_status()
+                        if parsed_path.endswith((".tar.gz", ".tgz")):
+                            if len(response.content) > 10 * MAX_BYTES:
+                                raise ValueError("aemet_cap_archive_oversized")
+                            parsed_records = []
+                            with tarfile.open(fileobj=io.BytesIO(response.content), mode="r:gz") as archive:
+                                for member in archive.getmembers():
+                                    if not member.isfile() or not member.name.lower().endswith(".xml"):
+                                        continue
+                                    if member.size <= 0 or member.size > MAX_BYTES:
+                                        continue
+                                    handle = archive.extractfile(member)
+                                    if handle is None:
+                                        continue
+                                    parsed_records.extend(parse_cap_message(handle.read().decode("utf-8"))["alerts"])
+                            return parsed_records, None
+                        if not parsed_path.endswith(".xml"):
+                            return [], None
+                        if len(response.content) > MAX_BYTES:
                             raise ValueError("aemet_cap_payload_oversized")
-                        message = parse_cap_message(message_response.text)
-                        for item in message["alerts"]:
-                            key = item.get("identifier")
-                            if key and key not in seen:
-                                seen.add(key)
-                                item["url"] = message_url
-                                alerts.append(item)
-                    except (httpx.HTTPError, ValueError) as exc:
-                        errors.append(type(exc).__name__)
-            active = [item for item in alerts if item.get("active")]
+                        return parse_cap_message(response.content.decode("utf-8"))["alerts"], None
+                    except (httpx.HTTPError, UnicodeError, ValueError, tarfile.TarError) as exc:
+                        return [], type(exc).__name__
+
+                fetched_messages = await asyncio.gather(*(fetch_cap(url) for url in links))
+                alerts = []
+                errors = []
+                seen = set()
+                for url, (records, error) in zip(links, fetched_messages):
+                    if error:
+                        errors.append(error)
+                    for item in records:
+                        key = item.get("identifier")
+                        if key and key not in seen:
+                            seen.add(key)
+                            item["url"] = url
+                            alerts.append(item)
+            cancelled_or_replaced = {
+                reference
+                for item in alerts
+                if item.get("message_type") in {"Update", "Cancel"}
+                for reference in item.get("references", [])
+            }
+            active = [
+                item for item in alerts
+                if item.get("active") and item.get("identifier") not in cancelled_or_replaced
+            ]
             payload = {
                 "source_id": SOURCE_ID,
                 "source_owner": "Agencia Estatal de Meteorología",

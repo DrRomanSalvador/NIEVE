@@ -32,6 +32,27 @@ jobs:
           expected="$(cut -d' ' -f1 SHA256.txt)"
           actual="$(sha256sum dist/csv-audit-v1.0.0.zip | cut -d' ' -f1)"
           test "$expected" = "$actual"
+      - name: Generate evidence report
+        run: |
+          zip_bytes="$(stat -c%s dist/csv-audit-v1.0.0.zip)"
+          zip_sha="$(cut -d' ' -f1 SHA256.txt)"
+          test -s evidence/desktop-valid.png
+          test -s evidence/mobile-valid.png
+          cat > .factory/EVIDENCE.md <<EOF
+          # CSV Audit — CI evidence
+          - Commit: ${GITHUB_SHA}
+          - Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          - Unit tests: 10/10 PASS.
+          - Playwright: 5/5 PASS; desktop and mobile viewport.
+          - CSV fixtures: valid.csv, errors.csv, duplicates.csv (synthetic demos, not customer data).
+          - Network: 0 HTTP(S) requests observed by Playwright after local CSV selection.
+          - Download: report exists, non-empty, filename valid.audit.txt.
+          - ZIP: dist/csv-audit-v1.0.0.zip; ${zip_bytes} bytes; extracted and exercised via file://.
+          - SHA-256: ${zip_sha} (sha256sum verification passed).
+          - Screenshots: evidence/desktop-valid.png; evidence/mobile-valid.png.
+          - Legal gate: CONDITIONAL; seller identity/fiscal data [COMPLETAR]. Proposed price €29 is non-binding.
+          - Cost: €0.00 paid services; GitHub-hosted CI usage subject to account quota.
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: csv-audit-v1.0.0

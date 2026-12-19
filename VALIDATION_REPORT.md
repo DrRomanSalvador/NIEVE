@@ -70,3 +70,22 @@ Este alcance no sustituye el informe científico del motor de nieve. La auditor�
 - Forecast horario: **N/D para la vía AEMET montaña**, que publica predicción regional diaria. Open-Meteo Free queda excluido por licencia.
 
 No se sustituyen estos resultados por 0, por fixtures sintéticos ni por el número de elementos del catálogo local.
+
+
+## DATA-PIPELINE — resultado reproducible (19-12-2026)
+
+**STATUS: BLOCKED. DECISION: NO-GO.** No se ha añadido ningún dato bruto en esta rama.
+
+- Raw files admitidos: 0.
+- Raw checksums verificados: 0.
+- Observaciones normalizadas: 0.
+- Pares forecast/observation elegibles: 0.
+- Temporadas independientes de holdout: 0.
+- MAE/RMSE/bias: no calculables.
+- ROS precision/recall/false positives/Brier: no calculables.
+
+El manifiesto de adquisición ERHIN existente registra 243 elementos, pero el inventario no contiene los bytes originales en Git y mezcla documentos, informes derivados, productos modelados y cartografía. La serie de campaña 2013/14 descrita en el gate científico tiene 44 registros (38 legibles) en 22 sitios y dos fechas; no equivale a una serie continua de una temporada.
+
+Se añade el ejecutable `backend/app/data_to_validation.py` y pruebas `backend/tests/test_data_to_validation.py`. El evaluador verifica SHA-256/procedencia, conserva missing, separa forecast/observation, hace holdout temporal, compara modelo/persistencia/climatología y calcula métricas ROS solo con etiquetas observadas emparejadas. Los datos sintéticos existen exclusivamente dentro de fixtures de test; no se usan como resultados.
+
+La plantilla `data/normalized/observations.csv` contiene solo cabecera. `data/raw/manifest.json` está vacío y declara `BLOCKED_NO_RAW_FILES`. El informe no contiene gráficos de series/errores porque no existe una serie elegible que graficar.

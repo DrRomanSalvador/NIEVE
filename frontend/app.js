@@ -4,7 +4,7 @@ async function fetchWithTimeout(input, options = {}) {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
-    return await fetchWithTimeout(input, { ...options, signal: controller.signal });
+    return await fetch(input, { ...options, signal: controller.signal });
   } finally {
     window.clearTimeout(timer);
   }

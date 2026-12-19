@@ -184,3 +184,22 @@ RAW = [
 
 PISTES = [Piste(f"{resort[:3]}-{i:03d}", resort, sector, name, difficulty, upper, lower)
           for i, (resort, sector, name, difficulty, upper, lower) in enumerate(RAW, 1)]
+
+
+# Reconciled against the official Aramón 2026/27 piste report on 2026-12-19.
+# Counts are inventory totals, not a claim that all piste geometry/elevations are known.
+PISTES_CATALOG_METADATA = {
+    "source": "ARAMON_OFFICIAL_PISTE_REPORT",
+    "source_url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=3",
+    "checked_at": "2026-12-19",
+    "official_total": 147,
+    "official_by_resort": {"formigal": 101, "panticosa": 46},
+    "catalog_total": len(PISTES),
+    "catalog_by_resort": {
+        resort: sum(1 for piste in PISTES if piste.resort == resort)
+        for resort in ("formigal", "panticosa")
+    },
+    "inventory_count_match": len(PISTES) == 147
+        and sum(1 for piste in PISTES if piste.resort == "formigal") == 101
+        and sum(1 for piste in PISTES if piste.resort == "panticosa") == 46,
+}

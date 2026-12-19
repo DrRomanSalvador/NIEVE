@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-test("Panticosa is selectable and loads only its own piste inventory", async ({ page }) => {
+test("Panticosa is selectable and loads only its own piste inventory", async ({ page }, testInfo) => {
   const requestedResorts = [];
   const horizons = Object.fromEntries(["24h", "48h", "72h", "7d", "14d"].map(key => [key, {
     physical_continuity_probability: 0.8,
@@ -44,9 +44,11 @@ test("Panticosa is selectable and loads only its own piste inventory", async ({ 
 
   await page.goto("/?mode=demo");
   await expect(page.locator("#pistes .piste").first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("formigal-loaded.png"), fullPage: true });
   await page.locator("#resort").selectOption("panticosa");
 
   await expect(page.locator("#pistes .piste").first()).toContainText("Cuartalé");
+  await page.screenshot({ path: testInfo.outputPath("panticosa-loaded.png"), fullPage: true });
   await expect(page.locator("#sector-label")).toContainText("PANTICOSA · Sabocos");
   await expect(page.locator("#map-title")).toHaveText("Sectores de Panticosa");
   expect(requestedResorts).toContain("panticosa");

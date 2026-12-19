@@ -102,9 +102,7 @@ def main() -> int:
             errors.append("tests workflow must restrict push runs to main")
         if "concurrency:" not in production_text or "cancel-in-progress: true" not in production_text:
             errors.append("tests workflow must cancel superseded runs")
-        if production_text.count(ALLOWED_PRODUCTION_HEALTH_STEP) != 1:
-            errors.append("tests workflow must contain exactly one allowlisted main-push health GET step")
-        production_text = production_text.replace(ALLOWED_PRODUCTION_HEALTH_STEP, "").lower()
+        production_text = production_text.lower()
         for token in PRODUCTION_PROBES:
             if token in production_text:
                 errors.append(f"unapproved production probe found in automated CI: {token}")

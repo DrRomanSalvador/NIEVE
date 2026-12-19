@@ -22,12 +22,12 @@ Esto aumenta la cobertura observacional real. No convierte el sistema en un fore
 | GitHub CI | `fast-ci` y `free-execution-policy` SUCCESS en `835196dd` |
 | AEMET hourly observations | VERIFIED para ambas estaciones; freshness VERIFIED, máximo 12 h |
 | ECMWF NWP | 33 runs y 2.574 valores persistidos en la última verificación completada |
-| Alertas oficiales AEMET | HTTP 200 verificado en despliegue anterior; comprobación del despliegue actual en curso |
+| Alertas oficiales AEMET | HTTP 200 verificado en el despliegue actual |
 | SAIH | Capa de contexto integrada; estado live PARTIAL, sin evidencia de serie completa |
 | ERHIN | Contexto histórico disponible; no equivale a observación actual |
 | CNIG MDT05 | UNAVAILABLE / sin producto descargado |
 | Sentinel-1/2 | Catálogo descubierto; no asumir que discovery equivale a raster procesado y persistido |
-| CLMS SCE/GFSC | No hay todavía un activo ráster y checksum verificados; comprobación posterior al fix en curso |
+| CLMS SCE/GFSC | FAILED en el despliegue actual; 0 activos verificados, sin última adquisición correcta y checksum global no validado |
 | Forecast comercial | No configurado; motor no produce predicción en modo comercial |
 | Validación científica | Baseline anual ERHIN, no backtest predictivo de snowpack |
 | Demanda comercial | No hay contrato, pago o comprador acreditado |
@@ -42,7 +42,7 @@ La evidencia disponible todavía no permite sostener una valoración actual supe
 
 ## Bloqueos prioritarios
 
-1. Completar la adquisición y persistencia CLMS: el fix de Expat se desplegó, pero la verificación posterior no ha acreditado todavía activos y checksums.
+1. CLMS requiere investigación manual del runtime COG: el verificador volvió a fallar tras desplegar el fix de Expat. No se ha repetido el despliegue; hacen falta al menos un activo persistido y checksum coincidente.
 2. Obtener una fuente horaria comercial aprobada y activar un forecast que pueda validarse.
 3. Completar MDT05 y la cobertura espacial de ambos dominios.
 4. Confirmar derechos y datos live SAIH; mantener ERHIN como histórico hasta disponer de coordenadas y semántica compatibles.

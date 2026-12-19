@@ -126,7 +126,7 @@ def read_normalized(path: Path) -> list[dict[str, str]]:
                 raise ValueError(f"unsupported_variable_line_{line}:{row.get('variable')}")
             if row.get("unit") != CANONICAL_UNITS.get(row.get("variable")):
                 raise ValueError("noncanonical_unit_line_" + str(line))
-            if not row.get("source", "").strip() or not row.get("license", "").strip():
+            if not row.get("station_id", "").strip() or not row.get("source", "").strip() or not row.get("license", "").strip():
                 raise ValueError("missing_provenance_line_" + str(line))
             if row.get("record_type") == "forecast" and not row.get("issue_time", "").strip():
                 raise ValueError("forecast_issue_time_missing_line_" + str(line))
@@ -140,8 +140,14 @@ def read_normalized(path: Path) -> list[dict[str, str]]:
             if row["record_type"] == "forecast" and source_type not in {"forecast", "model_output"}:
                 raise ValueError(f"forecast_source_type_mismatch_line_{line}")
             season_start(row.get("season", ""))
-            if row.get("value", "").strip() and not math.isfinite(float(row["value"])):
-                raise ValueError("non_finite_value_line_" + str(line))
+            if row.get("value", "").strip():
+                numeric_value = float(row["value"])
+                if not math.isfinite(numeric_value):
+                    raise ValueError("non_finite_value_line_" + str(line))
+                if row["variable"] == "ros_event" and numeric_value not in {0.0, 1.0}:
+                    raise ValueError("ros_event_must_be_binary_line_" + str(line))
+                if row["variable"] == "ros_probability" and not 0.0 <= numeric_value <= 1.0:
+                    raise ValueError("ros_probability_out_of_range_line_" + str(line))
             parse_dt(row["valid_time"])
             parse_dt(row["retrieved_at"])
             if row.get("issue_time", "").strip():

@@ -116,6 +116,8 @@ async def _forecast_bundle_raw(lat, lon, mode="demo"):
         return _synthetic(lat, lon, reason="demo_mode_requested")
 
     if mode == "public":
+        if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            raise RuntimeError("open_meteo_free_disabled_in_commercial_mode")
         api_key = ""
         url = os.getenv("PUBLIC_OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast").strip() or "https://api.open-meteo.com/v1/forecast"
         source_name = "open_meteo_public"

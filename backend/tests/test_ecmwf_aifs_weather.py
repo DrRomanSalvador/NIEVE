@@ -115,3 +115,18 @@ def test_aifs_rejects_mixed_accumulation_period_conventions():
             row["step_start_hours"] = 0
     with pytest.raises(ValueError, match="tp_accumulation_period_inconsistent"):
         _build(rows)
+
+
+def test_aifs_rejects_decreasing_cumulative_radiation_with_step_diagnostic():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] == "ssrd":
+            row["step_start_hours"] = 0
+            row["value"] = 21600000.0 * (row["step_end_hours"] / 6.0)
+            if row["step_end_hours"] == 12:
+                row["value"] = 10000000.0
+    with pytest.raises(
+        ValueError,
+        match=r"ssrd_cumulative_accumulation_decreased:step=12:previous=2.16e\+07:current=1e\+07",
+    ):
+        _build(rows)

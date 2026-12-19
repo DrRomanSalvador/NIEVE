@@ -10,7 +10,7 @@ The latest engineering work materially improves the asset: the live service is d
 
 That is a real increase in technical maturity compared with a repository containing only adapters and planned integrations.
 
-**The available evidence still does not justify asserting a current market value above €12,500.** The product currently returns `prediction_status=UNAVAILABLE` when no approved hourly forecast provider is configured. CLMS raster acquisition still lacks verified assets and checksums; the Expat change has not yet passed the post-deploy raster verifier. CNIG MDT is unavailable, live SAIH is partial, and the snowpack model has no independent forecast-skill validation.
+**The available evidence still does not justify asserting a current market value above €12,500.** The product currently returns `prediction_status=UNAVAILABLE` when no approved hourly forecast provider is configured. CLMS raster acquisition still has zero verified assets and no successful acquisition; the post-Expat verifier failed again on the current deployment. CNIG MDT is unavailable, live SAIH is partial, and the snowpack model has no independent forecast-skill validation.
 
 Recent station observations improve the input evidence layer; they do not prove that the snowpack forecast is accurate.
 
@@ -30,7 +30,7 @@ Recent station observations improve the input evidence layer; they do not prove 
 | Gate | Current evidence | Valuation consequence |
 |---|---|---|
 | Live hourly forecast | No approved commercial forecast provider; prediction unavailable | No commercially usable forecast claim |
-| CLMS raster | No verified assets/checksums after Expat change | Satellite snow product not operational |
+| CLMS raster | Current Railway verifier FAILED: 0 assets, no successful acquisition, checksums false | Satellite snow product not operational; runtime requires manual investigation |
 | AEMET daily history | No separate persisted daily-history proof | Historical observation layer incomplete |
 | SAIH | Partial live context; access terms and full time series not established | Cannot value as a complete independent live stream |
 | CNIG MDT05 | Unavailable | Terrain-derived elevation/slope layer incomplete |
@@ -55,7 +55,7 @@ Measure a named buyer's cost reduction, risk reduction or incremental revenue an
 
 ## Minimum gates before claiming >€12,500
 
-1. Complete CLMS raster acquisition, persistence and checksum verification.
+1. Resolve the repeated CLMS COG runtime failure, then prove raster acquisition, persistence and matching checksums.
 2. Add and verify a commercial hourly forecast provider.
 3. Obtain and document live SAIH access rights or explicitly exclude it.
 4. Configure and verify CNIG MDT05 acquisition and spatial coverage.

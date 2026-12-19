@@ -61,14 +61,14 @@ The API being available is not equivalent to a live snow forecast being availabl
 | AEMET mountain bulletin | `ONLINE` | Bulletin endpoint retrieved successfully |
 | AEMET station observations | `AVAILABLE` | Official hourly API now returns recent observations for both stations |
 | AEMET daily history | `UNAVAILABLE` in the previous production pilot snapshot | No separate daily-history persistence proven |
-| AEMET official alerts | HTTP 200 in the previous production verification | CAP feed responds with expected contract |
+| AEMET official alerts | HTTP 200 on deployment `c8983895` | Current public endpoint responds successfully (934 ms) |
 | AEMET BPA | `ONLINE` | Raw JSON retrieved; structured extraction is not yet mapped to a validated schema |
 | SAIH telenivometers | `PARTIAL` | Context layer exists; no complete live observation series established |
 | ERHIN | `AVAILABLE` | Historical context is available; not a current field observation |
 | CNIG MDT05 | `UNAVAILABLE` | Product resolver/download not operational |
 | Sentinel-1/2 | Catalogue discovery | Discovery does not prove a downloaded, processed and persisted raster |
 | ECMWF NWP | `ready` persistence | Values are stored; not assimilated into the snowpack model |
-| CLMS SCE/GFSC | Pending verification | No successful asset/checksum verification has yet been reported after the Expat change |
+| CLMS SCE/GFSC | `FAILED` on current deployment | 0 verified assets; no successful acquisition; checksums not validated |
 
 The unified fusion route includes explicit evidence layers for AEMET observations/inventory, SAIH, ERHIN, CNIG MDT05, Sentinel-2 processed snow cover and persisted independent source evidence. A layer being present in the response proves integration into the evidence contract, not that the source currently supplies usable values.
 
@@ -82,7 +82,7 @@ The production service previously reported:
 - Assets written or verified: `0`.
 - Last successful acquisition: none.
 
-The first raster-read failure was `ImportError: libexpat.so.1: cannot open shared object file`. Main commit `fc2d5f4` installed Debian `libexpat1` and added a Docker build-time Rasterio check; the image build and deployment succeeded. The post-fix checks on that deployment still failed (one reported `EnvError`, another retained the Expat import error). A further verifier on deployment `c8983895` is active.
+The first raster-read failure was `ImportError: libexpat.so.1: cannot open shared object file`. Main commit `fc2d5f4` installed Debian `libexpat1` and added a Docker build-time Rasterio check; the image build and deployment succeeded. The post-fix checks on that deployment still failed (one reported `EnvError`, another retained the Expat import error). The verifier on deployment `c8983895` is now **FAILED**. It reports `status=UNAVAILABLE`, `last_success_at=null`, `all_asset_checksums_match=false`, and `assets_written_or_verified=0`. This is a second post-fix failure. The first failure after the Expat change also showed the missing `libexpat.so.1` import error. Per the verification rule, no further blind redeploy was attempted; inspect the actual runtime image/library loading path before changing production again.
 
 **No claim of operational CLMS raster ingestion is made until the current verifier reports at least one persisted asset with matching checksum.** No further fix is claimed in this evidence snapshot.
 

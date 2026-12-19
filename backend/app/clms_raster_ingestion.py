@@ -58,6 +58,7 @@ STATION_REGISTRY_FILENAME = "erhin_published_annual_accumulation_2008_2013.json"
 WINDOW_HALF_WIDTH_M = 10_000.0
 MAX_WINDOW_PIXELS = 20_000
 MAX_DATES_PER_RUN = 3
+MAX_CONCURRENT_RASTER_READS = 4
 MAX_STALE_BACKFILL_DAYS = 90
 MAX_CATALOGUE_BYTES = 50 * 1024 * 1024
 _scheduler_task: asyncio.Task | None = None
@@ -410,6 +411,23 @@ def _candidate_urls_for_date(selected_rows: list[tuple[date, list[str]]], target
     ))
 
 
+async def _ingest_station_window_candidates(
+    urls: list[str], station_id: str, acquired_on: date, root: Path, station: dict,
+    semaphore: asyncio.Semaphore,
+) -> tuple[dict | None, list[str]]:
+    errors: list[str] = []
+    for url in urls:
+        try:
+            async with semaphore:
+                saved = await asyncio.to_thread(
+                    _extract_station_window, url, station_id, acquired_on, root, station,
+                )
+            return saved, errors
+        except Exception as exc:
+            errors.append(type(exc).__name__)
+    return None, errors
+
+
 async def _ingest_clms_sce_rasters() -> dict:
     if not _eodata_credentials_configured():
         return {
@@ -456,24 +474,26 @@ async def _ingest_clms_sce_rasters() -> dict:
     dates = sorted({item[0] for item in selected_rows}, reverse=True)[:MAX_DATES_PER_RUN]
     assets: list[dict] = []
     errors: list[dict] = []
+    read_semaphore = asyncio.Semaphore(MAX_CONCURRENT_RASTER_READS)
+    tasks = []
     for day in dates:
         # Use the selected set: stale backfill rows are deliberately
         # separate from fresh rows and must still reach the authenticated S3 reader.
         candidate_urls = _candidate_urls_for_date(selected_rows, day)
         for station_id, station in stations.items():
-            saved = None
-            station_errors = []
-            for url in candidate_urls:
-                try:
-                    saved = await asyncio.to_thread(
-                        _extract_station_window, url, station_id, day, root, station,
-                    )
-                    break
-                except Exception as exc:
-                    station_errors.append(type(exc).__name__)
+            tasks.append(_ingest_station_window_candidates(
+                candidate_urls, station_id, day, root, station, read_semaphore,
+            ))
+    results = await asyncio.gather(*tasks)
+    task_index = 0
+    for day in dates:
+        for station_id in stations:
+            saved, station_errors = results[task_index]
+            task_index += 1
             if saved is not None:
                 assets.append(saved)
             else:
+                candidate_urls = _candidate_urls_for_date(selected_rows, day)
                 errors.append({
                     "date": day.isoformat(),
                     "station_id": station_id,

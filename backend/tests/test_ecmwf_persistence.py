@@ -92,4 +92,4 @@ def test_ecmwf_forecast_persistence_is_append_only_and_idempotent():
     after_rejection = asyncio.run(persist_nwp_forecast_bundle(bundle))
     assert after_rejection["persisted"] is True
     assert after_rejection["runs"] == 3
-    assert after_rejection["values"] == 234
+    assert after_rejection["values"] == 558

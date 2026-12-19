@@ -73,7 +73,22 @@ jobs:
           p=json.load(open("/tmp/pilot.json"))
           resorts=p.get("resorts") or {}
           assert {"formigal","panticosa"}.issubset(resorts), sorted(resorts)
-          print(json.dumps({"status":p.get("status"),"resorts":sorted(resorts),"evaluated_at":p.get("evaluated_at")},indent=2))
+          summary={"status":p.get("status"),"resorts":sorted(resorts),"evaluated_at":p.get("evaluated_at")}
+          for name, value in (p.get("sources") or {}).items():
+              if name in {"aemet_station_observations","aemet_mountain_forecast","aemet_mountain_bulletin","aemet_daily_history","saih_telenivometers"}:
+                  summary[name]={"status":value.get("status"),"last_success_at":value.get("last_success_at"),"age_seconds":value.get("age_seconds")}
+          for resort, value in resorts.items():
+              current=(value.get("weather_current") or {})
+              summary[resort]={"weather_status":current.get("status"),"observed_at":current.get("observed_at"),"temperature_c":current.get("temperature_c"),"wind":current.get("wind"),"snowfall_24h":(value.get("snowfall_24h") or {}).get("status")}
+          print(json.dumps(summary,indent=2))
+          PY
+      - name: Read CLMS raster persistence and scheduler status
+        run: |
+          curl --fail --silent --show-error --max-time 20 https://nieve-production.up.railway.app/api/ingestion/clms-raster/status -o /tmp/clms.json
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/clms.json"))
+          print(json.dumps({k:p.get(k) for k in ("status","scheduler_enabled","storage_persistent_configured","storage_mount_verified","eodata_credentials_configured","last_success_at","all_asset_checksums_match","asset_integrity")},indent=2))
           PY
       - name: Read scheduler status
         run: |

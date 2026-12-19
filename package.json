@@ -1,0 +1,14 @@
+{
+  "name": "csv-audit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Auditor estructural CSV local y offline",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test",
+    "package": "bash scripts/package.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

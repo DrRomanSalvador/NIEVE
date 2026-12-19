@@ -96,7 +96,7 @@
         '<li>Espesor total: ' + esc(item.snow_depth?.status || "Sin datos") + '</li>' +
         '<li>Previsión horaria: ' + esc(item.hourly_forecast?.status || "Sin datos") + '</li>' +
         '<li>Histórico 7 días: ' + esc(item.history_7d?.status || "Sin datos") + '</li></ul>' +
-        '<p><a href="' + esc(item.official_part?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Parte oficial Aramón</a> · ' +
+        '<p>' + (weather.source_url ? '<a href="' + esc(weather.source_url) + '" target="_blank" rel="noopener noreferrer">Estación AEMET</a> · ' : '') + '<a href="' + esc(item.official_part?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Parte oficial Aramón</a> · ' +
         '<a href="' + esc(item.webcams?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Webcams oficiales</a></p></div>';
     }).join("");
     const forecast = resorts.formigal?.daily_mountain_forecast?.shared_regional_payload || {};

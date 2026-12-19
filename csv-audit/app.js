@@ -26,7 +26,7 @@ function audit(input,name,size){
 }
 function render(r){
  const metrics=[["Filas de datos",r.rows],["Columnas",r.columns],["Incidencias",r.issues],["Celdas vacías",r.missing]];
- summary.innerHTML=metrics.map(([k,v])=>'<div class="metric"><b>'+v+'</b><span>'+k+'</span></div>').join("");
+ summary.replaceChildren(...metrics.map(([k,v])=>{const box=document.createElement("div"),value=document.createElement("b"),label=document.createElement("span");box.className="metric";value.textContent=String(v);label.textContent=k;box.append(value,label);return box;}));
  const items=[
  ["Encabezados vacíos",r.emptyHeaders.length,r.emptyHeaders.length?"Posiciones: "+r.emptyHeaders.join(", "):"Ninguno"],
  ["Encabezados duplicados",r.duplicateHeaders.length,r.duplicateHeaders.join(", ")||"Ninguno"],
@@ -36,10 +36,9 @@ function render(r){
  ["Registros duplicados",r.duplicateRows.length,r.duplicateRows.length?"Líneas: "+r.duplicateRows.slice(0,30).join(", "):"Ninguno"],
  ["Delimitador",r.delimiter==="\t"?"TAB":r.delimiter,r.columns+" columnas detectadas"]
  ];
- checks.innerHTML=items.map(([label,count,detail])=>'<tr><td>'+escapeHTML(label)+'</td><td class="'+(Number(count)>0?"warn":"ok")+'">'+escapeHTML(String(count))+'</td><td>'+escapeHTML(detail)+'</td></tr>').join("");
+ checks.replaceChildren(...items.map(([label,count,detail])=>{const tr=document.createElement("tr"),name=document.createElement("td"),value=document.createElement("td"),description=document.createElement("td");name.textContent=label;value.textContent=String(count);value.className=Number(count)>0?"warn":"ok";description.textContent=detail;tr.append(name,value,description);return tr;}));
  results.hidden=false;
 }
-function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function report(r){return ["CSV AUDIT — INFORME DE CALIDAD","Archivo: "+r.name,"Tamaño: "+r.size+" bytes","Fecha: "+r.checkedAt,"Filas de datos: "+r.rows,"Columnas: "+r.columns,"Delimitador: "+(r.delimiter==="\t"?"TAB":r.delimiter),"Incidencias estructurales: "+r.issues,"","Encabezados vacíos: "+r.emptyHeaders.join(", "),"Encabezados duplicados: "+r.duplicateHeaders.join(", "),"Filas inconsistentes: "+JSON.stringify(r.inconsistent),"Filas vacías: "+r.blankRows,"Celdas vacías: "+r.missing,"Registros duplicados (líneas): "+r.duplicateRows.join(", "),"","El análisis se ejecutó localmente. No certifica la validez semántica de los datos."].join("\n");}
 fileInput.addEventListener("change",async()=>{const f=fileInput.files[0];if(!f)return;status.textContent="Analizando "+f.name+"…";results.hidden=true;if(f.size>20*1024*1024){status.textContent="Archivo superior al límite de 20 MB.";return;}try{const content=await f.text();latest=audit(content,f.name,f.size);render(latest);status.textContent="Análisis completado. El archivo no se ha enviado a ningún servidor.";}catch(e){latest=null;status.textContent="No se pudo analizar: "+e.message;}});
 download.addEventListener("click",()=>{if(!latest)return;const blob=new Blob([report(latest)],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(latest.name.replace(/\.csv$/i,"")||"csv")+".audit.txt";a.click();URL.revokeObjectURL(url);});

@@ -81,7 +81,7 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
         if actual.lower() != entry["sha256"].lower():
             errors.append(f"entry_{index}_sha256_mismatch:{entry['file']}")
             continue
-        verified.append({"file": entry["file"], "sha256": actual, "source": entry["source"]})
+        verified.append({"file": entry["file"], "sha256": actual, "source": entry["source"], "license": entry["license"]})
     if not entries:
         errors.append("no_raw_source_files_registered")
     return {"status": "PASS" if entries and not errors else "BLOCKED", "verified_files": verified, "errors": errors}
@@ -238,6 +238,11 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
 def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_season: str) -> dict[str, Any]:
     manifest_result = verify_raw_manifest(raw_dir, manifest_path)
     rows = read_normalized(normalized_path)
+    admitted_pairs = {(item["source"], item["license"]) for item in manifest_result["verified_files"]}
+    unregistered_pairs = sorted({(row["source"], row["license"]) for row in rows} - admitted_pairs)
+    if unregistered_pairs:
+        manifest_result["errors"].append("normalized_source_or_license_not_in_verified_manifest")
+        manifest_result["status"] = "BLOCKED"
     evaluation = evaluate(rows, holdout_season) if rows else {
         "status": "BLOCKED_NO_NORMALIZED_ROWS", "holdout_season": holdout_season,
         "training_observation_rows": 0, "holdout_forecast_rows": 0,

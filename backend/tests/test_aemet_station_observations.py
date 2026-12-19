@@ -72,6 +72,8 @@ def test_parse_aemet_last_seven_daily_summaries():
           <td>36 03:00</td><td>16 03:10</td><td>1.1</td></tr>
       <tr><td>17 dic</td><td>3.9 02:30</td><td>-1.7 22:40</td><td>0.9</td>
           <td>27 15:20</td><td>10 04:40</td><td>8.2</td></tr>
+      <tr><td>mar 16</td><td>2.0</td><td>-1.0</td><td>0.5</td>
+          <td>20</td><td>10</td><td>0.0</td></tr>
     </table></body></html>
     """
     result = parse_aemet_daily_summaries(
@@ -80,7 +82,8 @@ def test_parse_aemet_last_seven_daily_summaries():
     )
     assert result["status"] == "AVAILABLE"
     assert result["station_id"] == "9445L"
-    assert len(result["summaries"]) == 2
+    assert len(result["summaries"]) == 3
+    assert result["summaries"][0]["date"] == "2026-12-16"
     latest = result["summaries"][-1]
     assert latest["date"] == "2026-12-18"
     assert latest["tmax_c"] == -1.3

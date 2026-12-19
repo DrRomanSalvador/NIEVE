@@ -1,0 +1,151 @@
+name: source-validation-live
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1,4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-validation-live
+  cancel-in-progress: false
+
+jobs:
+  saih:
+    name: SAIH live acquisition and parse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Download and parse official SAIH station pages
+        run: python scripts/probe_saih_telenivometers.py
+      - name: Require actual non-null source observations
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("artifacts/saih-telenivometer-live-probe.json", encoding="utf-8"))
+          stations=p.get("stations", [])
+          rows=[o for s in stations for o in s.get("observations", []) if o.get("value") is not None]
+          print({"station_count":len(stations),"non_null_rows":len(rows)})
+          if not stations or not rows:
+              raise SystemExit("SAIH_NO_LIVE_OBSERVATIONS")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-validation-saih
+          path: artifacts/saih-telenivometer-live-probe.json
+          if-no-files-found: warn
+
+  erhin:
+    name: ERHIN access and licence gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify MITECO robots policy without bypass
+        run: |
+          python - <<'PY'
+          import urllib.robotparser
+          from urllib.request import Request, urlopen
+          from urllib.error import URLError, HTTPError
+          url="https://www.miteco.gob.es/robots.txt"
+          rp=urllib.robotparser.RobotFileParser()
+          rp.set_url(url)
+          try:
+              req=Request(url, headers={"User-Agent":"NivoFusion-Pyrenees/0.6.1 (public source validation)"})
+              with urlopen(req, timeout=12) as response:
+                  body=response.read(512_000).decode("utf-8", "replace")
+              rp.parse(body.splitlines())
+              allowed=rp.can_fetch("NivoFusion-Pyrenees", "https://gis.miteco.gob.es/descargas/app/DescargaFichero?f=pertigas_peninsula_etrs89.zip")
+              print({"source":"MITECO_ERHIN_GIS","robots_retrieved":True,"download_allowed":allowed,
+                     "status":"ACCESSIBLE" if allowed else "BLOCKED_ROBOTS"})
+              if not allowed:
+                  raise SystemExit("ERHIN_BLOCKED_ROBOTS_POLICY")
+          except (URLError, HTTPError, TimeoutError) as exc:
+              print({"source":"MITECO_ERHIN_GIS","status":"BLOCKED_ROBOTS_UNVERIFIED","error_type":type(exc).__name__})
+              raise SystemExit("ERHIN_BLOCKED_ROBOTS_UNVERIFIED")
+          PY
+      - name: Record historical ERHIN legal boundary
+        if: always()
+        run: |
+          {
+            echo "## ERHIN"
+            echo "- GIS access is fail-closed: no robots bypass."
+            echo "- Field-campaign products remain CONDITIONAL pending product-level reuse terms."
+            echo "- Basin ASTER/VAFN outputs are model products, not field observations."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  sentinel2:
+    name: Sentinel-2 STAC, COG download and NDSI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Search STAC, download COG windows, compute NDSI and QA
+        run: python scripts/probe_public_sentinel2.py --output artifacts/sentinel2-live-probes.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-validation-sentinel2
+          path: artifacts/sentinel2-live-probes.json
+          if-no-files-found: warn
+
+  ecmwf:
+    name: ECMWF AIFS and IFS GRIB2 download and parse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies and ecCodes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-tools
+          pip install -r backend/requirements.txt
+      - name: Download and parse latest ECMWF open-data bundle
+        run: python scripts/probe_ecmwf_open_data.py --output artifacts/ecmwf-live-probe.json --raw-dir artifacts/raw-grib
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-validation-ecmwf
+          path: artifacts/ecmwf-live-probe.json
+          if-no-files-found: warn
+
+  persistence-gate:
+    name: Isolated PostgreSQL persistence credential gate
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a dedicated non-production database URL
+        env:
+          SOURCE_VALIDATION_DATABASE_URL: ${{ secrets.SOURCE_VALIDATION_DATABASE_URL }}
+        run: |
+          if [ -z "$SOURCE_VALIDATION_DATABASE_URL" ]; then
+            echo "::error::MISSING_CREDENTIALS: SOURCE_VALIDATION_DATABASE_URL is not configured."
+            echo "No source is LIVE: PostgreSQL persistence and predictor/backtest use are not established."
+            exit 1
+          fi
+          case "$SOURCE_VALIDATION_DATABASE_URL" in
+            *nieve-production*|*railway.app*)
+              echo "::error::REFUSED_PRODUCTION_DATABASE: use a dedicated isolated validation database."
+              exit 1
+              ;;
+          esac
+          echo "Dedicated validation database URL is present; credentials are not printed."

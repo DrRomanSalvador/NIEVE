@@ -6,7 +6,7 @@
 
 ## Files
 
-- `data/raw/manifest.json`: SHA-256/provenance/licence manifest. Each entry must include `file`, `source`, `url`, `downloaded_at`, `license`, `commercial_use: true`, `unit`, `coverage`, `sha256`.
+- `data/raw/manifest.json`: SHA-256/provenance/licence manifest. Each entry must include `file`, `source`, `url`, `downloaded_at`, `license`, `validation_use: true`, explicit boolean `commercial_use`, `unit`, `coverage`, `sha256`. Validation admission and commercial clearance are separate: research/validation may run under a permitted non-commercial licence, but GO remains blocked unless every admitted source permits the intended commercial use.
 - `data/raw/`: exact source bytes. Do not commit raw documents unless redistribution is permitted; private raw files can be stored in controlled storage and their immutable checksum recorded.
 - `data/normalized/observations.csv`: normalized long table. Canonical units: cm, kg/m3, mm, degC, m/s, W/m2, m, or 1 for event/probability.
 - `backend/app/data_to_validation.py`: fail-closed evaluator, coverage/QC summary and SVG diagnostics when matched independent pairs exist.

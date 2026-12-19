@@ -11,7 +11,7 @@ from app.data_to_validation import coverage_summary, evaluate, read_normalized, 
 
 FIELDS = [
     "station_id", "valid_time", "variable", "value", "unit", "source",
-    "license", "retrieved_at", "quality_flag", "record_type", "issue_time", "season",
+    "license", "retrieved_at", "quality_flag", "record_type", "source_type", "issue_time", "season",
 ]
 
 
@@ -19,9 +19,9 @@ def row(station, valid, variable, value, record_type, issue, season, quality="go
     return {
         "station_id": station, "valid_time": valid, "variable": variable,
         "value": str(value), "unit": {"snow_depth_cm": "cm", "temperature_c": "degC", "snow_density_kg_m3": "kg/m3", "swe_mm": "mm", "precipitation_mm": "mm", "wind_speed_ms": "m/s", "shortwave_radiation_w_m2": "W/m2", "snowline_m": "m", "ros_event": "1", "ros_probability": "1"}[variable],
-        "source": "fixture-only", "license": "SYNTHETIC_TEST_FIXTURE",
+        "source": "fixture-observation" if record_type == "observation" else "fixture-model", "license": "SYNTHETIC_TEST_FIXTURE",
         "retrieved_at": "2026-12-19T12:00:00Z", "quality_flag": quality,
-        "record_type": record_type, "issue_time": issue, "season": season,
+        "record_type": record_type, "source_type": "in_situ_observation" if record_type == "observation" else "model_output", "issue_time": issue, "season": season,
     }
 
 
@@ -154,3 +154,38 @@ def test_diagnostic_plots_are_only_written_for_real_matched_pairs(tmp_path):
     assert generated["status"] == "GENERATED"
     assert generated["n"] == 1
     assert all(Path(path).is_file() for path in generated["files"])
+
+
+
+def test_reanalysis_is_not_accepted_as_independent_snow_depth_ground_truth():
+    rows = [
+        row("S1", "2024-01-01T00:00:00Z", "snow_depth_cm", 100, "observation", "", "2023-2024"),
+        row("S1", "2024-01-02T00:00:00Z", "snow_depth_cm", 110, "observation", "", "2023-2024"),
+        row("S1", "2025-01-01T00:00:00Z", "snow_depth_cm", 120, "observation", "", "2024-2025"),
+        row("S1", "2025-01-02T00:00:00Z", "snow_depth_cm", 125, "observation", "", "2024-2025"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 130, "observation", "", "2025-2026"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 126, "forecast", "2025-12-31T12:00:00Z", "2025-2026"),
+    ]
+    for item in rows:
+        if item["record_type"] == "observation":
+            item["source_type"] = "reanalysis"
+            item["source"] = "ERA5-Land"
+    result = evaluate(rows, "2025-2026")
+    assert result["matched_snow_depth_pairs"] == 0
+    assert result["status"] == "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS"
+
+
+def test_same_provider_forecast_and_observation_are_not_independent():
+    rows = [
+        row("S1", "2024-01-01T00:00:00Z", "snow_depth_cm", 100, "observation", "", "2023-2024"),
+        row("S1", "2024-01-02T00:00:00Z", "snow_depth_cm", 110, "observation", "", "2023-2024"),
+        row("S1", "2025-01-01T00:00:00Z", "snow_depth_cm", 120, "observation", "", "2024-2025"),
+        row("S1", "2025-01-02T00:00:00Z", "snow_depth_cm", 125, "observation", "", "2024-2025"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 130, "observation", "", "2025-2026"),
+        row("S1", "2026-01-01T00:00:00Z", "snow_depth_cm", 126, "forecast", "2025-12-31T12:00:00Z", "2025-2026"),
+    ]
+    for item in rows:
+        item["source"] = "same-provider"
+    result = evaluate(rows, "2025-2026")
+    assert result["matched_snow_depth_pairs"] == 0
+    assert result["status"] == "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS"

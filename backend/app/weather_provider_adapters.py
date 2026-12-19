@@ -19,16 +19,49 @@ class _Adapter:
     async def health(self): return {"provider": self.provider_id, "status": "NOT_PROBED", "licence_status": self.licence_status}
 
 class AemetAdapter(_Adapter):
-    provider_id = "AEMET"
+    provider_id = "AEMET_OPEN_DATA"
     licence_status = "SOLO_ATRIBUCION"
     commercial_enabled = True
+
     async def current(self, **kwargs):
-        from .aemet_mountain import fetch_aemet_mountain_bulletin
-        p = await fetch_aemet_mountain_bulletin(force_refresh=kwargs.get("force_refresh", False))
-        if not p.get("observations"): raise RuntimeError("aemet_station_observations_unavailable")
-        return ProviderResult(self.provider_id, "snowfall_24h", "station_observation", p,
-            p.get("fetched_at") or _now(), p.get("valid_at"), self.licence_status,
-            "AEMET (retain logo and product-specific legal notice)")
+        from .aemet_live import fetch_aemet_live_observations
+        p = await fetch_aemet_live_observations(
+            kwargs.get("station_id"), force_refresh=kwargs.get("force_refresh", False)
+        )
+        if p.get("status") != "AVAILABLE" or not p.get("observations"):
+            raise RuntimeError("aemet_station_observations_unavailable")
+        return ProviderResult(self.provider_id, "meteorological_station_observations",
+            "station_observation", p, p.get("retrieved_at") or _now(), None,
+            self.licence_status, "Fuente: Agencia Estatal de Meteorología (AEMET).")
+
+    async def forecast(self, **kwargs):
+        from .aemet_live import fetch_aemet_municipal_forecast
+        municipality_id = kwargs.get("municipality_id")
+        if not municipality_id:
+            raise ValueError("aemet_municipality_id_required")
+        p = await fetch_aemet_municipal_forecast(
+            municipality_id, hourly=bool(kwargs.get("hourly", False)),
+            force_refresh=kwargs.get("force_refresh", False)
+        )
+        if p.get("status") != "AVAILABLE":
+            raise RuntimeError("aemet_municipal_forecast_unavailable")
+        return ProviderResult(self.provider_id, "municipal_weather_forecast",
+            "official_forecast", p.get("data"), p.get("retrieved_at") or _now(),
+            None, self.licence_status, "Fuente: Agencia Estatal de Meteorología (AEMET).")
+
+    async def snow(self, **kwargs):
+        from .aemet_live import fetch_aemet_nivological_forecast
+        area = kwargs.get("area")
+        if not area:
+            raise ValueError("aemet_nivological_area_required")
+        p = await fetch_aemet_nivological_forecast(
+            area, force_refresh=kwargs.get("force_refresh", False)
+        )
+        if p.get("status") != "AVAILABLE":
+            raise RuntimeError("aemet_nivological_forecast_unavailable")
+        return ProviderResult(self.provider_id, "official_nivological_forecast",
+            "nivological_forecast", p.get("data"), p.get("retrieved_at") or _now(),
+            None, self.licence_status, "Fuente: Agencia Estatal de Meteorología (AEMET).")
 
 class ClmsAdapter(_Adapter):
     provider_id = "COPERNICUS_CLMS"

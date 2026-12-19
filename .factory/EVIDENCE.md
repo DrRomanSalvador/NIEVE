@@ -28,3 +28,6 @@
 - Production/Railway untouched; no secrets/variables changed; no Actions run; spend €0.00.
 
 See docs/MULTISOURCE_COMMERCIAL_GATE.md.
+
+- Added a fail-closed guard in backend/app/weather.py: mode=public now raises when COMMERCIAL_BUILD=true; test added in backend/tests/test_commercial_weather_gate.py. This gate has not been executed.
+- The deployment/build pipeline does not yet enforce COMMERCIAL_BUILD=true, and the provider resolver is not wired into the forecast/simulation path. Do not treat this as proof that any existing deployment or artifact is commercially clean.

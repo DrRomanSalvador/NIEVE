@@ -207,3 +207,26 @@ def test_persistence_and_climatology_exclude_data_retrieved_after_forecast_issue
     result = evaluate(rows, "2025-2026")
     assert result["matched_snow_depth_pairs"] == 0
     assert result["status"] == "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS"
+
+
+def test_unlicensed_raw_manifest_blocks_metrics_even_when_normalized_rows_exist(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    content = b"restricted source"
+    (raw / "restricted.csv").write_bytes(content)
+    manifest = raw / "manifest.json"
+    manifest.write_text(json.dumps({"entries": [{
+        "file": "restricted.csv", "source": "CHE-SAIH", "url": "https://example.invalid/restricted.csv",
+        "downloaded_at": "2026-12-19T12:00:00Z", "license": "commercial terms unconfirmed",
+        "commercial_use": False, "unit": "mixed", "coverage": "station N003",
+        "sha256": hashlib.sha256(content).hexdigest(),
+    }]}))
+    normalized = tmp_path / "observations.csv"
+    with normalized.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerow(row("N003", "2025-01-01T00:00:00Z", "snow_depth_cm", 20, "observation", "", "2024-2025"))
+    result = run(raw, manifest, normalized, "2025-2026")
+    assert result["decision"] == "NO-GO"
+    assert result["evaluation"]["status"] == "BLOCKED_RAW_MANIFEST"
+    assert result["evaluation"]["snow_depth_cm"]["model"]["mae"] is None

@@ -189,3 +189,44 @@ def test_aifs_tiny_snowfall_excess_is_capped_and_reported_as_roundoff():
     assert result["metadata"]["snowfall_precipitation_roundoff_tolerance_mm_per_hour"] == pytest.approx(0.01)
     assert result["metadata"]["snowfall_precipitation_roundoff_adjustments"] == 1
     assert result["metadata"]["max_snowfall_precipitation_roundoff_delta_mm_per_hour"] == pytest.approx(0.005)
+
+def test_aifs_tiny_cumulative_snowfall_decrease_is_zeroed_and_audited():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] == "sf":
+            row["step_start_hours"] = 0
+            step = row["step_end_hours"]
+            row["value"] = 0.5 * step
+            if step == 108:
+                row["value"] = 75.0
+            elif step == 114:
+                row["value"] = 75.4863
+            elif step == 120:
+                row["value"] = 75.4844
+            elif step >= 126:
+                row["value"] = 76.0 + (step - 126) * 0.5
+    result = _build(rows)
+    assert result["data"][119]["snowfall_cm"] == pytest.approx(0.0)
+    metadata = result["metadata"]
+    assert metadata["cumulative_snowfall_roundoff_tolerance_mm"] == pytest.approx(0.01)
+    assert metadata["cumulative_snowfall_roundoff_adjustments"] == 1
+    assert metadata["cumulative_snowfall_roundoff_adjustment_leads_hours"] == [120]
+    assert metadata["max_cumulative_snowfall_roundoff_delta_mm"] == pytest.approx(0.0019)
+
+
+def test_aifs_material_cumulative_snowfall_decrease_still_fails_closed():
+    rows = _rows()
+    for row in rows:
+        if row["parameter"] == "sf":
+            row["step_start_hours"] = 0
+            step = row["step_end_hours"]
+            row["value"] = 0.5 * step
+            if step == 114:
+                row["value"] = 75.4863
+            elif step == 120:
+                row["value"] = 75.0
+    with pytest.raises(
+        ValueError,
+        match=r"sf_cumulative_accumulation_decreased:step=120:previous=75.4863:current=75",
+    ):
+        _build(rows)

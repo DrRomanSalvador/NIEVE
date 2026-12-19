@@ -520,6 +520,8 @@ async def unified_prediction_fusion(
 
     prediction_status = "AVAILABLE"
     prediction = None
+    weather_bundle = None
+    snow_report = None
     if RESORTS.get(resort) is None:
         prediction_status = "UNAVAILABLE"
         prediction_reason = "No independently configured hourly weather coordinates/provider for this resort."
@@ -598,6 +600,9 @@ async def unified_prediction_fusion(
         "prediction_status": prediction_status,
         "prediction_reason": prediction_reason,
         "prediction": prediction,
+        "weather_forecast_status": "AVAILABLE" if isinstance(weather_bundle, dict) and len(weather_bundle.get("data", [])) == 336 else "UNAVAILABLE",
+        "weather_forecast_hourly_rows": len(weather_bundle.get("data", [])) if isinstance(weather_bundle, dict) else 0,
+        "weather_forecast_provenance": weather_bundle.get("metadata", {}) if isinstance(weather_bundle, dict) else None,
         "prediction_inputs_current_engine": [
             "hourly_weather_forecast",
             "aramon_sector_snow_depth_observation",

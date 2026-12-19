@@ -1,0 +1,89 @@
+:root {
+  color-scheme: dark;
+  --bg: #091722;
+  --panel: #10222f;
+  --line: #1d3446;
+  --text: #e8f1f7;
+  --muted: #93a9b8;
+  --ok: #3ddc97;
+  --warn: #f5b942;
+  --bad: #ff6b6b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.trust-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: end;
+  padding: 20px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.eyebrow { margin: 0; font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+h1 { margin: 4px 0; font-size: 1.5rem; }
+h2 { margin: 0 0 8px; font-size: 1rem; }
+.sub { margin: 0; color: var(--muted); font-size: .85rem; max-width: 46ch; }
+.status-line { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.muted { color: var(--muted); }
+.small { font-size: .8rem; }
+.wrap { padding: 16px; display: grid; gap: 14px; max-width: 1080px; margin: 0 auto; }
+.kpis { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); }
+.kpi {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 2px;
+}
+.kpi-label { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.kpi strong { font-size: 1.4rem; }
+.kpi.ok strong { color: var(--ok); }
+.kpi.warn strong { color: var(--warn); }
+.kpi.bad strong { color: var(--bad); }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+input, select, button {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 11px; font: inherit; min-height: 42px;
+}
+input { flex: 1 1 180px; }
+button { cursor: pointer; }
+button:hover, button:focus-visible { border-color: var(--ok); }
+.layout { display: grid; gap: 14px; }
+.list-card, .detail-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+}
+.list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.source-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.source-row.is-selected { outline: 1px solid var(--ok); border-radius: 8px; }
+.source-button {
+  width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px;
+  align-items: center; background: transparent; border: 1px solid transparent; padding: 8px;
+}
+.source-name { font-weight: 600; font-size: .92rem; overflow-wrap: anywhere; }
+.source-meta { grid-column: 1; font-size: .75rem; color: var(--muted); }
+.pill {
+  justify-self: end; padding: 3px 8px; border-radius: 999px; font-size: .72rem;
+  border: 1px solid var(--line); white-space: nowrap;
+}
+.pill-ok, .verdict-fresco { color: var(--ok); border-color: var(--ok); }
+.pill-warn, .verdict-vencido { color: var(--warn); border-color: var(--warn); }
+.pill-bad, .verdict-sin_datos { color: var(--bad); border-color: var(--bad); }
+.pill-wait, .verdict-sin_edad, .verdict-sin_politica { color: var(--muted); }
+.verdict-desactivado { color: var(--muted); border-style: dashed; }
+.detail-grid { display: grid; gap: 8px; margin: 10px 0; }
+.field { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.field-label { font-size: .78rem; color: var(--muted); }
+.field-value { font-size: .85rem; text-align: right; overflow-wrap: anywhere; }
+.notice { border-radius: 10px; padding: 10px 12px; font-size: .85rem; border: 1px solid var(--line); background: var(--panel); }
+.notice-error { border-color: var(--bad); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.notice-info { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (min-width: 720px) {
+  .kpis { grid-template-columns: repeat(6, 1fr); }
+  .layout { grid-template-columns: 1.4fr 1fr; align-items: start; }
+  .wrap { padding: 24px; }
+  h1 { font-size: 1.9rem; }
+}

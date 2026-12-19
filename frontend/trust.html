@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091722">
+  <title>NIEVE Data Intelligence · Estado de datos</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/trust.css">
+</head>
+<body>
+  <header class="trust-header">
+    <div>
+      <p class="eyebrow">NIEVE DATA INTELLIGENCE</p>
+      <h1>Estado de datos</h1>
+      <p class="sub">Disponibilidad y frescura de fuentes. No evalúa exactitud, nieve, apertura ni seguridad.</p>
+    </div>
+    <div class="status-line">
+      <span id="availability" class="pill pill-wait">Comprobando…</span>
+      <span id="evaluated-at" class="muted">—</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="error-box" class="notice notice-error" role="alert" hidden>
+      <strong>No se pudo cargar el estado de datos.</strong>
+      <span id="error-detail"></span>
+      <button type="button" id="retry">Reintentar</button>
+    </section>
+
+    <section class="kpis" aria-label="Resumen">
+      <div class="kpi"><span class="kpi-label">Fuentes</span><strong id="kpi-total">—</strong></div>
+      <div class="kpi ok"><span class="kpi-label">Frescas</span><strong id="kpi-fresco">—</strong></div>
+      <div class="kpi warn"><span class="kpi-label">Vencidas</span><strong id="kpi-vencido">—</strong></div>
+      <div class="kpi bad"><span class="kpi-label">Sin datos</span><strong id="kpi-sin-datos">—</strong></div>
+      <div class="kpi mute"><span class="kpi-label">Desactivadas</span><strong id="kpi-desactivado">—</strong></div>
+      <div class="kpi mute"><span class="kpi-label">Sin política</span><strong id="kpi-sin-politica">—</strong></div>
+    </section>
+
+    <section class="controls">
+      <label for="q" class="sr-only">Buscar fuente</label>
+      <input id="q" type="search" placeholder="Buscar fuente…" autocomplete="off">
+      <label for="filter" class="sr-only">Filtrar por veredicto</label>
+      <select id="filter">
+        <option value="">Todos los veredictos</option>
+        <option value="FRESCO">Frescas</option>
+        <option value="VENCIDO">Vencidas</option>
+        <option value="SIN_DATOS">Sin datos</option>
+        <option value="DESACTIVADO">Desactivadas</option>
+        <option value="SIN_POLITICA">Sin política</option>
+        <option value="SIN_EDAD">Sin antigüedad</option>
+      </select>
+      <button type="button" id="refresh">Actualizar</button>
+    </section>
+
+    <section class="layout">
+      <div class="list-card">
+        <div class="list-head"><h2>Fuentes monitorizadas</h2><span id="list-count" class="muted"></span></div>
+        <ul id="source-list" class="source-list" aria-live="polite">
+          <li class="muted empty">Cargando fuentes…</li>
+        </ul>
+      </div>
+      <aside id="detail" class="detail-card" aria-label="Ficha de fuente">
+        <h2>Ficha de fuente</h2>
+        <p class="muted">Selecciona una fuente para ver su detalle.</p>
+      </aside>
+    </section>
+
+    <section class="notice notice-info">
+      <strong>Alcance:</strong> esta pantalla informa de disponibilidad y frescura según una política declarada.
+      Los campos sin documentar se muestran como <em>AUSENTE</em>, nunca como cero. Los umbrales son política
+      operativa, no un SLA acordado.
+    </section>
+  </main>
+  <script src="/static/trust.js" defer></script>
+</body>
+</html>

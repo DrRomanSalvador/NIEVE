@@ -171,7 +171,7 @@ async def load_latest_aifs_single_values(*, max_age_hours: float = 15.0) -> dict
                 if not await _initialize_locked():
                     return None
                 cursor = await _CONNECTION.execute(
-                    """SELECT id, run_issued_at, retrieved_at, raw_sha256, attribution
+                    """SELECT id, run_issued_at, retrieved_at, raw_sha256, attribution, license_status
                        FROM public.nwp_forecast_run
                        WHERE source_id=%s AND model_id=%s AND stream=%s AND product_type=%s
                          AND run_issued_at >= NOW() - (%s * INTERVAL '1 hour')
@@ -181,7 +181,7 @@ async def load_latest_aifs_single_values(*, max_age_hours: float = 15.0) -> dict
                 run = await cursor.fetchone()
                 if run is None:
                     return None
-                run_id, issued, retrieved, digest, attribution = run
+                run_id, issued, retrieved, digest, attribution, license_status = run
                 cursor = await _CONNECTION.execute(
                     """SELECT member_id, parameter, step_start_hours, step_end_hours,
                               valid_at, value, units, grid_latitude, grid_longitude,
@@ -201,7 +201,7 @@ async def load_latest_aifs_single_values(*, max_age_hours: float = 15.0) -> dict
                 return {
                     "run_id": int(run_id), "run_issued_at_utc": issued.isoformat(),
                     "retrieved_at_utc": retrieved.isoformat(), "raw_sha256": digest,
-                    "attribution": attribution, "values": values,
+                    "attribution": attribution, "license_status": license_status, "values": values,
                 }
     except Exception as exc:
         logger.warning("aifs_forecast_read_failed error=%s", type(exc).__name__)

@@ -445,8 +445,8 @@ async def _ingest_station_window_candidates(
             # and signed URL query strings before persistence.
             detail = str(exc)
             detail = re.sub(
-                r"(https?://[^\\s?]+)\\?[^\\s]+",
-                r"\\1?[REDACTED]",
+                r"(https?://[^\s?]+)\?[^\s]+",
+                r"\1?[REDACTED]",
                 detail,
                 flags=re.IGNORECASE,
             )
@@ -463,8 +463,8 @@ async def _ingest_station_window_candidates(
                 if secret:
                     detail = detail.replace(secret, "[REDACTED]")
             detail = re.sub(
-                r"(?i)(authorization|x-amz-security-token|aws_secret_access_key|aws_access_key_id)(\\s*[:=]\\s*)[^\\s,;]+",
-                r"\\1\\2[REDACTED]",
+                r"(?i)(authorization|x-amz-security-token|aws_secret_access_key|aws_access_key_id)(\s*[:=]\s*)[^\s,;]+",
+                r"\1\2[REDACTED]",
                 detail,
             )
             if detail:

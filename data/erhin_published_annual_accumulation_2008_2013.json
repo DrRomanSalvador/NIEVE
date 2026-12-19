@@ -9,7 +9,7 @@
   "publication": "Cuadernos de Investigación Geográfica 43(1), 2017, pp.233-254",
   "doi": "10.18172/cig.3042",
   "source_url": "https://publicaciones.unirioja.es/ojs/index.php/cig/en/article/download/3042/2892/6088",
-  "license_status": "OPEN_ACCESS_REUSE_TERMS_TO_VALIDATE",
+  "license_status": "CC-BY-4.0_JOURNAL_POLICY",
   "methodology": {
     "period": "Hydrological years 2008/09 through 2013/14; Table 2 labels 2008-2013",
     "measurement": "Daily snow depth at 23:45 from ERHIN telenivometers; daily snowfall accumulation derived from successive snow-depth values",
@@ -287,7 +287,10 @@
     "data_class": "PUBLISHED_FIELD_OBSERVATION_AGGREGATE",
     "source_instrument": "ERHIN_TELENIVOMETERS",
     "independent_ground_observation": true,
-    "source_reuse": "Verify publication licence before commercial redistribution",
-    "attribution": "Navarro-Serrano, F.; López-Moreno, J.I. (2017), Cuadernos de Investigación Geográfica 43(1), 233–254. DOI 10.18172/cig.3042."
-  }
+    "source_reuse": "The journal policy states that published articles are licensed CC BY 4.0. Reuse these article-derived annual aggregate values with attribution to the authors, journal and DOI. This file is a transcription of published annual aggregates, not raw sensor telemetry; underlying raw ERHIN series are not included.",
+    "attribution": "Navarro-Serrano, F.; López-Moreno, J.I. (2017), Cuadernos de Investigación Geográfica 43(1), 233–254. DOI 10.18172/cig.3042.",
+    "commercial_use": true,
+    "commercial_use_scope": "Published article-derived aggregate values only; not raw ERHIN sensor series or other MITECO/CHE products."
+  },
+  "license_reference": "https://publicaciones.unirioja.es/ojs/index.php/cig/es/about"
 }

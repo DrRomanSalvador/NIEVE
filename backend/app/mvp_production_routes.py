@@ -40,6 +40,7 @@ async def live_aramon_pilot_status():
         forecast = continuous_store.get("aemet_mountain_forecast", max_age_seconds=12 * 60 * 60)
         snow = continuous_store.get("aemet_mountain_bulletin", max_age_seconds=36 * 60 * 60)
         station_weather = continuous_store.get("aemet_station_observations", max_age_seconds=2 * 60 * 60)
+        daily_history = continuous_store.get("aemet_daily_history", max_age_seconds=24 * 60 * 60)
         sources = continuous_store.snapshot()
     except Exception as exc:
         raise HTTPException(status_code=503, detail="pilot_postgres_store_unavailable") from exc
@@ -49,6 +50,8 @@ async def live_aramon_pilot_status():
     observations = (snow_payload or {}).get("observations") or []
     station_payload = (station_weather or {}).get("payload") or (station_weather or {}).get("last_success_payload") or {}
     station_rows = station_payload.get("stations") or {}
+    daily_history_payload = (daily_history or {}).get("payload") or (daily_history or {}).get("last_success_payload") or {}
+    daily_history_stations = daily_history_payload.get("stations") or {}
     snowfall_by_resort = {}
     for item in observations:
         resort = item.get("resort")
@@ -108,6 +111,23 @@ async def live_aramon_pilot_status():
             "relative_humidity_pct": latest_weather.get("relative_humidity_pct"),
             "source_url": station.get("source_url"),
         }
+        station_history = daily_history_stations.get(resort) or {}
+        history_rows = station_history.get("observations") or []
+        history_status = "NOT_AVAILABLE" if not history_rows else (
+            "STALE" if (daily_history or {}).get("status") == "DEGRADED_LAST_SUCCESS" else station_history.get("status", "AVAILABLE")
+        )
+        history_7d = {
+            "status": history_status,
+            "temporal_resolution": "daily",
+            "days_returned": len(history_rows),
+            "observations": history_rows,
+            "station_id": station_history.get("station_id"),
+            "source_url": station_history.get("source_url") or (daily_history or {}).get("source_url"),
+            "fetched_at": (daily_history or {}).get("last_success_at") or (daily_history or {}).get("fetched_at"),
+            "attribution": daily_history_payload.get("attribution"),
+            "license_reference": daily_history_payload.get("license_reference"),
+            "limitations": daily_history_payload.get("limitations") or [],
+        }
         resorts[resort] = {
             "official_part": {
                 "status": "LINK_ONLY_NOT_LICENSED_FOR_INGESTION",
@@ -132,7 +152,7 @@ async def live_aramon_pilot_status():
                 "shared_regional_payload": forecast_payload,
                 "source_scope": "Pirineo Aragonés; not piste-level",
             },
-            "history_7d": {"status": "NOT_IMPLEMENTED"},
+            "history_7d": history_7d,
         }
 
     return _no_store({
@@ -144,6 +164,7 @@ async def live_aramon_pilot_status():
             "aemet_mountain_forecast": forecast,
             "aemet_mountain_bulletin": snow,
             "aemet_station_observations": station_weather,
+            "aemet_daily_history": daily_history,
             "continuous_store": sources,
         },
         "alerts": {"panel": "NOT_IMPLEMENTED", "email": "NOT_CONFIGURED", "deduplication": "NOT_IMPLEMENTED"},
@@ -348,8 +369,21 @@ async def live_aramon_pilot_csv():
         else:
             writer.writerow([resort, "daily_mountain_forecast", forecast.get("status"),
                              "", "", "AEMET", "", "", "", "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION"])
-        writer.writerow([resort, "history_7d", data.get("history_7d", {}).get("status"),
-                         "", "", "", "", "", "", "", ""])
+        history = data.get("history_7d") or {}
+        history_rows = history.get("observations") or []
+        if history_rows:
+            for day in history_rows:
+                writer.writerow([
+                    resort, "aemet_daily_history", history.get("status"),
+                    json.dumps(day, ensure_ascii=False, sort_keys=True), "daily",
+                    "AEMET " + str(history.get("station_id") or ""),
+                    history.get("source_url", ""), day.get("date", ""),
+                    history.get("fetched_at", ""), "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION",
+                ])
+        else:
+            writer.writerow([resort, "aemet_daily_history", history.get("status"),
+                             "", "daily", "AEMET", history.get("source_url", ""),
+                             "", history.get("fetched_at", ""), "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION"])
     headers = {
         "Cache-Control": "no-store",
         "Content-Disposition": 'attachment; filename="live-aramon-status.csv"',
@@ -420,6 +454,18 @@ async def live_aramon_pilot_pdf():
         table_rows.append([
             resort.title(), "Previsión horaria", str(data.get("hourly_forecast", {}).get("status", "UNKNOWN")), "Sin dato", "—",
         ])
+        history = data.get("history_7d") or {}
+        for day in history.get("observations") or []:
+            daily_detail = (
+                str(day.get("date") or "Fecha no disponible")
+                + "; Tmax " + str(day.get("tmax_c") if day.get("tmax_c") is not None else "—") + " °C"
+                + "; Tmin " + str(day.get("tmin_c") if day.get("tmin_c") is not None else "—") + " °C"
+                + "; precipitación " + str(day.get("precipitation_00_24_mm") if day.get("precipitation_00_24_mm") is not None else "—") + " mm"
+            )
+            table_rows.append([
+                resort.title(), "Histórico diario AEMET", str(history.get("status", "UNKNOWN")),
+                daily_detail, "AEMET " + str(history.get("station_id") or ""),
+            ])
     table = Table(table_rows, colWidths=[22*mm, 27*mm, 42*mm, 46*mm, 37*mm], repeatRows=1)
     table.setStyle(TableStyle([
         ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#24364b")),

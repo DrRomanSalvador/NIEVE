@@ -38,3 +38,37 @@
 - **CHE-SAIH:** históricos a solicitud; no se ha acreditado en esta revisión una licencia comercial/redistribución para la exportación concreta.
 
 La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La revisión no constituye asesoramiento jurídico ni sustituye confirmación del proveedor para cada dataset concreto.
+
+
+## DATA-TO-VALIDATION — producto y admisión de datos (19-12-2026)
+
+| Fuente | Uso comercial | Atribución / condición | Decisión de adquisición |
+|---|---|---|---|
+| AEMET OpenData 9445L/9451F | Reutilización de información pública permitida bajo el marco AEMET; confirmar condiciones del producto concreto | Citar AEMET, conservar metadatos/fechas y significado técnico; API key vigente | Sin histórico descargado en esta rama; clave API requerida para endpoints |
+| MITECO ERHIN GIS | Sí, para la cartografía ERHIN publicada en la página específica | © MITECO; no implica licencia automática sobre mediciones ni IP de terceros en documentos | Inventario GIS separado de mediciones; descarga GIS anterior bloqueada por robots no verificable |
+| MITECO ERHIN informes/campañas | Condicional por documento y derechos de terceros | Aviso legal MITECO con atribución; revisar cada documento | No usar ASTER/VAFN como ground truth |
+| CHE-SAIH N003/N004 | No acreditado para el export concreto | Requerir permiso escrito, QC, unidades, atribución y redistribución | Sin serie bruta histórica recibida |
+| ERA5-Land | Sí, con licencia Copernicus y términos CDS | Citar catálogo CDS y atribuir Copernicus Climate Change Service | Reanálisis meteorológico, covariable; no observación de nieve |
+| CERRA | Condicional a términos del producto CDS concreto; Copernicus permite reutilización con atribución | Citar el producto y Copernicus | Reanálisis, covariable; no ground truth |
+| Copernicus CLMS | Sí, sujeto a política abierta y términos del producto | Atribuir Copernicus y producto/versión/año; preservar QA y resolución | Producto satelital/modelado; no medición de pista |
+| Aramón | No, hasta permiso escrito de uso comercial | Licencia contractual y alcance de almacenamiento/derivados/display | Excluido |
+
+Referencias oficiales: https://www.aemet.es/es/datos_abiertos/AEMET_OpenData ; https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/programa-erhin.html ; https://www.saihebro.com/datos/graficas ; https://ewds.climate.copernicus.eu/licences/licence-to-use-copernicus-products ; https://land.copernicus.eu/en/products/snow .
+
+
+## Aclaraciones de acceso verificadas en fuentes oficiales (19-12-2026)
+
+- **CHE-SAIH:** el portal permite seleccionar series de 15 minutos de los últimos 365 días; para datos anteriores indica que deben solicitarse. CHE informa que las descargas históricas personalizadas requieren registro gratuito. Los datos de telecontrol en tiempo real se transmiten cada 15 minutos, pero son provisionales y no deben utilizarse como dato oficial hasta su revisión/validación por Hidrología. Esto no resuelve por sí solo la licencia comercial de la exportación concreta: mantener el gate de permiso/condiciones. Referencias: https://www.saihebro.com/datos/graficas ; https://www.saihebro.com/info/datos-provisionales-ebro ; https://www.chebro.es/eu/web/guest/preguntas-frecuentes
+- **CERRA:** reanálisis europeo de aproximadamente 5,5 km; la cobertura de catálogo descrita por Copernicus para CERRA llega hasta el 30-06-2021. No cubre las temporadas 2023-2026 del piloto. Referencia: https://climate.copernicus.eu/copernicus-regional-reanalysis-europe-cerra
+- **CLMS:** el portal confirma uso comercial permitido y redistribución, con atribución. El producto SWE del hemisferio norte tiene resolución de 5 km; es demasiado grueso para validar espesor por pista. Referencias: https://land.copernicus.eu/en/faq ; https://land.copernicus.eu/en/products/snow
+
+
+## ERHIN — artículo y agregados publicados (separado de datos brutos)
+
+- Artículo: Navarro-Serrano, F. y López-Moreno, J.I. (2017), DOI 10.18172/cig.3042.
+- La política editorial de Cuadernos de Investigación Geográfica declara licencia CC BY 4.0 para los artículos publicados: https://publicaciones.unirioja.es/ojs/index.php/cig/es/about
+- Se permite reutilizar comercialmente el contenido del artículo bajo CC BY 4.0, con atribución a autores, revista y DOI.
+- El fichero data/erhin_published_annual_accumulation_2008_2013.json contiene agregados anuales publicados/transcritos de 10 telenivómetros para 2008–2013. No contiene telemetría bruta de 15 minutos ni series diarias originales.
+- Esta licencia se aplica al contenido del artículo y a los agregados publicados que se reproducen de él; no se extiende automáticamente a los datos brutos de ERHIN, exportaciones CHE-SAIH, GML, otros informes o productos ASTER/VAFN.
+- CERRA: la licencia y atribución del producto exacto utilizado en el experimento deben conservarse con el artefacto de descarga. En este corte el SHA del ZIP de resultados está registrado, pero no se afirma que ese ZIP sea una copia de los datos CERRA brutos ni que exista una autorización comercial independiente para cualquier redistribución.
+

@@ -1,0 +1,48 @@
+{
+  "schema_version": "data-to-validation-status/1",
+  "as_of": "2026-12-19",
+  "status": "BLOCKED",
+  "decision": "NO-GO",
+  "evidence": {
+    "raw_files_admitted": 0,
+    "raw_checksums_verified": 0,
+    "normalized_observation_rows": 0,
+    "forecast_observation_pairs": 0,
+    "independent_holdout_seasons": 0,
+    "raw_manifest_status": "BLOCKED_NO_RAW_FILES",
+    "validation_authorized_raw_files": 0,
+    "commercially_cleared_raw_files": 0
+  },
+  "metrics": {
+    "snow_depth_mae_cm": null,
+    "snow_depth_rmse_cm": null,
+    "snow_depth_bias_cm": null,
+    "ros_precision": null,
+    "ros_recall": null,
+    "ros_false_positives": null,
+    "ros_brier": null,
+    "ros_expected_calibration_error": null
+  },
+  "reason": "No raw source files with validation-use authorization are present; commercial rights are also not cleared. Metrics are not calculable.",
+  "synthetic_test_fixtures_are_not_validation_evidence": true,
+  "coverage": {
+    "total_rows": 0,
+    "observation_rows": 0,
+    "forecast_rows": 0,
+    "station_ids": [],
+    "station_count": 0,
+    "coordinates_available": false,
+    "temporal_start_utc": null,
+    "temporal_end_utc": null,
+    "variables": {},
+    "source_types": {},
+    "sources": [],
+    "quality_flags": {},
+    "missing_value_rows": 0
+  },
+  "plots": {
+    "status": "NOT_GENERATED_NO_MATCHED_PAIRS",
+    "files": []
+  },
+  "commercial_use_ready": false
+}

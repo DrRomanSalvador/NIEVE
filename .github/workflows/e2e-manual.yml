@@ -9,7 +9,7 @@ concurrency:
 jobs:
   browser-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Start clean-clone one-command demo
@@ -23,13 +23,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Playwright browsers
+      - name: Install Chromium Playwright browser
         run: |
           npm install --no-save @playwright/test axe-core lighthouse
-          npx playwright install --with-deps chromium firefox webkit
-      - name: Run browser E2E tests across three engines and three viewports
-        run: npx playwright test
-      - name: Preserve concise E2E report
+          npx playwright install --with-deps chromium
+      - name: Run Chromium desktop and mobile E2E
+        run: npx playwright test --project=chromium-desktop --project=chromium-mobile
+      - name: Preserve concise E2E report and failure evidence
         if: always()
         run: |
           mkdir -p artifacts

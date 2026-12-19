@@ -284,3 +284,102 @@ async def live_aramon_pilot_csv():
         "Content-Disposition": 'attachment; filename="live-aramon-status.csv"',
     }
     return Response(content=output.getvalue(), media_type="text/csv; charset=utf-8", headers=headers)
+
+
+@router.get("/api/pilot/live-aramon.pdf")
+async def live_aramon_pilot_pdf():
+    """Generate a compact PDF status report without copying unlicensed Aramon content."""
+    import io
+    import json
+    from xml.sax.saxutils import escape
+    from fastapi import Response
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_CENTER
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="pdf_export_dependency_unavailable") from exc
+
+    response = await live_aramon_pilot_status()
+    payload = json.loads(response.body.decode("utf-8"))
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
+        topMargin=16 * mm, bottomMargin=16 * mm, title="LIVE-ARAMON status",
+        author="NIEVE",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="PilotTitle", parent=styles["Title"], alignment=TA_CENTER, fontSize=17, leading=21))
+    styles.add(ParagraphStyle(name="SmallNote", parent=styles["BodyText"], fontSize=8, leading=10))
+    story = [
+        Paragraph("LIVE-ARAMON · Formigal y Panticosa", styles["PilotTitle"]),
+        Spacer(1, 4 * mm),
+        Paragraph("Informe de estado y procedencia · " + escape(str(payload.get("evaluated_at", ""))), styles["Normal"]),
+        Paragraph("Estado del producto: " + escape(str(payload.get("status", "UNKNOWN"))), styles["Heading2"]),
+        Paragraph("Este informe no es un parte oficial de apertura, un aviso de seguridad ni una predicción validada por pista.", styles["SmallNote"]),
+        Spacer(1, 5 * mm),
+    ]
+    table_rows = [["Estación", "Dato", "Estado", "Valor / detalle", "Fuente"]]
+    for resort, data in (payload.get("resorts") or {}).items():
+        snow = data.get("snowfall_24h") or {}
+        table_rows.append([
+            resort.title(), "Pistas", str(data.get("pistes", {}).get("status", "UNKNOWN")), "—", "Aramón · enlace",
+        ])
+        table_rows.append([
+            resort.title(), "Remontes", str(data.get("lifts", {}).get("status", "UNKNOWN")), "—", "Aramón · enlace",
+        ])
+        snow_value = (str(snow.get("value_cm")) + " cm / 24 h") if snow.get("status") == "AVAILABLE" else "Sin dato"
+        table_rows.append([
+            resort.title(), "Nieve nueva", str(snow.get("status", "UNKNOWN")), snow_value, "AEMET",
+        ])
+        table_rows.append([
+            resort.title(), "Espesor total", str(data.get("snow_depth", {}).get("status", "UNKNOWN")), "Sin dato", "—",
+        ])
+        table_rows.append([
+            resort.title(), "Previsión horaria", str(data.get("hourly_forecast", {}).get("status", "UNKNOWN")), "Sin dato", "—",
+        ])
+    table = Table(table_rows, colWidths=[22*mm, 27*mm, 42*mm, 46*mm, 37*mm], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#24364b")),
+        ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
+        ("FONTSIZE", (0,0), (-1,-1), 7),
+        ("GRID", (0,0), (-1,-1), 0.35, colors.HexColor("#9aa7b4")),
+        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f2f5f8")]),
+        ("LEFTPADDING", (0,0), (-1,-1), 4),
+        ("RIGHTPADDING", (0,0), (-1,-1), 4),
+        ("TOPPADDING", (0,0), (-1,-1), 4),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 4),
+    ]))
+    story.append(table)
+    story.append(Spacer(1, 5 * mm))
+    forecast = ((payload.get("resorts") or {}).get("formigal") or {}).get("daily_mountain_forecast") or {}
+    forecast_payload = forecast.get("shared_regional_payload") or {}
+    days = forecast_payload.get("days") or []
+    story.append(Paragraph("Predicción regional AEMET · Pirineo Aragonés", styles["Heading2"]))
+    if days:
+        for day in days:
+            story.append(KeepTogether([
+                Paragraph(escape(str(day.get("validity") or "Validez no indicada")), styles["Heading3"]),
+                Paragraph(escape(str(day.get("summary") or "Sin detalle")), styles["BodyText"]),
+                Spacer(1, 2 * mm),
+            ]))
+    else:
+        story.append(Paragraph("No hay boletín diario almacenado en el momento de generación.", styles["BodyText"]))
+    story.extend([
+        Spacer(1, 4 * mm),
+        Paragraph("Parte oficial, estados de pistas/remontes y webcams Aramón: enlace únicamente; no se han reproducido contenidos porque no se ha acreditado permiso de reutilización comercial.", styles["SmallNote"]),
+        Paragraph("Fuente meteorológica: AEMET. Reutilización con atribución según su nota legal. La previsión es regional y diaria; no es horaria ni específica por pista. La nieve nueva de estación no equivale al espesor total del manto.", styles["SmallNote"]),
+        Paragraph("Sin datos no significa cero, sin nieve, pista cerrada ni riesgo ausente. No se garantiza disponibilidad, precisión ni actualización en tiempo real.", styles["SmallNote"]),
+        Paragraph("Exportación generada por NIEVE · apoyo a la decisión, no sistema oficial de apertura o seguridad.", styles["SmallNote"]),
+    ])
+    doc.build(story)
+    headers = {
+        "Cache-Control": "no-store",
+        "Content-Disposition": 'attachment; filename="live-aramon-status.pdf"',
+    }
+    return Response(content=buffer.getvalue(), media_type="application/pdf", headers=headers)

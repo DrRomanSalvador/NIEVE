@@ -27,7 +27,7 @@ jobs:
       - name: Lint SQL migrations for destructive statements
         run: python scripts/lint_migrations.py
       - name: Validate frontend JavaScript syntax
-        run: node --check frontend/app.js && node --check frontend/coverage.js
+        run: node --check frontend/app.js && node --check frontend/coverage.js && node --check frontend/public-data.js
       - name: Validate Docker Compose configuration
         run: cp .env.example .env && docker compose config --quiet
       - name: Build API image

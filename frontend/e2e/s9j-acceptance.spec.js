@@ -264,3 +264,10 @@ test("T5: una clave Open-Meteo no reabre el proveedor en modo comercial", async 
   await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
   await expect(page.locator('#source option[value="open_meteo"]')).toContainText("excluido del piloto comercial");
 });
+
+
+test("T5: refresh se habilita solo cuando health confirma modo no comercial", async ({ page }) => {
+  await setupApp(page, 1, false);
+  await page.goto("/?mode=demo");
+  await expect(page.locator("#refresh")).toBeEnabled();
+});

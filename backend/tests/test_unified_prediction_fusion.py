@@ -59,34 +59,48 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     assert "CNIG/IGN MDT05 terrain raster" in payload["not_yet_used_as_numerical_prediction_inputs"]
 
 
-def test_unified_prediction_fusion_reports_panticosa_prediction_unavailable(monkeypatch):
-    async def osm(resort):
-        return {"source_status": "available", "features": []}
+def test_unified_prediction_fusion_uses_hourly_weather_for_panticosa(monkeypatch):
+    async def weather(resort, mode, *args):
+        assert resort == "panticosa"
+        return {"data": [{"temperature_c": -2.0}], "metadata": {
+            "source": "fixture_weather", "synthetic": False,
+            "coordinates": {"latitude": 42.70, "longitude": -0.28},
+        }}
 
-    async def sentinel(resort):
-        return {"processing_status": "CATALOGUE_METADATA_ONLY_NO_PIXELS_PROCESSED"}
+    async def snow():
+        return {"source": "fixture_aramon", "status": "AVAILABLE", "freshness": "fresh",
+                "observations": {}, "is_live": True}
 
-    async def area(resort):
-        return {"status": "EMPTY", "feature_count": 0, "features": []}
+    async def result(*args):
+        return {"horizons": {"24h": {"snow_continuity_probability": 0.8}}}
+
+    async def persist(*args):
+        return None
 
     async def aemet():
         return {"status": "LISTA_SIN_CLAVE", "stations": []}
 
-    monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "true")
-    monkeypatch.setattr(geospatial_pipeline, "fetch_osm_pistes", osm)
-    monkeypatch.setattr(geospatial_pipeline, "fetch_sentinel_catalogue", sentinel)
-    monkeypatch.setattr(openskidata, "openskidata_resort_area", area)
+    monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "false")
+    monkeypatch.setattr(main, "_weather_for_request", weather)
+    monkeypatch.setattr(main, "_snow_report_safe", snow)
+    monkeypatch.setattr(main, "_result", result)
+    monkeypatch.setattr(main, "persist_predictions", persist)
+    monkeypatch.setattr(main, "build_normalized_observations", lambda *args: {})
     monkeypatch.setattr(aemet_open_data, "fetch_aemet_station_inventory", aemet)
 
     client = TestClient(main.app)
-    response = client.get("/api/prediction/fusion?resort=panticosa")
+    response = client.get("/api/prediction/fusion?resort=panticosa&mode=open_meteo")
 
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["status"] == "PARTIAL"
-    assert payload["prediction_status"] == "UNAVAILABLE"
-    assert payload["prediction"] is None
-    assert "No independently configured hourly weather" in payload["prediction_reason"]
+    assert payload["prediction_status"] == "AVAILABLE"
+    assert payload["prediction"]["piste_count"] > 0
+    assert payload["prediction"]["weather_provenance"]["coordinates"] == {
+        "latitude": 42.70, "longitude": -0.28
+    }
+    assert payload["prediction_inputs_current_engine"] == [
+        "hourly_weather_forecast", "aramon_sector_snow_depth_observation"
+    ]
 
 
 def test_unified_prediction_fusion_keeps_response_when_evidence_source_fails(monkeypatch):

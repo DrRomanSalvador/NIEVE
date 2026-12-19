@@ -47,6 +47,8 @@ def _build(rows=None):
         run_issued_at_utc=datetime(2026, 12, 19, 0, tzinfo=timezone.utc),
         retrieved_at_utc=datetime(2026, 12, 19, 1, tzinfo=timezone.utc),
         raw_sha256="a" * 64,
+        license_status="CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
+        attribution="This service is based on data and products of ECMWF.",
         expected_latitude=42.77,
         expected_longitude=-0.36,
     )

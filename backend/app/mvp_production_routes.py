@@ -144,6 +144,11 @@ async def realtime_refresh(
 
 @router.get("/api/ops/sector-board")
 async def ops_sector_board(resort: str = Query(default="formigal", pattern="^(formigal)$")):
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Legacy sector board uses Aramon content and public weather not cleared for commercial pilot use. Use /api/pilot/live-aramon.",
+        )
     from .catalog import PISTES
     from .engine import simulate, MODEL_VERSION
     from .snow_observations import fetch_aramon_report, sector_observation

@@ -1,4 +1,14 @@
 const $ = (selector) => document.querySelector(selector);
+const API_TIMEOUT_MS = 10000;
+async function fetchWithTimeout(input, options = {}) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  try {
+    return await fetchWithTimeout(input, { ...options, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
@@ -17,7 +27,7 @@ async function loadBuildInfo() {
   const node = document.querySelector("#build-sha");
   if (!node) return;
   try {
-    const response = await fetch("/api/health", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/health", { cache: "no-store" });
     if (!response.ok) throw new Error("health unavailable");
     const payload = await response.json();
     const sha = String(payload.build_sha || "");
@@ -30,7 +40,7 @@ async function loadBuildInfo() {
 }
 async function loadBrand() {
   try {
-    const response = await fetch("/api/brand", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/brand", { cache: "no-store" });
     if (!response.ok) throw new Error("brand unavailable");
     const payload = await response.json();
     const name = String(payload.name || "").trim();
@@ -49,7 +59,7 @@ async function configureRuntimeMode() {
   const requestedMode = new URLSearchParams(window.location.search).get("mode");
   let health = {};
   try {
-    const response = await fetch("/api/health", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/health", { cache: "no-store" });
     if (response.ok) health = await response.json();
   } catch {}
   // Fail closed: only an explicit false from the health endpoint enables public mode.
@@ -95,7 +105,7 @@ async function loadCommercialSourceStatus() {
     return;
   }
   try {
-    const response = await fetch("/api/metadata", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/metadata", { cache: "no-store" });
     if (!response.ok) throw new Error("metadata unavailable");
     const payload = await response.json();
     const enabled = payload.commercial_forecast_configured === true;
@@ -138,7 +148,7 @@ function renderPersistenceBanner() {
 }
 async function refreshPersistenceStatus() {
   try {
-    const response = await fetch("/ready", { cache: "no-store" });
+    const response = await fetchWithTimeout("/ready", { cache: "no-store" });
     let payload = {};
     try { payload = await response.json(); } catch { payload = {}; }
     if (response.ok && payload.status === "ready") {
@@ -336,7 +346,7 @@ async function loadCaptureComparison() {
   const output = document.querySelector("#capture-change");
   if (!output) return;
   try {
-    const response = await fetch("/api/captures/comparison?resort=" + encodeURIComponent($("#resort").value), { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/captures/comparison?resort=" + encodeURIComponent($("#resort").value), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const comparison = await response.json();
     if (comparison.status !== "available") {
@@ -362,7 +372,7 @@ async function loadCaptureComparison() {
 async function loadAlerts(resort, mode, cycleId = newCycleId()) {
   $("#alerts").textContent = "Calculando alertas…";
   try {
-    const response = await fetch("/api/alerts?resort=" + encodeURIComponent(resort) + "&mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/alerts?resort=" + encodeURIComponent(resort) + "&mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     state.alerts = Array.isArray(payload.items) ? payload.items : [];
@@ -380,7 +390,7 @@ async function loadAlerts(resort, mode, cycleId = newCycleId()) {
     $("#alert-count").textContent = "—";
     $("#alerts").textContent = error.message === "HTTP 503"
       ? persistenceFailureText() + " Las alertas no se han actualizado."
-      : "No se pudieron cargar las alertas.";
+      : "No se pudieron cargar las alertas (" + error.message + ").";
     renderMap(state.currentPayload);
     renderList();
     return false;
@@ -418,6 +428,32 @@ function relativeInstant(value) {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return "hace " + hours + " h";
   return "hace " + Math.round(hours / 24) + " días";
+}
+async function loadSnapshotStatus(resort) {
+  const node = document.querySelector("#snapshot-meta");
+  if (!node) return;
+  node.textContent = "Consultando snapshot persistido…";
+  try {
+    const response = await fetchWithTimeout("/api/snapshot?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const snapshot = await response.json();
+    if (snapshot.status === "SUCCESS") {
+      node.innerHTML =
+        '<div><strong>Estado:</strong> SUCCESS · snapshot persistido</div>' +
+        '<div><strong>Estación:</strong> ' + escapeHTML(snapshot.station) + '</div>' +
+        '<div><strong>Generado:</strong> ' + escapeHTML(snapshot.generated_at || "no disponible") + '</div>' +
+        '<div><strong>Origen:</strong> ' + escapeHTML(snapshot.source || "no identificado") + '</div>' +
+        '<div><strong>SHA-256:</strong> ' + escapeHTML(snapshot.snapshot_sha256 || "no disponible") + '</div>' +
+        '<div><strong>Horizontes:</strong> ' + escapeHTML((snapshot.horizons || []).join(", ") || "no declarados") + '</div>' +
+        (snapshot.synthetic ? '<p class="model-warning">La captura está marcada como sintética; no se presenta como dato real.</p>' : '') +
+        (snapshot.stale ? '<p class="model-warning">La captura está desactualizada.</p>' : '');
+    } else {
+      node.textContent = (snapshot.status || "EMPTY") + " · " +
+        (snapshot.reason || "Sin snapshot meteorológico persistido para este periodo.");
+    }
+  } catch (error) {
+    node.textContent = "ERROR · Snapshot no disponible: " + error.message;
+  }
 }
 function renderSnapshotMeta(payload) {
   const meta = payload.weather_provenance || {};
@@ -473,7 +509,7 @@ async function loadIngestionHealth() {
   const grid = $("#ingestion-source-grid");
   const badge = $("#ingestion-scheduler-state");
   try {
-    const response = await fetch("/api/ingestion/status", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/ingestion/status", { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     badge.textContent = payload.scheduler_enabled ? "Planificador habilitado" : "Planificador deshabilitado";
@@ -590,7 +626,7 @@ async function loadIcearagonWmsLayers() {
   if (!state.geoMap || !window.L || state.icearagonWmsStatus === "LOADING" || state.icearagonWmsStatus === "AVAILABLE") return;
   state.icearagonWmsStatus = "LOADING";
   try {
-    const response = await fetch("/api/v1/geospatial/icearagon/services", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/v1/geospatial/icearagon/services", { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     const services = payload.services || {};
@@ -637,7 +673,7 @@ async function loadMitecoErhinWmsLayers() {
   if (!state.geoMap || !window.L || state.erhinWmsStatus === "LOADING" || state.erhinWmsStatus === "AVAILABLE") return;
   state.erhinWmsStatus = "LOADING";
   try {
-    const response = await fetch("/api/v1/geospatial/erhin/layers", { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/v1/geospatial/erhin/layers", { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     const labels = {
@@ -734,7 +770,7 @@ async function loadGeographicSources(resort) {
   if (status) status.textContent = "Consultando geometrías comunitarias OpenStreetMap…";
   if (satellite) satellite.textContent = "Consultando catálogo Copernicus Sentinel-1/2…";
   try {
-    const response = await fetch("/api/geospatial/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/geospatial/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     state.geoFeatures = await response.json();
     state.geoSourceError = null;
@@ -750,7 +786,7 @@ async function loadGeographicSources(resort) {
     if (state.geoLayer && state.geoMap) { state.geoMap.removeLayer(state.geoLayer); state.geoLayer = null; }
   }
   try {
-    const response = await fetch("/api/geospatial/satellite/catalogue?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/geospatial/satellite/catalogue?resort=" + encodeURIComponent(resort), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     state.satelliteCataloguePayload = payload;
@@ -871,7 +907,7 @@ async function analyseTrackDem() {
       form.append("dem_file", dem);
       form.append("dem_metadata_json", JSON.stringify(demMetadata));
     }
-    const response = await fetch("/api/geospatial/track/analyse", { method: "POST", body: form });
+    const response = await fetchWithTimeout("/api/geospatial/track/analyse", { method: "POST", body: form });
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
     const metrics = result.track || {}, raster = result.dem || {};
@@ -905,7 +941,7 @@ async function processSentinel2() {
     const form = new FormData();
     form.append("green_band", b03); form.append("swir_band", b11); form.append("scl_band", scl);
     form.append("metadata_json", JSON.stringify(metadata));
-    const response = await fetch("/api/geospatial/sentinel2/analyse", { method: "POST", body: form });
+    const response = await fetchWithTimeout("/api/geospatial/sentinel2/analyse", { method: "POST", body: form });
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
     output.textContent = "Sentinel-2 L2A procesado · " + result.pixel_count + " píxeles · válidos " +
@@ -938,7 +974,7 @@ async function processSentinel1() {
     form.append("vv_band", vv);
     if (vh) form.append("vh_band", vh);
     form.append("metadata_json", JSON.stringify(metadata));
-    const response = await fetch("/api/geospatial/sentinel1/analyse", { method: "POST", body: form });
+    const response = await fetchWithTimeout("/api/geospatial/sentinel1/analyse", { method: "POST", body: form });
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
     const vvStats = result.vv || {}, vhStats = result.vh;
@@ -1103,7 +1139,7 @@ async function refreshCurrent() {
   const id = state.selected, resort = $("#resort").value, mode = $("#source").value;
   const cycleId = newCycleId();
   try {
-    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent(mode) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     if (state.selected !== id) return;
@@ -1131,7 +1167,7 @@ async function validatePilotFile() {
   button.disabled = true;
   output.textContent = "Validando estructura y metadatos…";
   try {
-    const response = await fetch("/api/phase5/validate", {
+    const response = await fetchWithTimeout("/api/phase5/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind: $("#pilot-kind").value, filename: file.name, content: await file.text(), metadata })
@@ -1181,6 +1217,11 @@ async function selectPiste(id, cycleId = newCycleId()) {
   $("#name").textContent = piste.name;
   $("#sector-label").textContent = piste.resort.toUpperCase() + " · " + piste.sector;
   $("#difficulty").textContent = difficultyPresentation(piste.difficulty);
+  if (piste.resort === "panticosa") {
+    $("#prediction").textContent = "Panticosa sin cobertura meteorológica configurada. No se genera predicción ni se usan datos sintéticos.";
+    setConnection(false, "Cobertura meteorológica no configurada", "Panticosa");
+    return;
+  }
   if (state.pilotCommercialMode) {
     $("#prediction").innerHTML = '<p class="model-warning">Motor horario heredado deshabilitado en el piloto comercial. Consulta la pestaña Fuentes públicas para observaciones AEMET, boletín diario regional y su procedencia. No se muestran predicciones sintéticas ni Open-Meteo.</p>';
     setConnection(true, "Modo comercial · solo lectura", "Open-Meteo excluido");
@@ -1188,7 +1229,7 @@ async function selectPiste(id, cycleId = newCycleId()) {
   }
   $("#prediction").textContent = "Calculando horizontes…";
   try {
-    const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
+    const response = await fetchWithTimeout("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
     if (state.selected !== id) return;
@@ -1211,13 +1252,14 @@ async function load() {
   const mapTitle = $("#map-title");
   if (mapTitle) mapTitle.textContent = "Sectores de " + (resort === "panticosa" ? "Panticosa" : "Formigal");
   const cycleId = newCycleId();
-  setConnection(false, "Conectando…", mode === "demo" ? "Modo sintético" : (mode === "public" ? "Open-Meteo público" : "Open-Meteo comercial"));
+  await loadSnapshotStatus(resort);
+  setConnection(false, "Conectando…", state.pilotCommercialMode ? "Modo comercial · sin forecast horario" : (mode === "demo" ? "Modo sintético" : (mode === "public" ? "Open-Meteo público" : "Open-Meteo comercial")));
 
   try {
     // Catalog transport failures are isolated from prediction/alert failures.
     let catalog;
     try {
-      const response = await fetch("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
+      const response = await fetchWithTimeout("/api/pistes?resort=" + encodeURIComponent(resort), { cache: "no-store" });
       if (!response.ok) throw new Error("HTTP " + response.status);
       catalog = await response.json();
       if (!Array.isArray(catalog)) throw new Error("Respuesta de catálogo no válida");
@@ -1259,11 +1301,25 @@ async function load() {
 
     // These loaders handle their own errors and preserve the catalog state.
     state.alertError = null;
-    const alertsUpdated = await loadAlerts(resort, mode, cycleId);
-    if (!alertsUpdated) {
-      setConnection(false, state.alertError === "HTTP 503"
-        ? "Persistencia no disponible (503)"
-        : "Alertas no disponibles");
+    if (state.pilotCommercialMode || resort === "panticosa") {
+      state.alerts = [];
+      state.alertSummary = null;
+      state.schematicPredictions = {};
+      const reason = resort === "panticosa"
+        ? "Panticosa sin cobertura meteorológica configurada."
+        : "Motor horario heredado bloqueado en modo comercial; no hay feed de alertas oficiales configurado.";
+      $("#alerts").textContent = "No disponible · " + reason;
+      $("#today-events").textContent = "No disponible · " + reason;
+      $("#today-summary").textContent = reason;
+      $("#alert-count").textContent = "No disponible";
+      renderExecutiveSummary();
+    } else {
+      const alertsUpdated = await loadAlerts(resort, mode, cycleId);
+      if (!alertsUpdated) {
+        setConnection(false, state.alertError === "HTTP 503"
+          ? "Persistencia no disponible (503)"
+          : "Alertas no disponibles");
+      }
     }
   } finally {
     state.busy = false;

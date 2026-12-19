@@ -63,7 +63,7 @@ function makePistes(count = 1) {
   }));
 }
 
-async function setupApp(page, count = 1) {
+async function setupApp(page, count = 1, commercialMode = false) {
   const pistes = makePistes(count);
   await page.route("https://**/*", route => route.abort());
   await page.route("**/api/**", route => route.fulfill({
@@ -74,7 +74,7 @@ async function setupApp(page, count = 1) {
     status: 200, contentType: "application/json", body: JSON.stringify({ status: "ready" })
   }));
   await page.route("**/api/health", route => route.fulfill({
-    status: 200, contentType: "application/json", body: JSON.stringify({ build_sha: "0123456789abcdef0123456789abcdef01234567" })
+    status: 200, contentType: "application/json", body: JSON.stringify({ build_sha: "0123456789abcdef0123456789abcdef01234567", mode: "demo", pilot_commercial_mode: commercialMode })
   }));
   await page.route("**/api/metadata", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ commercial_forecast_configured: false, forecast_mode: "demo" })
@@ -239,23 +239,28 @@ test("T2: muestra el SHA real de build cuando health lo proporciona", async ({ p
   await expect(page.locator("#build-sha")).toHaveText("Build SHA: 0123456789ab");
 });
 
-test("T5: la fuente comercial permanece bloqueada sin plan y clave", async ({ page }) => {
-  await setupApp(page, 1);
-  await page.goto("/");
+test("T5: el piloto comercial excluye Open-Meteo y bloquea el motor horario heredado", async ({ page }) => {
+  await setupApp(page, 1, true);
+  await page.goto("/?mode=public");
   await expect(page.locator("#source")).toHaveValue("demo");
+  await expect(page.locator("#source")).toBeDisabled();
+  await expect(page.locator("#refresh")).toBeDisabled();
+  await expect(page.locator('#source option[value="public"]')).toBeDisabled();
   await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
-  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("requiere plan y clave");
+  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("excluido del piloto comercial");
+  await expect(page.locator("#commercial-mode-notice")).toBeVisible();
+  await expect(page.locator("#prediction")).toContainText("No se muestran predicciones sintéticas ni Open-Meteo");
 });
 
-test("T5: una clave comercial habilita Open-Meteo sin cambiar el modo por defecto", async ({ page }) => {
-  await setupApp(page, 1);
+test("T5: una clave Open-Meteo no reabre el proveedor en modo comercial", async ({ page }) => {
+  await setupApp(page, 1, true);
   await page.unroute("**/api/metadata");
   await page.route("**/api/metadata", route => route.fulfill({
     status: 200, contentType: "application/json",
-    body: JSON.stringify({ commercial_forecast_configured: true, forecast_mode: "demo" })
+    body: JSON.stringify({ commercial_forecast_configured: true, forecast_mode: "open_meteo" })
   }));
-  await page.goto("/");
+  await page.goto("/?mode=open_meteo");
   await expect(page.locator("#source")).toHaveValue("demo");
-  await expect(page.locator('#source option[value="open_meteo"]')).toBeEnabled();
-  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("plan configurado");
+  await expect(page.locator('#source option[value="open_meteo"]')).toBeDisabled();
+  await expect(page.locator('#source option[value="open_meteo"]')).toContainText("excluido del piloto comercial");
 });

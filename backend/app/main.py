@@ -408,6 +408,11 @@ async def unified_prediction_fusion(
         "status": aemet_inventory.get("status", "UNKNOWN"),
         "payload": aemet_inventory,
     })
+    persisted_source_evidence = await _fusion_source(
+        "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
+        load_source_evidence(resort),
+    )
+    source_results.append(persisted_source_evidence)
 
     prediction_status = "AVAILABLE"
     prediction = None
@@ -416,38 +421,46 @@ async def unified_prediction_fusion(
         prediction_reason = "No independently configured hourly weather coordinates/provider for this resort."
     else:
         selected_mode = mode or MODE
-        weather_bundle, snow_report = await asyncio.gather(
-            _weather_for_request(resort, selected_mode),
-            _snow_report_safe(),
-        )
-        weather = weather_bundle["data"]
-        pistes = [item for item in PISTES if item.resort == resort]
-        results = await asyncio.gather(*(
-            _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
-            for item in pistes
-        ))
-        normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-        await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
-        prediction = {
-            "mode": selected_mode,
-            "model_version": MODEL_VERSION,
-            "weather_provenance": weather_bundle.get("metadata", {}),
-            "snow_report_provenance": {
-                "source": snow_report.get("source", "aramon_public_daily_snow_report"),
-                "status": snow_report.get("status"),
-                "report_issued_at": snow_report.get("report_issued_at"),
-                "freshness": snow_report.get("freshness"),
-                "is_live": snow_report.get("is_live", False),
-                "stale": snow_report.get("stale", False),
-            },
-            "piste_count": len(pistes),
-            "pistes": [
-                {"piste_id": item.id, "sector": item.sector, "name": item.name,
-                 "horizons": result.get("horizons", {})}
-                for item, result in zip(pistes, results)
-            ],
-        }
-        prediction_reason = None
+        try:
+            weather_bundle, snow_report = await asyncio.gather(
+                _weather_for_request(resort, selected_mode),
+                _snow_report_safe(),
+            )
+        except HTTPException as exc:
+            # The fusion endpoint still returns independently acquired evidence
+            # when no approved forecast provider is available. It must not turn
+            # missing weather into a synthetic prediction or discard other layers.
+            prediction_status = "UNAVAILABLE"
+            prediction_reason = str(exc.detail)
+        else:
+            weather = weather_bundle["data"]
+            pistes = [item for item in PISTES if item.resort == resort]
+            results = await asyncio.gather(*(
+                _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
+                for item in pistes
+            ))
+            normalized = build_normalized_observations(resort, weather_bundle, snow_report)
+            await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
+            prediction = {
+                "mode": selected_mode,
+                "model_version": MODEL_VERSION,
+                "weather_provenance": weather_bundle.get("metadata", {}),
+                "snow_report_provenance": {
+                    "source": snow_report.get("source", "aramon_public_daily_snow_report"),
+                    "status": snow_report.get("status"),
+                    "report_issued_at": snow_report.get("report_issued_at"),
+                    "freshness": snow_report.get("freshness"),
+                    "is_live": snow_report.get("is_live", False),
+                    "stale": snow_report.get("stale", False),
+                },
+                "piste_count": len(pistes),
+                "pistes": [
+                    {"piste_id": item.id, "sector": item.sector, "name": item.name,
+                     "horizons": result.get("horizons", {})}
+                    for item, result in zip(pistes, results)
+                ],
+            }
+            prediction_reason = None
 
     return {
         "system": "NIEVE_UNIFIED_PREDICTION_EVIDENCE",
@@ -468,6 +481,7 @@ async def unified_prediction_fusion(
             "Copernicus Sentinel-1/2 catalogue metadata",
             "CNIG/IGN MDT05 terrain raster",
             "SAIH and ERHIN station/historical datasets",
+            "ECMWF IFS/AIFS/ENS NWP values persisted separately in PostgreSQL",
             "GNSS client tracks",
             "AEMET daily climatology unless station is confirmed and adapter is explicitly integrated",
         ],
@@ -475,7 +489,7 @@ async def unified_prediction_fusion(
             "Community geometries are not operator-certified piste alignments.",
             "Sentinel STAC catalogue items are not processed satellite pixels.",
             "The CNIG MDT05 is bare-earth terrain elevation, not snow depth or snow-surface elevation.",
-            "The current numerical model does not consume geospatial, DEM, Sentinel, SAIH, ERHIN or AEMET layers.",
+            "The current numerical model does not consume geospatial, DEM, Sentinel, SAIH, ERHIN, AEMET or separately persisted ECMWF NWP values.",
             "Predictions are experimental screening estimates and not operational opening, safety or avalanche decisions.",
         ],
     }

@@ -107,3 +107,28 @@ def test_missing_source_remains_not_ingested_and_never_becomes_zero(monkeypatch)
     assert item["status"] == "NOT_INGESTED"
     assert "summary" not in item
     assert result["pending_layers"]
+
+
+def test_ecmwf_nwp_rows_persisted_separately_are_available_evidence_not_model_input(monkeypatch):
+    def fake_get(source, **kwargs):
+        if source == "ecmwf_open_data":
+            return _snapshot({
+                "status": "ready",
+                "runs_count": 3,
+                "values_count": 120,
+                "latest_run_issued_at": "2026-12-19T12:00:00+00:00",
+                "latest_valid_at": "2026-12-20T12:00:00+00:00",
+                "age_seconds": 3600,
+            }, status="ONLINE")
+        return None
+
+    monkeypatch.setattr(source_evidence.continuous_store, "get", fake_get)
+    result = asyncio.run(source_evidence.load_source_evidence("formigal"))
+    item = next(x for x in result["sources"] if x["id"] == "ECMWF_OPEN_DATA")
+
+    assert item["status"] == "AVAILABLE"
+    assert item["summary"]["persisted_runs_count"] == 3
+    assert item["summary"]["persisted_values_count"] == 120
+    assert item["summary"]["nwp_values_persisted_separately"] is True
+    assert item["summary"]["numeric_forecast_values_in_snapshot"] is False
+    assert item["numeric_model_input"] is False

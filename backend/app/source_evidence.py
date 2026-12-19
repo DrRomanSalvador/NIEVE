@@ -129,14 +129,21 @@ def _summarize(source_id: str, payload: Any, resort: str) -> dict:
                 "has_usable_data": any(item["observation_count"] > 0 for item in summary),
                 "historical_only": any(item["historical_statistics_count"] > 0 for item in summary) and not any(item["observation_count"] > 0 for item in summary)}
     if source_id == "ECMWF_OPEN_DATA":
+        runs_count = int(payload.get("runs_count") or 0)
+        values_count = int(payload.get("values_count") or 0)
+        latest_run = payload.get("latest_run_issued_at") or payload.get("run_issued_at_utc")
+        nwp_values_persisted_separately = runs_count > 0 and values_count > 0
         return {
             "provider_status": payload.get("status"),
-            "run_issued_at_utc": payload.get("run_issued_at_utc"),
+            "run_issued_at_utc": latest_run,
             "retrieved_at_utc": payload.get("retrieved_at_utc"),
             "models": payload.get("models") or [],
+            "persisted_runs_count": runs_count,
+            "persisted_values_count": values_count,
             "numeric_forecast_values_in_snapshot": False,
-            "has_usable_data": bool(payload.get("run_issued_at_utc") or payload.get("models")),
-            "note": "The continuous snapshot contains run metadata only; numeric NWP values are stored separately.",
+            "nwp_values_persisted_separately": nwp_values_persisted_separately,
+            "has_usable_data": nwp_values_persisted_separately or bool(latest_run or payload.get("models")),
+            "note": "Numeric NWP values are persisted in the separate PostgreSQL forecast-value table; they are not assimilated into the piste snowpack model.",
         }
     if source_id == "CHE_ERHIN_WEEKLY":
         return {
@@ -184,7 +191,8 @@ def _state(snapshot: dict | None, max_age_seconds: int, summary: dict) -> str:
         return "STALE"
     if status in {"ERROR", "UNKNOWN"}:
         return "DEGRADED"
-    if summary.get("numeric_forecast_values_in_snapshot") is False:
+    if (summary.get("numeric_forecast_values_in_snapshot") is False
+            and not summary.get("nwp_values_persisted_separately")):
         return "METADATA_ONLY"
     if summary.get("has_usable_data") is False:
         return "HISTORICAL_ONLY" if summary.get("historical_only") else "NO_USABLE_DATA"

@@ -3,7 +3,7 @@ import asyncio
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app import aemet_open_data, geospatial_pipeline, openskidata
+from app import geospatial_pipeline, openskidata
 from app import main
 
 
@@ -101,8 +101,8 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
 
 
 def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial_hourly_provider(monkeypatch):
-    _patch_live_layers(monkeypatch)
     """Panticosa coordinates do not authorize a synthetic or unapproved commercial forecast."""
+    _patch_live_layers(monkeypatch)
     async def osm(resort):
         return {"source_status": "available", "features": []}
 
@@ -137,7 +137,7 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
     monkeypatch.setattr(geospatial_pipeline, "fetch_osm_pistes", osm)
     monkeypatch.setattr(geospatial_pipeline, "fetch_sentinel_catalogue", sentinel)
     monkeypatch.setattr(openskidata, "openskidata_resort_area", area)
-    monkeypatch.setattr(aemet_open_data, "fetch_aemet_station_inventory", aemet)
+    monkeypatch.setattr(main, "fetch_aemet_station_inventory", aemet)
     monkeypatch.setattr(main, "load_source_evidence", persisted_evidence)
 
     client = TestClient(main.app)

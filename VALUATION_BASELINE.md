@@ -44,3 +44,15 @@ Esta rama parte exactamente del commit desplegado. No modifica `main`, Railway, 
 - PR #190 (no fusionada): https://github.com/DrRomanSalvador/NIEVE/pull/190
 - PR #191 (cerrada, no fusionada): https://github.com/DrRomanSalvador/NIEVE/pull/191
 - Railway deployment: `d54d865f-7531-4761-8f43-7d13dbf2e50f`
+
+
+## FULL-CLOSE update — 19-12-2026
+
+- Fast CI workflow has been separated from manual E2E, but no current-branch run has completed; CI is not PASS.
+- Browser E2E assertions remain unresolved; the historical 18 failures are documented in CI_FINAL_LOG.md.
+- Commercial ZIP and grep proof have not been generated. A ZIP scanner script exists, but no archive is certified.
+- Open-Meteo runtime block from PR #191 has not been merged or applied to this branch's application code. The commercial build remains blocked; legacy adapter remains in source.
+- DATA_REQUEST_PACK.md contains formal drafts for ERHIN, CHE-SAIH and Aramón; they have not been sent and no permission is claimed.
+- scripts/backtest_nieve.py is prepared for independent data and fails closed on empty/ineligible data or fewer than five seasons; no real backtest has run.
+- SBOM remains partial and non-transitive; AUTHORS.md records the 100-commit and branch-ref audit scope and limits.
+- No valuation uplift: replacement 4.000–6.000 € (internal estimate), transfer N/D, pilot 9.500–12.500 € conditional.

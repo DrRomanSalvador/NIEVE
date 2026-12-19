@@ -573,3 +573,39 @@ def test_s3_archive_readback_rejects_manifest_digest_mismatch(monkeypatch):
     }]}
     with pytest.raises(RuntimeError, match="integrity_verification_failed"):
         ecmwf.verify_s3_archive_bundle(bundle, {"bucket": "nieve-test"})
+
+
+def test_standalone_aifs_fetch_requests_exact_60_six_hour_steps():
+    cycle = datetime(2026, 12, 19, 0, tzinfo=timezone.utc)
+    requests = []
+    units = {"2t":"K","tp":"m","sf":"m","ssrd":"J m**-2","10u":"m s**-1","10v":"m s**-1"}
+
+    class Client:
+        def latest(self, **request):
+            return cycle
+        def retrieve(self, **request):
+            requests.append(request)
+            Path(request["target"]).write_bytes(b"aifs-only-fixture")
+
+    def decoder(path, *, latitude, longitude, run_issued_at, model_id,
+                model_family, stream, product_type):
+        rows = []
+        for parameter, unit in units.items():
+            for lead in ecmwf.AIFS_STEPS_HOURS:
+                row = _value("control", parameter, lead)
+                row["units"] = unit
+                row["step_start_hours"] = lead - 6
+                row["valid_at_utc"] = (run_issued_at + __import__("datetime").timedelta(hours=lead)).isoformat()
+                rows.append(row)
+        return rows
+
+    result = asyncio.run(ecmwf.fetch_aifs_single(
+        42.7625, -0.3927778, client_factory=lambda model: Client(),
+        decoder=decoder, now=cycle.replace(hour=1),
+    ))
+    assert result["status"] == "AVAILABLE"
+    assert result["run"]["model_id"] == "aifs-single"
+    assert len(result["run"]["values"]) == 360
+    assert len(requests) == 1
+    assert requests[0]["step"] == list(ecmwf.AIFS_STEPS_HOURS)
+    assert requests[0]["step"][-1] == 360

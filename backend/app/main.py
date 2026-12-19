@@ -24,6 +24,7 @@ from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_U
 from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status,
                  get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
 from .ingestion import build_normalized_observations
+from .source_evidence import load_source_evidence
 from .phase5_validation import router as phase5_validation_router
 from .operations_planning import router as operations_planning_router
 from .geospatial_pipeline import router as geospatial_pipeline_router
@@ -1000,6 +1001,7 @@ async def prediction(
     snow_observation = sector_observation(snow_report, piste.resort, piste.sector)
     result = await _result(piste, weather, snow_observation)
     geo = (await get_piste_geospatial([piste.id])).get(piste.id, {})
+    source_evidence = await load_source_evidence(piste.resort)
     normalized = build_normalized_observations(piste.resort, weather_bundle, snow_report)
     await persist_predictions([(piste, result)], selected_mode, normalized)
     return {
@@ -1021,6 +1023,7 @@ async def prediction(
         },
         "horizon_hours": HORIZONS,
         "snow_observation_status": snow_report.get("status"),
+        "source_evidence": source_evidence,
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
         "weather_snapshot": weather_bundle["metadata"],
@@ -1075,6 +1078,7 @@ async def all_predictions(
     ))
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
     await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
+    source_evidence = await load_source_evidence(resort)
     snow_observations = {
         piste.id: sector_observation(snow_report, piste.resort, piste.sector)
         for piste in pistes_for_resort
@@ -1089,6 +1093,7 @@ async def all_predictions(
         "model_version": MODEL_VERSION,
         "count": len(pistes_for_resort),
         "snow_observation_status": snow_report.get("status"),
+        "source_evidence": source_evidence,
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
         "weather_snapshot": weather_bundle["metadata"],
@@ -1270,6 +1275,7 @@ async def alerts(
         _weather_for_request(resort, selected_mode, cycle_id), _snow_report_safe(),
     )
     weather = weather_bundle["data"]
+    source_evidence = await load_source_evidence(resort)
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
     results = await asyncio.gather(*(
         _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
@@ -1299,6 +1305,7 @@ async def alerts(
             for piste, result in zip(pistes_for_resort, results)
         ],
         "snow_observation_status": snow_report.get("status"),
+        "source_evidence": source_evidence,
         "weather_provenance": weather_bundle["metadata"],
         "weather_snapshot_id": weather_bundle["metadata"].get("snapshot_id"),
         "weather_snapshot": weather_bundle["metadata"],

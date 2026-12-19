@@ -62,10 +62,11 @@ No existe una garantía técnicamente defendible de “tiempo real permanente, s
 
 ## Documentos
 
+- [Expediente de valoración y gates para superar 12.500 €](VALUATION_EVIDENCE_AND_VALUE_BRIDGE.md)
 - [Oferta de piloto](PILOT_OFFER.md)
 - [Guion de demostración](DEMO_SCRIPT.md)
 - [Fuentes y derechos](SOURCES_AND_RIGHTS.md)
 - [Validación y límites científicos](VALIDATION_AND_LIMITS.md)
 - [Riesgos y criterios de aceptación](RISKS_AND_ACCEPTANCE.md)
 
-**Conclusión:** existe base técnica para continuar una evaluación/piloto condicionado. No hay evidencia suficiente para afirmar que el producto cumple ahora el gate comercial de 12.500 €.
+**Conclusión:** existe base técnica para continuar una evaluación/piloto condicionado. No hay evidencia suficiente para afirmar que el producto cumple ahora el gate comercial de 12.500 € ni para sostener una valoración actual superior a ese importe. El expediente de valoración define los métodos y pruebas que permitirían reconsiderar esa conclusión; no sustituye la evidencia.

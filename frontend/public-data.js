@@ -266,6 +266,33 @@
     return card("ICEARAGON · MDT, LiDAR y ortofoto", data.status, body,
       "Catálogo oficial WCS/WMS/ATOM. Los datos de terreno no representan la superficie de nieve.");
   }
+  function renderRuntimeSources(ingestion, clms, erhin) {
+    const sources = ingestion && ingestion.sources && typeof ingestion.sources === "object" ? ingestion.sources : {};
+    const sourceCard = (title, entry, fallback, note) => {
+      const status = entry && entry.status ? entry.status : fallback;
+      const detail = entry && (entry.detail || entry.error_type)
+        ? "<p>" + esc(entry.detail || ("Error: " + entry.error_type)) + "</p>" : "";
+      const last = entry && (entry.last_success_at || entry.fetched_at)
+        ? "<p>Última consulta correcta: " + esc(entry.last_success_at || entry.fetched_at) + "</p>" : "";
+      return card(title, status, detail + last + "<p>" + esc(note) + "</p>");
+    };
+    const aemet = sources.aemet_bpa || sources.aemet_stations || sources.aemet;
+    const saih = sources.saih_ebro;
+    const sentinel2 = sources["sentinel-2-l2a"];
+    const erhinStatus = erhin ? "LOCAL_HISTORICAL" : "UNAVAILABLE";
+    return [
+      sourceCard("AEMET · BPA y estaciones", aemet, ingestion?.aemet_api_key_configured ? "NOT_RUN" : "UNCONFIGURED",
+        "Consulta AEMET; descarga no implica datos normalizados o validados para predicción."),
+      sourceCard("SAIH Ebro", saih, ingestion?.saih_feed_configured ? "NOT_RUN" : "UNCONFIGURED",
+        "Sin feed configurado no se declara una observación activa."),
+      sourceCard("ERHIN · campañas históricas", erhin ? {status: erhinStatus, detail: "Dataset histórico local; no es una conexión en directo."} : null,
+        erhinStatus, "Datos históricos; no se etiquetan como LIVE."),
+      sourceCard("Copernicus · Sentinel-2 L2A", sentinel2, "NOT_RUN",
+        "Descubrimiento de escenas; no equivale a una capa satelital descargada o procesada."),
+      sourceCard("Copernicus · CLMS", clms, "NOT_RUN",
+        "Estado del adaptador de descarga ráster y credenciales; catálogo no equivale a ráster persistido.")
+    ].join("");
+  }
   async function load() {
     const button = $("#public-data-refresh");
     const summary = $("#public-source-summary");
@@ -281,11 +308,13 @@
       "/api/v1/observations/erhin/national-vafn",
       "/api/v1/observations/aramon/public-history/2015-12-26",
       "/api/v1/geospatial/icearagon/ski-stations",
-      "/api/pilot/live-aramon"
+      "/api/pilot/live-aramon",
+      "/api/ingestion/status",
+      "/api/ingestion/clms-raster/status"
     ];
     const results = await Promise.allSettled(urls.map(getJson));
     const values = results.map(item => item.status === "fulfilled" ? item.value : null);
-    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice,liveAramon] = values;
+    const [catalog,aemet,saih,erhin,nationalVafn,aramon,ice,liveAramon,ingestion,clms] = values;
     if (summary) {
       const failed = results.filter(item => item.status === "rejected").length;
       const catalogCount = Number(catalog?.total_sources);
@@ -298,7 +327,7 @@
     host.innerHTML = [
       renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
       renderErhin(erhin), renderNationalVafn(nationalVafn), renderAramon(aramon), renderIcearagon(ice),
-      renderLiveAramon(liveAramon)
+      renderLiveAramon(liveAramon), renderRuntimeSources(ingestion, clms, erhin)
     ].join("");
     if (button) button.disabled = false;
   }

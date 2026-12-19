@@ -107,7 +107,12 @@ async def _stop_official_ingestion_scheduler():
 MODE = os.getenv("DATA_MODE", "demo")
 BUILD_SHA = os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "NO_VERIFICADO"
 FRONTEND_DIR = os.getenv("FRONTEND_DIR", os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend")))
-RESORTS = {"formigal": (42.77, -0.36)}
+RESORTS = {
+    "formigal": (42.77, -0.36),
+    # Panticosa base station coordinate derived from Gobierno de Aragón OMA
+    # inventory (UTM ETRS89 / EPSG:25830, X=722659, Y=4733479, Z=1145 m).
+    "panticosa": (42.72153738696629, -0.2805988204381857),
+}
 INFONIEVE_HISTORY_URL = "https://www.infonieve.es/estacion-esqui/formigal-panticosa/historico-nieve/"
 
 logger = logging.getLogger("nivo.performance")
@@ -193,7 +198,7 @@ def favicon():
 
 def _piste(piste_id):
     piste = next((item for item in PISTES if item.id == piste_id), None)
-    if piste is None or piste.resort != "formigal":
+    if piste is None or piste.resort not in RESORTS:
         raise HTTPException(404, "Unknown piste id or resort not included in this release")
     return piste
 
@@ -355,7 +360,7 @@ async def health():
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},
-        "pistes_seeded": len([p for p in PISTES if p.resort == "formigal"]),
+        "pistes_seeded": len(PISTES),
         "persistence": {
             **persistence_status(),
             "state": (readiness := await persistence_readiness())["status"],
@@ -392,9 +397,9 @@ def metadata():
         "ingestion_scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
         "geoprocessing_api_enabled": os.getenv("ENABLE_GEOPROCESSING_API", "false").lower() in {"1", "true", "yes", "on"},
         "persistence_auto_init_enabled": os.getenv("PERSISTENCE_AUTO_INIT", "false").lower() in {"1", "true", "yes", "on"},
-        "catalog_count": len([p for p in PISTES if p.resort == "formigal"]),
-        "scope": ["formigal"],
-        "scope_note": "Panticosa is excluded from this release because verified piste-level elevations and an independently supported forecast configuration are not available.",
+        "catalog_count": len(PISTES),
+        "scope": ["formigal", "panticosa"],
+        "scope_note": "Both resort inventories are exposed. Panticosa station forecast uses the published base-station coordinate; individual-piste elevations and geometries remain unverified and unavailable.",
         "catalog_provenance": {
             "names_and_difficulty": "Transcribed from the public Aramon snow report; verify against current operator publication.",
             "elevation": "No verified individual-piste elevations are held in this catalogue.",
@@ -715,14 +720,61 @@ async def clms_hr_wsi_catalogue_files(product_types: str = "FSC,GFSC,SWS,WDS,SPS
 @app.get("/api/stations")
 def stations():
     return [
-        {"id": "formigal", "name": "Formigal", "sectors": ["Sextas-Tres Hombres", "Izas-Sarrios", "Anayet", "Portalet"]},
+        {
+            "id": "formigal", "name": "Formigal",
+            "latitude": RESORTS["formigal"][0], "longitude": RESORTS["formigal"][1],
+            "elevation_m": None, "coordinate_status": "existing_forecast_point",
+            "sectors": ["Sextas-Tres Hombres", "Izas-Sarrios", "Anayet", "Portalet"],
+        },
+        {
+            "id": "panticosa", "name": "Panticosa",
+            "latitude": RESORTS["panticosa"][0], "longitude": RESORTS["panticosa"][1],
+            "elevation_m": 1145, "coordinate_status": "published_station_base_coordinate",
+            "coordinate_source": "Gobierno de Aragón, Observatorio de la Montaña de Aragón, ficha SQI008",
+            "coordinate_source_url": "https://observatoriomontanaragon.com/pdf/Inventario_G2OMA_SQI_ficha.pdf#page=8",
+            "coordinate_original_crs": "ETRS89 / UTM zone 30N (EPSG:25830)",
+            "sectors": ["Sabocos", "Petrosos"],
+        },
     ]
+
+
+@app.get("/api/forecast")
+async def forecast(
+    resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$"),
+    mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
+):
+    """Weather forecast contract by resort; missing source data stays null/empty."""
+    selected_mode = mode or MODE
+    station = next(item for item in stations() if item["id"] == resort)
+    try:
+        bundle = await _weather_for_request(resort, selected_mode)
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        return {
+            "station": station,
+            "generated_at": None,
+            "sources": {"weather": None, "snow_observation": None},
+            "data": [],
+            "status": "unavailable",
+        }
+    metadata = bundle.get("metadata") or {}
+    return {
+        "station": station,
+        "generated_at": metadata.get("generated_at") or metadata.get("fetched_at") or metadata.get("issued_at"),
+        "sources": {
+            "weather": metadata.get("source"),
+            "snow_observation": None,
+        },
+        "data": bundle.get("data") or [],
+        "status": metadata.get("provenance_status") or "available",
+    }
 
 
 @app.get("/api/pistes")
 async def pistes(resort: str = "formigal", sector: str | None = None):
     if resort.lower() not in RESORTS:
-        raise HTTPException(422, "resort must be formigal")
+        raise HTTPException(422, "resort must be formigal or panticosa")
     rows = [p for p in PISTES if p.resort == resort.lower()]
     if sector:
         rows = [p for p in rows if p.sector.lower() == sector.lower()]
@@ -918,7 +970,7 @@ async def prediction(
 
 @app.get("/api/predictions")
 async def all_predictions(
-    resort: str = Query(pattern="^formigal$"),
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
     mode: str | None = Query(default=None, pattern="^(demo|open_meteo|public)$"),
     cycle_id: uuid.UUID | None = Query(default=None),
 ):

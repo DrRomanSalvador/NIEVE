@@ -1,0 +1,165 @@
+state_version: "6.2"
+project: "NivoFusion-Pyrenees"
+repository: "DrRomanSalvador/NIEVE"
+updated_at_utc: "2026-12-17"
+main:
+  branch: "main"
+  current_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+  latest_merge:
+    pr: 138
+    merge_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+  merged_predictive_work:
+    pr_92: "Sentinel-2 L2A COG; 3 scenes in one tile"
+    pr_93: "ECMWF three-cycle probe; 9 GRIB2 across 3 distinct cycles spaced 6h"
+    pr_95: "probabilistic metrics, PAVA and stratified residual calibrators; fixtures only"
+    pr_106: "Lychee transient network status-0 classification fix"
+    pr_108: "ERHIN field-to-GIS exact matching route and tests; live GIS remains robots-blocked"
+    pr_123: "CLMS SWE-NH 5km v2 excluded from Formigal/Panticosa mountain-domain use"
+    pr_135: "Open-Meteo free hosted API classified non-commercial only; paid commercial endpoint required"
+    pr_137: "Date-prefixed migrations discovered; NWP schema verification extended; request-time DDL removed from continuous_store"
+    pr_138: "Runtime public source catalogue reconciled; Open-Meteo free hosted forecast API explicitly marked non-commercial only; production documentation reconciled"
+  exact_head_ci:
+    pr_114_head_sha: "dd8af405e68e61a7851534c65523ced5cb0ce93c"
+    pr_114_run: 49598899797
+    conclusion: "SUCCESS; 7 required jobs passed; ECMWF live probe skipped"
+  main_push_ci:
+    run_ids: [49951986022, 49951985942]
+    sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+    status: "SUCCESS"
+    required_jobs: "SUCCESS"
+    ecmwf_live_probe: "SKIPPED"
+    jobs:
+      w42_audit: "SUCCESS"
+      postgres_integration: "SUCCESS"
+      test: "SUCCESS"
+      postgis_schema_integration: "SUCCESS"
+      governance: "SUCCESS"
+      browser_e2e: "SUCCESS"
+      free_execution: "SUCCESS"
+      ecmwf_live_probe: "SKIPPED"
+railway:
+  project_id: "2f5b90a9-f264-42cb-97a8-824af77f9bc4"
+  environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
+  service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
+  latest_deployment:
+    id: "6535a73a-45a8-4815-a4c6-08111e6c820a"
+    commit_sha: "30a6d1adda250a0b6d06b5bc1db8a2780f8f08c4"
+    status: "SUCCESS"
+    url: "https://nieve-production.up.railway.app"
+  runtime:
+    readiness: "READY; exact SHA verified by W42 audit"
+    DATA_MODE: "public"
+    PERSISTENCE_AUTO_INIT: false
+    INGESTION_SCHEDULER_ENABLED: true
+    ENABLE_GEOPROCESSING_API: false
+    commercial_forecast_configured: false
+    production_writes: true
+    production_ingestion: "OPEN_METEO_PUBLIC_NONCOMMERCIAL_ONLY; ECMWF_ENABLED_DEGRADED_NWP_SCHEMA_MISSING"
+    runtime_source_registry: "OPEN_METEO_FREE_FORECAST_API_PRESENT; NONCOMMERCIAL_ONLY_VERIFIED_BY_RAILWAY"
+    runtime_schema_autoddl: "REMOVED_IN_E63B_DEPLOYMENT; only gated db initialization and explicit migrate.py remain"
+    production_migrations: false
+product:
+  release_classification: "NIEVEOPS_DEPLOYED_PREDICTIVE_SNOW_NOT_VALIDATED"
+  commercial_positioning: "MVP predictive platform implementation and commissioning; not a shadow-only source evaluation"
+  live_operational_forecast: false
+  nieveops_workforce_planning: "DEPLOYED_PR_114"
+  predictive_snow_mvp: "NOT_VALIDATED"
+  validated_snowpack_predictor: false
+  current_engine:
+    status: "EXPERIMENTAL_SINGLE_LAYER_UNCALIBRATED_BASELINE"
+    source: "backend/app/engine.py"
+    full_multilayer_energy_balance: false
+  target_model:
+    status: "DESIGNED_NOT_IMPLEMENTED"
+    specification: "docs/PREDICTIVE_MODEL_CALIBRATION.md"
+    implementation_issue: 109
+  statistical_calibrators:
+    status: "MERGED_FIXTURE_TESTED_NOT_EMPIRICALLY_FIT"
+    pr: 95
+  validation:
+    independent_oos_backtest: false
+    calibrated_intervals: false
+    per_piste_snow_depth_validation: false
+    open_close_prediction_validation: false
+public_data_evidence:
+  ERHIN_2013_2014:
+    records: 44
+    sites: 22
+    campaigns: 2
+    measured: 38
+    unread: 6
+    coordinates_in_table: false
+    GIS_join: "ROBOTS_UNVERIFIED; 0 GML; 0 matches"
+    official_GML_download_links_identified: true
+    official_GML_payload_ingested: false
+  SAIH_Ebro:
+    N003_Canal_Roya:
+      UTM30: [708659.6, 4740540.9, 1971.0]
+      variables: ["snow_depth_cm", "SWE_mm", "temperature", "pressure"]
+    N004_Bachimania:
+      UTM30: [727281.8, 4741345.0, 2220.0]
+      variables: ["snow_depth_cm", "SWE_mm", "temperature", "pressure"]
+    timeseries_ingested: false
+    historical_probe_new_rows: 0
+    realtime_quality: "PROVISIONAL_UNTIL_REVIEW"
+  ECMWF:
+    probe_status: "SUCCESS"
+    distinct_cycles: 3
+    raw_GRIB2_files: 9
+    two_additional_cycles_vs_pr_93: false
+    cycle_spacing_hours: 6
+    production_activation: false
+    runtime_flag_enabled: true
+    runtime_status: "DEGRADED_NWP_SCHEMA_MISSING"
+    persistence_migration: "20261215_001_NWP_FORECASTS_PENDING_BACKUP_AND_RESTORE"
+  Sentinel2:
+    real_scenes_processed: 3
+    spatial_scope: "single tile"
+    cloudy_scenes: 2
+    license_review: "PENDING"
+  CLMS:
+    products_identified: ["SWE_V1_5km", "SWE_V2_5km", "FSC_20m", "GFSC_60m", "WDS_60m", "SWS_60m", "SAR_Wet_Snow_60m"]
+    raster_ingestion: false
+  MITECO:
+    ERHIN_stakes_Pyrenees: 113
+    ERHIN_telenivometers_Pyrenees: 11
+    ASTER_VAFN: "REGIONAL_MODEL_REFERENCE_NOT_GROUND_TRUTH"
+  Aramon:
+    piste_status: "INDIVIDUAL_OPERATIONAL_LABELS_IDENTIFIED"
+    snow_depth: "SECTOR_AGGREGATE_NOT_PER_PISTE"
+issues:
+  predictive_definition_of_done: 78
+  scientific_gates: 115
+  CLMS_ingestion: 98
+  ERHIN_ASTER: 99
+  Aramon_piste_status: 100
+  multilayer_model: 109
+  SAIH_series: 110
+commercial:
+  offer: "PREDICTIVE_PLATFORM_MVP_IMPLEMENTATION"
+  weather_api_license: "OPEN_METEO_FREE_HOSTED_API_NONCOMMERCIAL_ONLY; COMMERCIAL_LICENSE_NOT_CONFIGURED"
+  price: "INDIVIDUAL_QUOTE_NOT_APPROVED"
+  contract: "LEGAL_SCOPE_TAX_IP_SLA_RESPONSIBILITIES_PENDING"
+invariants:
+  production_manual_sql_writes: false
+  production_ingestion_snapshots: true
+  production_fault_injection: false
+  no_synthetic_observations_in_production: true
+  canonical_snapshot_sha256_changed: false
+  ROS_RISK_threshold_changed: false
+  LOW_PHYSICAL_CONTINUITY_threshold_changed: false
+  protected_engine_changed_in_current_release: false
+next_gates:
+  - "Complete exact-head CI for every open PR and merge only after all required jobs pass."
+  - "Create a private production backup and restore-test it; then apply NWP migration 20261215_001 under the approved owner procedure."
+  - "Acquire two genuinely additional ECMWF cycles and validate resort-specific coverage."
+  - "Obtain authorized independent SAIH/AEMET/ERHIN observations and CLMS rasters."
+  - "Build a frozen matched dataset and execute pre-calibration temporal/spatial backtests."
+  - "Implement/calibrate the multilayer model only after DATA_READY and PRECALIBRATION_BACKTESTED."
+  - "Implement CLMS SWE/FSC raster ingestion under issue #98."
+  - "Recover SAIH N003/N004 validated historical series under issue #110."
+  - "Resolve ERHIN GIS access through an authorized official channel; do not bypass robots."
+  - "Implement multilayer physical engine under issue #109."
+  - "Fit physical parameters and statistical calibrators only on training data."
+  - "Run frozen temporal and spatial OOS backtests against independent SAIH/ERHIN observations."
+  - "Only then consider operational forecast activation and customer deployment."

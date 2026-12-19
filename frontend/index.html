@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091722">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="">
+  <meta name="format-detection" content="telephone=no">
+  <title></title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="persistence-banner" class="persistence-banner" role="status" aria-live="polite" hidden>
+    <strong>Persistencia PostgreSQL no disponible: no se ejecutan predicciones ni se confirman resultados</strong>
+    <span id="persistence-banner-detail">Estado: verificando /ready</span>
+  </div>
+  <header class="app-header">
+    <div class="brand">
+      <div class="eyebrow">VALLE DE TENA · PIRINEO ARAGONÉS</div>
+      <h1 id="brand-name">Cargando marca…</h1>
+      <p>Estado físico estimado del manto</p>
+    </div>
+    <div class="connection" aria-live="polite">
+      <span class="connection-dot" id="connection-dot"></span>
+      <span id="connection-label">Conectando…</span>
+      <small id="source-label">Fuente pendiente</small>
+    </div>
+  </header>
+  <nav class="primary-tabs" aria-label="Navegación principal">
+    <a href="#today">Hoy</a><a href="#map-tab">Esquema</a><a href="#pistes-tab">Pistas</a><a href="#alerts-tab">Alertas</a><a href="#data-tab">Datos</a><a href="/static/trust.html">Fiabilidad</a>
+  </nav>
+
+  <main>
+    <section class="today panel" id="today" aria-label="Resumen de hoy">
+      <div class="section-heading"><div><div class="eyebrow">HOY</div><h2>Qué requiere atención</h2></div><span class="count-pill">Máximo 5 eventos</span></div>
+      <p id="today-summary">Esperando el primer resumen.</p>
+      <div id="today-events" class="alert-list"><p class="muted">Cargando eventos…</p></div>
+      <div class="capture-change"><strong>Qué cambió desde la captura anterior</strong><p id="capture-change">Comparación de capturas pendiente.</p></div>
+    </section>
+
+    <section class="toolbar" aria-label="Filtros principales">
+      <label>Estación
+        <select id="resort">
+          <option value="formigal">Formigal</option>
+          <option value="panticosa">Panticosa</option>
+        </select>
+      </label>
+      <label>Sector
+        <select id="sector"><option value="">Todos los sectores</option></select>
+      </label>
+      <label class="search-label">Buscar pista
+        <input id="filter" type="search" placeholder="Nombre de pista…" autocomplete="off">
+      </label>
+      <label>Datos
+        <select id="source">
+          <option value="public">Open-Meteo público · previsión horaria sin clave</option>
+          <option value="demo">Demostración sintética · datos ilustrativos</option>
+          <option value="open_meteo" disabled>Open-Meteo comercial · requiere plan y clave</option>
+        </select>
+      </label>
+      <p id="commercial-mode-notice" class="model-warning" hidden>Modo comercial: Open-Meteo Free y Customer API están excluidos. El motor horario heredado queda bloqueado; consulta Fuentes públicas para AEMET y sus datos regionales diarios.</p>
+      <button id="refresh" type="button" disabled>Actualizar</button>
+    </section>
+
+
+
+    <section class="executive-summary panel" aria-label="Resumen ejecutivo"><div class="section-heading"><div><div class="eyebrow">RESUMEN EJECUTIVO</div><h2>Estado del sistema</h2></div><span class="count-pill" id="summary-status">Consultando</span></div><div class="summary-grid"><div class="summary-item"><small>Catálogo</small><strong id="summary-catalog">—</strong></div><div class="summary-item"><small>Alertas altas</small><strong id="summary-alerts">—</strong></div><div class="summary-item"><small>Pista seleccionada</small><strong id="summary-selection">—</strong></div><div class="summary-item"><small>Horizonte activo</small><strong id="summary-horizon">24 horas</strong></div></div></section>
+
+    <p class="safety-note"><strong>Modelo experimental no validado.</strong> Las probabilidades son estimaciones físicas, no aperturas oficiales ni avisos de seguridad. Comprueba siempre la información de la estación.</p>
+
+
+
+    <section class="alerts panel" id="alerts-tab" aria-labelledby="alerts-title">
+      <div class="section-heading">
+        <div><div class="eyebrow">CRIBADO AUTOMÁTICO</div><h2 id="alerts-title">Alertas</h2></div>
+        <span class="count-pill" id="alert-count">—</span>
+      </div>
+      <div class="alert-filters" role="group" aria-label="Filtrar alertas">
+        <button class="filter-chip active" type="button" data-alert-filter="all" aria-pressed="true">Todas</button>
+        <button class="filter-chip" type="button" data-alert-filter="ROS_RISK" aria-pressed="false">Riesgo ROS</button>
+        <button class="filter-chip" type="button" data-alert-filter="LOW_PHYSICAL_CONTINUITY" aria-pressed="false">Continuidad baja</button>
+      </div>
+      <div id="alerts" class="alert-list" aria-live="polite">Cargando alertas…</div>
+    </section>
+
+    <section class="map-panel panel" id="map-tab" aria-labelledby="map-title">
+      <div class="section-heading"><div><div class="eyebrow">ESQUEMA SIN GEOMETRÍA GPS</div><h2 id="map-title">Sectores del centro seleccionado</h2></div><span class="count-pill" id="map-evidence">GPS no disponible</span></div>
+      <div id="geo-map" class="geo-map" role="status" aria-live="polite">Mapa geográfico no incluido en esta versión. No se dispone de geometría GPS verificada para mostrar.</div>
+      <div id="geo-source-status" class="geo-source-status" aria-live="polite">Cartografía externa y descarga de geometrías desactivadas en esta versión.</div>
+      <div id="piste-map" class="piste-map" role="region" aria-label="Esquema de pistas agrupadas por sector, sin posiciones geográficas"><p class="empty">Esquema por sectores pendiente de catálogo. No representa posiciones reales.</p></div>
+      <div class="map-legend"><span><i class="legend-dot continuity-good"></i>Continuidad modelada alta</span><span><i class="legend-dot continuity-mid"></i>Intermedia</span><span><i class="legend-dot continuity-low"></i>Baja</span><span><i class="legend-dot continuity-unknown"></i>Sin valor</span></div>
+      <p class="schematic-notice">El esquema agrupa registros del catálogo. No representa trazados, distancias, pendientes ni posiciones reales.</p>
+      <p class="model-warning">Los indicadores son modelados y no describen apertura, transitabilidad, estabilidad ni seguridad.</p>
+    </section>
+
+    <section class="catalog panel" id="pistes-tab" aria-label="Catálogo de pistas">
+      <div class="section-heading">
+        <div><div class="eyebrow">CATÁLOGO</div><h2>Pistas</h2></div>
+        <span class="count-pill" id="count">—</span>
+      </div>
+      <section id="coverage-panel" class="coverage-panel" aria-labelledby="coverage-title">
+        <h3 id="coverage-title">Cobertura declarada del catálogo</h3>
+        <div id="coverage-status" role="status" aria-live="polite">Comprobando inventario registrado; cobertura completa no verificada.</div>
+        <ul id="coverage-gaps" class="model-warning"><li>Faltan datos de cobertura; no se presupone que el inventario esté completo.</li></ul>
+        <p id="coverage-provenance" class="muted">Fuente nominal: transcripción del parte público de Aramón. No acredita inventario oficial completo.</p>
+      </section>
+      <div class="catalog-filters" aria-label="Filtros del catálogo"><label>Dificultad<select id="catalog-difficulty"><option value="">Todas</option><option value="green">Verde</option><option value="blue">Azul</option><option value="red">Roja</option><option value="black">Negra</option><option value="itinerary">Itinerario</option></select></label><label>Alertas<select id="catalog-alert-state"><option value="all">Todas las pistas</option><option value="alerted">Con alertas</option><option value="high">Con alertas altas</option></select></label></div>
+      <div id="pistes" class="piste-list"><p class="muted">Cargando catálogo…</p></div>
+    </section>
+
+    <section class="timeline panel" aria-label="Evolución temporal y actualización">
+      <div class="section-heading"><div><div class="eyebrow">EVOLUCIÓN DEL MODELO</div><h2>Horizonte seleccionado</h2></div><span class="count-pill" id="horizon-label">24 horas</span></div>
+      <div class="timeline-controls"><label>Horizonte<select id="horizon"><option value="24h">24 horas</option><option value="48h">48 horas</option><option value="72h">72 horas</option><option value="7d">7 días</option><option value="14d">14 días</option></select></label><label class="scrubber-label">Explorar horizontes<input id="horizon-scrubber" type="range" min="0" max="4" step="1" value="0"></label><button id="play-timeline" type="button" aria-pressed="false">Reproducir</button><label>Refresco<select id="poll-interval"><option value="0">Desactivado</option><option value="300" selected>5 min</option><option value="600">10 min</option><option value="900">15 min</option></select></label></div>
+      <div id="forecast-first-instant" class="forecast-first-instant">Primer instante del pronóstico: pendiente de datos.</div>
+      <details class="technical-details"><summary>Detalles técnicos</summary><div class="snapshot-meta" id="snapshot-meta">Esperando snapshot meteorológico…</div></details>
+      <p class="model-warning">No existe una serie de simulación horaria por pista en la API actual. El control recorre únicamente los cinco horizontes calculados; no interpola ni inventa valores intermedios.</p>
+    </section>
+
+    <section class="data-page panel" id="data-tab" aria-label="Datos y procedencia">
+      <div class="section-heading"><div><div class="eyebrow">DATOS</div><h2>Datos y procedencia</h2></div></div>
+      <p>Esta vista separa observaciones puntuales, campañas históricas, productos satelitales, modelos y cartografía. La ausencia de una lectura no se convierte en cero. Ninguna fuente de estación representa por sí sola el estado de todas las pistas.</p>
+      <details id="evidence-layers" class="technical-details"><summary>Glosario</summary><dl><dt>Continuidad física modelada</dt><dd>Indicador producido por el modelo; no es una observación ni una autorización operativa.</dd><dt>ROS</dt><dd>Cribado de lluvia sobre nieve (rain-on-snow); no es un índice de peligro de aludes.</dd><dt>P10–P90</dt><dd>Rango de dispersión del ensemble; no es un intervalo predictivo calibrado.</dd><dt>Modo sintético</dt><dd>Datos de demostración generados artificialmente; no proceden de una estación.</dd></dl></details>
+      <section id="public-data-dashboard" class="public-data-dashboard" aria-label="Fuentes públicas integradas">
+        <div class="section-heading">
+          <div><div class="eyebrow">FUENTES PÚBLICAS</div><h3>Observaciones, históricos y GIS</h3></div>
+          <button id="public-data-refresh" type="button">Consultar fuentes públicas</button>
+        </div>
+        <p id="public-source-summary" role="status" aria-live="polite">Fuentes pendientes de consulta automática.</p>
+        <div class="public-data-archive-tool"><button id="aemet-open-data-discover" type="button">Descubrir estaciones AEMET para series históricas</button><div id="aemet-open-data-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="saih-telenivometer-historicals" type="button">Consultar resúmenes históricos SAIH N003/N004</button><div id="saih-telenivometer-historical-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="mapa-archive-discover" type="button">Descubrir históricos MAPA / ERHIN (60 páginas)</button><div id="mapa-archive-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="erhin-basin-historicals" type="button">Procesar históricos de cuenca ERHIN (hasta 50 PDF)</button><div id="erhin-basin-historical-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="miteco-erhin-weekly" type="button">Procesar hasta 300 archivos históricos MITECO / ERHIN</button><div id="miteco-erhin-weekly-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="miteco-erhin-gis-inventory" type="button">Descargar y validar GML oficial ERHIN</button><div id="miteco-erhin-gis-inventory-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="miteco-legacy-archive" type="button">Procesar archivos ERHIN históricos 2011–2014</button><div id="miteco-legacy-archive-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="icearagon-services-discover" type="button">Consultar servicios WCS/WMS/ATOM oficiales ICEARAGON</button><div id="icearagon-services-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="icearagon-wfs-catalogue" type="button">Inspeccionar catálogo WFS oficial ICEARAGON</button><div id="icearagon-wfs-catalogue-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="sentinel2-public-snow-cover" type="button">Consultar Sentinel-2 público para el centro seleccionado (últimos 90 días)</button><div id="sentinel2-public-snow-cover-results" role="status" aria-live="polite"></div></div>
+        <div class="public-data-archive-tool"><button id="clms-catalogue-discover" type="button">Descubrir índices CSV públicos Copernicus CLMS</button><div id="clms-catalogue-results" role="status" aria-live="polite"></div></div>
+        <div id="public-data-cards" class="public-data-grid" aria-live="polite">
+          <p class="muted">Cargando catálogo, estaciones y campañas históricas…</p>
+        </div>
+      </section>
+      <div class="source-list">
+        <p><strong>Alcance:</strong> AEMET (boletín de montaña), SAIH Ebro (Canal Roya y Bachimaña), ERHIN (campañas de campo 2014), parte público histórico de Aramón (26-12-2015), CNIG MDT05 WCS e inventario oficial de estaciones ICEARAGON.</p>
+        <p><strong>Limitaciones:</strong> no hay GIS oficial público de geometrías individuales de pistas verificado; el inventario ICEARAGON es de estaciones. Los datos ERHIN son históricos y provisionales. El parte Aramón está marcado como interno y no tiene derechos de reutilización comercial confirmados. CLMS requiere credenciales para descargar ráster.</p>
+        <p>Los valores de nieve de estaciones/campañas no se interpolan automáticamente a pistas. Los productos satelitales de cobertura o estado no son espesor de nieve.</p>
+      </div>
+      <div class="glossary">
+        <h3>Glosario</h3>
+        <p><dfn title="Rain on snow">ROS</dfn>: lluvia sobre nieve. En este proyecto, indicador probabilístico modelado de eventos de lluvia líquida sobre un manto que cumple la condición interna de nieve.</p>
+        <p><dfn title="Percentiles 10 and 90 of the Monte Carlo ensemble">P10–P90</dfn>: cuantiles 10 y 90 del ensemble Monte Carlo; describen dispersión de simulaciones, no intervalo de confianza calibrado.</p>
+        <p><dfn title="Fracción de miembros que cumplen simultáneamente criterios internos de profundidad, SWE y exclusión de ROS severo">Continuidad física estimada</dfn>: proporción de miembros del ensemble que cumplen conjuntamente los criterios físicos implementados de profundidad, SWE y exclusión de ROS severo. No equivale a apertura ni seguridad.</p>
+        <p><dfn title="Variable calculada por el motor, no observada directamente">MODELADO</dfn>: magnitud calculada por el motor; no es observación.</p>
+        
+      </div>
+
+
+        </section>
+
+    <section class="detail panel" aria-label="Detalle de la pista seleccionada">
+      <div class="detail-head">
+        <div><div class="eyebrow" id="sector-label">SELECCIONA UNA PISTA</div><h2 id="name">Predicción por pista</h2></div>
+        <span id="difficulty" class="pill">—</span>
+      </div>
+      <div id="prediction" class="empty">Selecciona una pista para consultar sus horizontes probabilísticos.</div>
+      <details class="why-panel"><summary>Por qué</summary><div id="why-factors"><p>Factores del pronóstico no disponibles.</p></div></details>
+    </section>
+  </main>
+
+
+
+  <footer>
+    <span>Open-Meteo comercial, si se activa: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a> · CC BY 4.0. No es observación de estación.</span>
+    <span>Sin feed oficial de apertura. Modelo experimental, no validado para decisiones operativas.</span>
+    <span id="build-sha">Build SHA: verificando…</span>
+    <span>GIS oficial de pistas individuales no verificado; el WFS ICEARAGON disponible es un inventario de estaciones.</span>
+  </footer>
+  <script src="/static/app.js" defer></script>
+  <script src="/static/coverage.js" defer></script>
+  <script src="/static/public-data.js" defer></script>
+</body>
+</html>

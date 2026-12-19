@@ -1,0 +1,61 @@
+from pathlib import Path
+import re
+
+import pytest
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+
+
+def read(name: str) -> str:
+    return (FRONTEND / name).read_text(encoding="utf-8")
+
+
+def test_page_is_mobile_ready_and_self_contained():
+    html = read("trust.html")
+    assert 'name="viewport"' in html
+    assert "/static/trust.css" in html
+    assert "/static/trust.js" in html
+    assert "Estado de datos" in html
+
+
+def test_page_only_calls_the_data_trust_endpoint():
+    js = read("trust.js")
+    assert 'const ENDPOINT = "/api/ops/data-trust";' in js
+    assert js.count("fetch(") == 1
+    assert "fetch(ENDPOINT" in js
+
+
+def test_page_never_renders_fallback_values_on_failure():
+    js = read("trust.js")
+    assert "HTTP ${response.status}" in js
+    assert "No se muestran valores de ejemplo" in js
+    assert "AUSENTE" in js
+
+
+def test_verdict_labels_cover_backend_contract():
+    try:
+        from app.data_trust import VERDICTS as backend_verdicts
+    except ImportError:
+        pytest.skip("requiere PR #179 (app.data_trust) para comprobar el contrato")
+    js = read("trust.js")
+    match = re.search(r"const VERDICTS = \[(?P<body>[^\]]+)\]", js)
+    assert match, "trust.js must declare VERDICTS"
+    frontend_verdicts = re.findall(r'"([A-Z_]+)"', match.group("body"))
+    assert frontend_verdicts == list(backend_verdicts)
+
+
+def test_index_links_to_the_trust_dashboard():
+    html = read("index.html")
+    assert "/static/trust.html" in html
+
+
+def test_dashboard_states_its_limits():
+    html = read("trust.html")
+    assert "No evalúa exactitud" in html
+    assert "no un SLA acordado" in html
+
+
+def test_dashboard_offers_report_download():
+    html = read("trust.html")
+    assert "/api/ops/data-trust.csv" in html
+    assert "Descargar CSV" in html

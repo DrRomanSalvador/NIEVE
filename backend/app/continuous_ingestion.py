@@ -1,0 +1,341 @@
+"""Continuous public-source ingestion writing to continuous_store."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from datetime import datetime, timezone
+from typing import Any
+
+from . import continuous_store
+
+logger = logging.getLogger("nivo.continuous_ingestion")
+RESORTS = {"formigal": (42.77, -0.36)}
+MAX_ATTEMPTS = int(os.getenv("CONTINUOUS_INGEST_MAX_ATTEMPTS", "3"))
+RETRY_DELAY_SECONDS = float(os.getenv("CONTINUOUS_INGEST_RETRY_DELAY_SECONDS", "2"))
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def _retry(name: str, factory):
+    last_exc = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return await factory()
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("continuous_ingest_retry source=%s attempt=%s error=%s", name, attempt, type(exc).__name__)
+            if attempt < MAX_ATTEMPTS:
+                await asyncio.sleep(RETRY_DELAY_SECONDS * attempt)
+    raise last_exc  # type: ignore[misc]
+
+
+async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
+    """Legacy Open-Meteo adapter is unavailable in every commercial pilot build.
+
+    Commercial weather ingestion is provided by independently licensed adapters.
+    This guard executes before importing the legacy Open-Meteo client.
+    """
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial:
+        continuous_store.put(
+            f"weather_{resort}", None, status="DISABLED",
+            extra={
+                "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD",
+                "provider": "open_meteo",
+                "free_api_disabled": True,
+                "paid_api_disabled": True,
+            },
+        )
+        return {"status": "DISABLED", "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"}
+    from .weather import forecast_bundle
+    lat, lon = RESORTS[resort]
+    key = os.getenv("OPEN_METEO_API_KEY", "").strip()
+    base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
+    mode = "open_meteo" if key and base.startswith("https://customer-api.open-meteo.com/") else "public"
+    try:
+        async def _run():
+            return await forecast_bundle(lat, lon, mode)
+        bundle = await _retry("weather", _run)
+        meta = bundle.get("metadata") or {}
+        if meta.get("synthetic") or meta.get("source") not in {"open_meteo", "open_meteo_public"}:
+            raise RuntimeError("non_live_weather")
+        stored_bundle = {key: value for key, value in bundle.items() if key != "raw_payload_bytes"}
+        continuous_store.put(f"weather_{resort}", {"metadata": meta, "hour_count": len(bundle.get("data") or [])}, status="ONLINE", source_url=str(meta.get("source")), extra={"mode": mode, "snapshot_id": meta.get("snapshot_id")})
+        continuous_store.put(f"weather_{resort}_full", stored_bundle, status="ONLINE", source_url=str(meta.get("source")), extra={"mode": mode})
+        return {"status": "ONLINE", "mode": mode, "hours": len(bundle.get("data") or [])}
+    except Exception as exc:
+        continuous_store.put(f"weather_{resort}", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aramon() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put(
+            "aramon_snow_report", None, status="DISABLED",
+            source_url="https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+            extra={"reason": "COMMERCIAL_REUSE_RIGHTS_NOT_ESTABLISHED", "mode": "LINK_ONLY"},
+        )
+        return {"status": "DISABLED", "reason": "COMMERCIAL_REUSE_RIGHTS_NOT_ESTABLISHED"}
+    from .snow_observations import fetch_aramon_report
+    try:
+        report = await _retry("aramon", lambda: fetch_aramon_report(force_refresh=True))
+        status = "ONLINE" if report.get("status") in {"fresh_sector_depth_observations", "fresh_report_without_usable_sector_depths"} else ("DEGRADED" if report.get("stale") or report.get("status") == "stale" else "UNAVAILABLE")
+        continuous_store.put("aramon_snow_report", report, status=status, source_url=report.get("source_url"), extra={"observation_count": len(report.get("observations") or {})})
+        return {"status": status, "observations": len(report.get("observations") or {})}
+    except Exception as exc:
+        continuous_store.put("aramon_snow_report", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_saih() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("saih_telenivometers", None, status="DISABLED",
+                             source_url="https://saihebro.es/datos/",
+                             extra={"reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"}
+    from .saih_telenivometers import fetch_saih_telenivometers
+    try:
+        payload = await _retry("saih", lambda: fetch_saih_telenivometers(force_refresh=True))
+        stations = payload.get("stations") or []
+        available = sum(1 for st in stations if st.get("status") == "AVAILABLE")
+        status = "ONLINE" if available else ("DEGRADED" if stations else "UNAVAILABLE")
+        continuous_store.put("saih_telenivometers", payload, status=status, source_url="https://www.saihebro.com/", extra={"station_count": len(stations), "available": available})
+        return {"status": status, "stations": len(stations), "available": available}
+    except Exception as exc:
+        continuous_store.put("saih_telenivometers", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_mountain() -> dict[str, Any]:
+    from .aemet_mountain import fetch_aemet_mountain_bulletin
+    try:
+        payload = await _retry("aemet", lambda: fetch_aemet_mountain_bulletin(force_refresh=True))
+        status = "ONLINE" if payload.get("http_status") == 200 else "DEGRADED"
+        continuous_store.put("aemet_mountain_bulletin", {k: v for k, v in payload.items() if k not in {"raw_text", "raw_html"}}, status=status, source_url=payload.get("source_url"))
+        return {"status": status}
+    except Exception as exc:
+        continuous_store.put("aemet_mountain_bulletin", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_station_observations() -> dict[str, Any]:
+    """Ingest public hourly AEMET observations for both named mountain stations."""
+    try:
+        from .aemet_station_observations import fetch_aemet_station_observations
+        payload = await _retry("aemet_station_observations", fetch_aemet_station_observations)
+        status = payload.get("status")
+        if status not in {"ONLINE", "DEGRADED"}:
+            status = "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_station_observations",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url="https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?l=9445L",
+            extra={
+                "station_ids": ["9445L", "9451F"],
+                "station_status": {
+                    key: value.get("status") for key, value in (payload.get("stations") or {}).items()
+                },
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {"status": status, "stations": len(payload.get("stations") or {})}
+    except Exception as exc:
+        continuous_store.put("aemet_station_observations", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_daily_history() -> dict[str, Any]:
+    """Persist AEMET's rolling seven-day daily summaries for both stations."""
+    try:
+        from .aemet_daily_history import fetch_aemet_daily_history
+        payload = await _retry("aemet_daily_history", fetch_aemet_daily_history)
+        status = payload.get("status")
+        if status not in {"ONLINE", "DEGRADED"}:
+            status = "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_daily_history",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url="https://www.aemet.es/es/eltiempo/observacion/ultimosdatos?datos=det&k=arn&l=9445L&w=2",
+            extra={
+                "station_ids": ["9445L", "9451F"],
+                "days_requested": 7,
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {
+            "status": status,
+            "days_returned": {
+                key: value.get("days_returned", 0)
+                for key, value in (payload.get("stations") or {}).items()
+            },
+        }
+    except Exception as exc:
+        continuous_store.put(
+            "aemet_daily_history", None, status="UNAVAILABLE",
+            extra={"error": type(exc).__name__},
+        )
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_aemet_mountain_forecast() -> dict[str, Any]:
+    """Fetch AEMET's licensed regional daily forecast pages; no hourly/piste inference."""
+    try:
+        from .aemet_mountain_forecast import fetch_aemet_mountain_forecast
+        payload = await _retry("aemet_mountain_forecast", fetch_aemet_mountain_forecast)
+        provider_status = payload.get("status")
+        status = provider_status if provider_status in {"ONLINE", "DEGRADED"} else "UNAVAILABLE"
+        continuous_store.put(
+            "aemet_mountain_forecast",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url=payload.get("source_url"),
+            extra={
+                "days_returned": payload.get("days_returned", 0),
+                "pages_requested": payload.get("pages_requested", []),
+                "attribution": payload.get("attribution"),
+                "license_reference": payload.get("license_reference"),
+            },
+        )
+        return {"status": status, "days_returned": payload.get("days_returned", 0)}
+    except Exception as exc:
+        continuous_store.put("aemet_mountain_forecast", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_ecmwf() -> dict[str, Any]:
+    """Expose the scheduler's PostgreSQL result without issuing a second ECMWF download.
+
+    The official ingestion scheduler owns acquisition, GRIB validation and NWP
+    persistence. This continuous-store entry is only a database-backed status
+    projection consumed by source-evidence responses.
+    """
+    if os.getenv("ECMWF_OPEN_DATA_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
+        continuous_store.put(
+            "ecmwf_open_data", None, status="DISABLED",
+            source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+            extra={"reason": "ECMWF_OPEN_DATA_DISABLED"},
+        )
+        return {"status": "DISABLED", "persisted": False}
+
+    try:
+        from .db import nwp_persistence_status
+
+        persistence = await nwp_persistence_status()
+        runs = int(persistence.get("runs_count") or 0)
+        values = int(persistence.get("values_count") or 0)
+        latest_run = persistence.get("latest_run_issued_at")
+        status = "UNAVAILABLE"
+        age_seconds = None
+        if latest_run:
+            issued = datetime.fromisoformat(str(latest_run).replace("Z", "+00:00"))
+            if issued.tzinfo is None:
+                issued = issued.replace(tzinfo=timezone.utc)
+            age_seconds = max(0, int((datetime.now(timezone.utc) - issued.astimezone(timezone.utc)).total_seconds()))
+        if persistence.get("status") in {"ready", "schema_ready_no_data"} and runs > 0 and values > 0:
+            status = "ONLINE" if age_seconds is not None and age_seconds <= 36 * 60 * 60 else "DEGRADED"
+
+        payload = {
+            "status": persistence.get("status"),
+            "runs_count": runs,
+            "values_count": values,
+            "latest_run_issued_at": latest_run,
+            "latest_valid_at": persistence.get("latest_valid_at"),
+            "age_seconds": age_seconds,
+            "acquisition_owner": "ingestion_scheduler.ingest_ecmwf",
+            "duplicate_provider_fetch": False,
+        }
+        continuous_store.put(
+            "ecmwf_open_data", payload, status=status,
+            source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+            extra={"database_backed": True, "provider_requests_from_continuous_cycle": False},
+        )
+        return {
+            "status": status,
+            "persisted": runs > 0 and values > 0,
+            "runs": runs,
+            "values": values,
+            "latest_run_issued_at": latest_run,
+            "age_seconds": age_seconds,
+        }
+    except Exception as exc:
+        continuous_store.put(
+            "ecmwf_open_data", None, status="UNAVAILABLE",
+            source_url="https://registry.opendata.aws/ecmwf-forecasts/",
+            extra={"error": type(exc).__name__, "provider_requests_from_continuous_cycle": False},
+        )
+        return {"status": "UNAVAILABLE", "persisted": False, "error": type(exc).__name__}
+
+
+async def ingest_che_erhin() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("che_erhin_weekly", None, status="DISABLED",
+                             source_url="https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/",
+                             extra={"reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "PRODUCT_LEVEL_COMMERCIAL_TERMS_NOT_VERIFIED"}
+    try:
+        from .che_erhin_weekly import che_erhin_weekly_summary
+        payload = await _retry("che", lambda: asyncio.to_thread(che_erhin_weekly_summary) if not asyncio.iscoroutinefunction(che_erhin_weekly_summary) else che_erhin_weekly_summary())
+        if asyncio.iscoroutine(payload):
+            payload = await payload
+        status = "ONLINE" if payload else "DEGRADED"
+        continuous_store.put("che_erhin_weekly", payload, status=status, source_url="https://www.chebro.es/")
+        return {"status": status}
+    except Exception as exc:
+        continuous_store.put("che_erhin_weekly", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_icearagon() -> dict[str, Any]:
+    if os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        continuous_store.put("icearagon_services", None, status="DISABLED",
+                             source_url="https://idearagon.aragon.es/",
+                             extra={"reason": "COMMERCIAL_REUSE_TERMS_NOT_VERIFIED"})
+        return {"status": "DISABLED", "reason": "COMMERCIAL_REUSE_TERMS_NOT_VERIFIED"}
+    try:
+        from .icearagon_services import fetch_icearagon_official_services
+        payload = await _retry("icearagon", lambda: fetch_icearagon_official_services())
+        status = "ONLINE" if payload else "DEGRADED"
+        continuous_store.put("icearagon_services", payload, status=status, source_url="https://idearagon.aragon.es/")
+        return {"status": status}
+    except Exception as exc:
+        continuous_store.put("icearagon_services", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, Any]:
+    started = _now()
+    coros = [
+        ingest_weather("formigal"),
+        ingest_aramon(),
+        ingest_saih(),
+        ingest_aemet_mountain(),
+        ingest_aemet_station_observations(),
+        ingest_aemet_mountain_forecast(),
+        ingest_aemet_daily_history(),
+        ingest_ecmwf(),
+        ingest_che_erhin(),
+        ingest_icearagon(),
+    ]
+    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
+    results = await asyncio.gather(*coros, return_exceptions=True)
+    labelled = []
+    for name, result in zip(names, results):
+        if isinstance(result, Exception):
+            labelled.append({"source": name, "status": "ERROR", "error": type(result).__name__})
+        else:
+            labelled.append({"source": name, **result})
+    online = sum(1 for item in labelled if item.get("status") in {"ONLINE", "NO_NEW_SCENE", "DEGRADED"})
+    return {
+        "started_at": started,
+        "finished_at": _now(),
+        "results": labelled,
+        "online_or_degraded_count": online,
+        "continuous_store": continuous_store.snapshot(),
+    }

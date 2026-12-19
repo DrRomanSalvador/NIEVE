@@ -441,8 +441,8 @@ async def _ingest_station_window_candidates(
         except Exception as exc:
             error_types.append(type(exc).__name__)
             # Rasterio/GDAL failures are often RasterioIOError rather than
-            # EnvError. Preserve their actionable message while redacting
-            # credentials and signed URL query strings before persistence.
+            # EnvError. Preserve actionable messages while redacting secrets
+            # and signed URL query strings before persistence.
             detail = str(exc)
             detail = re.sub(
                 r"(https?://[^\\s?]+)\\?[^\\s]+",
@@ -462,8 +462,6 @@ async def _ingest_station_window_candidates(
                 secret = os.getenv(secret_name, "")
                 if secret:
                     detail = detail.replace(secret, "[REDACTED]")
-            # Also remove common credential assignments if a library formats
-            # them into an exception despite the value not being in the env.
             detail = re.sub(
                 r"(?i)(authorization|x-amz-security-token|aws_secret_access_key|aws_access_key_id)(\\s*[:=]\\s*)[^\\s,;]+",
                 r"\\1\\2[REDACTED]",

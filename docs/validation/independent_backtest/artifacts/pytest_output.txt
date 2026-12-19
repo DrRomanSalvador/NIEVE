@@ -1,0 +1,7 @@
+Command: cd backend && pytest -q
+GitHub Actions run: 50049030074
+Tested PR head: 31d0943fa079644b44270833f98fb26909177137
+Result: 583 passed, 13 skipped, 12 warnings in 10.77s
+SQL safety lint: passed (4 files).
+The full backend suite passed. Skips are reported by pytest; warnings are existing FastAPI/Rasterio deprecations.
+Independent backtest module contains 39 test functions, including DST folds/gaps, forecast publication/archive availability, duplicate metadata conflicts, non-finite/negative values, invalid tolerances, station diversity, temporal holdout, leakage and station-cluster uncertainty.

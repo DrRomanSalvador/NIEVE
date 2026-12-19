@@ -1181,6 +1181,11 @@ async function selectPiste(id, cycleId = newCycleId()) {
   $("#name").textContent = piste.name;
   $("#sector-label").textContent = piste.resort.toUpperCase() + " · " + piste.sector;
   $("#difficulty").textContent = difficultyPresentation(piste.difficulty);
+  if (state.pilotCommercialMode) {
+    $("#prediction").innerHTML = '<p class="model-warning">Motor horario heredado deshabilitado en el piloto comercial. Consulta la pestaña Fuentes públicas para observaciones AEMET, boletín diario regional y su procedencia. No se muestran predicciones sintéticas ni Open-Meteo.</p>';
+    setConnection(true, "Modo comercial · solo lectura", "Open-Meteo excluido");
+    return;
+  }
   $("#prediction").textContent = "Calculando horizontes…";
   try {
     const response = await fetch("/api/predictions/" + encodeURIComponent(id) + "?mode=" + encodeURIComponent($("#source").value) + "&cycle_id=" + encodeURIComponent(cycleId), { cache: "no-store" });

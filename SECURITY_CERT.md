@@ -1,7 +1,8 @@
 # NIEVE — evaluación de seguridad del piloto
 
 **Estado: PARTIAL — NO ES UNA CERTIFICACIÓN DE SEGURIDAD.**  
-**Corte:** 2026-12-19.\n**Deployment de referencia verificado:** `1d05f65a-fbb7-486c-9036-569031a5c5b9` / `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`.
+**Corte:** 2026-12-19.
+**Deployment de referencia verificado:** `1d05f65a-fbb7-486c-9036-569031a5c5b9` / `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`.
 
 ## Evidencia comprobada
 - Repositorio aramonnieve/NIEVE. La visibilidad y el inventario completo de colaboradores/ramas no se certifican en esta evaluación.

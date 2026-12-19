@@ -192,19 +192,26 @@ def test_aifs_tiny_snowfall_excess_is_capped_and_reported_as_roundoff():
 
 def test_aifs_tiny_cumulative_snowfall_decrease_is_zeroed_and_audited():
     rows = _rows()
+    sf_values = {}
     for row in rows:
         if row["parameter"] == "sf":
             row["step_start_hours"] = 0
             step = row["step_end_hours"]
-            row["value"] = 0.5 * step
+            value = 0.5 * step
             if step == 108:
-                row["value"] = 75.0
+                value = 75.0
             elif step == 114:
-                row["value"] = 75.4863
+                value = 75.4863
             elif step == 120:
-                row["value"] = 75.4844
+                value = 75.4844
             elif step >= 126:
-                row["value"] = 76.0 + (step - 126) * 0.5
+                value = 76.0 + (step - 126) * 0.5
+            row["value"] = value
+            sf_values[step] = value
+    for row in rows:
+        if row["parameter"] == "tp":
+            row["step_start_hours"] = 0
+            row["value"] = sf_values[row["step_end_hours"]] + row["step_end_hours"] * 0.1
     result = _build(rows)
     assert result["data"][119]["snowfall_cm"] == pytest.approx(0.0)
     metadata = result["metadata"]
@@ -216,15 +223,22 @@ def test_aifs_tiny_cumulative_snowfall_decrease_is_zeroed_and_audited():
 
 def test_aifs_material_cumulative_snowfall_decrease_still_fails_closed():
     rows = _rows()
+    sf_values = {}
     for row in rows:
         if row["parameter"] == "sf":
             row["step_start_hours"] = 0
             step = row["step_end_hours"]
-            row["value"] = 0.5 * step
+            value = 0.5 * step
             if step == 114:
-                row["value"] = 75.4863
+                value = 75.4863
             elif step == 120:
-                row["value"] = 75.0
+                value = 75.0
+            row["value"] = value
+            sf_values[step] = value
+    for row in rows:
+        if row["parameter"] == "tp":
+            row["step_start_hours"] = 0
+            row["value"] = sf_values[row["step_end_hours"]] + row["step_end_hours"] * 0.1
     with pytest.raises(
         ValueError,
         match=r"sf_cumulative_accumulation_decreased:step=120:previous=75.4863:current=75",

@@ -67,8 +67,11 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
         if missing:
             errors.append(f"entry_{index}_missing:{','.join(missing)}")
             continue
-        if entry["commercial_use"] is not True:
-            errors.append(f"entry_{index}_commercial_use_not_cleared")
+        if entry.get("validation_use") is not True:
+            errors.append(f"entry_{index}_validation_use_not_cleared")
+            continue
+        if entry.get("commercial_use") not in {True, False}:
+            errors.append(f"entry_{index}_commercial_use_not_explicit")
             continue
         relative = Path(entry["file"])
         if relative.is_absolute() or ".." in relative.parts:
@@ -82,10 +85,16 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
         if actual.lower() != entry["sha256"].lower():
             errors.append(f"entry_{index}_sha256_mismatch:{entry['file']}")
             continue
-        verified.append({"file": entry["file"], "sha256": actual, "source": entry["source"], "license": entry["license"]})
+        verified.append({"file": entry["file"], "sha256": actual, "source": entry["source"], "license": entry["license"], "commercial_use": entry["commercial_use"]})
     if not entries:
         errors.append("no_raw_source_files_registered")
-    return {"status": "PASS" if entries and not errors else "BLOCKED", "verified_files": verified, "errors": errors}
+    return {
+        "status": "PASS" if entries and not errors else "BLOCKED",
+        "verified_files": verified,
+        "commercial_use_cleared": bool(verified) and all(item["commercial_use"] is True for item in verified),
+        "commercial_use_uncleared_sources": sorted({item["source"] for item in verified if item["commercial_use"] is not True}),
+        "errors": errors,
+    }
 
 
 def read_normalized(path: Path) -> list[dict[str, str]]:
@@ -193,7 +202,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
     ]
     obs_index: dict[tuple[str, str, str], list[dict[str, str]]] = defaultdict(list)
     for row in observations:
-        obs_index[(row["station_id"], row["valid_time"], row["variable"])].append(row)
+        obs_index[(row["station_id"], parse_dt(row["valid_time"]).isoformat(), row["variable"])].append(row)
 
     depth_pairs = {"model": [], "persistence": [], "climatology": []}
     ros_truth: list[int] = []
@@ -208,7 +217,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
         if issue >= valid:
             continue
         if forecast["variable"] == "snow_depth_cm":
-            matches = obs_index.get((forecast["station_id"], forecast["valid_time"], "snow_depth_cm"), [])
+            matches = obs_index.get((forecast["station_id"], valid.isoformat(), "snow_depth_cm"), [])
             if not matches:
                 continue
             observation_row = matches[-1]
@@ -234,7 +243,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
             diagnostic_series.append({"valid_time": forecast["valid_time"], "observed_cm": observed, "model_cm": float(forecast["value"]), "persistence_cm": float(persistence_row["value"]), "climatology_cm": climatology})
             matched_rows += 1
         elif forecast["variable"] == "ros_probability":
-            matches = obs_index.get((forecast["station_id"], forecast["valid_time"], "ros_event"), [])
+            matches = obs_index.get((forecast["station_id"], valid.isoformat(), "ros_event"), [])
             if not matches:
                 continue
             observation_row = matches[-1]
@@ -363,7 +372,8 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
         "snow_depth_cm": {name: _metrics([]) for name in ("model", "persistence", "climatology")},
         "ros": {"n": 0, "precision": None, "recall": None, "false_positives": None, "brier": None},
     }
-    ready = manifest_result["status"] == "PASS" and evaluation["status"] == "EVALUABLE" and evaluation.get("model_improves_baseline_mae") is True and len(evaluation.get("training_seasons", [])) >= 2
+    commercial_use_ready = manifest_result.get("commercial_use_cleared") is True
+    ready = manifest_result["status"] == "PASS" and commercial_use_ready and evaluation["status"] == "EVALUABLE" and evaluation.get("model_improves_baseline_mae") is True and len(evaluation.get("training_seasons", [])) >= 2
     return {
         "schema_version": "data-to-validation/1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -372,8 +382,13 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
         "normalized_rows": len(rows),
         "coverage": coverage_summary(rows),
         "evaluation": evaluation,
+        "commercial_use_ready": commercial_use_ready,
         "decision": "GO" if ready else "NO-GO",
-        "reason": None if ready else "NO-GO: requires checksummed commercially cleared raw sources, at least two prior training seasons, a matched independent holdout, and improvement over persistence or climatology.",
+        "reason": None if ready else (
+            "NO-GO: commercial rights are not cleared for every admitted source."
+            if manifest_result["status"] == "PASS" and not commercial_use_ready
+            else "NO-GO: requires checksummed validation-authorized raw sources, at least two prior training seasons, a matched independent holdout, and improvement over persistence or climatology."
+        ),
     }
 
 

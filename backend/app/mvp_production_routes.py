@@ -369,8 +369,21 @@ async def live_aramon_pilot_csv():
         else:
             writer.writerow([resort, "daily_mountain_forecast", forecast.get("status"),
                              "", "", "AEMET", "", "", "", "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION"])
-        writer.writerow([resort, "history_7d", data.get("history_7d", {}).get("status"),
-                         "", "", "", "", "", "", "", ""])
+        history = data.get("history_7d") or {}
+        history_rows = history.get("observations") or []
+        if history_rows:
+            for day in history_rows:
+                writer.writerow([
+                    resort, "aemet_daily_history", history.get("status"),
+                    json.dumps(day, ensure_ascii=False, sort_keys=True), "daily",
+                    "AEMET " + str(history.get("station_id") or ""),
+                    history.get("source_url", ""), day.get("date", ""),
+                    history.get("fetched_at", ""), "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION",
+                ])
+        else:
+            writer.writerow([resort, "aemet_daily_history", history.get("status"),
+                             "", "daily", "AEMET", history.get("source_url", ""),
+                             "", history.get("fetched_at", ""), "", "COMMERCIAL_REUSE_WITH_ATTRIBUTION"])
     headers = {
         "Cache-Control": "no-store",
         "Content-Disposition": 'attachment; filename="live-aramon-status.csv"',
@@ -441,6 +454,18 @@ async def live_aramon_pilot_pdf():
         table_rows.append([
             resort.title(), "Previsión horaria", str(data.get("hourly_forecast", {}).get("status", "UNKNOWN")), "Sin dato", "—",
         ])
+        history = data.get("history_7d") or {}
+        for day in history.get("observations") or []:
+            daily_detail = (
+                str(day.get("date") or "Fecha no disponible")
+                + "; Tmax " + str(day.get("tmax_c") if day.get("tmax_c") is not None else "—") + " °C"
+                + "; Tmin " + str(day.get("tmin_c") if day.get("tmin_c") is not None else "—") + " °C"
+                + "; precipitación " + str(day.get("precipitation_00_24_mm") if day.get("precipitation_00_24_mm") is not None else "—") + " mm"
+            )
+            table_rows.append([
+                resort.title(), "Histórico diario AEMET", str(history.get("status", "UNKNOWN")),
+                daily_detail, "AEMET " + str(history.get("station_id") or ""),
+            ])
     table = Table(table_rows, colWidths=[22*mm, 27*mm, 42*mm, 46*mm, 37*mm], repeatRows=1)
     table.setStyle(TableStyle([
         ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#24364b")),

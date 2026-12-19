@@ -2,7 +2,7 @@
 name: fast-ci
 on:
   push:
-    branches: [main, valuation-up-20261219]
+    branches: [main, valuation-up-20261219, fix/valuation-gaps]
   pull_request:
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.ref }}

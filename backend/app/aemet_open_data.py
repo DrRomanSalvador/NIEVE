@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
 import os
 import time
 from datetime import date, datetime, timezone
@@ -24,6 +25,14 @@ CACHE_TTL = 3600
 _inventory_cache: tuple[float, dict] | None = None
 _series_cache: dict[str, tuple[float, dict]] = {}
 _lock = asyncio.Lock()
+
+
+def _configured_api_key() -> str:
+    """Prefer the explicit OpenData name; fall back to the existing Railway secret name."""
+    return (
+        os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()
+        or os.getenv("AEMET_API_KEY", "").strip()
+    )
 
 
 def validate_daily_query(station_id: str, start_date: str, end_date: str) -> tuple[str, str, str]:
@@ -52,12 +61,25 @@ def _metadata_url(payload: dict) -> str:
     return value
 
 
+def _decode_json_response(response: httpx.Response) -> dict | list:
+    try:
+        return response.json()
+    except UnicodeDecodeError:
+        # AEMET's legacy station inventory can contain ISO-8859-1 bytes despite
+        # being served as JSON. Decode those bytes explicitly instead of
+        # failing the entire inventory on Spanish station names.
+        try:
+            return json.loads(response.content.decode("latin-1"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("aemet_json_encoding_invalid") from exc
+
+
 async def _fetch_json(client: httpx.AsyncClient, url: str, *, params: dict | None = None) -> dict | list:
     response = await client.get(url, params=params)
     response.raise_for_status()
     if len(response.content) > MAX_RESPONSE_BYTES:
         raise ValueError("aemet_response_oversized")
-    return response.json()
+    return _decode_json_response(response)
 
 
 async def _metadata_then_data(path: str, *, api_key: str, params: dict | None = None) -> tuple[dict, list | dict]:
@@ -78,7 +100,7 @@ async def _metadata_then_data(path: str, *, api_key: str, params: dict | None = 
 
 async def fetch_aemet_station_inventory(*, force_refresh: bool = False) -> dict:
     global _inventory_cache
-    api_key = os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()
+    api_key = _configured_api_key()
     if not api_key:
         return {
             "status": "LISTA_SIN_CLAVE",
@@ -130,6 +152,7 @@ async def fetch_aemet_station_inventory(*, force_refresh: bool = False) -> dict:
                 "status": "UNAVAILABLE",
                 "source_id": "AEMET_OPEN_DATA",
                 "error_code": type(exc).__name__,
+                "upstream_status_code": exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None,
                 "stations": [],
                 "notice": "AEMET station inventory could not be fetched or validated; no station IDs were inferred.",
             }
@@ -139,7 +162,7 @@ async def fetch_aemet_daily_climatology(
     station_id: str, start_date: str, end_date: str, *, force_refresh: bool = False
 ) -> dict:
     station, start, end = validate_daily_query(station_id, start_date, end_date)
-    api_key = os.getenv("AEMET_OPEN_DATA_API_KEY", "").strip()
+    api_key = _configured_api_key()
     if not api_key:
         return {
             "status": "LISTA_SIN_CLAVE",
@@ -203,6 +226,7 @@ async def fetch_aemet_daily_climatology(
                 "start_date": start,
                 "end_date": end,
                 "error_code": type(exc).__name__,
+                "upstream_status_code": exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None,
                 "observations": [],
                 "notice": "AEMET daily series could not be fetched or validated; no observations were imputed.",
             }

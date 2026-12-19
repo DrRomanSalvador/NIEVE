@@ -45,7 +45,7 @@ Una salida a escala de píxel, celda o tramo no es una medición directa en ese 
 | Panticosa pilot UI | Catálogo de 46 pistas, selección independiente y búsqueda Sentinel-2 por ventana propia; históricos N004 Bachimaña | Periodo: catálogo público consultado en P1; métrica: 46 nombres/dificultades; intervalo: inventario sin GPS; fuente: parte público Aramón. Cotas internas no verificadas y geometría oficial de pistas ausente. |
 | Aramón parte oficial | Estado operativo individual de pistas y espesor comunicado por sector | Etiquetas open/closed por pista; el espesor es agregado/sectorial, no medición de profundidad individual por pista. |
 
-La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/DrRomanSalvador/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
+La evidencia por fuente/producto se registra en docs/agent/ y [issue #78](https://github.com/aramonnieve/NIEVE/issues/78). Acceso público, licencia de datos, términos API y redistribución son controles separados.
 
 ## Calibración física-estadística
 
@@ -84,7 +84,7 @@ No publicar precisión, intervalos calibrados ni estados de apertura/seguridad s
 Requisitos: Docker Engine, Docker Compose v2 y Python 3.
 
 ```bash
-git clone https://github.com/DrRomanSalvador/NIEVE.git
+git clone https://github.com/aramonnieve/NIEVE.git
 cd NIEVE
 ./scripts/demo.sh
 ```
@@ -123,3 +123,10 @@ Aramón report, piste/lift status, map and webcam content remain link-only pendi
 ## API pública (rama de corrección)
 
 La rama `fix/valuation-gaps` incorpora el endpoint `GET /api/v1/sources/public` para exponer el registro de fuentes públicas y su estado de integración. Esta ruta forma parte de la candidata de corrección; no debe interpretarse como desplegada en producción hasta que el PR se integre y el deployment correspondiente se verifique.
+
+
+## Repository migration check — 2026-12-19
+
+The canonical repository is `aramonnieve/NIEVE`. Railway production is connected to that exact repository on branch `main`, with root directory empty and Dockerfile `backend/Dockerfile`; the active deployment audited on 2026-12-19 is commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`. Remaining `DrRomanSalvador/NIEVE` links in historical issues or copied docs are legacy references only; they are not the Railway source. Clone and issue links in this README now use `aramonnieve/NIEVE`.
+
+The Railway AEMET variable alias is configured, but the live station inventory remains `UNAVAILABLE`; the upstream HTTP status is now exposed by the connector so an actual rejection can be distinguished from parsing/network errors. CLMS S3 variables and the volume mount are configured, but no authenticated raster read or successful raster persistence is yet proven. The connector now returns `NO_RECENT_PRODUCTS` when the catalogue has no acquisitions in the 14-day window, separately from `UNAVAILABLE` when a current candidate exists but acquisition fails.

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 
 import pytest
@@ -258,3 +259,25 @@ def test_raster_reader_retains_safe_import_error_detail(monkeypatch, tmp_path):
     assert saved is None
     assert error_types == ["ImportError"]
     assert error_details == ["No module named rasterio"]
+
+
+def test_rasterio_env_error_detail_is_recorded_and_secrets_are_redacted(monkeypatch, tmp_path):
+    class EnvError(Exception):
+        pass
+
+    monkeypatch.setenv("CLMS_S3_SECRET_ACCESS_KEY", "do-not-leak-this")
+    station = {"id": "N002", "longitude": -0.43, "latitude": 42.75, "elevation_m": 2080.0}
+
+    def fail(*args, **kwargs):
+        raise EnvError("GDAL environment rejected secret=do-not-leak-this")
+
+    monkeypatch.setattr(module, "_extract_station_window", fail)
+    saved, error_types, error_details = asyncio.run(module._ingest_station_window_candidates(
+        ["s3://eodata/CLMS/test/product_cog"], "N002", date(2026, 12, 15),
+        tmp_path, station, asyncio.Semaphore(1),
+    ))
+
+    assert saved is None
+    assert error_types == ["EnvError"]
+    assert error_details == ["GDAL environment rejected secret=[REDACTED]"]
+    assert "do-not-leak-this" not in str(error_details)

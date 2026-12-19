@@ -103,3 +103,18 @@ NIEVE es un MVP de plataforma predictiva preoperacional. El motor actual es un b
 La línea NieveOps aborda la decisión económica de planificar afluencia, capacidad, plantilla y turnos por estación, zona, actividad y horizonte. La especificación funcional, los datos requeridos y los límites están en [docs/OPERATIONS_DEMAND_WORKFORCE_SNOWMAKING.md](docs/OPERATIONS_DEMAND_WORKFORCE_SNOWMAKING.md).
 
 La primera API stateless de planificación usa un baseline histórico por mismo día de semana y escenarios explícitos. Incluye prevalidación CSV sin persistencia, perfil estructural de calidad de datos y backtest cronológico expanding-window. No equivale a un forecast entrenado ni sensible a meteorología; no acredita ahorro ni optimiza turnos. Las capacidades y su validación se mantienen separadas del predictor nivológico y solo se consideran desplegadas tras CI y auditoría de release.
+
+
+## Titularidad, licencia y data room
+
+NIEVE es un proyecto propietario. El creador y titular declarado del proyecto es **Román Iglesias Salvador**. La titularidad exclusiva de cada contribución histórica queda sujeta a auditoría de autores, contratos y derechos de terceros.
+
+- Licencia propietaria y reserva de derechos: [LICENSE](LICENSE).
+- Declaración de copyright y cadena de titularidad: [COPYRIGHT.md](COPYRIGHT.md).
+- Autores y límites de la auditoría: [AUTHORS](AUTHORS).
+- Avisos de terceros: [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y [SBOM.json](SBOM.json) (inventario parcial, no SBOM completo).
+- Derechos de datos por producto: [DATA_LICENSES.md](DATA_LICENSES.md).
+- Data room de valoración: [docs/data-room/README.md](docs/data-room/README.md).
+- Línea base verificable: [VALUATION_BASELINE.md](VALUATION_BASELINE.md).
+
+Open-Meteo Free queda excluido del build comercial. Aramón, ERHIN y CHE-SAIH no se ingieren ni redistribuyen sin permisos específicos acreditados. El predictor sigue sin validación independiente suficiente.

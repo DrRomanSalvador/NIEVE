@@ -188,6 +188,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
     ros_pred: list[int] = []
     ros_prob: list[tuple[int, float]] = []
     matched_rows = 0
+    diagnostic_series: list[dict[str, Any]] = []
 
     for forecast in test_forecasts:
         issue = parse_dt(forecast["issue_time"])
@@ -214,6 +215,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
             depth_pairs["model"].append((observed, float(forecast["value"])))
             depth_pairs["persistence"].append((observed, float(persistence_row["value"])))
             depth_pairs["climatology"].append((observed, climatology))
+            diagnostic_series.append({"valid_time": forecast["valid_time"], "observed_cm": observed, "model_cm": float(forecast["value"]), "persistence_cm": float(persistence_row["value"]), "climatology_cm": climatology})
             matched_rows += 1
         elif forecast["variable"] == "ros_probability":
             matches = obs_index.get((forecast["station_id"], forecast["valid_time"], "ros_event"), [])
@@ -251,6 +253,7 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
         "snow_depth_cm": {name: _metrics(pairs) for name, pairs in depth_pairs.items()},
         "ros": ros_metrics,
         "model_improves_baseline_mae": model_improves_baseline,
+        "diagnostic_series": diagnostic_series,
         "status": "EVALUABLE" if matched_rows else "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS",
         "rules": [
             "forward temporal holdout; no random split",
@@ -262,6 +265,66 @@ def evaluate(rows: list[dict[str, str]], holdout_season: str) -> dict[str, Any]:
         ],
     }
 
+
+
+def coverage_summary(rows: list[dict[str, str]]) -> dict[str, Any]:
+    observations = [row for row in rows if row["record_type"] == "observation"]
+    forecasts = [row for row in rows if row["record_type"] == "forecast"]
+    valid_times = [parse_dt(row["valid_time"]) for row in rows]
+    return {
+        "total_rows": len(rows),
+        "observation_rows": len(observations),
+        "forecast_rows": len(forecasts),
+        "station_ids": sorted({row["station_id"] for row in rows}),
+        "station_count": len({row["station_id"] for row in rows}),
+        "coordinates_available": False,
+        "temporal_start_utc": min(valid_times).isoformat() if valid_times else None,
+        "temporal_end_utc": max(valid_times).isoformat() if valid_times else None,
+        "variables": {key: sum(row["variable"] == key for row in rows) for key in sorted({row["variable"] for row in rows})},
+        "sources": sorted({row["source"] for row in rows}),
+        "quality_flags": {key: sum(row["quality_flag"].lower() == key for row in rows) for key in sorted({row["quality_flag"].lower() for row in rows})},
+        "missing_value_rows": sum(not row["value"].strip() for row in rows),
+    }
+
+
+def write_diagnostic_plots(evaluation: dict[str, Any], output_dir: Path) -> dict[str, Any]:
+    import html
+    series = evaluation.get("diagnostic_series", [])
+    if not series:
+        return {"status": "NOT_GENERATED_NO_MATCHED_PAIRS", "files": []}
+    output_dir.mkdir(parents=True, exist_ok=True)
+    width, height, left, right, top, bottom = 1000, 420, 72, 28, 48, 62
+    plot_w, plot_h = width - left - right, height - top - bottom
+    values = [float(item[key]) for item in series for key in ("observed_cm", "model_cm", "persistence_cm", "climatology_cm")]
+    low, high = min(values), max(values)
+    if high == low:
+        high += 1.0
+        low -= 1.0
+    xs = [left + (i / max(1, len(series) - 1)) * plot_w for i in range(len(series))]
+    y = lambda value: top + (high - value) / (high - low) * plot_h
+    esc = lambda value: html.escape(str(value), quote=True)
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">', '<rect width="100%" height="100%" fill="white"/>', '<text x="72" y="28" font-size="18">Snow-depth holdout: observations and forecasts</text>', f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top+plot_h}" stroke="#333"/>', f'<line x1="{left}" y1="{top+plot_h}" x2="{left+plot_w}" y2="{top+plot_h}" stroke="#333"/>']
+    for label, key in (("Observed", "observed_cm"), ("Model", "model_cm"), ("Persistence", "persistence_cm"), ("Climatology", "climatology_cm")):
+        points = " ".join(f"{x:.1f},{y(float(item[key])):.1f}" for x, item in zip(xs, series))
+        parts.append(f'<polyline fill="none" stroke="#333" stroke-width="2" points="{points}"/>')
+        parts.append(f'<text x="{left + 12 + 190*("Observed","Model","Persistence","Climatology").index(label)}" y="{height-18}" font-size="12">{esc(label)}</text>')
+    parts.append(f'<text x="{xs[0]:.1f}" y="{top+plot_h+22}" font-size="11">{esc(series[0]["valid_time"][:10])}</text>')
+    parts.append(f'<text x="{xs[-1]:.1f}" y="{top+plot_h+22}" text-anchor="end" font-size="11">{esc(series[-1]["valid_time"][:10])}</text>')
+    parts.append("</svg>")
+    series_path = output_dir / "snow-depth-series.svg"
+    series_path.write_text("\n".join(parts), encoding="utf-8")
+    errors = [{"valid_time": item["valid_time"], "model": abs(item["model_cm"]-item["observed_cm"]), "persistence": abs(item["persistence_cm"]-item["observed_cm"]), "climatology": abs(item["climatology_cm"]-item["observed_cm"])} for item in series]
+    error_high = max(1.0, max(value for item in errors for key, value in item.items() if key != "valid_time"))
+    ey = lambda value: top + (error_high - value) / error_high * plot_h
+    ep = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">', '<rect width="100%" height="100%" fill="white"/>', '<text x="72" y="28" font-size="18">Absolute snow-depth forecast errors (cm)</text>', f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top+plot_h}" stroke="#333"/>', f'<line x1="{left}" y1="{top+plot_h}" x2="{left+plot_w}" y2="{top+plot_h}" stroke="#333"/>']
+    for label in ("model", "persistence", "climatology"):
+        points = " ".join(f"{x:.1f},{ey(float(item[label])):.1f}" for x, item in zip(xs, errors))
+        ep.append(f'<polyline fill="none" stroke="#333" stroke-width="2" points="{points}"/>')
+        ep.append(f'<text x="{left + 12 + 190*("model","persistence","climatology").index(label)}" y="{height-18}" font-size="12">{esc(label.title())}</text>')
+    ep.append("</svg>")
+    error_path = output_dir / "snow-depth-absolute-errors.svg"
+    error_path.write_text("\n".join(ep), encoding="utf-8")
+    return {"status": "GENERATED", "files": [str(series_path), str(error_path)], "n": len(series)}
 
 def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_season: str) -> dict[str, Any]:
     manifest_result = verify_raw_manifest(raw_dir, manifest_path)
@@ -285,6 +348,7 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
         "status": "DATASET_AND_BACKTEST_READY" if ready else "BLOCKED",
         "raw_manifest": manifest_result,
         "normalized_rows": len(rows),
+        "coverage": coverage_summary(rows),
         "evaluation": evaluation,
         "decision": "GO" if ready else "NO-GO",
         "reason": None if ready else "NO-GO: requires checksummed commercially cleared raw sources, at least two prior training seasons, a matched independent holdout, and improvement over persistence or climatology.",
@@ -298,8 +362,10 @@ def main() -> int:
     parser.add_argument("--normalized", type=Path, default=Path(__file__).resolve().parents[2] / "data/normalized/observations.csv")
     parser.add_argument("--holdout-season", required=True, help="e.g. 2025-2026")
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] / "data/validation/backtest.json")
+    parser.add_argument("--plots-dir", type=Path, default=Path(__file__).resolve().parents[2] / "data/validation/plots")
     args = parser.parse_args()
     result = run(args.raw_dir, args.manifest, args.normalized, args.holdout_season)
+    result["plots"] = write_diagnostic_plots(result["evaluation"], args.plots_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -52,6 +52,8 @@ class _AlertIndexParser(HTMLParser):
             href = attrs.get("href")
             if href:
                 self._row["links"].append({"href": href, "text": self._anchor})
+        elif tag == "img" and self._anchor is not None and attrs.get("alt"):
+            self._anchor.append(attrs["alt"])
 
     def handle_data(self, data):
         if self._row is not None and data.strip():
@@ -76,13 +78,25 @@ def discover_pirineo_oscense_feed(index_html: str, *, base_url: str = INDEX_URL)
         label = " ".join(row["text"]).casefold()
         if "pirineo oscense" not in label and "huesca" not in label:
             continue
+        region_score = 4 if "pirineo oscense" in label else 1
         for link in row["links"]:
             href = urljoin(base_url, link["href"])
             parsed = urlparse(href)
+            if parsed.scheme == "http" and parsed.hostname in ALLOWED_HOSTS:
+                href = "https://" + parsed.netloc + parsed.path + (("?" + parsed.query) if parsed.query else "")
+                parsed = urlparse(href)
             if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
                 continue
             anchor_text = " ".join(link["text"]).casefold()
-            score = 2 if "atom" in anchor_text else 1 if "rss" in anchor_text else 0
+            href_text = (parsed.path + "?" + parsed.query).casefold()
+            is_feed = parsed.path.lower().endswith(".xml") or "atom" in href_text or "rss" in href_text
+            if not is_feed:
+                continue
+            score = region_score
+            if "atom" in anchor_text or "atom" in href_text:
+                score += 4
+            elif "rss" in anchor_text or "rss" in href_text:
+                score += 2
             if parsed.path.lower().endswith(".xml"):
                 score += 1
             candidates.append((score, href))

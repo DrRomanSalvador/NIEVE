@@ -473,6 +473,15 @@ async def unified_prediction_fusion(
             ("COPERNICUS_STAC_CATALOGUE", fetch_sentinel_catalogue(resort)),
             ("OPENSKIDATA_AREAS", openskidata_resort_area(resort)),
         ])
+    # Start the forecast request concurrently with optional evidence acquisition.
+    # This keeps the total request bounded by the slowest independent source, not
+    # by the sum of source and forecast latency.
+    weather_task = None
+    if RESORTS.get(resort) is not None:
+        weather_task = asyncio.gather(
+            _weather_for_request(resort, mode or MODE),
+            _snow_report_safe(),
+        )
     source_results = await asyncio.gather(
         *(_fusion_source(name, task) for name, task in source_tasks)
     )
@@ -491,10 +500,7 @@ async def unified_prediction_fusion(
     else:
         selected_mode = mode or MODE
         try:
-            weather_bundle, snow_report = await asyncio.gather(
-                _weather_for_request(resort, selected_mode),
-                _snow_report_safe(),
-            )
+            weather_bundle, snow_report = await weather_task
         except HTTPException as exc:
             # The fusion endpoint still returns independently acquired evidence
             # when no approved forecast provider is available. It must not turn

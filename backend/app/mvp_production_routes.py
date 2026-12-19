@@ -39,6 +39,7 @@ async def live_aramon_pilot_status():
     try:
         forecast = continuous_store.get("aemet_mountain_forecast", max_age_seconds=12 * 60 * 60)
         snow = continuous_store.get("aemet_mountain_bulletin", max_age_seconds=36 * 60 * 60)
+        station_weather = continuous_store.get("aemet_station_observations", max_age_seconds=2 * 60 * 60)
         sources = continuous_store.snapshot()
     except Exception as exc:
         raise HTTPException(status_code=503, detail="pilot_postgres_store_unavailable") from exc
@@ -46,6 +47,8 @@ async def live_aramon_pilot_status():
     forecast_payload = (forecast or {}).get("payload") or (forecast or {}).get("last_success_payload")
     snow_payload = (snow or {}).get("payload") or (snow or {}).get("last_success_payload")
     observations = (snow_payload or {}).get("observations") or []
+    station_payload = (station_weather or {}).get("payload") or (station_weather or {}).get("last_success_payload") or {}
+    station_rows = station_payload.get("stations") or {}
     snowfall_by_resort = {}
     for item in observations:
         resort = item.get("resort")
@@ -63,6 +66,27 @@ async def live_aramon_pilot_status():
 
     resorts = {}
     for resort in ("formigal", "panticosa"):
+        station = station_rows.get(resort) or {}
+        latest_weather = station.get("latest_observation") or {}
+        weather_status = station.get("status", "NOT_AVAILABLE")
+        weather_current = {
+            "status": weather_status,
+            "station_id": station.get("station_id"),
+            "station_name": station.get("station_name"),
+            "elevation_m": station.get("elevation_m"),
+            "latitude": station.get("latitude"),
+            "longitude": station.get("longitude"),
+            "observed_at": latest_weather.get("observed_at"),
+            "fetched_at": (station_weather or {}).get("last_success_at") or (station_weather or {}).get("fetched_at"),
+            "age_seconds": (station_weather or {}).get("age_seconds"),
+            "temperature_c": latest_weather.get("temperature_c"),
+            "wind": latest_weather.get("wind"),
+            "gust": latest_weather.get("gust"),
+            "precipitation_mm": latest_weather.get("precipitation_mm"),
+            "pressure_hpa": latest_weather.get("pressure_hpa"),
+            "relative_humidity_pct": latest_weather.get("relative_humidity_pct"),
+            "source_url": station.get("source_url"),
+        }
         resorts[resort] = {
             "official_part": {
                 "status": "LINK_ONLY_NOT_LICENSED_FOR_INGESTION",
@@ -74,6 +98,8 @@ async def live_aramon_pilot_status():
                 "status": "LINK_ONLY",
                 "url": "https://www.aramon.com/formigal-panticosa",
             },
+            "weather_current": weather_current,
+            "weather_history_24h": station.get("observations") or [],
             "snowfall_24h": snowfall_by_resort.get(resort, {"status": "NOT_AVAILABLE"}),
             "snow_depth": {"status": "NOT_AVAILABLE"},
             "snow_quality": {"status": "NOT_AVAILABLE"},
@@ -94,6 +120,7 @@ async def live_aramon_pilot_status():
         "sources": {
             "aemet_mountain_forecast": forecast,
             "aemet_mountain_bulletin": snow,
+            "aemet_station_observations": station_weather,
             "continuous_store": sources,
         },
         "alerts": {"panel": "NOT_IMPLEMENTED", "email": "NOT_CONFIGURED", "deduplication": "NOT_IMPLEMENTED"},

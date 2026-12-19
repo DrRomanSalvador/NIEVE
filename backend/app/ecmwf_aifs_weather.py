@@ -171,7 +171,10 @@ def build_aifs_hourly_weather(
         precip_mm = interval_amounts["tp"] / NATIVE_STEP_HOURS
         snowfall_swe_mm = interval_amounts["sf"] / NATIVE_STEP_HOURS
         if snowfall_swe_mm > precip_mm + 1e-6:
-            raise ValueError("aifs_snowfall_exceeds_total_precipitation")
+            raise ValueError(
+                f"aifs_snowfall_exceeds_total_precipitation:step={upper}:"
+                f"tp_mm_per_hour={precip_mm:.8g}:sf_swe_mm_per_hour={snowfall_swe_mm:.8g}"
+            )
         snowfall_swe_mm = min(snowfall_swe_mm, precip_mm)
         radiation_wm2 = interval_amounts["ssrd"] / (NATIVE_STEP_HOURS * 3600.0)
         rows.append({

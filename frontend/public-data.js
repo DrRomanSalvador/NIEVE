@@ -351,16 +351,38 @@
       "/api/ingestion/status",
       "/api/ingestion/clms-raster/status"
     ];
-    const placeholders = [
-      "AEMET · BPA y estaciones",
-      "SAIH Ebro",
-      "ERHIN · campañas históricas",
-      "Copernicus · Sentinel-2 L2A",
-      "Copernicus · CLMS"
+    const slots = [
+      "catalog", "aemet", "saih", "erhin", "national-vafn",
+      "aramon-history", "icearagon", "live-aramon", "runtime-sources"
     ];
-    host.innerHTML = placeholders.map(title =>
-      card(title, "CONSULTING", "<p>Consulta en curso; timeout máximo por petición: 10 s.</p>")
+    const titles = [
+      "Catálogo de fuentes", "AEMET · BPA y estaciones", "SAIH Ebro",
+      "ERHIN · campañas históricas", "VAFN nacional", "Histórico Aramón",
+      "Geoportal ICEARAGON", "LIVE Aramón · Formigal + Panticosa",
+      "Estado de ingestión y CLMS"
+    ];
+    host.innerHTML = slots.map((slot, index) =>
+      '<div data-source-slot="' + slot + '">' +
+      card(titles[index], "CONSULTING", "<p>Consulta en curso; los resultados aparecerán individualmente al llegar.</p>") +
+      '</div>'
     ).join("");
+    const renderSlot = (index, value) => {
+      const slot = host.querySelector('[data-source-slot="' + slots[index] + '"]');
+      if (!slot) return;
+      const renderers = [
+        renderCatalog, renderAemet, renderSaih, renderErhin,
+        renderNationalVafn, renderAramon, renderIcearagon, renderLiveAramon
+      ];
+      if (index < renderers.length) {
+        slot.innerHTML = renderers[index](value);
+      } else if (results[8] && results[9]) {
+        slot.innerHTML = renderRuntimeSources(
+          results[8].status === "fulfilled" ? results[8].value : null,
+          results[9].status === "fulfilled" ? results[9].value : null,
+          results[3]?.status === "fulfilled" ? results[3].value : null
+        );
+      }
+    };
     const results = new Array(urls.length);
     let completed = 0;
     const updateProgress = () => {
@@ -374,8 +396,14 @@
     await Promise.all(urls.map((url, index) =>
       getJson(url).then(value => {
         results[index] = {status:"fulfilled", value};
+        renderSlot(index, value);
+        if (index === 8 || index === 9) renderSlot(8, null);
       }).catch(reason => {
         results[index] = {status:"rejected", reason};
+        const slot = host.querySelector('[data-source-slot="' + slots[index === 9 ? 8 : index] + '"]');
+        if (slot) slot.innerHTML = card(titles[index === 9 ? 8 : index], "UNAVAILABLE",
+          "<p>" + esc(String(reason.message || reason)) + "</p>");
+        if (index === 8 || index === 9) renderSlot(8, null);
       }).finally(() => {
         completed += 1;
         updateProgress();
@@ -392,11 +420,6 @@
       summary.textContent = catalogLabel + "Fuentes consultadas: " + completed + "/" + urls.length +
         ". Fallidas: " + failed + ". Última consulta: " + new Date().toLocaleString("es-ES") + ".";
     }
-    host.innerHTML = [
-      renderCatalog(catalog), renderAemet(aemet), renderSaih(saih),
-      renderErhin(erhin), renderNationalVafn(nationalVafn), renderAramon(aramon), renderIcearagon(ice),
-      renderLiveAramon(liveAramon), renderRuntimeSources(ingestion, clms, erhin)
-    ].join("");
     if (button) button.disabled = false;
   }
   function safeMitecoUrl(value) {

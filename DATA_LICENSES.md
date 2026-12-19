@@ -38,3 +38,17 @@
 - **CHE-SAIH:** históricos a solicitud; no se ha acreditado en esta revisión una licencia comercial/redistribución para la exportación concreta.
 
 La tabla operativa con refresh, cobertura y fallback está en `SOURCES.md`. La revisión no constituye asesoramiento jurídico ni sustituye confirmación del proveedor para cada dataset concreto.
+
+
+## MULTISOURCE-FREE — clasificación operativa (19-12-2026)
+
+La matriz detallada con variable, cobertura, refresh, fallback y referencias oficiales se mantiene en `SOURCES.md`.
+
+- AEMET: `SOLO_ATRIBUCION`, sujeto a condiciones de cada producto y conservación de metadatos.
+- ECMWF Open Data, ERA5-Land y CERRA: `SOLO_ATRIBUCION` (CC BY 4.0 en los productos CDS/ECMWF identificados; citar catálogo/producto y disclaimer).
+- Copernicus CLMS: `OK_COMERCIAL` según FAQ oficial del servicio; verificar ficha y metadatos del producto concreto.
+- MITECO ERHIN GIS: `SOLO_ATRIBUCION` para el inventario cartográfico identificado. Campañas de espesor/densidad: `BLOQUEADA` hasta acreditar derechos del dataset concreto.
+- CHE-SAIH, Aramón: `BLOQUEADA` para ingesta/redistribución comercial mientras no se acrediten términos/permiso del producto concreto. En Aramón, solo enlace.
+- Open-Meteo Free: `SOLO_NO_COMERCIAL`; excluido del modo comercial. Open-Meteo Customer: licencia comercial requiere plan de pago; no configurado por presupuesto 0,00 €.
+
+La clasificación es una evaluación de evidencia pública disponible, no un dictamen jurídico. Si no se acredita un derecho de reutilización comercial, el conector debe fallar cerrado.

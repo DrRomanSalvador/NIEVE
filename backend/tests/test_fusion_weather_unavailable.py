@@ -53,7 +53,7 @@ def test_fusion_does_not_run_simulation_or_persist_when_weather_provider_raises(
 
     monkeypatch.setattr(main_module, "_weather_for_request", unavailable_weather)
     monkeypatch.setattr(main_module, "_snow_report_safe", snow_report)
-    monkeypatch.setattr(main_module, "fetch_aemet_station_inventory", aemet_inventory, raising=False)
+    monkeypatch.setattr(aemet_module, "fetch_aemet_station_inventory", aemet_inventory)
     monkeypatch.setattr(main_module, "_result", forbidden)
     monkeypatch.setattr(main_module, "persist_predictions", forbidden)
 

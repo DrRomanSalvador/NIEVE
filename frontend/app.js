@@ -59,6 +59,17 @@ async function configureRuntimeMode() {
       runtimeMode = "demo";
     }
   }
+  let commercialPilot = false;
+  try {
+    const pilotResponse = await fetch("/api/pilot/live-aramon", { cache: "no-store" });
+    if (pilotResponse.ok) {
+      const pilotStatus = await pilotResponse.json();
+      commercialPilot = pilotStatus.commercial_mode_enabled === true;
+    }
+  } catch {
+    commercialPilot = false;
+  }
+  if (commercialPilot && requestedMode !== "demo") runtimeMode = "demo";
   const pilot = requestedMode === "pilot";
   const demoControls = document.querySelector("#geo-demo-controls");
   if (demoControls) demoControls.hidden = true;
@@ -76,7 +87,9 @@ async function configureRuntimeMode() {
   const publicOption = document.querySelector('#source option[value="public"]');
   if (publicOption) {
     publicOption.hidden = false;
-    publicOption.disabled = false;
+    publicOption.disabled = commercialPilot;
+    if (commercialPilot) publicOption.textContent = "Open-Meteo público · bloqueado en piloto comercial";
+    else publicOption.textContent = "Open-Meteo público · previsión horaria sin clave";
   }
   const commercialOption = document.querySelector('#source option[value="open_meteo"]');
   if (commercialOption) commercialOption.disabled = true;

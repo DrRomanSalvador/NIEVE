@@ -82,6 +82,7 @@ def test_sector_board_abstains_instead_of_using_synthetic_prior_without_fresh_sn
 
 def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     from app import continuous_store
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
 
     forecast_payload = {
         "status": "ONLINE",
@@ -130,6 +131,7 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     response = client.get("/api/pilot/live-aramon")
     assert response.status_code == 200
     board = response.json()
+    assert board["commercial_mode_enabled"] is True
     assert set(board["resorts"]) == {"formigal", "panticosa"}
     assert board["resorts"]["formigal"]["pistes"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
     assert board["resorts"]["panticosa"]["lifts"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"

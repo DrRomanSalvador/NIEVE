@@ -1,4 +1,6 @@
-# SBOM status — PARTIAL / NOT RELEASE-READY\n\nReference source commit: `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5` (production deployment `1d05f65a-fbb7-486c-9036-569031a5c5b9`, SUCCESS). No SBOM was generated or independently verified for this intervention.
+# SBOM status — PARTIAL / NOT RELEASE-READY
+
+Reference source commit: `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5` (production deployment `1d05f65a-fbb7-486c-9036-569031a5c5b9`, SUCCESS). No SBOM was generated or independently verified for this intervention.
 
 Current SBOM.json is a partial direct-declaration inventory only. It is not a complete transitively resolved SBOM and must not be used as a licence clearance certificate.
 

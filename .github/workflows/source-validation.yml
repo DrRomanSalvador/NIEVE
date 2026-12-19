@@ -1,6 +1,8 @@
 name: source-validation-live
 
 on:
+  push:
+    branches: [source/integration]
   pull_request:
     branches: [main, fix/valuation-gaps]
   workflow_dispatch:

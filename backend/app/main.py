@@ -79,6 +79,7 @@ def _load_brand_name():
 BRAND_NAME = _load_brand_name()
 from .ingestion_scheduler import router as ingestion_scheduler_router, start_scheduler, stop_scheduler
 from .mvp_production_routes import router as mvp_production_router
+from .predictor_api import router as predictor_api_router
 
 app = FastAPI(
     title=f"{BRAND_NAME} API",
@@ -93,6 +94,7 @@ app.include_router(ingestion_scheduler_router)
 app.include_router(clms_raster_ingestion_router)
 app.include_router(aragon_avalanche_router)
 app.include_router(mvp_production_router)
+app.include_router(predictor_api_router)
 
 
 @app.on_event('startup')

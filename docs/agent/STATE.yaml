@@ -43,7 +43,7 @@ railway:
   environment_id: "f5645ebe-26e4-4e8d-bfe5-85b68b477977"
   service_id: "0f8b972f-afe8-4599-8159-85d8be65a15f"
   latest_deployment:
-    id: "1d05f65a-fbb7-486c-9036-569031a5c5b9"
+    id: "969dff84-d203-4d44-a587-b7eae327ba1d"
     commit_sha: "0d2fcbb0baff0d2c3dddb80ad0915116752b95f5"
     status: "SUCCESS"
     url: "https://nieve-production.up.railway.app"

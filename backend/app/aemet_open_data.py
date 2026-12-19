@@ -130,6 +130,7 @@ async def fetch_aemet_station_inventory(*, force_refresh: bool = False) -> dict:
                 "status": "UNAVAILABLE",
                 "source_id": "AEMET_OPEN_DATA",
                 "error_code": type(exc).__name__,
+                "upstream_status_code": exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None,
                 "stations": [],
                 "notice": "AEMET station inventory could not be fetched or validated; no station IDs were inferred.",
             }
@@ -203,6 +204,7 @@ async def fetch_aemet_daily_climatology(
                 "start_date": start,
                 "end_date": end,
                 "error_code": type(exc).__name__,
+                "upstream_status_code": exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None,
                 "observations": [],
                 "notice": "AEMET daily series could not be fetched or validated; no observations were imputed.",
             }

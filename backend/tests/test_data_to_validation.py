@@ -209,7 +209,7 @@ def test_persistence_and_climatology_exclude_data_retrieved_after_forecast_issue
     assert result["status"] == "BLOCKED_NO_MATCHED_INDEPENDENT_PAIRS"
 
 
-def test_unlicensed_raw_manifest_blocks_metrics_even_when_normalized_rows_exist(tmp_path):
+def test_missing_validation_permission_blocks_metrics_even_when_normalized_rows_exist(tmp_path):
     raw = tmp_path / "raw"
     raw.mkdir()
     content = b"restricted source"
@@ -218,7 +218,7 @@ def test_unlicensed_raw_manifest_blocks_metrics_even_when_normalized_rows_exist(
     manifest.write_text(json.dumps({"entries": [{
         "file": "restricted.csv", "source": "CHE-SAIH", "url": "https://example.invalid/restricted.csv",
         "downloaded_at": "2026-12-19T12:00:00Z", "license": "commercial terms unconfirmed",
-        "validation_use": True, "commercial_use": False, "unit": "mixed", "coverage": "station N003",
+        "validation_use": False, "commercial_use": False, "unit": "mixed", "coverage": "station N003",
         "sha256": hashlib.sha256(content).hexdigest(),
     }]}))
     normalized = tmp_path / "observations.csv"

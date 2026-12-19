@@ -103,3 +103,37 @@ El evaluador ejecutable también calcula un resumen de fiabilidad en 10 interval
 - La cobertura calculada en el corte actual es: 0 filas, 0 estaciones, sin cobertura temporal ni coordenadas disponibles. No se generan gráficos porque no hay pares independientes emparejados. Cuando existan pares, el CLI genera dos SVG: serie observada/modelo/baselines y errores absolutos.
 - Se añadieron pruebas sintéticas para comprobar estas reglas, incluida la exclusión de reanálisis, fuentes idénticas y datos recuperados después del issue time. Son pruebas de software, no evidencia de rendimiento del modelo.
 
+
+
+### Experimento auxiliar: CERRA–ERHIN, acumulación anual publicada (17-12-2026)
+
+Este experimento sí produjo métricas fuera de muestra, pero **no valida el predictor de espesor diario de NIEVE**.
+
+**Datos y alcance**
+- 10 telenivómetros ERHIN; años hidrológicos 2008–2013; 60 agregados estación-año.
+- Variable objetivo: acumulación anual de nieve publicada (cm), derivada de observaciones diarias de profundidad a las 23:45. No es una serie bruta de 15 minutos ni espesor diario.
+- La publicación informa que algunos huecos fueron completados por sus autores mediante regresión lineal con telenivómetros cercanos; N008 se excluyó por más del 25 % de huecos.
+- El artículo está bajo CC BY 4.0 según la política editorial de la revista; la licencia cubre estos agregados publicados con atribución, no concede automáticamente derechos sobre otras series brutas ERHIN/CHE.
+- Datos fuente: data/erhin_published_annual_accumulation_2008_2013.json. Resultado y checksums del experimento: data/validation/cerra_erhin_annual_accumulation_probe.json.
+
+**Baseline frente a CERRA**
+| Split | n | Baseline MAE | CERRA bruto MAE | CERRA multivariante MAE |
+|---|---:|---:|---:|---:|
+| Temporal OOS (2012–2013) | 20 | 185,083 cm | 161,512 cm | 148,941 cm |
+| Espacial leave-one-station-out | 60 baseline / 50 multivariante | 184,393 cm | 150,074 cm | 120,140 cm |
+| Combinado estación+año OOS (2012–2013) | 20 | 222,050 cm | 161,512 cm | 166,212 cm |
+
+En el split temporal, el modelo multivariante mejora la MAE del baseline en 36,142 cm, pero mantiene un bias de −100,381 cm y RMSE de 176,627 cm. En el split combinado, la MAE multivariante (166,212 cm) es 4,700 cm peor que CERRA bruto (161,512 cm), aunque mejor que el baseline (222,050 cm). El split espacial multivariante tiene n=50 frente a n=60 del baseline y no es una comparación de igual muestra; además usa observaciones del mismo año en otras estaciones, no es un pronóstico anticipado.
+
+**Interpretación y exclusiones**
+- CERRA aporta reanálisis del mismo año objetivo; no son ciclos de predicción archivados emitidos antes de la temporada. Es un hindcast/diagnóstico, no skill de forecast operativo.
+- El objetivo es acumulación anual, no espesor diario, densidad, SWE, fusión, ROS ni estado de pistas.
+- El modelo de este experimento es una regresión multivariante sobre CERRA; no es el motor físico de NIEVE.
+- Por tanto, este resultado no se incorpora al backtest principal ni permite declarar el predictor validado.
+
+**Probes de fuentes**
+- CHE-SAIH N003 Canal Roya y N004 Bachimaña: UNAVAILABLE; 0 observaciones, 0 valores no nulos, 0 estadísticas históricas; 0 endpoints candidatos.
+- ERHIN georreferenciado: 3 servicios WMS disponibles, 2 features consultadas, 0 puntos elegibles, 44 registros sin emparejamiento o excluidos. GML no descargado: robots.txt no verificable.
+- CERRA punto diario: NO_VALID_CANDIDATE_SAMPLES para N001 y N004.
+- Evidencia reproducible: data/validation/saih_public_history_probe.json y data/validation/erhin_georef_probe.json.
+

@@ -191,16 +191,16 @@ def _normalise_text(value: str) -> str:
 
 
 def _daily_date(value: str, fetched_at: datetime):
-    value_norm = _normalise_text(re.sub(r"\\s+", " ", value.strip()))
+    value_norm = _normalise_text(re.sub(r"\s+", " ", value.strip()))
     local_now = fetched_at.astimezone(MADRID)
     month = None
     day = None
-    match = re.search(r"\\b(\\d{1,2})\\s+([a-z]{3,})\\b", value_norm)
+    match = re.search(r"\b(\d{1,2})\s+([a-z]{3,})\b", value_norm)
     if match:
         day = int(match.group(1))
         month = MONTHS.get(match.group(2)[:3])
     else:
-        match = re.search(r"\\b([a-z]{3,})\\s+(\\d{1,2})\\b", value_norm)
+        match = re.search(r"\b([a-z]{3,})\s+(\d{1,2})\b", value_norm)
         if match:
             month = MONTHS.get(match.group(1)[:3])
             day = int(match.group(2))

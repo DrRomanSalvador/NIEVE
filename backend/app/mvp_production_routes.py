@@ -54,7 +54,7 @@ async def live_aramon_pilot_status():
         resort = item.get("resort")
         if resort in {"formigal", "panticosa"}:
             snowfall_by_resort[resort] = {
-                "status": "AVAILABLE",
+                "status": "STALE" if (snow or {}).get("status") == "DEGRADED_LAST_SUCCESS" else "AVAILABLE",
                 "variable": "snowfall_24h",
                 "value_cm": item.get("value_cm"),
                 "valid_at": item.get("valid_at"),
@@ -69,6 +69,8 @@ async def live_aramon_pilot_status():
         station = station_rows.get(resort) or {}
         latest_weather = station.get("latest_observation") or {}
         weather_status = station.get("status", "NOT_AVAILABLE")
+        if weather_status == "AVAILABLE" and (station_weather or {}).get("status") == "DEGRADED_LAST_SUCCESS":
+            weather_status = "STALE"
         weather_current = {
             "status": weather_status,
             "station_id": station.get("station_id"),
@@ -105,7 +107,9 @@ async def live_aramon_pilot_status():
             "snow_quality": {"status": "NOT_AVAILABLE"},
             "hourly_forecast": {"status": "NOT_AVAILABLE_COMMERCIAL_SOURCE_NOT_CONFIGURED"},
             "daily_mountain_forecast": {
-                "status": (forecast or {}).get("status", "MISSING"),
+                "status": "STALE" if (forecast or {}).get("status") == "DEGRADED_LAST_SUCCESS" else (forecast or {}).get("status", "MISSING"),
+                "fetched_at": (forecast or {}).get("last_success_at") or (forecast or {}).get("fetched_at"),
+                "age_seconds": (forecast or {}).get("age_seconds"),
                 "shared_regional_payload": forecast_payload,
                 "source_scope": "Pirineo Aragonés; not piste-level",
             },
@@ -373,9 +377,9 @@ async def live_aramon_pilot_pdf():
     table_rows = [["Estación", "Dato", "Estado", "Valor / detalle", "Fuente"]]
     for resort, data in (payload.get("resorts") or {}).items():
         weather = data.get("weather_current") or {}
-        weather_value = (str(weather.get("temperature_c")) + " °C; wind " +
+        weather_value = (str(weather.get("temperature_c")) + " °C" + (" · DESACTUALIZADO" if weather.get("status") == "STALE" else "") + "; wind " +
                          str((weather.get("wind") or {}).get("speed_kmh")) + " km/h; gust " +
-                         str((weather.get("gust") or {}).get("speed_kmh")) + " km/h") if weather.get("status") == "AVAILABLE" else "Sin dato"
+                         str((weather.get("gust") or {}).get("speed_kmh")) + " km/h") if weather.get("status") in {"AVAILABLE", "STALE"} else "Sin dato"
         table_rows.append([
             resort.title(), "Meteorología", str(weather.get("status", "UNKNOWN")),
             weather_value, "AEMET " + str(weather.get("station_id") or ""),
@@ -387,7 +391,7 @@ async def live_aramon_pilot_pdf():
         table_rows.append([
             resort.title(), "Remontes", str(data.get("lifts", {}).get("status", "UNKNOWN")), "—", "Aramón · enlace",
         ])
-        snow_value = (str(snow.get("value_cm")) + " cm / 24 h") if snow.get("status") == "AVAILABLE" else "Sin dato"
+        snow_value = (str(snow.get("value_cm")) + " cm / 24 h" + (" · DESACTUALIZADO" if snow.get("status") == "STALE" else "")) if snow.get("status") in {"AVAILABLE", "STALE"} else "Sin dato"
         table_rows.append([
             resort.title(), "Nieve nueva", str(snow.get("status", "UNKNOWN")), snow_value, "AEMET",
         ])

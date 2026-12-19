@@ -1,7 +1,10 @@
+import asyncio
 from datetime import datetime, timezone
 
 import pytest
 
+import app.aemet_open_data as aemet_open_data
+import app.aemet_station_observations as aemet_station_observations
 from app.aemet_station_observations import parse_aemet_station_observations
 
 
@@ -60,3 +63,43 @@ def test_missing_observations_remain_unavailable_not_zero():
 def test_unknown_station_is_rejected():
     with pytest.raises(ValueError, match="unknown_aemet_station"):
         parse_aemet_station_observations("", resort="panticosa-centro")
+
+
+def test_fetch_aemet_station_observations_uses_official_open_data_for_verified_ids(monkeypatch):
+    calls = []
+
+    async def hourly(station_id):
+        calls.append(station_id)
+        return {
+            "status": "AVAILABLE",
+            "station_id": station_id,
+            "observations": [{"observed_at": "2026-12-19T10:00:00", "temperature_c": 1.0}],
+            "observations_returned": 1,
+        }
+
+    monkeypatch.setattr(aemet_open_data, "fetch_aemet_hourly_observations", hourly)
+    result = asyncio.run(aemet_station_observations.fetch_aemet_station_observations())
+
+    assert calls == ["9445L", "9451F"]
+    assert result["status"] == "ONLINE"
+    assert result["coverage"] == "AEMET_ROLLING_LAST_12_HOURS"
+    assert result["stations"]["formigal"]["status"] == "AVAILABLE"
+    assert result["stations"]["panticosa"]["status"] == "AVAILABLE"
+    assert result["stations"]["formigal"]["station_name"] == "Formigal, Sarrios"
+    assert result["stations"]["panticosa"]["station_name"] == "Panticosa, Petrosos"
+
+
+def test_fetch_aemet_station_observations_keeps_no_values_as_partial_not_zero(monkeypatch):
+    async def hourly(station_id):
+        return {
+            "status": "AVAILABLE" if station_id == "9445L" else "NO_VALUES_REPORTED",
+            "station_id": station_id,
+            "observations": [{"observed_at": "2026-12-19T10:00:00"}] if station_id == "9445L" else [],
+        }
+
+    monkeypatch.setattr(aemet_open_data, "fetch_aemet_hourly_observations", hourly)
+    result = asyncio.run(aemet_station_observations.fetch_aemet_station_observations())
+
+    assert result["status"] == "DEGRADED"
+    assert result["stations"]["panticosa"]["status"] == "NO_VALUES_REPORTED"
+    assert result["stations"]["panticosa"]["observations"] == []

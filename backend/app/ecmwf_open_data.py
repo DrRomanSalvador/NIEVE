@@ -611,10 +611,6 @@ async def fetch_ecmwf_open_data(
         },
         {
             "date": date_arg, "time": time_arg, "stream": "oper", "type": "fc",
-            "param": list(DETERMINISTIC_PARAMETERS), "step": list(DETERMINISTIC_STEPS_HOURS),
-        },
-        {
-            "date": date_arg, "time": time_arg, "stream": "oper", "type": "fc",
             "param": list(DETERMINISTIC_PARAMETERS), "step": list(AIFS_DETERMINISTIC_STEPS_HOURS),
         },
         {

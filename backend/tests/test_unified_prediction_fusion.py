@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi.testclient import TestClient
 
 from app import aemet_open_data, geospatial_pipeline, openskidata
@@ -85,3 +87,20 @@ def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial
 
     assert response.status_code == 503, response.text
     assert "synthetic fallback is disabled" in response.json()["detail"]
+
+
+
+def test_fusion_context_source_timeout_is_reported_without_blocking(monkeypatch):
+    async def slow_source():
+        await asyncio.sleep(0.1)
+        return {"status": "AVAILABLE"}
+
+    monkeypatch.setattr(main, "FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS", 0.01)
+    result = asyncio.run(main._fusion_source("SLOW_OPTIONAL_SOURCE", slow_source()))
+
+    assert result == {
+        "source_id": "SLOW_OPTIONAL_SOURCE",
+        "status": "TIMEOUT",
+        "error_type": "TimeoutError",
+        "timeout_seconds": 0.01,
+    }

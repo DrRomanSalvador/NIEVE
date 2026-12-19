@@ -61,3 +61,19 @@ La consulta de documentación y páginas públicas demuestra condiciones de lice
 - No se ha hecho merge, despliegue, cambio en Railway ni acceso a PostgreSQL.
 
 **Resultado de esta intervención:** configuración de matriz y runners actualizada en la rama; ejecución local, validación de los dos tests, governance, ZIP comercial, SBOM transitivo y E2E remoto siguen pendientes. No declarar CI verde.
+
+## ARAMON-CLOSE — recuperación de CI, 19-12-2026 17:47 UTC
+
+- PR: #192, rama `valuation-up-20261219`, HEAD probado `6e657a53eda3ea6d9f2a41e7d2600694739bcf43`.
+- Run `50519143923` (`.github/workflows/tests.yml`, evento pull_request), intento 1 y reintento 2: ambos `failure`. En el segundo intento, jobs `test`, `postgres-integration` y `postgis-schema-integration` finalizaron FAILURE.
+- Run `50519143825` (`.github/workflows/free-execution.yml`): job `policy` FAILURE.
+- Se intentó recuperar logs de los cuatro jobs, también tras el reintento. GitHub devolvió `404 BlobNotFound`; la API de steps devolvió listas vacías. No se conoce la causa exacta de los fallos.
+- Comprobación estática reproducida sobre `scripts/validate_free_execution.py`, `.github/workflows/free-execution.yml` y `.github/workflows/tests.yml` del mismo HEAD: no se detectaron violaciones de las reglas que el script comprueba. Esto no sustituye la ejecución real del script en runner ni explica el fallo del job.
+- El reintento se hizo solo sobre los jobs fallidos del workflow fast-ci; no se inició el E2E completo.
+- No se ha consultado billing. En cumplimiento del gate de coste, no se despachó `e2e-manual.yml`.
+- La matriz Chromium desktop/móvil y runners `ubuntu-24.04` siguen configurados. Los dos E2E funcionales no se han ejecutado y no se declaran corregidos.
+- ZIP comercial, grep de cero coincidencias, SBOM transitivo y `GOVERNANCE_LOCAL.log`: no generados.
+- No se ha identificado con evidencia cuáles son los tres enlaces externos fatales; no se han alterado enlaces por conjetura.
+- No se ha fusionado ni desplegado. Sin cambios en main, Railway o PostgreSQL.
+
+**Resultado de recuperación:** BLOCKED. La causa de los fallos CI no es observable con los logs/steps que GitHub expone a esta conexión. No afirmar CI verde ni coste cero total.

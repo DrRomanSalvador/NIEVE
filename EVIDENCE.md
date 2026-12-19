@@ -34,7 +34,7 @@ No se han inventado resultados, capturas, licencias ni datos de cliente.
 
 - Repositorio y base de trabajo: `DrRomanSalvador/NIEVE`; rama `pilot/live-aramon-2026-12-19`, creada desde el head de la auditoría pública #187.
 - Documentos creados: `SOURCES.md`, `DATA_CONTRACTS.md`, `ALERTS.md`; actualizados `PILOT_PROPOSAL.md`, `PILOT_PLAN.md`, `USER_GUIDE.md`, `VALIDATION_REPORT.md`, `DATA_LICENSES.md`, `ARAMON_ONE_PAGER.md`.
-- AEMET: página actual del Pirineo Aragonés observada el 19-12-2026; el boletín de tiempo pasado mostraba datos válidos hasta las 09:00 del 18-12-2026 y la predicción del sábado 19-12-2026 ofrecía precipitación, cota de nieve, temperatura y viento en formato diario. No se ha medido latencia de publicación a ingesta.
+- AEMET: páginas oficiales observadas el 19-12-2026 para Formigal-Sarrios (9445L; 1800 m; 42.762500, -0.3927778) y Panticosa-Petrosos (9451F; 1850 m; 42.704444, -0.275278) muestran observaciones horarias de últimas 24 h y resúmenes diarios de últimos 7 días. La predicción de montaña del Pirineo Aragonés publica narrativa diaria de precipitación, cota de nieve, temperatura y viento. Se han añadido adaptadores para observación horaria y predicción diaria; no se ha verificado todavía una ejecución backend ni medido latencia de publicación a ingesta.
 - AEMET nota legal: permite reutilización comercial de documentos sujetos a la nota, con atribución y conservación de metadatos; productos con condiciones adicionales requieren revisión.
 - Open-Meteo Free: términos explícitos de no comercial; excluido de la vía comercial de piloto.
 - ECMWF Open Data: CC BY 4.0, reutilización comercial permitida con atribución; producción sigue con bloqueo de persistencia NWP según README.

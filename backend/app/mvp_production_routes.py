@@ -69,8 +69,12 @@ async def live_aramon_pilot_status():
         station = station_rows.get(resort) or {}
         latest_weather = station.get("latest_observation") or {}
         weather_status = station.get("hourly_status", station.get("status", "NOT_AVAILABLE"))
-        if weather_status == "AVAILABLE" and (station_weather or {}).get("status") == "DEGRADED_LAST_SUCCESS":
+        stale_station_payload = (station_weather or {}).get("status") == "DEGRADED_LAST_SUCCESS"
+        if weather_status == "AVAILABLE" and stale_station_payload:
             weather_status = "STALE"
+        daily_history_status = station.get("daily_status", "NOT_AVAILABLE")
+        if daily_history_status == "AVAILABLE" and stale_station_payload:
+            daily_history_status = "STALE"
         observation_age_seconds = None
         observed_at = latest_weather.get("observed_at")
         if observed_at:
@@ -122,7 +126,7 @@ async def live_aramon_pilot_status():
             "weather_current": weather_current,
             "weather_history_24h": station.get("observations") or [],
             "weather_history_7d": {
-                "status": station.get("daily_status", "NOT_AVAILABLE"),
+                "status": daily_history_status,
                 "summaries": station.get("daily_summaries") or [],
                 "source_url": station.get("daily_source_url"),
                 "fetched_at": (station_weather or {}).get("last_success_at") or (station_weather or {}).get("fetched_at"),

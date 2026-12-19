@@ -113,3 +113,16 @@ def test_aemet_inventory_uses_existing_railway_api_key_when_open_data_alias_is_a
     result = asyncio.run(module.fetch_aemet_station_inventory(force_refresh=True))
     assert result["status"] == "AVAILABLE"
     assert result["stations_returned"] == 1
+
+
+def test_aemet_json_decoder_falls_back_to_legacy_latin1_bytes():
+    import httpx
+
+    response = httpx.Response(
+        200,
+        content=b'[{"indicativo":"1234A","nombre":"Pe\\xf1a"}]',
+        headers={"content-type": "application/json; charset=utf-8"},
+    )
+    assert module._decode_json_response(response) == [
+        {"indicativo": "1234A", "nombre": "Peña"}
+    ]

@@ -15,7 +15,7 @@ from collections import OrderedDict
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 from .catalog import PISTES, PISTES_CATALOG_METADATA
 from .weather import forecast_bundle
@@ -53,6 +53,7 @@ from .erhin_historical_api import historical_coverage as erhin_historical_covera
 from .saih_historical_summaries import saih_telenivometer_historical_summary
 from .clms_hr_wsi import search_clms_hr_wsi_catalogue, discover_clms_csv_catalogue_files, validate_clms_query, validate_clms_product_types
 from .public_sentinel2 import fetch_public_sentinel2_snow_cover
+from .aemet_station_observations import fetch_aemet_station_observations, STATIONS as AEMET_STATIONS
 from .clms_raster_ingestion import (
     router as clms_raster_ingestion_router,
     start_clms_raster_scheduler,
@@ -348,7 +349,7 @@ async def _result(piste, weather, snow_observation=None):
 
 
 
-FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS = 5.0
+FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS = 35.0
 
 
 async def _fusion_source(name, awaitable):
@@ -357,8 +358,10 @@ async def _fusion_source(name, awaitable):
         payload = await asyncio.wait_for(
             awaitable, timeout=FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS
         )
-        return {"source_id": name, "status": payload.get("status", payload.get("source_status", "AVAILABLE")),
-                "payload": payload}
+        if not isinstance(payload, dict):
+            return {"source_id": name, "status": "INVALID_RESPONSE", "error_type": "TypeError"}
+        source_status = payload.get("status", payload.get("source_status", "AVAILABLE"))
+        return {"source_id": name, "status": str(source_status).upper(), "payload": payload}
     except asyncio.TimeoutError:
         return {
             "source_id": name,
@@ -369,6 +372,95 @@ async def _fusion_source(name, awaitable):
     except Exception as exc:
         return {"source_id": name, "status": "UNAVAILABLE",
                 "error_type": type(exc).__name__}
+
+
+async def _fusion_dem_for_resort(resort: str) -> dict:
+    """Acquire CNIG MDT05 terrain around the resort's AEMET reference station."""
+    from pyproj import Transformer
+    station = AEMET_STATIONS[resort]
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:25830", always_xy=True)
+    x, y = transformer.transform(station["longitude"], station["latitude"])
+    return await fetch_cnig_mdt05(x - 500.0, y - 500.0, x + 500.0, y + 500.0)
+
+
+async def _fusion_sentinel2_for_resort(resort: str) -> dict:
+    """Acquire and process Sentinel-2 L2A COG pixels over a bounded resort AOI."""
+    station = AEMET_STATIONS[resort]
+    now = datetime.now(timezone.utc)
+    return await fetch_public_sentinel2_snow_cover(
+        station["longitude"] - 0.015, station["latitude"] - 0.010,
+        station["longitude"] + 0.015, station["latitude"] + 0.010,
+        start_date=(now - timedelta(days=30)).isoformat(),
+        end_date=now.isoformat(),
+        cloud_cover_max=80.0,
+    )
+
+
+async def _fusion_saih_context() -> dict:
+    """Expose current SAIH snow depth/SWE station readings and historical summaries."""
+    live = None
+    live_error = None
+    try:
+        live = await fetch_saih_telenivometers()
+    except Exception as exc:
+        live_error = type(exc).__name__
+    try:
+        historical = await asyncio.to_thread(saih_telenivometer_historical_summary)
+        historical_error = None
+    except Exception as exc:
+        historical = None
+        historical_error = type(exc).__name__
+    stations = (live or {}).get("stations", [])
+    live_values = [
+        {"station_id": item.get("station_id"), "station_name": item.get("station_name"),
+         "status": item.get("status"), "observations": item.get("observations", []),
+         "historical_statistics": item.get("historical_statistics", [])}
+        for item in stations if isinstance(item, dict)
+    ]
+    has_live_values = any(
+        observation.get("status") == "SOURCE_REPORTED" and observation.get("value") is not None
+        for item in live_values for observation in item["observations"]
+    )
+    status = "AVAILABLE" if has_live_values else (
+        "HISTORICAL_ONLY" if historical is not None else "UNAVAILABLE"
+    )
+    return {
+        "status": status,
+        "live_station_observations": live_values,
+        "historical_summary": historical,
+        "live_error_type": live_error,
+        "historical_error_type": historical_error,
+        "coordinate_reference": "Source-reported UTM zone 30; datum/EPSG unspecified; no spatial join performed.",
+        "numeric_use": "STATION_CONTEXT_ONLY",
+    }
+
+
+async def _fusion_erhin_context() -> dict:
+    """Expose ERHIN field campaigns and historical basin coverage without inventing point locations."""
+    try:
+        payload = await asyncio.to_thread(load_erhin_field_campaigns)
+        campaigns = erhin_field_campaign_summary(payload)
+    except Exception as exc:
+        campaigns = None
+        campaign_error = type(exc).__name__
+    else:
+        campaign_error = None
+    try:
+        coverage = await asyncio.to_thread(erhin_historical_coverage, limit=100)
+        coverage_error = None
+    except Exception as exc:
+        coverage = None
+        coverage_error = type(exc).__name__
+    status = "AVAILABLE" if coverage is not None and campaigns is not None else "PARTIAL" if (coverage is not None or campaigns is not None) else "UNAVAILABLE"
+    return {
+        "status": status,
+        "field_campaigns": campaigns,
+        "historical_coverage": coverage,
+        "campaign_error_type": campaign_error,
+        "coverage_error_type": coverage_error,
+        "numeric_use": "HISTORICAL_CONTEXT_ONLY",
+        "reason": "ERHIN historical campaigns are not time-aligned point observations for individual pistes.",
+    }
 
 
 @app.get("/api/prediction/fusion")
@@ -387,27 +479,23 @@ async def unified_prediction_fusion(
     from .aemet_open_data import fetch_aemet_station_inventory
 
     geoprocessing_enabled = os.getenv("ENABLE_GEOPROCESSING_API", "false").strip().lower() in {"1", "true", "yes", "on"}
-    source_tasks = []
+    source_tasks = [
+        ("AEMET_HOURLY_STATION_OBSERVATIONS", fetch_aemet_station_observations()),
+        ("AEMET_OPEN_DATA_STATION_INVENTORY", fetch_aemet_station_inventory()),
+        ("SAIH_TELENIVOMETER_LIVE_AND_HISTORICAL", _fusion_saih_context()),
+        ("ERHIN_FIELD_AND_HISTORICAL_CONTEXT", _fusion_erhin_context()),
+        ("CNIG_MDT05_TERRAIN", _fusion_dem_for_resort(resort)),
+        ("COPERNICUS_SENTINEL2_PROCESSED_SNOW_COVER", _fusion_sentinel2_for_resort(resort)),
+    ]
     if geoprocessing_enabled:
-        source_tasks = [
+        source_tasks.extend([
             ("OPENSTREETMAP_PISTES", fetch_osm_pistes(resort)),
-            ("COPERNICUS_STAC", fetch_sentinel_catalogue(resort)),
+            ("COPERNICUS_STAC_CATALOGUE", fetch_sentinel_catalogue(resort)),
             ("OPENSKIDATA_AREAS", openskidata_resort_area(resort)),
-        ]
-    else:
-        source_tasks = []
+        ])
     source_results = await asyncio.gather(
         *(_fusion_source(name, task) for name, task in source_tasks)
-    ) if source_tasks else []
-
-    # AEMET inventory is metadata only; daily observations require a separately
-    # confirmed station ID and are not assumed to be snow-depth measurements.
-    aemet_inventory = await fetch_aemet_station_inventory()
-    source_results.append({
-        "source_id": "AEMET_OPEN_DATA_STATION_INVENTORY",
-        "status": aemet_inventory.get("status", "UNKNOWN"),
-        "payload": aemet_inventory,
-    })
+    )
     persisted_source_evidence = await _fusion_source(
         "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
         load_source_evidence(resort),
@@ -476,20 +564,23 @@ async def unified_prediction_fusion(
         ] if prediction is not None else [],
         "evidence_layers": source_results,
         "not_yet_used_as_numerical_prediction_inputs": [
-            "OpenStreetMap piste geometry",
-            "OpenSkiData resort-area geometry",
-            "Copernicus Sentinel-1/2 catalogue metadata",
-            "CNIG/IGN MDT05 terrain raster",
-            "SAIH and ERHIN station/historical datasets",
-            "ECMWF IFS/AIFS/ENS NWP values persisted separately in PostgreSQL",
-            "GNSS client tracks",
-            "AEMET daily climatology unless station is confirmed and adapter is explicitly integrated",
+            "AEMET hourly station observations: point weather context, not yet assimilated into future forecast forcing.",
+            "SAIH snow-depth/SWE readings: station-point observations with unresolved coordinate datum and no verified piste spatial join.",
+            "ERHIN field campaigns and basin archives: historical context, not time-aligned piste observations.",
+            "Sentinel-2 NDSI/SCL snow-cover fraction: raster-derived area fraction, not snow depth or SWE.",
+            "CNIG MDT05: bare-earth terrain elevation/slope/aspect around resort station, not piste-level terrain features.",
+            "OpenStreetMap/OpenSkiData: community geometries not matched to official piste IDs or operator-certified.",
+            "ECMWF IFS/AIFS/ENS NWP values persisted separately in PostgreSQL until validated forecast-provider selection and blending are implemented.",
+            "GNSS client tracks: no validated customer track supplied.",
         ],
         "limitations": [
-            "Community geometries are not operator-certified piste alignments.",
-            "Sentinel STAC catalogue items are not processed satellite pixels.",
-            "The CNIG MDT05 is bare-earth terrain elevation, not snow depth or snow-surface elevation.",
-            "The current numerical model does not consume geospatial, DEM, Sentinel, SAIH, ERHIN, AEMET or separately persisted ECMWF NWP values.",
+            "Community geometries are not operator-certified piste alignments and are not matched to the 147 official piste identifiers.",
+            "Sentinel-2 processing is attempted on public COG assets; no covering scene or invalid asset returns an explicit unavailable state, never an estimated pixel value.",
+            "The CNIG MDT05 is bare-earth terrain elevation, not snow depth or snow-surface elevation; derivatives are resort-AOI summaries, not per-piste values.",
+            "SAIH station snow depth/SWE are point measurements; the published inventory does not declare datum/EPSG, so no coordinate transform or piste join is asserted.",
+            "ERHIN campaign observations are historical basin context; no current piste-level time series is available in the ingested table.",
+            "AEMET hourly observations are station-point measurements and are not future forecast forcing or snow-depth observations.",
+            "Only hourly forecast forcing and Aramon sector snow-depth observations enter engine.simulate until independent validation establishes compatible spatial and temporal support.",
             "Predictions are experimental screening estimates and not operational opening, safety or avalanche decisions.",
         ],
     }

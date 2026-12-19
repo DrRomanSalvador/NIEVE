@@ -195,13 +195,13 @@ def _daily_date(value: str, fetched_at: datetime):
     local_now = fetched_at.astimezone(MADRID)
     month = None
     day = None
+    weekday_names = {"lun", "lunes", "mar", "martes", "mie", "miercoles", "jue", "jueves", "vie", "viernes", "sab", "sabado", "dom", "domingo"}
     match = re.search(r"\b(\d{1,2})\s+([a-z]{3,})\b", value_norm)
     if match:
         day = int(match.group(1))
         month = MONTHS.get(match.group(2)[:3])
     else:
-        weekday_names = {"lun", "lunes", "mar", "martes", "mie", "miercoles", "jue", "jueves", "vie", "viernes", "sab", "sabado", "dom", "domingo"}
-    match = re.search(r"\b([a-z]{3,})\s+(\d{1,2})\b", value_norm)
+        match = re.search(r"\b([a-z]{3,})\s+(\d{1,2})\b", value_norm)
         if match:
             prefix = match.group(1)
             month = local_now.month if prefix in weekday_names else MONTHS.get(prefix[:3])
@@ -218,14 +218,11 @@ def _daily_date(value: str, fetched_at: datetime):
     year = local_now.year
     try:
         candidate = datetime(year, month, day, tzinfo=MADRID).date()
-        if candidate > local_now.date():
-            if month > local_now.month or (local_now.day < 7 and day > local_now.day + 1):
-                candidate = candidate.replace(year=year - 1) if month > local_now.month else candidate
+        if candidate > local_now.date() and month > local_now.month:
+            candidate = candidate.replace(year=year - 1)
         return candidate.isoformat()
     except ValueError:
         return None
-
-
 def parse_aemet_daily_summaries(html: str, *, resort: str, fetched_at: datetime | None = None) -> dict:
     if resort not in STATIONS:
         raise ValueError("unknown_aemet_station")

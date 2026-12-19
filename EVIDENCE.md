@@ -52,3 +52,6 @@ La consulta de documentación y páginas públicas demuestra condiciones de lice
 - Se reemplaza SOURCES.md por una matriz explícita de variables, cobertura, refresh, licencia, uso comercial, atribución y fallback. Las series ERHIN y CHE-SAIH permanecen condicionales; Aramón no autorizado; CLMS y productos CDS identificados como reutilizables comercialmente bajo sus términos.
 - Esta rama no modifica producción. La eliminación física de todo código legado Open-Meteo del repositorio no se declara: se ha cerrado su ejecución en el ciclo comercial, pero el módulo permanece para entornos no comerciales/legacy.
 - Pendiente: CI, ejecución live AEMET, histórico 7 días, alertas, email, CLMS/ERA5/CERRA adaptadores operativos y pruebas de latencia/cobertura.
+
+
+- Se incorpora adaptador AEMET de resúmenes diarios móviles de 7 días para 9445L y 9451F, parser con valores ausentes como null, endpoint de piloto, y representación en panel/CSV/PDF. El parser tiene prueba de fixture; descarga live y cobertura de ambos sitios siguen pendientes de ejecución.

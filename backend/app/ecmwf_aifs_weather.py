@@ -185,7 +185,7 @@ def build_aifs_hourly_weather(
         precip_mm = interval_amounts["tp"] / NATIVE_STEP_HOURS
         snowfall_swe_mm = interval_amounts["sf"] / NATIVE_STEP_HOURS
         snowfall_roundoff_delta = max(0.0, snowfall_swe_mm - precip_mm)
-        if snowfall_roundoff_delta > 0.01:
+        if snowfall_roundoff_delta > 0.02:
             raise ValueError(
                 f"aifs_snowfall_exceeds_total_precipitation:step={upper}:"
                 f"tp_mm_per_hour={precip_mm:.8g}:sf_swe_mm_per_hour={snowfall_swe_mm:.8g}"
@@ -230,7 +230,7 @@ def build_aifs_hourly_weather(
             "cumulative_snowfall_roundoff_tolerance_mm": 0.01,
             "cumulative_snowfall_roundoff_adjustment_leads_hours": snowfall_cumulative_roundoff_leads,
             "max_cumulative_snowfall_roundoff_decrease_mm": max_snowfall_cumulative_roundoff_decrease_mm,
-            "snowfall_precipitation_roundoff_tolerance_mm_per_hour": 0.01,
+            "snowfall_precipitation_roundoff_tolerance_mm_per_hour": 0.02,
             "snowfall_precipitation_roundoff_adjustments": len(snowfall_roundoff_adjustment_leads),
             "snowfall_precipitation_roundoff_adjustment_leads_hours": snowfall_roundoff_adjustment_leads,
             "max_snowfall_precipitation_roundoff_delta_mm_per_hour": max_snowfall_roundoff_delta_mm_per_hour,

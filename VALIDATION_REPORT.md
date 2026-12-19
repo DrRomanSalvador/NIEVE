@@ -92,3 +92,14 @@ La plantilla `data/normalized/observations.csv` contiene solo cabecera. `data/ra
 
 
 El evaluador ejecutable también calcula un resumen de fiabilidad en 10 intervalos y expected calibration error (ECE) cuando hay probabilidades ROS emparejadas. La puerta GO exige al menos dos temporadas previas para entrenamiento y que el MAE del modelo sea estrictamente inferior al de persistencia o climatología en el mismo conjunto de casos. No hay datos para evaluar estas condiciones en este corte.
+
+
+### Controles adicionales del evaluador DATA-PIPELINE
+
+- La tabla normalizada exige source_type: in_situ_observation, operator_observation, reanalysis, satellite_derived, forecast o model_output.
+- ERA5-Land/CERRA y CLMS no se admiten como observaciones de terreno para calcular MAE de espesor. Los pares requieren un proveedor de predicción distinto del proveedor de la observación in situ/operativa.
+- Persistencia y climatología solo pueden usar registros que ya estuvieran disponibles por retrieved_at en el instante de emisión del pronóstico; esto evita look-ahead por ingesta tardía.
+- Si falta un checksum, falla la licencia comercial, hay una ruta raw insegura o la procedencia no coincide con el manifiesto, el evaluador bloquea el cálculo de métricas.
+- La cobertura calculada en el corte actual es: 0 filas, 0 estaciones, sin cobertura temporal ni coordenadas disponibles. No se generan gráficos porque no hay pares independientes emparejados. Cuando existan pares, el CLI genera dos SVG: serie observada/modelo/baselines y errores absolutos.
+- Se añadieron pruebas sintéticas para comprobar estas reglas, incluida la exclusión de reanálisis, fuentes idénticas y datos recuperados después del issue time. Son pruebas de software, no evidencia de rendimiento del modelo.
+

@@ -172,41 +172,65 @@ def parse_aemet_station_observations(html: str, *, resort: str, fetched_at: date
 
 
 async def fetch_aemet_station_observations() -> dict:
+    """Fetch official AEMET OpenData hourly observations for verified station IDs."""
+    from .aemet_open_data import fetch_aemet_hourly_observations
+
     fetched_at = datetime.now(timezone.utc)
-    headers = {"User-Agent": "NivoFusion-Pyrenees/1.0 (AEMET public station data; attribution enabled)"}
 
-    async def one(client: httpx.AsyncClient, resort: str) -> dict:
-        station = STATIONS[resort]
-        response = await client.get(BASE_URL.format(station_id=station["station_id"]))
-        response.raise_for_status()
-        return parse_aemet_station_observations(response.text, resort=resort, fetched_at=fetched_at)
-
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers=headers) as client:
-            results = await asyncio.gather(
-                *(one(client, resort) for resort in STATIONS),
-                return_exceptions=True,
-            )
-    except httpx.HTTPError as exc:
+    async def one(resort: str, station: dict) -> dict:
+        result = await fetch_aemet_hourly_observations(station["station_id"])
         return {
-            "status": "UNAVAILABLE", "source_id": "AEMET_HOURLY_STATION_OBSERVATIONS",
-            "fetched_at": fetched_at.isoformat(), "stations": {},
-            "error_type": type(exc).__name__,
+            **station,
+            **result,
+            "resort": resort,
+            "source_id": "AEMET_HOURLY_STATION_OBSERVATIONS",
+            "source_owner": "Agencia Estatal de Meteorología",
+            "measurement_support": "AEMET_OFFICIAL_HOURLY_STATION_POINT",
+            "license_reference": LICENSE_URL,
+            "attribution": "Fuente: AEMET. Información elaborada utilizando datos y predicciones de la Agencia Estatal de Meteorología.",
+            "limitations": [
+                "rolling last-12-hour hourly station observations, not a forecast",
+                "point observation at the named station, not piste-level",
+                "missing rows are unavailable, not zero",
+                "solid precipitation is not snow depth or snow water equivalent",
+            ],
         }
 
+    results = await asyncio.gather(
+        *(one(resort, station) for resort, station in STATIONS.items()),
+        return_exceptions=True,
+    )
     stations = {}
     for resort, result in zip(STATIONS, results):
         if isinstance(result, Exception):
-            stations[resort] = {"status": "UNAVAILABLE", "error_type": type(result).__name__}
+            stations[resort] = {
+                **STATIONS[resort],
+                "status": "UNAVAILABLE",
+                "source_id": "AEMET_HOURLY_STATION_OBSERVATIONS",
+                "error_type": type(result).__name__,
+            }
         else:
             stations[resort] = result
-    available = sum(item.get("status") == "AVAILABLE" for item in stations.values())
-    status = "ONLINE" if available == len(STATIONS) else ("DEGRADED" if available else "UNAVAILABLE")
+
+    statuses = [item.get("status") for item in stations.values()]
+    available = sum(status == "AVAILABLE" for status in statuses)
+    if available == len(STATIONS):
+        status = "ONLINE"
+    elif available:
+        status = "DEGRADED"
+    elif all(value == "LISTA_SIN_CLAVE" for value in statuses):
+        status = "LISTA_SIN_CLAVE"
+    elif all(value == "NO_VALUES_REPORTED" for value in statuses):
+        status = "NO_VALUES_REPORTED"
+    else:
+        status = "UNAVAILABLE"
+
     return {
         "status": status,
         "source_id": "AEMET_HOURLY_STATION_OBSERVATIONS",
         "source_owner": "Agencia Estatal de Meteorología",
         "fetched_at": fetched_at.isoformat(),
+        "coverage": "AEMET_ROLLING_LAST_12_HOURS",
         "stations": stations,
         "attribution": "Fuente: AEMET. Información elaborada utilizando datos y predicciones de la Agencia Estatal de Meteorología.",
         "license_reference": LICENSE_URL,

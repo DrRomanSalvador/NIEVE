@@ -19,10 +19,10 @@ function audit(input,name,size){
  const seen=new Set(),duplicates=[];header.forEach((v,i)=>{const k=v.trim().toLocaleLowerCase();if(k&&seen.has(k))duplicates.push(v);seen.add(k);});
  const blankRows=data.filter(r=>r.every(v=>v.trim()==="")).length;
  const inconsistent=data.map((r,i)=>({line:i+2,actual:r.length})).filter(x=>x.actual!==expected);
- const missing=data.reduce((n,r)=>n+r.filter(v=>v.trim()==="").length,0);
+ const emptyCells=[];data.forEach((r,i)=>r.forEach((v,j)=>{if(v.trim()==="")emptyCells.push({line:i+2,column:j+1});}));const missing=emptyCells.length;
  const recordSet=new Set(),duplicateRows=[];data.forEach((r,i)=>{if(r.every(v=>v.trim()===""))return;const key=JSON.stringify(r);if(recordSet.has(key))duplicateRows.push(i+2);recordSet.add(key);});
- const issues=emptyHeaders.length+duplicates.length+inconsistent.length+blankRows+duplicateRows.length;
- return {name,size,delimiter:parsed.delimiter,columns:expected,rows:data.length,emptyHeaders,duplicateHeaders:[...new Set(duplicates)],blankRows,inconsistent,missing,duplicateRows,issues,checkedAt:new Date().toISOString()};
+ const issues=emptyHeaders.length+duplicates.length+inconsistent.length+blankRows+duplicateRows.length+missing;
+ return {name,size,delimiter:parsed.delimiter,columns:expected,rows:data.length,emptyHeaders,duplicateHeaders:[...new Set(duplicates)],blankRows,inconsistent,missing,emptyCells,duplicateRows,issues,checkedAt:new Date().toISOString()};
 }
 function render(r){
  const metrics=[["Filas de datos",r.rows],["Columnas",r.columns],["Incidencias",r.issues],["Celdas vacías",r.missing]];
@@ -32,15 +32,15 @@ function render(r){
  ["Encabezados duplicados",r.duplicateHeaders.length,r.duplicateHeaders.join(", ")||"Ninguno"],
  ["Filas con columnas inconsistentes",r.inconsistent.length,r.inconsistent.slice(0,20).map(x=>"Línea "+x.line+": "+x.actual+" columnas").join("; ")||"Ninguna"],
  ["Filas completamente vacías",r.blankRows,r.blankRows?"Se excluyen del recuento de duplicados.":"Ninguna"],
- ["Celdas vacías",r.missing,r.missing+" celdas vacías en filas de datos."],
+ ["Celdas vacías",r.missing,r.emptyCells.slice(0,20).map(x=>"Línea "+x.line+", columna "+x.column).join("; ")||"Ninguna"],
  ["Registros duplicados",r.duplicateRows.length,r.duplicateRows.length?"Líneas: "+r.duplicateRows.slice(0,30).join(", "):"Ninguno"],
  ["Delimitador",r.delimiter==="\t"?"TAB":r.delimiter,r.columns+" columnas detectadas"]
  ];
  checks.replaceChildren(...items.map(([label,count,detail])=>{const tr=document.createElement("tr"),name=document.createElement("td"),value=document.createElement("td"),description=document.createElement("td");name.textContent=label;value.textContent=String(count);value.className=Number(count)>0?"warn":"ok";description.textContent=detail;tr.append(name,value,description);return tr;}));
  results.hidden=false;
 }
-function report(r){return ["CSV AUDIT — INFORME DE CALIDAD","Archivo: "+r.name,"Tamaño: "+r.size+" bytes","Fecha: "+r.checkedAt,"Filas de datos: "+r.rows,"Columnas: "+r.columns,"Delimitador: "+(r.delimiter==="\t"?"TAB":r.delimiter),"Incidencias estructurales: "+r.issues,"","Encabezados vacíos: "+r.emptyHeaders.join(", "),"Encabezados duplicados: "+r.duplicateHeaders.join(", "),"Filas inconsistentes: "+JSON.stringify(r.inconsistent),"Filas vacías: "+r.blankRows,"Celdas vacías: "+r.missing,"Registros duplicados (líneas): "+r.duplicateRows.join(", "),"","El análisis se ejecutó localmente. No certifica la validez semántica de los datos."].join("\n");}
-fileInput.addEventListener("change",async()=>{const f=fileInput.files[0];if(!f)return;status.textContent="Analizando "+f.name+"…";results.hidden=true;if(f.size>20*1024*1024){status.textContent="Archivo superior al límite de 20 MB.";return;}try{const content=await f.text();latest=audit(content,f.name,f.size);render(latest);status.textContent="Análisis completado. El archivo no se ha enviado a ningún servidor.";}catch(e){latest=null;status.textContent="No se pudo analizar: "+e.message;}});
+function report(r){return ["CSV AUDIT — INFORME DE CALIDAD","Archivo: "+r.name,"Tamaño: "+r.size+" bytes","Fecha: "+r.checkedAt,"Filas de datos: "+r.rows,"Columnas: "+r.columns,"Delimitador: "+(r.delimiter==="\t"?"TAB":r.delimiter),"Incidencias estructurales: "+r.issues,"","Encabezados vacíos: "+r.emptyHeaders.join(", "),"Encabezados duplicados: "+r.duplicateHeaders.join(", "),"Filas inconsistentes: "+JSON.stringify(r.inconsistent),"Filas vacías: "+r.blankRows,"Celdas vacías: "+r.missing,"Posiciones de celdas vacías (fila,columna): "+r.emptyCells.map(x=>x.line+","+x.column).join("; "),"Registros duplicados (líneas): "+r.duplicateRows.join(", "),"","El análisis se ejecutó localmente. No certifica la validez semántica de los datos."].join("\n");}
+fileInput.addEventListener("change",async()=>{const f=fileInput.files[0];if(!f)return;status.textContent="Analizando "+f.name+"…";results.hidden=true;if(f.size>20*1024*1024){status.textContent="Archivo superior al límite de 20 MB.";return;}try{let content;try{content=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());}catch(_){throw new Error("El archivo no está codificado en UTF-8. Guarda una copia como CSV UTF-8 y vuelve a intentarlo.");}latest=audit(content,f.name,f.size);render(latest);status.textContent="Análisis completado. El archivo no se ha enviado a ningún servidor.";}catch(e){latest=null;status.textContent="No se pudo analizar: "+e.message;}});
 download.addEventListener("click",()=>{if(!latest)return;const blob=new Blob([report(latest)],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(latest.name.replace(/\.csv$/i,"")||"csv")+".audit.txt";a.click();URL.revokeObjectURL(url);});
 reset.addEventListener("click",()=>{fileInput.value="";latest=null;results.hidden=true;status.textContent="Ningún archivo seleccionado.";});
 drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("drag");const f=e.dataTransfer.files[0];if(f){const dt=new DataTransfer();dt.items.add(f);fileInput.files=dt.files;fileInput.dispatchEvent(new Event("change"));}});

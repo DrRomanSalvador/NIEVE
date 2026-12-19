@@ -110,6 +110,9 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
                         "precipitation_mm": 2.0,
                     },
                     "observations": [{"observed_at": "2026-12-19T08:00:00+00:00"}],
+                    "daily_status": "AVAILABLE",
+                    "daily_source_url": "https://www.aemet.es/es/eltiempo/observacion/ultimosdatos_espana_resumenes-diarios-anteriores.csv?l=9445L&w=2",
+                    "daily_summaries": [{"date": "2026-12-18", "tmax_c": -1.3, "tmin_c": -3.3, "tmean_c": -2.0, "gust_kmh": 36.0, "max_wind_kmh": 16.0, "precipitation_00_24_mm": 1.1}],
                 },
                 "panticosa": {
                     "status": "AVAILABLE", "station_id": "9451F", "station_name": "Panticosa, Petrosos",
@@ -137,6 +140,8 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert board["resorts"]["panticosa"]["lifts"]["status"] == "NOT_AVAILABLE_NOT_LICENSED"
     assert board["resorts"]["formigal"]["weather_current"]["station_id"] == "9445L"
     assert board["resorts"]["formigal"]["weather_current"]["temperature_c"] == 0.9
+    assert board["resorts"]["formigal"]["weather_history_7d"]["status"] == "AVAILABLE"
+    assert board["resorts"]["formigal"]["weather_history_7d"]["summaries"][0]["tmax_c"] == -1.3
     assert board["resorts"]["formigal"]["weather_current"]["status"] == "STALE"
     assert board["resorts"]["formigal"]["weather_current"]["observation_age_seconds"] > 2 * 60 * 60
     assert board["resorts"]["panticosa"]["weather_current"]["status"] == "STALE"
@@ -150,6 +155,8 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert "AEMET" in csv_response.text
     assert "temperature" in csv_response.text
     assert "0.9" in csv_response.text
+    assert "daily_tmax_c" in csv_response.text
+    assert "2026-12-18" in csv_response.text
 
     pdf_response = client.get("/api/pilot/live-aramon.pdf")
     assert pdf_response.status_code == 200

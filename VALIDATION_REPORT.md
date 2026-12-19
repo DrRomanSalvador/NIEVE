@@ -53,7 +53,7 @@ Este alcance no sustituye el informe científico del motor de nieve. La auditor�
 | Parte oficial Aramón | BLOCKED | URL pública identificada; licencia de extracción/almacenamiento comercial no acreditada. Solo enlace. |
 | Pistas/remontes Formigal y Panticosa | BLOCKED | No existe fuente con licencia comercial acreditada para integrar sus estados en este piloto. |
 | Webcams | LINK_ONLY | No se ha acreditado derecho de embedding/copia; solo enlace. |
-| AEMET montaña | PARTIAL | Reutilización comercial permitida con atribución; existe adaptador para boletín pasado 24 h. Predicción diaria aún no está conectada al panel. |
+| AEMET estación + montaña | PARTIAL | Adaptadores añadidos para observaciones horarias de Formigal-Sarrios (9445L) y Panticosa-Petrosos (9451F), boletín nivológico de 24 h y predicción regional diaria. CI, ingesta real y frescura aún no verificados. |
 | ECMWF Open Data | PARTIAL | CC BY 4.0 comercial permitido; persistencia NWP en producción sigue bloqueada por schema/migración. |
 | Open-Meteo Free | BLOCKED | Términos prohíben uso comercial. No usar para producto piloto. |
 | Sentinel/CLMS | PARTIAL | Licencia comercial abierta con atribución; catálogo y discovery existentes, pero descarga/QA raster no acreditados como pipeline live completo. |

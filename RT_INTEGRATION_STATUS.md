@@ -9,12 +9,12 @@ Working branch: `rt-integrate-20261219`
 - Railway service `NIEVE` in `tranquil-wholeness / production`: deployment `1d05f65a-fbb7-486c-9036-569031a5c5b9` reached `SUCCESS` for commit `0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`.
 - One NIEVE replica is running; PostgreSQL and the backup service were also `SUCCESS`.
 - Root directory is empty (repository root), and Dockerfile path is `backend/Dockerfile`.
-- Railway bill projection at the time checked: current bill USD 0.00, projected bill USD 0.00, projected usage USD 0.36, credits balance USD 4.36. List-price usage is not zero. No additional Railway deployment is authorized by this report.
+- Railway billing at the time checked: current bill USD 0.00, projected bill USD 0.00, projected usage USD 0.36, credits balance USD 4.36. List-price usage is not zero; no further deployment was run while the zero-usage condition remains unmet.
 - GitHub Actions run [50528031441](https://github.com/aramonnieve/NIEVE/actions/runs/50528031441) completed SUCCESS: registry contract, production read-only HTTP smoke and annual baseline jobs all passed.
-- Read-only production HTTP results: `/api/health` returned `status=ok`, `build_sha=0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`, `pilot_commercial_mode=true`, `ingestion_scheduler_enabled=true`, and `pistes_seeded=101` (Formigal only).
+- Read-only production HTTP results (run 50528430706): `/api/health` returned `status=ok`, `build_sha=0d2fcbb0baff0d2c3dddb80ad0915116752b95f5`, `pilot_commercial_mode=true`, `ingestion_scheduler_enabled=true`, and `pistes_seeded=101` (Formigal only).
 - `/api/pilot/live-aramon` returned both `formigal` and `panticosa`, with overall status `PARTIAL_SOURCE_GATED`.
-- `/api/ingestion/status` reported a 10,800-second (3-hour) weather cycle and 172,800-second (48-hour) satellite discovery cycle, not the requested 6-hour forecast cadence.
-- At the same check, AEMET's keyed ingestion was `UNCONFIGURED_API_KEY`; SAIH was `UNCONFIGURED`; Open-Meteo was disabled as required. Sentinel-1 and Sentinel-2 had recent catalogue metadata, but the detail explicitly said `discovery_only=true; raster_download=false`; these are not LIVE data ingestions.
+- `/api/ingestion/status` reported a 10,800-second (3-hour) weather cycle and 172,800-second (48-hour) satellite discovery cycle, not the requested 6-hour forecast cadence. `ECMWF_OPEN_DATA_ENABLED=false`; NWP tables are ready and contain 30 runs / 2,340 values, latest initialisation 2026-12-19 06:00 UTC and latest valid time 2026-12-24 06:00 UTC. These stored rows do not prove the ECMWF acquisition scheduler is currently enabled.
+- At the same check, AEMET mountain forecast and mountain bulletin were `ONLINE` in the durable store, but AEMET station observations and daily history were `UNAVAILABLE`; Formigal and Panticosa current-weather fields were `NOT_AVAILABLE`/null. AEMET's keyed API path was `UNCONFIGURED_API_KEY`; SAIH was `UNCONFIGURED`; Open-Meteo was disabled as required. Sentinel-1 and Sentinel-2 had recent catalogue metadata, but the detail explicitly said `discovery_only=true; raster_download=false`; these are not LIVE data ingestions. CLMS SCE raster status was `AUTH_REQUIRED`, scheduler disabled, credentials absent, no last-success record and no asset checksums.
 - The smoke workflow was read-only; it did not mutate production PostgreSQL.
 
 ## Independent historical dataset
@@ -36,7 +36,7 @@ No forecast-skill metric is to be described as validated unless independent, tim
 
 ## Current ingestion architecture gaps found in source
 
-- `backend/app/ingestion_scheduler.py` defines only Formigal coordinates, a 3-hour weather cycle and a 48-hour satellite cycle.
+- Production `backend/app/ingestion_scheduler.py` is still the deployed code: it defines only Formigal coordinates, a 3-hour weather cycle and a 48-hour satellite cycle. This working branch changes its schedule to hourly AEMET station observations, a 6-hour ingestion cycle and daily satellite discovery; this has not been deployed.
 - `backend/app/continuous_ingestion.py` likewise defines only Formigal in its resort map. Its current cycle calls AEMET station observations for both IDs, AEMET mountain bulletin/forecast and daily history, SAIH, ECMWF, CHE ERHIN and IceAragon adapters; several of those are explicitly gated or have not demonstrated durable persistence.
 - The official ECMWF ingestion path records IFS, AIFS Single and IFS Ensemble; the current evidence does not establish AIFS ENS, NOAA GFS or a 15-day six-hourly AIFS ENS product in the production store.
 - CLMS/Sentinel discovery and probe code is not equivalent to a persisted, QA-checked raster ingestion. Satellite revisits are not continuous hourly observations.
@@ -66,4 +66,4 @@ Latency is explicitly `NOT_MEASURED` where no measurement exists. Units remain p
 
 ## Execution status
 
-This branch enables a non-empty MVP workflow and computes the published annual-accumulation baseline. Live source probes, production HTTP smoke tests, dependency-complete commercial packaging and complete SBOM generation remain separate gates. Production PostgreSQL was not modified; no new Railway resources were created.
+This branch enables a non-empty MVP workflow, adds hourly AEMET observation scheduling and six-hour ingestion cadence in code, and computes the published annual-accumulation baseline. The production smoke test passes but demonstrates that the live feeds are still incomplete. Live source probes, dependency-complete commercial packaging and complete SBOM generation remain separate gates. Production PostgreSQL was not modified; no new Railway resources were created.

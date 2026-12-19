@@ -408,6 +408,11 @@ async def unified_prediction_fusion(
         "status": aemet_inventory.get("status", "UNKNOWN"),
         "payload": aemet_inventory,
     })
+    persisted_source_evidence = await _fusion_source(
+        "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
+        load_source_evidence(resort),
+    )
+    source_results.append(persisted_source_evidence)
 
     prediction_status = "AVAILABLE"
     prediction = None

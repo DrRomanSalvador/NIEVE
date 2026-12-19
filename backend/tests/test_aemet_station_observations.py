@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.aemet_station_observations import parse_aemet_station_observations
+from app.aemet_station_observations import parse_aemet_daily_summaries, parse_aemet_station_observations
 
 
 def test_parse_aemet_hourly_observations_with_raw_and_normalized_values():
@@ -60,3 +60,36 @@ def test_missing_observations_remain_unavailable_not_zero():
 def test_unknown_station_is_rejected():
     with pytest.raises(ValueError, match="unknown_aemet_station"):
         parse_aemet_station_observations("", resort="panticosa-centro")
+
+
+def test_parse_aemet_last_seven_daily_summaries():
+    html = """
+    <html><body><table>
+      <tr><th>Día</th><th>Tmax (°C) (Hora)</th><th>Tmin (°C) (Hora)</th>
+          <th>Tmed (°C)</th><th>Racha (km/h) (Hora)</th>
+          <th>V. máx. (km/h)</th><th>Pr. 00-24 (mm)</th></tr>
+      <tr><td>18 dic</td><td>-1.3 03:10</td><td>-3.3 01:30</td><td>-2.0</td>
+          <td>36 03:00</td><td>16 03:10</td><td>1.1</td></tr>
+      <tr><td>17 dic</td><td>3.9 02:30</td><td>-1.7 22:40</td><td>0.9</td>
+          <td>27 15:20</td><td>10 04:40</td><td>8.2</td></tr>
+    </table></body></html>
+    """
+    result = parse_aemet_daily_summaries(
+        html, resort="formigal",
+        fetched_at=datetime(2026, 12, 19, 10, tzinfo=timezone.utc),
+    )
+    assert result["status"] == "AVAILABLE"
+    assert result["station_id"] == "9445L"
+    assert len(result["summaries"]) == 2
+    latest = result["summaries"][-1]
+    assert latest["date"] == "2026-12-18"
+    assert latest["tmax_c"] == -1.3
+    assert latest["tmin_c"] == -3.3
+    assert latest["gust_kmh"] == 36.0
+    assert latest["precipitation_00_24_mm"] == 1.1
+
+
+def test_daily_history_without_rows_is_unavailable_not_zero():
+    result = parse_aemet_daily_summaries("<html><body>No data</body></html>", resort="panticosa")
+    assert result["status"] == "NO_VALUES_REPORTED"
+    assert result["summaries"] == []

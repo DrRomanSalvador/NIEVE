@@ -80,7 +80,7 @@ def test_raw_manifest_checks_sha256_and_required_provenance(tmp_path):
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps({"entries": [{
         "file": "a.csv", "source": "AEMET", "url": "https://example.invalid/a.csv",
-        "downloaded_at": "2026-12-19T12:00:00Z", "license": "public terms",
+        "downloaded_at": "2026-12-19T12:00:00Z", "license": "public terms", "commercial_use": True,
         "unit": "cm", "coverage": "station S1, dates 2020-2021",
         "sha256": hashlib.sha256(content).hexdigest(),
     }]}))

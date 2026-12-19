@@ -59,7 +59,8 @@ async function configureRuntimeMode() {
       runtimeMode = "demo";
     }
   }
-  let commercialPilot = false;
+  // Fail closed: without an explicit non-commercial pilot status, public Open-Meteo is unavailable.
+  let commercialPilot = true;
   try {
     const pilotResponse = await fetch("/api/pilot/live-aramon", { cache: "no-store" });
     if (pilotResponse.ok) {
@@ -67,7 +68,7 @@ async function configureRuntimeMode() {
       commercialPilot = pilotStatus.commercial_mode_enabled === true;
     }
   } catch {
-    commercialPilot = false;
+    commercialPilot = true;
   }
   if (commercialPilot && requestedMode !== "demo") runtimeMode = "demo";
   const pilot = requestedMode === "pilot";

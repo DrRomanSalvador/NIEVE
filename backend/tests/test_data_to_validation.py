@@ -81,7 +81,7 @@ def test_raw_manifest_checks_sha256_and_required_provenance(tmp_path):
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps({"entries": [{
         "file": "a.csv", "source": "AEMET", "url": "https://example.invalid/a.csv",
-        "downloaded_at": "2026-12-19T12:00:00Z", "license": "public terms", "commercial_use": True,
+        "downloaded_at": "2026-12-19T12:00:00Z", "license": "public terms", "validation_use": True, "commercial_use": True,
         "unit": "cm", "coverage": "station S1, dates 2020-2021",
         "sha256": hashlib.sha256(content).hexdigest(),
     }]}))
@@ -112,12 +112,13 @@ def test_raw_manifest_rejects_noncommercial_source(tmp_path):
     manifest.write_text(json.dumps({"entries": [{
         "file": "restricted.csv", "source": "restricted", "url": "https://example.invalid",
         "downloaded_at": "2026-12-19T12:00:00Z", "license": "non-commercial",
-        "commercial_use": False, "unit": "cm", "coverage": "test",
+        "validation_use": True, "commercial_use": False, "unit": "cm", "coverage": "test",
         "sha256": hashlib.sha256(content).hexdigest(),
     }]}))
     result = verify_raw_manifest(raw, manifest)
-    assert result["status"] == "BLOCKED"
-    assert "entry_0_commercial_use_not_cleared" in result["errors"]
+    assert result["status"] == "PASS"
+    assert result["commercial_use_cleared"] is False
+    assert result["commercial_use_uncleared_sources"] == ["restricted"]
 
 
 

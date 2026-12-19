@@ -286,9 +286,9 @@ jobs:
           mkdir -p release
           pip-licenses --format=json --output-file=release/licenses.json
           cyclonedx-py environment --output-file release/sbom.json --output-format JSON
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan repository history for secrets without uploading artifacts
+        run: |
+          docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:v8.24.3 detect --source=/repo --redact --exit-code=2
       - name: Enumerate tracked Markdown inputs for Lychee
         run: |
           mkdir -p release

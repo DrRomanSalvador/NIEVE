@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import unicodedata
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from zoneinfo import ZoneInfo
@@ -171,15 +172,165 @@ def parse_aemet_station_observations(html: str, *, resort: str, fetched_at: date
     }
 
 
+DAILY_URL = "https://www.aemet.es/es/eltiempo/observacion/ultimosdatos_espana_resumenes-diarios-anteriores.csv?l={station_id}&w=2"
+
+
+def _normalise_text(value: str) -> str:
+    decomposed = unicodedata.normalize("NFD", value.casefold())
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
+def _daily_date(value: str, fetched_at: datetime):
+    value_norm = _normalise_text(re.sub(r"\\s+", " ", value.strip()))
+    local_now = fetched_at.astimezone(MADRID)
+    month = None
+    day = None
+    match = re.search(r"\\b(\\d{1,2})\\s+([a-z]{3,})\\b", value_norm)
+    if match:
+        day = int(match.group(1))
+        month = MONTHS.get(match.group(2)[:3])
+    else:
+        match = re.search(r"\\b([a-z]{3,})\\s+(\\d{1,2})\\b", value_norm)
+        if match:
+            month = MONTHS.get(match.group(1)[:3])
+            day = int(match.group(2))
+        else:
+            match = re.search(r"\\b(\\d{1,2})\\b", value_norm)
+            if match:
+                day = int(match.group(1))
+                month = local_now.month
+                if local_now.day < 7 and day > local_now.day + 1:
+                    month = 12 if local_now.month == 1 else local_now.month - 1
+    if not day or not month:
+        return None
+    year = local_now.year
+    try:
+        candidate = datetime(year, month, day, tzinfo=MADRID).date()
+        if candidate > local_now.date():
+            if month > local_now.month or (local_now.day < 7 and day > local_now.day + 1):
+                candidate = candidate.replace(year=year - 1) if month > local_now.month else candidate
+        return candidate.isoformat()
+    except ValueError:
+        return None
+
+
+def parse_aemet_daily_summaries(html: str, *, resort: str, fetched_at: datetime | None = None) -> dict:
+    if resort not in STATIONS:
+        raise ValueError("unknown_aemet_station")
+    fetched_at = fetched_at or datetime.now(timezone.utc)
+    if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
+        raise ValueError("fetched_at_must_be_timezone_aware")
+    parser = _Tables()
+    parser.feed(html)
+    rows = parser.rows
+    header_index = None
+    headers = []
+    for index, row in enumerate(rows):
+        normalized = [_normalise_text(cell) for cell in row]
+        if any("tmax" in cell or "temperatura maxima" in cell for cell in normalized) and any(
+            "tmin" in cell or "temperatura minima" in cell for cell in normalized
+        ):
+            header_index = index
+            headers = normalized
+            break
+    if header_index is None:
+        return {
+            "status": "NO_VALUES_REPORTED",
+            "source_id": "AEMET_DAILY_STATION_SUMMARIES",
+            "resort": resort,
+            "station_id": STATIONS[resort]["station_id"],
+            "source_url": DAILY_URL.format(station_id=STATIONS[resort]["station_id"]),
+            "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
+            "summaries": [],
+        }
+
+    def column(*terms):
+        return next((i for i, header in enumerate(headers) if any(term in header for term in terms)), None)
+
+    date_col = 0
+    tmax_col = column("tmax", "temperatura maxima")
+    tmin_col = column("tmin", "temperatura minima")
+    tmean_col = column("tmed", "temperatura media")
+    gust_col = column("racha")
+    wind_col = column("v. max", "v max", "velocidad maxima")
+    precip_col = column("pr. 00-24", "pr 00-24", "precipitacion acumulada", "precipitacion 00-24")
+    summaries = []
+    for row in rows[header_index + 1:]:
+        if len(row) <= date_col:
+            continue
+        observed_date = _daily_date(row[date_col], fetched_at)
+        if not observed_date:
+            continue
+        def value_at(index):
+            return _number(row[index]) if index is not None and index < len(row) else None
+        summary = {
+            "date": observed_date,
+            "tmax_c": value_at(tmax_col),
+            "tmin_c": value_at(tmin_col),
+            "tmean_c": value_at(tmean_col),
+            "gust_kmh": value_at(gust_col),
+            "max_wind_kmh": value_at(wind_col),
+            "precipitation_00_24_mm": value_at(precip_col),
+            "raw_row": row,
+        }
+        if any(summary[key] is not None for key in (
+            "tmax_c", "tmin_c", "tmean_c", "gust_kmh", "max_wind_kmh", "precipitation_00_24_mm"
+        )):
+            summaries.append(summary)
+    summaries.sort(key=lambda item: item["date"])
+    return {
+        "status": "AVAILABLE" if summaries else "NO_VALUES_REPORTED",
+        "source_id": "AEMET_DAILY_STATION_SUMMARIES",
+        "source_owner": "Agencia Estatal de Meteorología",
+        "resort": resort,
+        "station_id": STATIONS[resort]["station_id"],
+        "station_name": STATIONS[resort]["station_name"],
+        "source_url": DAILY_URL.format(station_id=STATIONS[resort]["station_id"]),
+        "license_reference": LICENSE_URL,
+        "attribution": "Fuente: AEMET. Información elaborada utilizando datos y predicciones de la Agencia Estatal de Meteorología.",
+        "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
+        "coverage": "last_7_daily_summaries_as_published_by_AEMET",
+        "summaries": summaries[-7:],
+        "limitations": [
+            "daily meteorological summaries; not snow-depth or piste operational history",
+            "station point observation, not piste-level",
+            "missing days remain unavailable, not zero",
+        ],
+    }
+
+
 async def fetch_aemet_station_observations() -> dict:
     fetched_at = datetime.now(timezone.utc)
     headers = {"User-Agent": "NivoFusion-Pyrenees/1.0 (AEMET public station data; attribution enabled)"}
 
     async def one(client: httpx.AsyncClient, resort: str) -> dict:
         station = STATIONS[resort]
-        response = await client.get(BASE_URL.format(station_id=station["station_id"]))
-        response.raise_for_status()
-        return parse_aemet_station_observations(response.text, resort=resort, fetched_at=fetched_at)
+        hourly_response, daily_response = await asyncio.gather(
+            client.get(BASE_URL.format(station_id=station["station_id"])),
+            client.get(DAILY_URL.format(station_id=station["station_id"])),
+            return_exceptions=True,
+        )
+        if isinstance(hourly_response, Exception):
+            hourly = {"status": "UNAVAILABLE", "observations": [], "latest_observation": None}
+        else:
+            hourly_response.raise_for_status()
+            hourly = parse_aemet_station_observations(hourly_response.text, resort=resort, fetched_at=fetched_at)
+        if isinstance(daily_response, Exception):
+            daily = {"status": "UNAVAILABLE", "summaries": []}
+        else:
+            daily_response.raise_for_status()
+            daily = parse_aemet_daily_summaries(daily_response.text, resort=resort, fetched_at=fetched_at)
+        hourly_status = hourly.get("status", "UNAVAILABLE")
+        daily_status = daily.get("status", "UNAVAILABLE")
+        overall = "AVAILABLE" if hourly_status == "AVAILABLE" or daily_status == "AVAILABLE" else "NO_VALUES_REPORTED"
+        return {
+            **hourly,
+            "status": overall,
+            "hourly_status": hourly_status,
+            "daily_status": daily_status,
+            "daily_source_url": daily.get("source_url", DAILY_URL.format(station_id=station["station_id"])),
+            "daily_summaries": daily.get("summaries", []),
+        }
 
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers=headers) as client:

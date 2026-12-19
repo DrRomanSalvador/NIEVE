@@ -106,3 +106,8 @@ Station IDs and support:
 Variables from the AEMET hourly table: air temperature (°C), wind direction and speed (km/h), gust direction and speed (km/h), precipitation (mm), pressure (hPa), pressure trend (hPa) and relative humidity (%). Each row stores raw source cells, normalized values, station ID, observed_at (official station time converted to UTC), fetched_at, source URL and QC disclaimer.
 
 Coverage is the last 24 hours published by AEMET, not a seven-day archive. AEMET warns that some stations may transmit later than hourly and that real-time QC does not guarantee error-free data. The station is a point observation; no interpolation to pistes or sectors. This feed is meteorology, not snow depth or snow quality.
+
+
+## 11. AEMET daily weather summaries
+
+For each station, retain up to the seven daily summaries published by AEMET with `date`, `tmax_c`, `tmin_c`, `tmean_c`, `gust_kmh`, `max_wind_kmh`, `precipitation_00_24_mm`, raw row, source URL and `fetched_at`. Missing days/columns remain null and are not imputed. This is meteorological station history only; it is not seven-day snow-depth, snow-quality, piste-state or lift-state history. Season-to-date comparison is not provided by this endpoint.

@@ -90,3 +90,15 @@ See docs/MULTISOURCE_COMMERCIAL_GATE.md.
 - AEMET municipal hourly payload is retained in native format and marked unnormalized; parser-to-row normalization is still pending. AEMET key is not configured in Railway, so live AEMET observation/forecast status will be NO_DISPONIBLE until the owner adds it.
 - CLMS remains NO_DISPONIBLE for these station pixels because station/resort coverage is not yet verified by the endpoint. ERA5-Land/CERRA historical ingestion adapters remain absent. UI charts, CSV/PDF provenance export, screenshots, and physical commercial exclusion of Open-Meteo Free remain incomplete.
 - No merge, PR, main update, Railway variable change, deployment, or spend. Cost: €0.00.
+
+
+## PREDICTOR-REAL final branch audit — 2026-12-19
+- Final branch HEAD: `9009af40d93170a97f89dcff9b5ae665bbc0ffee`; compare with main: 39 commits ahead, 0 behind; main SHA remains `280ce77601d9e4aaab37ad70ed7f040da4445abc`. Branch tree has 424 entries and all new predictor modules/tests are present.
+- Implemented AIFS fetcher is now standalone: one AIFS Single product, 6 parameters x 60 leads (360 source fields), valid-time checks, and 420 normalized rows after derived wind speed. This is code-level contract only; no live AIFS response was fetched in this audit.
+- Added WeatherProvider AIFS adapter and mounted `/api/forecast?station=formigal|panticosa`. Endpoint separates AIFS forecast, AEMET station observations, and AEMET municipal hourly forecast; CLMS and ERA5/CERRA explicitly return unavailable with reasons until their values/adapters are integrated.
+- Station mappings in code: Formigal/Sarrios 9445L, municipality 22204; Panticosa/Petrosos 9451F, municipality 22170. AEMET municipal hourly payload is labelled SOURCE_NATIVE_UNNORMALIZED; it is not represented as fully normalized variable rows.
+- AEMET freshness: >2 h is STALE only when a timezone-aware source timestamp proves it; naive timestamps remain TIMEZONE_OR_TIMESTAMP_UNKNOWN.
+- Test files present: `test_aifs_series.py`, `test_aemet_freshness.py`, `test_predictor_api.py`, and updated `test_ecmwf_open_data.py`. No tests were run. Combined commit status returned no statuses. The only push workflow run observed was `mvp.yml` with 0 jobs and conclusion failure; no test job ran. No PR exists and no pull_request workflow run exists.
+- Railway remains on source branch `main`; no Railway variables/secrets changed. `AEMET_OPEN_DATA_API_KEY` is absent from service variable names. No deploy occurred.
+- Critical remaining gate: source-separated weather endpoint is not wired into the physical snow simulation engine; engine input remains hourly while AIFS is 6-hourly. No interpolation has been added. CLMS station pixel coverage, ERA5/CERRA historical adapters, normalized AEMET municipal rows, commercial physical exclusion of Open-Meteo Free, UI, CSV/PDF, and screenshots remain unverified/incomplete.
+- STATUS remains BLOCKED; no merge/PR/deploy. Cost: €0.00.

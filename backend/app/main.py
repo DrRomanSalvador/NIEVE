@@ -467,8 +467,7 @@ async def unified_prediction_fusion(
                     for item, result in zip(pistes, results)
                 ],
             }
-
-        prediction_reason = None
+            prediction_reason = None
 
     return {
         "system": "NIEVE_UNIFIED_PREDICTION_EVIDENCE",

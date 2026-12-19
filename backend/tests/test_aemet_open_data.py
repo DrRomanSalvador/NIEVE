@@ -120,7 +120,7 @@ def test_aemet_json_decoder_falls_back_to_legacy_latin1_bytes():
 
     response = httpx.Response(
         200,
-        content=b'[{"indicativo":"1234A","nombre":"Pe\\xf1a"}]',
+        content=b'[{"indicativo":"1234A","nombre":"Pe\xf1a"}]',
         headers={"content-type": "application/json; charset=utf-8"},
     )
     assert module._decode_json_response(response) == [

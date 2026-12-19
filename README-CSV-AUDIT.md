@@ -6,8 +6,8 @@ Demos: demo/valid.csv, demo/errors.csv y demo/duplicates.csv. Comprueba encabeza
 
 Documentación incluida: LICENSE, PRIVACY.md, REFUND.md, TERMS.md, PRICING.md, SALES.md y LEGAL_STATUS.md.
 
-Titular: Román Iglesias Salvador. Contacto: Dr.SalvadorRoman@gmail.com. Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
+Titular: Román Iglesias Salvador. NIF: 72100948L. Contacto: Dr.SalvadorRoman@gmail.com. Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
 
-**Estado comercial: no disponible para la venta.** No hay precio definitivo ni checkout. El NIF, la situación fiscal y el flujo de contratación deben completarse/verificarse antes de comercializar.
+**Estado comercial: no disponible para la venta.** No hay precio definitivo ni checkout. La situación fiscal y el flujo de contratación deben verificarse antes de comercializar.
 
 Versión 1.0.0 — 19-12-2026.

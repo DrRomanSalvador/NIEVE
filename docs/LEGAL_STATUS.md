@@ -4,15 +4,15 @@ Fecha de revisión documental: 2026-12-19.
 
 ## Datos facilitados por el titular
 - Nombre: Román Iglesias Salvador.
+- NIF: 72100948L.
 - Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
 - Correo: Dr.SalvadorRoman@gmail.com.
 
-El número de identificación fiscal no se incluye en el repositorio ni en el ZIP. La LSSI-CE, artículo 10, contempla información identificativa del prestador, incluido NIF cuando resulte aplicable. Por tanto, la ficha pública de identificación no se considera completa.
+El titular ha autorizado expresamente la publicación de su NIF en la documentación del producto.
 
 ## Estado
 - Documentación de producto, privacidad, licencia y desistimiento: redactada como borrador operativo.
-- Identidad, domicilio y correo: incorporados.
-- NIF: no publicado; pendiente de decisión expresa del titular y validación de aplicabilidad.
+- Identidad, NIF, domicilio y correo: incorporados.
 - Alta/encuadramiento fiscal, IVA aplicable, facturación y obligaciones censales: no verificados.
 - Procedimiento de contratación, información precontractual y confirmación duradera: no implementados.
 - Consentimiento expreso y reconocimiento de pérdida del desistimiento para suministro digital inmediato: no implementados.

@@ -13,7 +13,9 @@ for f in LICENSE PRIVACY.md REFUND.md PRICING.md SALES.md TERMS.md LEGAL_STATUS.
 done
 grep -q "NO AUTORIZADO PARA COMERCIALIZACIÓN" dist/csv-audit-v1.0.0/LEGAL_STATUS.md
 grep -q "Dr.SalvadorRoman@gmail.com" dist/csv-audit-v1.0.0/TERMS.md
-! grep -R -nE '72100948L|72100948' dist/csv-audit-v1.0.0
+grep -q "72100948L" dist/csv-audit-v1.0.0/TERMS.md
+grep -q "72100948L" dist/csv-audit-v1.0.0/SALES.md
+grep -q "72100948L" dist/csv-audit-v1.0.0/LEGAL_STATUS.md
 (cd dist && zip -qr csv-audit-v1.0.0.zip csv-audit-v1.0.0)
 test -s dist/csv-audit-v1.0.0.zip
 sha256sum dist/csv-audit-v1.0.0.zip > SHA256.txt
@@ -28,7 +30,7 @@ cat > .factory/EVIDENCE.md <<EOF
 - Network: E2E asserts zero HTTP(S) requests after local file selection.
 - Test fixtures: valid.csv, errors.csv, duplicates.csv.
 - Legal documents are included in ZIP and static packaging assertions pass.
-- Commercial gate: NOT AUTHORIZED. NIF/tax position and legally compliant checkout/consent flow remain unverified.
-- Seller address and email are published in customer documents; DNI is excluded.
+- Commercial gate: NOT AUTHORIZED. Tax position, VAT, compliant checkout/consent flow and independent legal/tax review remain unverified.
+- Seller name, NIF, address and email are published in customer documents with owner authorization.
 - Cost: €0.00 workflow spend; GitHub plan quotas remain account-dependent.
 EOF

@@ -6,7 +6,7 @@
 Titular: Román Iglesias Salvador, persona física.
 Domicilio: Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
 Correo: Dr.SalvadorRoman@gmail.com.
-NIF: no publicado en esta versión. Antes de iniciar una actividad de venta electrónica deberá completarse la información legal exigible, incluido el NIF cuando resulte aplicable.
+NIF: 72100948L.
 
 ## 2. Producto
 CSV Audit es una herramienta local para analizar la estructura de archivos CSV. Comprueba encabezados vacíos o duplicados, filas con distinto número de columnas, celdas vacías, filas vacías, registros idénticos duplicados y delimitador detectado. Límite de archivo: 20 MB.

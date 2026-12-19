@@ -19,7 +19,6 @@ ZIP descargable como artefacto técnico de CI. No hay checkout, precio definitiv
 
 ## Titular y contacto
 Román Iglesias Salvador
+NIF: 72100948L
 Calle General Salinas 11, 1.º B, 39749 Santoña (Cantabria), España.
 Dr.SalvadorRoman@gmail.com
-
-El NIF no se publica en esta documentación. La información legal de identificación deberá completarse antes de iniciar la comercialización, si resulta exigible.

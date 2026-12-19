@@ -16,12 +16,12 @@
 ## CI observado
 
 Para el SHA 17c2a54250577ce4c570ffcf605c7f262de758ee, los runs push consultados incluyen:
-- workflow tests, run 50502005235, conclusión failure.
+- workflow tests, run 50502005235, conclusión global failure. Dentro del workflow: jobs test, postgis-schema-integration y w42-audit SUCCESS; postgres-integration SUCCESS; browser-e2e FAILURE en instalación de Playwright porque el runner ubuntu26.04-x64 no está soportado por Playwright 1.57.0; governance FAILURE al intentar subir el artefacto Gitleaks porque se alcanzó la cuota de almacenamiento de artefactos. El log de Gitleaks informa 1 commit escaneado y “no leaks found”; esto no es un escaneo del historial completo.
 - workflow mvp.yml, runs 50504091346, 50503977617, 50502834529, 50502004160, conclusión failure.
 - workflow free-execution-policy, run 50502005152, conclusión success.
 - Status de Railway para el SHA: success.
 
-No se declara CI verde. Se requiere investigar y corregir los fallos de tests/MVP en la rama de trabajo y volver a ejecutar CI.
+No se declara CI verde. La suite backend y los jobs de integración citados sí pasaron; la comprobación E2E no se ejecutó por incompatibilidad del runner, y Gitleaks no pudo completar su publicación de artefacto por cuota agotada. El workflow MVP también falla. Deben corregirse/aislarse estos bloqueos y repetirse CI sobre el SHA de release.
 
 ## Evidencia de datos y validación
 

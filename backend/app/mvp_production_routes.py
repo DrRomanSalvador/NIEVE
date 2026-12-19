@@ -34,6 +34,21 @@ async def ops_data_trust():
     return _no_store(build_data_trust())
 
 
+@router.get("/api/ops/data-trust.csv")
+async def ops_data_trust_csv():
+    from fastapi import Response
+
+    from .data_trust import build_data_trust, to_csv
+
+    payload = build_data_trust()
+    generated = (payload.get("evaluated_at") or "sin-fecha").replace(":", "").replace("+", "")
+    headers = {
+        "Cache-Control": "no-store",
+        "Content-Disposition": f'attachment; filename="data-trust-{generated}.csv"',
+    }
+    return Response(content=to_csv(payload), media_type="text/csv; charset=utf-8", headers=headers)
+
+
 @router.post("/api/realtime/refresh")
 async def realtime_refresh(
     include_satellite: bool = Query(default=False),

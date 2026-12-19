@@ -85,3 +85,53 @@ def test_endpoint_contract_uses_builder(monkeypatch):
     assert body["availability"] == "DISPONIBILIDAD_COMPLETA"
     assert body["sources"]["weather_formigal"]["verdict"] == "FRESCO"
     assert response.headers["cache-control"] == "no-store"
+
+
+def _csv_payload():
+    return evaluate(
+        {
+            "situation_at": "2026-12-19T10:00:00+00:00",
+            "sources": {
+                "weather_formigal": {"class": "LIVE", "age_seconds": 60},
+                "aramon_snow_report": {"class": "DEGRADED", "age_seconds": 99999},
+                "fuente_sin_politica": {"class": "LIVE", "age_seconds": 5},
+                "clms_fsc_catalogue": {"class": "MISSING"},
+            },
+        },
+        POLICY,
+    )
+
+
+def test_csv_reports_verdicts_and_missing_as_ausente():
+    from app.data_trust import to_csv
+
+    lines = to_csv(_csv_payload()).strip().split("\n")
+    assert lines[0].startswith("fuente,veredicto,motivo")
+    body = "\n".join(lines[1:])
+    assert "weather_formigal,FRESCO" in body
+    assert "aramon_snow_report,VENCIDO" in body
+    assert "fuente_sin_politica,SIN_POLITICA" in body
+    assert "clms_fsc_catalogue,SIN_DATOS" in body
+    assert "AUSENTE" in body
+
+
+def test_csv_empty_payload_has_no_rows_and_no_availability_claim():
+    from app.data_trust import to_csv
+
+    lines = to_csv(evaluate({"sources": {}}, POLICY)).strip().split("\n")
+    assert len(lines) == 1
+
+
+def test_csv_endpoint_sets_attachment_and_no_store(monkeypatch):
+    from app import mvp_production_routes
+
+    monkeypatch.setattr(data_trust, "build_data_trust", _csv_payload)
+    api = FastAPI()
+    api.include_router(mvp_production_routes.router)
+    client = TestClient(api)
+    response = client.get("/api/ops/data-trust.csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment; filename=" in response.headers["content-disposition"]
+    assert response.headers["cache-control"] == "no-store"
+    assert "weather_formigal" in response.text

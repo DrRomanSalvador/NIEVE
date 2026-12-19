@@ -53,3 +53,9 @@ def test_dashboard_states_its_limits():
     html = read("trust.html")
     assert "No evalúa exactitud" in html
     assert "no un SLA acordado" in html
+
+
+def test_dashboard_offers_report_download():
+    html = read("trust.html")
+    assert "/api/ops/data-trust.csv" in html
+    assert "Descargar CSV" in html

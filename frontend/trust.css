@@ -87,3 +87,9 @@ button:hover, button:focus-visible { border-color: var(--ok); }
   .wrap { padding: 24px; }
   h1 { font-size: 1.9rem; }
 }
+.btn-link {
+  display: inline-flex; align-items: center; min-height: 42px; padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+  text-decoration: none; background: var(--panel);
+}
+.btn-link:hover, .btn-link:focus-visible { border-color: var(--ok); }

@@ -59,7 +59,7 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     assert "CNIG/IGN MDT05 terrain raster" in payload["not_yet_used_as_numerical_prediction_inputs"]
 
 
-def test_unified_prediction_fusion_reports_panticosa_prediction_unavailable(monkeypatch):
+def test_unified_prediction_fusion_fails_closed_for_panticosa_without_commercial_hourly_provider(monkeypatch):
     async def osm(resort):
         return {"source_status": "available", "features": []}
 
@@ -73,6 +73,7 @@ def test_unified_prediction_fusion_reports_panticosa_prediction_unavailable(monk
         return {"status": "LISTA_SIN_CLAVE", "stations": []}
 
     monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "true")
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
     monkeypatch.setattr(geospatial_pipeline, "fetch_osm_pistes", osm)
     monkeypatch.setattr(geospatial_pipeline, "fetch_sentinel_catalogue", sentinel)
     monkeypatch.setattr(openskidata, "openskidata_resort_area", area)
@@ -81,9 +82,5 @@ def test_unified_prediction_fusion_reports_panticosa_prediction_unavailable(monk
     client = TestClient(main.app)
     response = client.get("/api/prediction/fusion?resort=panticosa")
 
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    assert payload["status"] == "PARTIAL"
-    assert payload["prediction_status"] == "UNAVAILABLE"
-    assert payload["prediction"] is None
-    assert "No independently configured hourly weather" in payload["prediction_reason"]
+    assert response.status_code == 503, response.text
+    assert "synthetic fallback is disabled" in response.json()["detail"]

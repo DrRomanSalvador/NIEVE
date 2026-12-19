@@ -66,6 +66,9 @@ def verify_raw_manifest(raw_dir: Path, manifest_path: Path) -> dict[str, Any]:
         if missing:
             errors.append(f"entry_{index}_missing:{','.join(missing)}")
             continue
+        if entry["commercial_use"] is not True:
+            errors.append(f"entry_{index}_commercial_use_not_cleared")
+            continue
         relative = Path(entry["file"])
         if relative.is_absolute() or ".." in relative.parts:
             errors.append(f"entry_{index}_unsafe_path")

@@ -384,13 +384,30 @@ def run(raw_dir: Path, manifest_path: Path, normalized_path: Path, holdout_seaso
     if unregistered_pairs:
         manifest_result["errors"].append("normalized_source_or_license_not_in_verified_manifest")
         manifest_result["status"] = "BLOCKED"
-    evaluation = evaluate(rows, holdout_season) if rows else {
-        "status": "BLOCKED_NO_NORMALIZED_ROWS", "holdout_season": holdout_season,
-        "training_observation_rows": 0, "holdout_forecast_rows": 0,
-        "matched_snow_depth_pairs": 0,
-        "snow_depth_cm": {name: _metrics([]) for name in ("model", "persistence", "climatology")},
-        "ros": {"n": 0, "precision": None, "recall": None, "false_positives": None, "brier": None},
-    }
+    if manifest_result["status"] != "PASS":
+        evaluation = {
+            "status": "BLOCKED_RAW_MANIFEST",
+            "holdout_season": holdout_season,
+            "training_observation_rows": 0,
+            "holdout_forecast_rows": 0,
+            "matched_snow_depth_pairs": 0,
+            "snow_depth_cm": {name: _metrics([]) for name in ("model", "persistence", "climatology")},
+            "ros": {"n": 0, "precision": None, "recall": None, "false_positives": None, "brier": None, "calibration": {"expected_calibration_error": None, "bins": []}},
+            "diagnostic_series": [],
+        }
+    elif rows:
+        evaluation = evaluate(rows, holdout_season)
+    else:
+        evaluation = {
+            "status": "BLOCKED_NO_NORMALIZED_ROWS",
+            "holdout_season": holdout_season,
+            "training_observation_rows": 0,
+            "holdout_forecast_rows": 0,
+            "matched_snow_depth_pairs": 0,
+            "snow_depth_cm": {name: _metrics([]) for name in ("model", "persistence", "climatology")},
+            "ros": {"n": 0, "precision": None, "recall": None, "false_positives": None, "brier": None, "calibration": {"expected_calibration_error": None, "bins": []}},
+            "diagnostic_series": [],
+        }
     commercial_use_ready = manifest_result.get("commercial_use_cleared") is True
     ready = manifest_result["status"] == "PASS" and commercial_use_ready and evaluation["status"] == "EVALUABLE" and evaluation.get("model_improves_baseline_mae") is True and len(evaluation.get("training_seasons", [])) >= 2
     return {

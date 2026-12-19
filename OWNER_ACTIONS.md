@@ -160,3 +160,9 @@ Run `backup-git.yml` manually first. Inspect the artifact: bundle exists; verify
 Keep the repository private; do not upgrade. Current plan does not offer free rulesets for this private repo. When available, protect main with PR required, approvals, required actual CI checks, conversation resolution, no force pushes/deletion, include administrators, and restrict pushes to minimum maintainers. Current connected API cannot fully enumerate collaborators, deploy keys, app permissions and PATs. Owner must review Settings → Collaborators and teams, Deploy keys, GitHub Apps, Actions secrets and personal access tokens; remove only confirmed unnecessary identities after dependency review.
 
 Do not delete branches, rewrite history, rotate secrets, alter Railway, or distribute a proprietary ZIP/tag until verified backups and dependency/licensing review are complete.
+
+## Execution blocker — workflows are not yet on default branch
+
+GitHub requires a `workflow_dispatch` workflow to exist on the default branch before it can be manually dispatched. These workflow definitions currently exist only on `security/zero-cost-close-20261219`. They have intentionally not been merged or made push-triggered: merging into `main` could trigger the Railway production deployment, and push-triggering would start Actions runs without a verified free-quota balance. No production-impacting step or potentially billable run has been initiated.
+
+Therefore, do not follow the manual Run workflow steps yet. First, owner must arrange a safe integration window that prevents an unintended Railway deployment and confirms GitHub Actions free allowance / zero overage. Until then all artifacts remain NOT GENERATED.

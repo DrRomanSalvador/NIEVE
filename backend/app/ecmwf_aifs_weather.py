@@ -138,6 +138,8 @@ def build_aifs_hourly_weather(
     }
     rows = []
     accumulation_resets = {parameter: [] for parameter in ACCUMULATED_PARAMETERS}
+    snowfall_cumulative_roundoff_leads = []
+    max_snowfall_cumulative_roundoff_decrease_mm = 0.0
     snowfall_roundoff_adjustment_leads = []
     max_snowfall_roundoff_delta_mm_per_hour = 0.0
     for hour in range(1, MAX_HORIZON_HOURS + 1):
@@ -161,6 +163,16 @@ def build_aifs_hourly_weather(
                         if upper not in accumulation_resets[parameter]:
                             accumulation_resets[parameter].append(upper)
                         amount = current
+                    elif parameter == "sf" and amount >= -0.01:
+                        # Small negative snowfall increments can arise from
+                        # GRIB decimal precision; keep the correction bounded
+                        # and record the affected native lead.
+                        if upper not in snowfall_cumulative_roundoff_leads:
+                            snowfall_cumulative_roundoff_leads.append(upper)
+                        max_snowfall_cumulative_roundoff_decrease_mm = max(
+                            max_snowfall_cumulative_roundoff_decrease_mm, abs(amount)
+                        )
+                        amount = 0.0
                     else:
                         raise ValueError(f"aifs_{parameter}_cumulative_accumulation_decreased:step={upper}:previous={previous:.6g}:current={current:.6g}")
                 amount = max(0.0, amount)
@@ -215,6 +227,9 @@ def build_aifs_hourly_weather(
             "derived_hourly_rows": MAX_HORIZON_HOURS,
             "hourly_derivation": "linear_interpolation_for_instantaneous_fields; uniform_allocation_of_native_6h_accumulations",
             "accumulation_reset_leads_hours": accumulation_resets,
+            "cumulative_snowfall_roundoff_tolerance_mm": 0.01,
+            "cumulative_snowfall_roundoff_adjustment_leads_hours": snowfall_cumulative_roundoff_leads,
+            "max_cumulative_snowfall_roundoff_decrease_mm": max_snowfall_cumulative_roundoff_decrease_mm,
             "snowfall_precipitation_roundoff_tolerance_mm_per_hour": 0.01,
             "snowfall_precipitation_roundoff_adjustments": len(snowfall_roundoff_adjustment_leads),
             "snowfall_precipitation_roundoff_adjustment_leads_hours": snowfall_roundoff_adjustment_leads,

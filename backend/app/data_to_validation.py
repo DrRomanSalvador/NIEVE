@@ -304,10 +304,11 @@ def write_diagnostic_plots(evaluation: dict[str, Any], output_dir: Path) -> dict
     y = lambda value: top + (high - value) / (high - low) * plot_h
     esc = lambda value: html.escape(str(value), quote=True)
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">', '<rect width="100%" height="100%" fill="white"/>', '<text x="72" y="28" font-size="18">Snow-depth holdout: observations and forecasts</text>', f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top+plot_h}" stroke="#333"/>', f'<line x1="{left}" y1="{top+plot_h}" x2="{left+plot_w}" y2="{top+plot_h}" stroke="#333"/>']
+    palette = {"Observed": "#111827", "Model": "#2563eb", "Persistence": "#d97706", "Climatology": "#059669"}
     for label, key in (("Observed", "observed_cm"), ("Model", "model_cm"), ("Persistence", "persistence_cm"), ("Climatology", "climatology_cm")):
         points = " ".join(f"{x:.1f},{y(float(item[key])):.1f}" for x, item in zip(xs, series))
-        parts.append(f'<polyline fill="none" stroke="#333" stroke-width="2" points="{points}"/>')
-        parts.append(f'<text x="{left + 12 + 190*("Observed","Model","Persistence","Climatology").index(label)}" y="{height-18}" font-size="12">{esc(label)}</text>')
+        parts.append(f'<polyline fill="none" stroke="{palette[label]}" stroke-width="2" points="{points}"/>')
+        parts.append(f'<text x="{left + 12 + 190*("Observed","Model","Persistence","Climatology").index(label)}" y="{height-18}" font-size="12" fill="{palette[label]}">{esc(label)}</text>')
     parts.append(f'<text x="{xs[0]:.1f}" y="{top+plot_h+22}" font-size="11">{esc(series[0]["valid_time"][:10])}</text>')
     parts.append(f'<text x="{xs[-1]:.1f}" y="{top+plot_h+22}" text-anchor="end" font-size="11">{esc(series[-1]["valid_time"][:10])}</text>')
     parts.append("</svg>")
@@ -317,10 +318,11 @@ def write_diagnostic_plots(evaluation: dict[str, Any], output_dir: Path) -> dict
     error_high = max(1.0, max(value for item in errors for key, value in item.items() if key != "valid_time"))
     ey = lambda value: top + (error_high - value) / error_high * plot_h
     ep = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">', '<rect width="100%" height="100%" fill="white"/>', '<text x="72" y="28" font-size="18">Absolute snow-depth forecast errors (cm)</text>', f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top+plot_h}" stroke="#333"/>', f'<line x1="{left}" y1="{top+plot_h}" x2="{left+plot_w}" y2="{top+plot_h}" stroke="#333"/>']
+    error_palette = {"model": "#2563eb", "persistence": "#d97706", "climatology": "#059669"}
     for label in ("model", "persistence", "climatology"):
         points = " ".join(f"{x:.1f},{ey(float(item[label])):.1f}" for x, item in zip(xs, errors))
-        ep.append(f'<polyline fill="none" stroke="#333" stroke-width="2" points="{points}"/>')
-        ep.append(f'<text x="{left + 12 + 190*("model","persistence","climatology").index(label)}" y="{height-18}" font-size="12">{esc(label.title())}</text>')
+        ep.append(f'<polyline fill="none" stroke="{error_palette[label]}" stroke-width="2" points="{points}"/>')
+        ep.append(f'<text x="{left + 12 + 190*("model","persistence","climatology").index(label)}" y="{height-18}" font-size="12" fill="{error_palette[label]}">{esc(label.title())}</text>')
     ep.append("</svg>")
     error_path = output_dir / "snow-depth-absolute-errors.svg"
     error_path.write_text("\n".join(ep), encoding="utf-8")

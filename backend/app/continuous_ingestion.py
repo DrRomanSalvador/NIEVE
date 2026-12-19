@@ -33,19 +33,28 @@ async def _retry(name: str, factory):
 
 
 async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
+    """Legacy Open-Meteo adapter is unavailable in every commercial pilot build.
+
+    Commercial weather ingestion is provided by independently licensed adapters.
+    This guard executes before importing the legacy Open-Meteo client.
+    """
+    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if pilot_commercial:
+        continuous_store.put(
+            f"weather_{resort}", None, status="DISABLED",
+            extra={
+                "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD",
+                "provider": "open_meteo",
+                "free_api_disabled": True,
+                "paid_api_disabled": True,
+            },
+        )
+        return {"status": "DISABLED", "reason": "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"}
     from .weather import forecast_bundle
     lat, lon = RESORTS[resort]
     key = os.getenv("OPEN_METEO_API_KEY", "").strip()
     base = os.getenv("OPEN_METEO_BASE_URL", "https://customer-api.open-meteo.com/v1/forecast").strip()
     mode = "open_meteo" if key and base.startswith("https://customer-api.open-meteo.com/") else "public"
-    pilot_commercial = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
-    if pilot_commercial and not (key and base.startswith("https://customer-api.open-meteo.com/")):
-        continuous_store.put(
-            f"weather_{resort}", None, status="DISABLED",
-            source_url="https://api.open-meteo.com/v1/forecast",
-            extra={"reason": "COMMERCIAL_LICENSE_REQUIRED", "free_api_disabled": True},
-        )
-        return {"status": "DISABLED", "reason": "COMMERCIAL_LICENSE_REQUIRED"}
     try:
         async def _run():
             return await forecast_bundle(lat, lon, mode)

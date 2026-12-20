@@ -122,7 +122,7 @@ def build_reliability_contract(
     states = [item["status"] for item in source_status]
     overall = "AVAILABLE" if all(value == "available" for value in states) and forecast_status == "available" else "PARTIAL"
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.0",
         "generated_at": generated_at,
         "status": overall,
         "sources": active,

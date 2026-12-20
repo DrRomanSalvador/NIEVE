@@ -433,11 +433,39 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             continue
         start = datetime.fromisoformat(rows[0]["valid_at"].replace("Z", "+00:00"))
         end = start + timedelta(hours=24)
-        window = [row for row in rows if start <= datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) < end]
-        if len(window) < 2:
+        intervals = []
+        for row in rows:
+            try:
+                valid_at = datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00"))
+            except (KeyError, TypeError, ValueError):
+                continue
+            period_hours = finite(row.get("precipitation_period_hours"))
+            if period_hours is None or not 0 < period_hours <= 12:
+                continue
+            interval_end = valid_at + timedelta(hours=period_hours)
+            if start <= valid_at and interval_end <= end:
+                intervals.append((valid_at, interval_end, row))
+        intervals.sort(key=lambda item: item[0])
+
+        # MET Norway precipitation is attached to a 1h/6h/12h forecast interval.
+        # Require contiguous, complete 24h coverage; never extrapolate missing steps.
+        window = []
+        covered_until = start
+        for interval_start, interval_end, row in intervals:
+            if interval_start != covered_until:
+                break
+            window.append(row)
+            covered_until = interval_end
+            if covered_until == end:
+                break
+        if covered_until != end:
             partial.append(f"{area}:24h_window_incomplete")
+            continue
+
         precip = [finite(row.get("precipitation_mm")) for row in window]
-        precip_total = sum(x for x in precip if x is not None) if any(x is not None for x in precip) else None
+        precip_total = sum(precip) if precip and all(value is not None for value in precip) else None
+        if precip_total is None:
+            partial.append(f"{area}:24h_precipitation_incomplete")
         gusts = [finite(row.get("wind_gust_kmh")) for row in window]
         gust_max = max((x for x in gusts if x is not None), default=None)
         if precip_total is not None and precip_total >= 20:

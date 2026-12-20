@@ -9,6 +9,7 @@ def test_alert_precipitation_window_excludes_the_24h_endpoint():
         {
             "valid_at": (start + timedelta(hours=offset)).isoformat().replace("+00:00", "Z"),
             "precipitation_mm": 1.0,
+            "precipitation_period_hours": 1,
             "wind_gust_kmh": None,
         }
         for offset in range(26)

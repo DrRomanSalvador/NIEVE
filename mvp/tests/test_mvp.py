@@ -69,6 +69,7 @@ def test_alerts_are_bounded_to_24_hours():
         rows.append({
             "valid_at": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z"),
             "precipitation_mm": 1.0,
+            "precipitation_period_hours": 1,
             "wind_gust_kmh": 70.0,
             "wet_bulb_c": -1.0,
         })

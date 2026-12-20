@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -315,3 +316,78 @@ def test_blocked_sources_are_not_in_active_sources_or_marked_available():
     assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo"} <= blocked_ids
     assert not (blocked_ids & active_ids)
     assert all(item["status"] == "blocked" for item in result["blocked_sources"])
+
+
+
+def install_ready_contracts(monkeypatch, tmp_path, *, panticosa_rows=60, panticosa_days=9, panticosa_daily=9):
+    monkeypatch.setattr(server, "CURRENT_DIR", tmp_path)
+    for name in server.CONTRACTS:
+        (tmp_path / f"{name}.json").write_text("{}", encoding="utf-8")
+
+    contracts = {
+        "forecast": {
+            "horizon_days": min(9, panticosa_days),
+            "areas": {
+                "Formigal": {"rows": [{} for _ in range(60)]},
+                "Panticosa": {"rows": [{} for _ in range(panticosa_rows)]},
+            },
+        },
+        "reliability": {
+            "forecast": {
+                "status": "available",
+                "area_row_counts": {"Formigal": 60, "Panticosa": panticosa_rows},
+                "area_horizons_days": {"Formigal": 9, "Panticosa": panticosa_days},
+            }
+        },
+        "daily": {
+            "areas": {
+                "Formigal": [{} for _ in range(9)],
+                "Panticosa": [{} for _ in range(panticosa_daily)],
+            }
+        },
+    }
+    monkeypatch.setattr(server, "read_contract", lambda name: contracts.get(name, {}))
+
+
+def test_health_is_liveness_and_returns_200_without_forecast_data(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "CURRENT_DIR", tmp_path)
+    monkeypatch.setattr(server, "read_contract", lambda name: (_ for _ in ()).throw(FileNotFoundError(name)))
+
+    result = asyncio.run(server.health())
+    payload = json.loads(result.body)
+
+    assert result.status_code == 200
+    assert payload["status"] == "ok"
+    assert payload["data_ready"] is False
+
+
+def test_ready_returns_200_only_with_complete_resort_coverage(monkeypatch, tmp_path):
+    install_ready_contracts(monkeypatch, tmp_path)
+
+    result = asyncio.run(server.ready())
+    payload = json.loads(result.body)
+
+    assert result.status_code == 200
+    assert payload["status"] == "ready"
+    assert payload["data_ready"] is True
+
+
+def test_ready_returns_503_when_one_resort_is_underpopulated(monkeypatch, tmp_path):
+    install_ready_contracts(monkeypatch, tmp_path, panticosa_rows=12)
+
+    result = asyncio.run(server.ready())
+    payload = json.loads(result.body)
+
+    assert result.status_code == 503
+    assert payload["status"] == "not_ready"
+    assert payload["data_ready"] is False
+
+
+def test_ready_returns_503_when_daily_coverage_is_incomplete(monkeypatch, tmp_path):
+    install_ready_contracts(monkeypatch, tmp_path, panticosa_daily=5)
+
+    result = asyncio.run(server.ready())
+    payload = json.loads(result.body)
+
+    assert result.status_code == 503
+    assert payload["data_ready"] is False

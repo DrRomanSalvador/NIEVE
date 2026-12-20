@@ -503,14 +503,17 @@ async def health():
         size = path.stat().st_size if path.is_file() else 0
         total += bool(size)
         counts[name] = {"bytes": size, "exists": bool(size)}
+    resort_rows = {}
     try:
         forecast = read_contract("forecast")
-        forecast_rows = sum(len(item.get("rows", [])) for item in forecast.get("areas", {}).values())
+        forecast_areas = forecast.get("areas", {})
+        resort_rows = {area: len(forecast_areas.get(area, {}).get("rows", [])) for area in AREAS}
+        forecast_rows = sum(resort_rows.values())
         horizon = int(forecast.get("horizon_days") or 0)
     except Exception:
         pass
-    valid = total == 8 and forecast_rows > 0 and horizon >= 7
-    payload = {"status": "ok" if valid else "degraded", "contract_count": total, "contracts": counts, "forecast_rows": forecast_rows, "horizon_days": horizon, "generated_at": now_utc()}
+    valid = total == 8 and forecast_rows > 0 and horizon >= 7 and all(count > 0 for count in resort_rows.values())
+    payload = {"status": "ok" if valid else "degraded", "contract_count": total, "contracts": counts, "forecast_rows": forecast_rows, "resort_rows": resort_rows, "horizon_days": horizon, "generated_at": now_utc()}
     return JSONResponse(payload, status_code=200 if valid else 503, headers={"Cache-Control": "no-store"})
 
 

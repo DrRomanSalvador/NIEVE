@@ -57,7 +57,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <section id="trust" class="view" hidden><div class="panel"><h2>Fiabilidad y procedencia</h2><div id="trust-data">sin dato</div><div id="meta-trust" class="meta"></div></div></section>
 </main>
 <footer>© OpenStreetMap contributors · MET Norway · OpenTopoData · Overpass API · Nominatim. Las estimaciones no representan mediciones de pista ni avisos oficiales. Los datos ausentes se muestran como «sin dato».</footer>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const names=["conditions","forecast","map","history","alerts","comparison","planner","reliability"];
 const $=id=>document.getElementById(id);
@@ -65,7 +65,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const show=v=>v===null||v===undefined||v===""?"sin dato":typeof v==="object"?JSON.stringify(v):String(v);
 const fmt=(v,d=1)=>v===null||v===undefined?"sin dato":Number.isFinite(Number(v))?Number(v).toLocaleString("es-ES",{maximumFractionDigits:d}):"sin dato";
 let contracts={},mapInstance=null,mapLayer=null;
-async function get(name){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);try{const r=await fetch("/data/"+name+".json",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(timer)}}
+async function get(name){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);try{const r=await fetch("/data/"+name+".json",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(timer)}}
 function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Actualización UTC: "+show(obj?.generated_at)}
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderForecast(){const f=contracts.forecast||{},areas=f.areas||{};let html="";for(const [area,bundle] of Object.entries(areas)){html+="<h3>"+esc(area)+"</h3><div class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(bundle.freshness||"LIVE")+"</div><div class='table-wrap'><table><thead><tr><th>Fecha</th><th>T min</th><th>T max</th><th>Precipitación</th><th>Pasos</th></tr></thead><tbody>"+(f.daily?.[area]||[]).map(d=>"<tr><td>"+esc(d.date)+"</td><td>"+fmt(d.temperature_min_c)+" °C</td><td>"+fmt(d.temperature_max_c)+" °C</td><td>"+fmt(d.precipitation_mm_sum_of_forecast_intervals)+" mm</td><td>"+fmt(d.forecast_steps,0)+"</td></tr>").join("")+"</tbody></table></div>";}$("forecast-data").innerHTML=html||"sin dato";meta("meta-forecast",f)}
@@ -76,9 +76,10 @@ $("history-data").innerHTML=rows({capturas:contracts.history?.items?.length,últ
 $("alerts-data").innerHTML=rows({estado:a.status,ventana_máxima_h:a.maximum_window_hours,alertas:a.alerts,razón:a.reason});meta("meta-alerts",a);
 $("compare-data").innerHTML=rows(contracts.comparison?.areas||{});meta("meta-compare",contracts.comparison);
 $("planner-data").innerHTML=rows(contracts.planner?.areas||{});meta("meta-planner",contracts.planner);
-$("trust-data").innerHTML=rows({fuentes:r.sources,estado:r.status,razón:r.reason});meta("meta-trust",r);renderMap()}
+$("trust-data").innerHTML=rows({fuentes:r.sources,estado:r.status,razón:r.reason});meta("meta-trust",r);meta("meta-report",c);renderMap()}
 async function boot(){for(const n of names){try{contracts[n]=await get(n)}catch(e){contracts[n]=null;console.warn(n,e)}}render()}
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);if(b.dataset.tab==="map-panel"&&mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50)}));
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab);if(b.dataset.tab==="map-panel"){renderMap();if(mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50)}}));
+window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1));const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');if(tab)tab.click()});
 $("geocode-form").addEventListener("submit",async e=>{e.preventDefault();const q=$("geocode-query").value.trim();if(q.length<2)return;$("map-result").textContent="Buscando…";try{const r=await fetch("/api/geocode?q="+encodeURIComponent(q));const d=await r.json();$("map-result").textContent=d.status==="AVAILABLE"?d.results.map(x=>x.display_name).join(" · "):"Nominatim: "+show(d.reason);if(d.results?.[0]&&mapInstance)mapInstance.setView([Number(d.results[0].lat),Number(d.results[0].lon)],13)}catch(_){$("map-result").textContent="Búsqueda no disponible; intenta más tarde."}});
 $("print-report").addEventListener("click",()=>window.print());
 boot();

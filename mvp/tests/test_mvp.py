@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -121,3 +122,29 @@ def test_mobile_interface_has_ten_panels_and_pdf_action():
     assert "window.print()" in html
     assert "sin dato" in html
     assert "Ã" not in html
+
+
+def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "DATA_ROOT", tmp_path)
+    monkeypatch.setattr(server, "CURRENT_DIR", tmp_path / "current")
+    monkeypatch.setattr(server, "HISTORY_DIR", tmp_path / "snapshots")
+
+    async def metno(_client, _area):
+        rows = server.parse_metno(metno_payload(200))
+        return {"rows": rows, "retrieved_at": "2026-12-20T00:00:00Z", "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}
+
+    async def elevation(_client):
+        return ({"status": "AVAILABLE", "source": "OpenTopoData", "source_url": server.OPENTOPO_URL, "retrieved_at": "2026-12-20T00:00:00Z", "elevation_m": {"Formigal": 1500, "Panticosa": 1200}}, None)
+
+    async def overpass(_client):
+        return ({"status": "AVAILABLE", "source": "Overpass", "source_url": server.OVERPASS_URL, "retrieved_at": "2026-12-20T00:00:00Z", "features": [], "feature_count": 0, "reason": "No features in fixture."}, None)
+
+    monkeypatch.setattr(server, "fetch_metno", metno)
+    monkeypatch.setattr(server, "fetch_elevations", elevation)
+    monkeypatch.setattr(server, "fetch_overpass", overpass)
+
+    result = asyncio.run(server.refresh_all())
+    assert result["status"] == "SUCCESS"
+    assert result["contracts"] == list(server.CONTRACTS)
+    assert result["forecast_rows"] == 400
+    assert len(list((tmp_path / "current").glob("*.json"))) == 8

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c2c">
+<title>NIEVE · Pirineo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1421;--panel:#142337;--line:#29415a;--ink:#edf5ff;--muted:#a9bbce;--accent:#70d9c6;--warn:#e9c47a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+header{padding:18px max(16px,calc((100vw - 1180px)/2));background:#101e30;border-bottom:1px solid var(--line)}
+.brand{font-size:27px;font-weight:800;letter-spacing:.03em}.sub{color:var(--muted);font-size:13px}
+main{max-width:1180px;margin:auto;padding:14px}.tabs{display:flex;gap:7px;overflow-x:auto;padding:8px 0 14px;scrollbar-width:thin}
+button,a.action{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:9px 12px;white-space:nowrap;font:inherit;cursor:pointer}
+button[aria-selected=true]{border-color:var(--accent);color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px;margin:9px 0}
+.view[hidden]{display:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.metric{font-size:23px;font-weight:750;overflow-wrap:anywhere}.muted,.meta{color:var(--muted);font-size:12px}.meta{border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
+.row{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.row:first-child{border-top:0}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+#map{height:390px;border-radius:10px;background:#d7e1e9;color:#152233;z-index:1}
+input{min-width:0;background:#0b1421;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+form{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.notice{border-left:3px solid var(--warn);padding:8px 11px;color:var(--muted);background:#19283a}
+.actions{display:flex;justify-content:flex-end;margin-top:12px}.status{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:2px 9px;font-size:12px;color:var(--accent)}
+footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12px}
+@media(max-width:600px){header{padding:14px 15px}main{padding:10px}.panel{padding:12px}#map{height:320px}.brand{font-size:23px}}
+@media print{body{background:white;color:#111}.tabs,button,form,.actions{display:none!important}.view[hidden]{display:block!important}.panel{break-inside:avoid;background:white;color:#111;border:1px solid #bbb}.muted,.meta,footer{color:#444}#map{height:260px}}
+</style>
+</head>
+<body>
+<header><div class="brand">NIEVE</div><div class="sub">Formigal · Panticosa · datos públicos con procedencia · previsión no observación</div></header>
+<main>
+<nav class="tabs" aria-label="Herramientas NIEVE">
+<button data-tab="cockpit" aria-selected="true">Cockpit</button>
+<button data-tab="actual">Estado actual</button>
+<button data-tab="forecast">Previsión</button>
+<button data-tab="map-panel">Mapa</button>
+<button data-tab="history">Histórico</button>
+<button data-tab="alerts">Alertas</button>
+<button data-tab="compare">Comparador</button>
+<button data-tab="planner">Planificador</button>
+<button data-tab="report">Informe PDF</button>
+<button data-tab="trust">Fiabilidad</button>
+</nav>
+<section id="cockpit" class="view">
+<div class="panel"><h1>Cockpit</h1><p id="cockpit-status">Sin dato</p><div class="grid"><div><div class="muted">Contratos válidos</div><div class="metric" id="kpi-contracts">sin dato</div></div><div><div class="muted">Pasos de previsión</div><div class="metric" id="kpi-rows">sin dato</div></div><div><div class="muted">Horizonte</div><div class="metric" id="kpi-days">sin dato</div></div><div><div class="muted">Alertas 24 h</div><div class="metric" id="kpi-alerts">sin dato</div></div></div><div id="meta-cockpit" class="meta">Fuente y actualización: sin dato</div></div>
+</section>
+<section id="actual" class="view" hidden><div class="panel"><h2>Estado actual</h2><p class="notice">Los valores siguientes son el primer paso de la previsión MET Norway; no son observaciones de estación ni mediciones de nieve.</p><div id="actual-data">sin dato</div><div id="meta-actual" class="meta"></div></div></section>
+<section id="forecast" class="view" hidden><div class="panel"><h2>Previsión</h2><div id="forecast-data">sin dato</div><div id="meta-forecast" class="meta"></div></div></section>
+<section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><form id="geocode-form"><input id="geocode-query" placeholder="Buscar lugar en el mapa" aria-label="Buscar lugar"><button type="submit">Buscar</button></form><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
+<section id="history" class="view" hidden><div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div></section>
+<section id="alerts" class="view" hidden><div class="panel"><h2>Alertas de cribado · máximo 24 h</h2><div id="alerts-data">sin dato</div><div id="meta-alerts" class="meta"></div></div></section>
+<section id="compare" class="view" hidden><div class="panel"><h2>Comparador Formigal / Panticosa</h2><div id="compare-data">sin dato</div><div id="meta-compare" class="meta"></div></div></section>
+<section id="planner" class="view" hidden><div class="panel"><h2>Planificador meteorológico</h2><p class="notice">Cribado de temperatura de bulbo húmedo estimada. No sustituye límites de fabricante ni un plan de producción.</p><div id="planner-data">sin dato</div><div id="meta-planner" class="meta"></div></div></section>
+<section id="report" class="view" hidden><div class="panel"><h2>Informe PDF</h2><p>El informe se genera en el dispositivo mediante la función de impresión del navegador. Selecciona «Guardar como PDF».</p><button id="print-report">Generar / imprimir informe PDF</button><div id="meta-report" class="meta">Fuente: contratos NIEVE publicados · Actualización: la última captura válida</div></div></section>
+<section id="trust" class="view" hidden><div class="panel"><h2>Fiabilidad y procedencia</h2><div id="trust-data">sin dato</div><div id="meta-trust" class="meta"></div></div></section>
+</main>
+<footer>© OpenStreetMap contributors · MET Norway · OpenTopoData · Overpass API · Nominatim. Las estimaciones no representan mediciones de pista ni avisos oficiales. Los datos ausentes se muestran como «sin dato».</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const names=["conditions","forecast","map","history","alerts","comparison","planner","reliability"];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const show=v=>v===null||v===undefined||v===""?"sin dato":typeof v==="object"?JSON.stringify(v):String(v);
+const fmt=(v,d=1)=>v===null||v===undefined?"sin dato":Number.isFinite(Number(v))?Number(v).toLocaleString("es-ES",{maximumFractionDigits:d}):"sin dato";
+let contracts={},mapInstance=null,mapLayer=null;
+async function get(name){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);try{const r=await fetch("/data/"+name+".json",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(timer)}}
+function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Actualización UTC: "+show(obj?.generated_at)}
+function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
+function renderForecast(){const f=contracts.forecast||{},areas=f.areas||{};let html="";for(const [area,bundle] of Object.entries(areas)){html+="<h3>"+esc(area)+"</h3><div class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(bundle.freshness||"LIVE")+"</div><div class='table-wrap'><table><thead><tr><th>Fecha</th><th>T min</th><th>T max</th><th>Precipitación</th><th>Pasos</th></tr></thead><tbody>"+(f.daily?.[area]||[]).map(d=>"<tr><td>"+esc(d.date)+"</td><td>"+fmt(d.temperature_min_c)+" °C</td><td>"+fmt(d.temperature_max_c)+" °C</td><td>"+fmt(d.precipitation_mm_sum_of_forecast_intervals)+" mm</td><td>"+fmt(d.forecast_steps,0)+"</td></tr>").join("")+"</tbody></table></div>";}$("forecast-data").innerHTML=html||"sin dato";meta("meta-forecast",f)}
+function renderMap(){const m=contracts.map||{};if(!window.L){$("map-result").textContent="Leaflet no disponible; coordenadas: "+JSON.stringify(m.centres||[]);return}if(!mapInstance){mapInstance=L.map("map").setView([42.74,-0.34],11);L.tileLayer(m.tile_url||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:m.attribution||"© OpenStreetMap contributors"}).addTo(mapInstance);mapLayer=L.geoJSON(null,{style:()=>({color:"#2d8e86",weight:3})}).addTo(mapInstance)}mapLayer.clearLayers();(m.features||[]).forEach(f=>mapLayer.addData(f));const points=m.centres||[];points.forEach(p=>L.marker([p.latitude,p.longitude]).addTo(mapInstance).bindPopup("<b>"+esc(p.name)+"</b><br>Altitud: "+fmt(p.elevation_m,0)+" m"));if(points.length)mapInstance.fitBounds(points.map(p=>[p.latitude,p.longitude]),{padding:[25,25]});$("map-result").textContent="Centros: "+points.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · "+show(m.status);meta("meta-map",m)}
+function render(){const c=contracts.conditions||{},f=contracts.forecast||{},a=contracts.alerts||{},r=contracts.reliability||{};const total=Object.values(contracts).filter(Boolean).length;const forecastRows=Object.values(f.areas||{}).reduce((n,x)=>n+(x.rows?.length||0),0);$("cockpit-status").textContent="Estado: "+(total===8?"8 contratos cargados":"datos parciales")+" · Fuente principal MET Norway · valores de previsión, no observación";$("kpi-contracts").textContent=total+"/8";$("kpi-rows").textContent=fmt(forecastRows,0);$("kpi-days").textContent=fmt(f.horizon_days,0)+" días";$("kpi-alerts").textContent=fmt(a.alerts?.length,0);meta("meta-cockpit",c);
+$("actual-data").innerHTML=rows(c.areas||{});meta("meta-actual",c);renderForecast();
+$("history-data").innerHTML=rows({capturas:contracts.history?.items?.length,última:contracts.history?.items?.[0]?.generated_at,registros:contracts.history?.items});meta("meta-history",contracts.history);
+$("alerts-data").innerHTML=rows({estado:a.status,ventana_máxima_h:a.maximum_window_hours,alertas:a.alerts,razón:a.reason});meta("meta-alerts",a);
+$("compare-data").innerHTML=rows(contracts.comparison?.areas||{});meta("meta-compare",contracts.comparison);
+$("planner-data").innerHTML=rows(contracts.planner?.areas||{});meta("meta-planner",contracts.planner);
+$("trust-data").innerHTML=rows({fuentes:r.sources,estado:r.status,razón:r.reason});meta("meta-trust",r);renderMap()}
+async function boot(){for(const n of names){try{contracts[n]=await get(n)}catch(e){contracts[n]=null;console.warn(n,e)}}render()}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);if(b.dataset.tab==="map-panel"&&mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50)}));
+$("geocode-form").addEventListener("submit",async e=>{e.preventDefault();const q=$("geocode-query").value.trim();if(q.length<2)return;$("map-result").textContent="Buscando…";try{const r=await fetch("/api/geocode?q="+encodeURIComponent(q));const d=await r.json();$("map-result").textContent=d.status==="AVAILABLE"?d.results.map(x=>x.display_name).join(" · "):"Nominatim: "+show(d.reason);if(d.results?.[0]&&mapInstance)mapInstance.setView([Number(d.results[0].lat),Number(d.results[0].lon)],13)}catch(_){$("map-result").textContent="Búsqueda no disponible; intenta más tarde."}});
+$("print-report").addEventListener("click",()=>window.print());
+boot();
+</script>
+</body></html>

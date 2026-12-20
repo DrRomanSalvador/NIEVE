@@ -89,7 +89,9 @@ def test_zero_favourable_planner_hours_have_reason():
 
 def test_all_eight_contracts_validate_and_utf8_publish_is_atomic(tmp_path, monkeypatch):
     products = valid_products()
-    products["reliability"]["sources"] = [{"id": "AEMET", "state": "BLOCKED", "reason": "Sin clave"}]
+    products["reliability"]["sources"] = [{"id": "MET_NORWAY", "name": "MET Norway", "status": "available", "last_ok": "2026-12-20T00:00:00Z"}]
+    products["reliability"]["blocked_sources"] = [{"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "reason": "Sin clave"}]
+    products["reliability"]["source_status"] = products["reliability"]["sources"] + products["reliability"]["blocked_sources"]
     monkeypatch.setattr(server, "DATA_ROOT", tmp_path)
     monkeypatch.setattr(server, "CURRENT_DIR", tmp_path / "current")
     server.publish_atomic(products)
@@ -97,7 +99,9 @@ def test_all_eight_contracts_validate_and_utf8_publish_is_atomic(tmp_path, monke
     text = (tmp_path / "current" / "reliability.json").read_text(encoding="utf-8")
     assert "Sin clave" in text
     assert "Ã" not in text
-    assert json.loads(text)["sources"][0]["state"] == "BLOCKED"
+    published = json.loads(text)
+    assert published["blocked_sources"][0]["status"] == "blocked"
+    assert all(item["id"] != "aemet" for item in published["sources"])
 
 
 def test_contract_validator_rejects_empty_forecast():
@@ -124,6 +128,11 @@ def test_mobile_interface_has_ten_panels_and_pdf_action():
     assert 'fetch("/api/contracts"' in html
     assert "1800" in html
     assert "sin dato" in html
+    assert "renderReliability" in html
+    assert ".source-badge.available" in html
+    assert ".source-badge.stale" in html
+    assert ".source-badge.blocked" in html
+    assert ".source-badge.error" in html
     assert "Ã" not in html
 
 
@@ -199,3 +208,38 @@ def test_overpass_failure_uses_bounded_osm_map_api_fallback():
     assert result["feature_counts_by_area"] == {"Formigal": 2, "Panticosa": 2}
     assert result["feature_count"] == 4
     assert result["fallback_reason"]
+
+
+
+def test_met_norway_age_ten_minutes_is_available():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=10)).isoformat(), "freshness_minutes": 180}
+    assert server.classify_source_status(record, now)["status"] == "available"
+
+
+def test_met_norway_age_four_hundred_minutes_is_stale():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=400)).isoformat(), "freshness_minutes": 180}
+    assert server.classify_source_status(record, now)["status"] == "stale"
+
+
+def test_forecast_zero_rows_is_error_and_120_rows_age_thirty_minutes_is_available():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=30)).isoformat()
+    empty = server.build_reliability_contract([], 0, last_ok, now.isoformat(), now)
+    valid = server.build_reliability_contract([], 120, last_ok, now.isoformat(), now)
+    assert empty["forecast"]["status"] == "error"
+    assert valid["forecast"]["status"] == "available"
+    assert valid["forecast"]["rows"] == 120
+
+
+def test_blocked_sources_are_not_in_active_sources_or_marked_available():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=10)).isoformat()
+    active = [{"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": last_ok, "freshness_minutes": 180}]
+    result = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now)
+    blocked_ids = {item["id"] for item in result["blocked_sources"]}
+    active_ids = {item["id"] for item in result["sources"]}
+    assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo"} <= blocked_ids
+    assert not (blocked_ids & active_ids)
+    assert all(item["status"] == "blocked" for item in result["blocked_sources"])

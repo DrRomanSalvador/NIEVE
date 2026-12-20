@@ -151,3 +151,51 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     assert result["contracts"] == list(server.CONTRACTS)
     assert result["forecast_rows"] == 400
     assert len(list((tmp_path / "current").glob("*.json"))) == 8
+
+
+def test_osm_map_xml_parser_reconstructs_piste_and_aerialway_lines():
+    payload = b"""<osm version="0.6">
+      <node id="1" lat="42.7000" lon="-0.3000"/>
+      <node id="2" lat="42.7010" lon="-0.3010"/>
+      <node id="3" lat="42.7020" lon="-0.3020"/>
+      <way id="10"><nd ref="1"/><nd ref="2"/><tag k="piste:type" v="downhill"/><tag k="name" v="Pista de prueba"/></way>
+      <way id="11"><nd ref="2"/><nd ref="3"/><tag k="aerialway" v="chair_lift"/><tag k="name" v="Remonte de prueba"/></way>
+    </osm>"""
+    features = server.parse_osm_map_xml(payload, "Panticosa")
+    assert len(features) == 2
+    assert features[0]["geometry"]["type"] == "LineString"
+    assert features[0]["properties"]["piste_type"] == "downhill"
+    assert features[1]["properties"]["aerialway"] == "chair_lift"
+    assert all(feature["properties"]["resort"] == "Panticosa" for feature in features)
+
+
+def test_overpass_failure_uses_bounded_osm_map_api_fallback():
+    payload = b"""<osm version="0.6">
+      <node id="1" lat="42.7000" lon="-0.3000"/>
+      <node id="2" lat="42.7010" lon="-0.3010"/>
+      <node id="3" lat="42.7020" lon="-0.3020"/>
+      <way id="10"><nd ref="1"/><nd ref="2"/><tag k="piste:type" v="downhill"/></way>
+      <way id="11"><nd ref="2"/><nd ref="3"/><tag k="aerialway" v="chair_lift"/></way>
+    </osm>"""
+
+    class Response:
+        content = payload
+
+        def raise_for_status(self):
+            return None
+
+    class Client:
+        async def post(self, *args, **kwargs):
+            raise RuntimeError("Overpass HTTP 502 capacity")
+
+        async def get(self, *args, **kwargs):
+            return Response()
+
+    result, error = asyncio.run(server.fetch_overpass(Client()))
+    assert error is None
+    assert result["status"] == "AVAILABLE"
+    assert result["fallback_source"] == "OPENSTREETMAP_MAP_API"
+    assert result["overpass_state"] == "PARTIAL"
+    assert result["feature_counts_by_area"] == {"Formigal": 2, "Panticosa": 2}
+    assert result["feature_count"] == 4
+    assert result["fallback_reason"]

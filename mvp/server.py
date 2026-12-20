@@ -942,7 +942,10 @@ async def manual_refresh():
 
 @app.get("/ready")
 async def ready():
-    result = await health()
-    if result.status_code != 200:
-        raise HTTPException(503, "eight validated contracts and at least seven forecast days are required")
-    return {"status": "ready", "contracts": 8}
+    snapshot = readiness_snapshot()
+    payload = {"status": "ready" if snapshot["data_ready"] else "not_ready", **snapshot}
+    return JSONResponse(
+        payload,
+        status_code=200 if snapshot["data_ready"] else 503,
+        headers={"Cache-Control": "no-store"},
+    )

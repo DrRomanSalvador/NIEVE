@@ -142,7 +142,7 @@ async def get_json(client: httpx.AsyncClient, url: str, *, params: dict | None =
 
 async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     coords = AREAS[area]
-    payload, retrieved_at = await get_json(client, METNO_URL, params=coords)
+    payload, retrieved_at = await get_json(client, METNO_URL, params={"lat": coords["latitude"], "lon": coords["longitude"]})
     rows = parse_metno(payload)
     days = len({row["valid_at"][:10] for row in rows})
     if days < 7:
@@ -177,7 +177,7 @@ async def fetch_overpass(client: httpx.AsyncClient) -> tuple[dict[str, Any], str
     out geom;
     """
     try:
-        response = await client.post(OVERPASS_URL, content={"data": query}, headers={"User-Agent": USER_AGENT})
+        response = await client.post(OVERPASS_URL, data={"data": query}, headers={"User-Agent": USER_AGENT})
         response.raise_for_status()
         payload = response.json()
         features = []
@@ -546,7 +546,9 @@ async def geocode(q: str = Query(min_length=2, max_length=120)):
         _last_geocode_at = time.monotonic()
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=True) as client:
-            payload, _ = await get_json(client, NOMINATIM_URL, params={"q": q, "format": "jsonv2", "limit": 5})
+            response = await client.get(NOMINATIM_URL, params={"q": q, "format": "jsonv2", "limit": 5}, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+            response.raise_for_status()
+            payload = response.json()
         return {"status": "AVAILABLE", "source": "Nominatim", "source_url": NOMINATIM_URL, "results": payload if isinstance(payload, list) else []}
     except Exception as exc:
         return {"status": "UNAVAILABLE", "source": "Nominatim", "source_url": NOMINATIM_URL, "results": [], "reason": str(exc)}

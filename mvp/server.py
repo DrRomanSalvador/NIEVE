@@ -103,6 +103,17 @@ def build_reliability_contract(
     source_status = [classify_source_status(item, now) for item in active_records]
     source_status.extend(dict(item) for item in BLOCKED_SOURCES)
     active = [item for item in source_status if item["status"] in {"available", "stale", "error"}]
+
+    resort_feeds = [
+        item for item in source_status
+        if str(item["id"]).lower().startswith("met_norway_")
+    ]
+    legacy_aggregate = [
+        item for item in source_status
+        if str(item["id"]).upper() == "MET_NORWAY"
+    ]
+    required_feeds = resort_feeds or legacy_aggregate
+
     try:
         stamp = datetime.fromisoformat(str(forecast_last_ok).replace("Z", "+00:00"))
         if stamp.tzinfo is None:
@@ -110,15 +121,26 @@ def build_reliability_contract(
         forecast_age = (now - stamp.astimezone(timezone.utc)).total_seconds() / 60
     except (TypeError, ValueError):
         forecast_age = None
-    if forecast_rows < 100 or forecast_age is None or forecast_age < 0:
+
+    if (
+        forecast_rows < 100
+        or forecast_age is None
+        or forecast_age < 0
+        or (not resort_feeds and not legacy_aggregate)
+        or (resort_feeds and len(resort_feeds) < 2)
+    ):
         forecast_status = "error"
-        forecast_reason = "Forecast requires at least 100 rows and a valid provider timestamp."
-    elif forecast_age > 180:
+        forecast_reason = "Forecast requires at least 100 rows, both resort feeds and valid provider timestamps."
+    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 180:
         forecast_status = "stale"
-        forecast_reason = "Forecast provider data is older than 180 minutes."
+        forecast_reason = "At least one resort feed is stale or older than 180 minutes."
+    elif any(item["status"] != "available" for item in required_feeds):
+        forecast_status = "error"
+        forecast_reason = "Both resort feeds must have successful, fresh provider responses."
     else:
         forecast_status = "available"
         forecast_reason = None
+
     states = [item["status"] for item in source_status]
     overall = "AVAILABLE" if all(value == "available" for value in states) and forecast_status == "available" else "PARTIAL"
     return {
@@ -610,15 +632,34 @@ async def refresh_all() -> dict[str, Any]:
         planner = make_planner(forecasts, generated)
         metno_timestamps = [bundle.get("retrieved_at") for bundle in forecasts.values() if bundle.get("retrieved_at")]
         metno_last_ok = min(metno_timestamps) if metno_timestamps else None
-        reliability_sources = [
-            {"id": "MET_NORWAY", "name": "MET Norway Locationforecast 2.0", "state": "ERROR" if errors else ("LIVE" if all(bundle.get("freshness") == "LIVE" for bundle in forecasts.values()) else "STALE"), "retrieved_at": metno_last_ok, "freshness_minutes": 180, "source_url": METNO_URL, "reason": json.dumps(errors, ensure_ascii=False) if errors else None},
+        reliability_sources = []
+        for area, bundle in forecasts.items():
+            feed_state = "STALE" if str(bundle.get("freshness", "LIVE")).upper() == "STALE" else ("ERROR" if area in errors else "LIVE")
+            reliability_sources.append({
+                "id": "met_norway_" + area.lower(),
+                "name": "MET Norway Locationforecast 2.0 · " + area,
+                "state": feed_state,
+                "retrieved_at": bundle.get("retrieved_at"),
+                "freshness_minutes": 180,
+                "source_url": METNO_URL,
+                "reason": errors.get(area) or bundle.get("reason"),
+            })
+        reliability_sources.extend([
             {"id": "OPENTOPO_DATA", "name": "OpenTopoData SRTM90m", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "freshness_minutes": 10080, "source_url": OPENTOPO_URL, "reason": elevation.get("reason")},
             {"id": "OVERPASS", "name": "Overpass API", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OVERPASS_URL, "reason": overpass.get("overpass_reason", overpass.get("reason"))},
             {"id": "OPENSTREETMAP_API", "name": "OpenStreetMap bounded map API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "DISABLED", "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OSM_MAP_URL, "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Fallback was not used in this refresh."},
             {"id": "NOMINATIM", "name": "Nominatim geocoding", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 60, "source_url": NOMINATIM_URL, "reason": "On-demand geocoding has not been called in this refresh."},
             {"id": "OPENSTREETMAP_TILES", "name": "OpenStreetMap tiles", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 1440, "source_url": "https://www.openstreetmap.org", "reason": "Browser tile requests are not measured by the backend refresh."},
-        ]
+        ])
         reliability = build_reliability_contract(reliability_sources, forecast_rows, metno_last_ok, generated)
+        forecast_contract["status"] = reliability["forecast"]["status"].upper()
+        conditions["status"] = reliability["forecast"]["status"].upper()
+        if reliability["forecast"]["reason"]:
+            forecast_contract["reason"] = reliability["forecast"]["reason"]
+            conditions["reason"] = reliability["forecast"]["reason"]
+        comparison["status"] = reliability["forecast"]["status"].upper()
+        if reliability["forecast"]["reason"]:
+            comparison["reason"] = reliability["forecast"]["reason"]
         products = {
             "conditions": conditions,
             "forecast": forecast_contract,

@@ -257,7 +257,7 @@ def make_planner(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dic
             "source": bundle.get("source"),
             "observed": False,
         }
-    return {"schema_version": "1.0", "generated_at": generated_at, "areas": areas, "classification": "forecast_screening_only_not_machine_performance"}
+    return {"schema_version": "1.0", "generated_at": generated_at, "status": "AVAILABLE", "areas": areas, "classification": "forecast_screening_only_not_machine_performance", "reason": None}
 
 
 def _snapshot_files() -> list[Path]:

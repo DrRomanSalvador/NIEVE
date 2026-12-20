@@ -35,7 +35,7 @@ def valid_products() -> dict:
     generated = "2026-12-20T00:00:00Z"
     return {
         "conditions": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"temperature_c": -2.0}}, "reason": None},
-        "forecast": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"rows": [{"valid_at": generated}]}}, "horizon_days": 9, "reason": None},
+        "forecast": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"rows": [{"valid_at": generated}], "horizon_days": 9}, "Panticosa": {"rows": [{"valid_at": generated}], "horizon_days": 9}}, "horizon_days": 9, "reason": None},
         "map": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "centres": [{"name": "Formigal"}, {"name": "Panticosa"}], "reason": None},
         "history": {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "items": [], "reason": "Solo existe una captura."},
         "alerts": {"schema_version": "1.0", "generated_at": generated, "status": "EVALUATED", "alerts": [], "maximum_window_hours": 24, "reason": None},
@@ -102,8 +102,8 @@ def test_all_eight_contracts_validate_and_utf8_publish_is_atomic(tmp_path, monke
 
 def test_contract_validator_rejects_empty_forecast():
     products = valid_products()
-    products["forecast"]["areas"] = {"Formigal": {"rows": []}}
-    with pytest.raises(ValueError, match="forecast_has_zero_rows"):
+    products["forecast"]["areas"] = {"Formigal": {"rows": [], "horizon_days": 0}, "Panticosa": {"rows": [], "horizon_days": 0}}
+    with pytest.raises(ValueError, match="forecast_missing_resort_rows"):
         server.validate_contracts(products)
 
 

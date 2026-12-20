@@ -98,6 +98,8 @@ def build_reliability_contract(
     forecast_last_ok: str | None,
     generated_at: str,
     now: datetime | None = None,
+    area_row_counts: dict[str, int] | None = None,
+    area_horizons: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     source_status = [classify_source_status(item, now) for item in active_records]
@@ -122,15 +124,31 @@ def build_reliability_contract(
     except (TypeError, ValueError):
         forecast_age = None
 
+    per_area_rows = {
+        area: int((area_row_counts or {}).get(area, 0) or 0)
+        for area in AREAS
+    }
+    per_area_days = {
+        area: int((area_horizons or {}).get(area, 0) or 0)
+        for area in AREAS
+    }
+    area_coverage_ok = all(
+        per_area_rows[area] >= 24 and per_area_days[area] >= 7
+        for area in AREAS
+    )
     if (
         forecast_rows < 100
         or forecast_age is None
         or forecast_age < 0
         or (not resort_feeds and not legacy_aggregate)
         or (resort_feeds and len(resort_feeds) < 2)
+        or not area_coverage_ok
     ):
         forecast_status = "error"
-        forecast_reason = "Forecast requires at least 100 rows, both resort feeds and valid provider timestamps."
+        forecast_reason = (
+            "Forecast requires at least 100 total rows, both resort feeds, "
+            "and at least 24 rows across 7 forecast days for each resort."
+        )
     elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 180:
         forecast_status = "stale"
         forecast_reason = "At least one resort feed is stale or older than 180 minutes."
@@ -153,6 +171,8 @@ def build_reliability_contract(
         "forecast": {
             "status": forecast_status,
             "rows": forecast_rows,
+            "area_row_counts": per_area_rows,
+            "area_horizons_days": per_area_days,
             "last_ok": forecast_last_ok,
             "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
             "freshness_minutes": 180,
@@ -679,7 +699,20 @@ async def refresh_all() -> dict[str, Any]:
             {"id": "NOMINATIM", "name": "Nominatim geocoding", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 60, "source_url": NOMINATIM_URL, "reason": "On-demand geocoding has not been called in this refresh."},
             {"id": "OPENSTREETMAP_TILES", "name": "OpenStreetMap tiles", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 1440, "source_url": "https://www.openstreetmap.org", "reason": "Browser tile requests are not measured by the backend refresh."},
         ])
-        reliability = build_reliability_contract(reliability_sources, forecast_rows, metno_last_ok, generated)
+        area_row_counts = {area: len(forecasts[area].get("rows", [])) for area in AREAS}
+        area_horizons = {area: int(forecasts[area].get("horizon_days") or 0) for area in AREAS}
+        reliability = build_reliability_contract(
+            reliability_sources,
+            forecast_rows,
+            metno_last_ok,
+            generated,
+            area_row_counts=area_row_counts,
+            area_horizons=area_horizons,
+        )
+        forecast_contract["area_row_counts"] = area_row_counts
+        forecast_contract["area_horizons_days"] = area_horizons
+        conditions["area_row_counts"] = area_row_counts
+        conditions["area_horizons_days"] = area_horizons
         forecast_contract["status"] = reliability["forecast"]["status"].upper()
         conditions["status"] = reliability["forecast"]["status"].upper()
         if reliability["forecast"]["reason"]:

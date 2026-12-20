@@ -6,6 +6,8 @@ import logging
 import math
 import os
 import shutil
+import subprocess
+import sys
 import time
 import uuid
 from collections import defaultdict
@@ -568,3 +570,12 @@ async def ready():
     if result.status_code != 200:
         raise HTTPException(503, "eight validated contracts and at least seven forecast days are required")
     return {"status": "ready", "contracts": 8}
+
+
+@app.get("/debug/run-tests")
+async def debug_run_tests():
+    try:
+        result = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests"], cwd=ROOT, capture_output=True, text=True, timeout=90)
+        return {"exit_code": result.returncode, "stdout": result.stdout, "stderr": result.stderr}
+    except Exception as exc:
+        return {"exit_code": 999, "stdout": "", "stderr": f"{type(exc).__name__}: {exc}"}

@@ -1,0 +1,568 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import math
+import os
+import shutil
+import time
+import uuid
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
+
+LOG = logging.getLogger("nieve.free_mvp")
+ROOT = Path(__file__).resolve().parent
+DATA_ROOT = Path(os.getenv("SNAPSHOT_DIR", "/app/data/raw"))
+CURRENT_DIR = DATA_ROOT / "current"
+HISTORY_DIR = DATA_ROOT / "snapshots"
+USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (public mountain-weather dashboard)")
+METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
+OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
+AREAS = {
+    "Formigal": {"latitude": 42.7625, "longitude": -0.3927778},
+    "Panticosa": {"latitude": 42.7044444, "longitude": -0.2752778},
+}
+BLOCKED_SOURCES = [
+    {"id": "AEMET", "state": "BLOCKED", "reason": "No API key or authorised feed configured."},
+    {"id": "SAIH", "state": "BLOCKED", "reason": "No authorised feed or credentials configured."},
+    {"id": "Sentinel", "state": "BLOCKED", "reason": "No imagery ingestion credentials/product gate configured."},
+    {"id": "ECMWF", "state": "BLOCKED", "reason": "No direct Open Data ingestion adapter configured in this MVP."},
+    {"id": "Open-Meteo", "state": "BLOCKED", "reason": "Hosted free API is non-commercial only; commercial-use rights are not established."},
+]
+_refresh_lock = asyncio.Lock()
+_geocode_lock = asyncio.Lock()
+_last_geocode_at = 0.0
+_background_task: asyncio.Task | None = None
+
+app = FastAPI(title="NIEVE · Free MVP", version="0.1.0", docs_url=None, redoc_url=None)
+
+
+def now_utc() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def finite(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def wet_bulb_c(temperature: float | None, humidity: float | None) -> float | None:
+    t, rh = finite(temperature), finite(humidity)
+    if t is None or rh is None or not (-20 <= t <= 50 and 5 <= rh <= 99):
+        return None
+    return (
+        t * math.atan(0.151977 * math.sqrt(rh + 8.313659))
+        + math.atan(t + rh)
+        - math.atan(rh - 1.676331)
+        + 0.00391838 * rh ** 1.5 * math.atan(0.023101 * rh)
+        - 4.686035
+    )
+
+
+def parse_metno(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    series = payload.get("properties", {}).get("timeseries")
+    if not isinstance(series, list):
+        raise ValueError("MET Norway response has no properties.timeseries")
+    rows: list[dict[str, Any]] = []
+    for item in series:
+        if not isinstance(item, dict) or not isinstance(item.get("data"), dict):
+            continue
+        data = item["data"]
+        details = data.get("instant", {}).get("details", {})
+        period_key = next((key for key in ("next_1_hours", "next_6_hours", "next_12_hours") if isinstance(data.get(key), dict)), None)
+        period = data.get(period_key, {}) if period_key else {}
+        period_details = period.get("details", {}) if isinstance(period, dict) else {}
+        summary = period.get("summary", {}) if isinstance(period, dict) else {}
+        temp = finite(details.get("air_temperature"))
+        humidity = finite(details.get("relative_humidity"))
+        wind_ms = finite(details.get("wind_speed"))
+        gust_ms = finite(details.get("wind_speed_of_gust"))
+        precip = finite(period_details.get("precipitation_amount"))
+        try:
+            valid_at = datetime.fromisoformat(str(item["time"]).replace("Z", "+00:00")).astimezone(timezone.utc)
+        except (KeyError, TypeError, ValueError):
+            continue
+        rows.append({
+            "valid_at": valid_at.isoformat().replace("+00:00", "Z"),
+            "temperature_c": temp,
+            "relative_humidity_pct": humidity,
+            "wet_bulb_c": wet_bulb_c(temp, humidity),
+            "wind_speed_kmh": wind_ms * 3.6 if wind_ms is not None else None,
+            "wind_gust_kmh": gust_ms * 3.6 if gust_ms is not None else None,
+            "precipitation_mm": precip,
+            "precipitation_period_hours": {"next_1_hours": 1, "next_6_hours": 6, "next_12_hours": 12}.get(period_key),
+            "cloud_area_fraction_pct": finite(details.get("cloud_area_fraction")),
+            "symbol_code": summary.get("symbol_code") if isinstance(summary, dict) else None,
+            "snow_depth_cm": None,
+            "snowfall_cm": None,
+            "data_type": "forecast_not_observation",
+        })
+    rows.sort(key=lambda row: row["valid_at"])
+    if not rows:
+        raise ValueError("MET Norway response contains zero usable forecast rows")
+    return rows
+
+
+async def get_json(client: httpx.AsyncClient, url: str, *, params: dict | None = None) -> tuple[dict, str]:
+    last_error = "request_failed"
+    for attempt in range(3):
+        try:
+            response = await client.get(url, params=params, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+            if response.status_code == 429 or response.status_code >= 500:
+                last_error = f"HTTP_{response.status_code}"
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            response.raise_for_status()
+            value = response.json()
+            if not isinstance(value, dict):
+                raise ValueError("JSON root is not an object")
+            return value, now_utc()
+        except (httpx.HTTPError, ValueError, json.JSONDecodeError) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            if attempt < 2:
+                await asyncio.sleep(0.5 * (attempt + 1))
+    raise RuntimeError(last_error)
+
+
+async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
+    coords = AREAS[area]
+    payload, retrieved_at = await get_json(client, METNO_URL, params=coords)
+    rows = parse_metno(payload)
+    days = len({row["valid_at"][:10] for row in rows})
+    if days < 7:
+        raise ValueError(f"{area}: MET Norway horizon is only {days} days; minimum is 7")
+    return {"rows": rows, "retrieved_at": retrieved_at, "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL, "horizon_days": days}
+
+
+async def fetch_elevations(client: httpx.AsyncClient) -> tuple[dict[str, Any], str | None]:
+    locations = "|".join(f'{v["latitude"]},{v["longitude"]}' for v in AREAS.values())
+    try:
+        payload, retrieved = await get_json(client, OPENTOPO_URL, params={"locations": locations})
+        results = payload.get("results", [])
+        values = {}
+        for area, item in zip(AREAS, results):
+            values[area] = finite(item.get("elevation")) if isinstance(item, dict) else None
+        if len(values) != len(AREAS):
+            raise ValueError("OpenTopoData did not return both resort elevations")
+        return {"status": "AVAILABLE", "source": "OpenTopoData SRTM90m", "source_url": OPENTOPO_URL, "retrieved_at": retrieved, "elevation_m": values, "daily_limit": 100}, None
+    except Exception as exc:
+        return {"status": "PARTIAL", "source": "OpenTopoData SRTM90m", "source_url": OPENTOPO_URL, "retrieved_at": now_utc(), "elevation_m": {area: None for area in AREAS}, "reason": str(exc), "daily_limit": 100}, str(exc)
+
+
+async def fetch_overpass(client: httpx.AsyncClient) -> tuple[dict[str, Any], str | None]:
+    query = """
+    [out:json][timeout:12];
+    (
+      way["piste:type"](42.72,-0.45,42.81,-0.33);
+      way["aerialway"](42.72,-0.45,42.81,-0.33);
+      way["piste:type"](42.66,-0.33,42.75,-0.22);
+      way["aerialway"](42.66,-0.33,42.75,-0.22);
+    );
+    out geom;
+    """
+    try:
+        response = await client.post(OVERPASS_URL, content={"data": query}, headers={"User-Agent": USER_AGENT})
+        response.raise_for_status()
+        payload = response.json()
+        features = []
+        for element in payload.get("elements", [])[:250]:
+            geometry = element.get("geometry")
+            if not isinstance(geometry, list) or len(geometry) < 2:
+                continue
+            coords = [[finite(point.get("lon")), finite(point.get("lat"))] for point in geometry]
+            if any(lon is None or lat is None for lon, lat in coords):
+                continue
+            tags = element.get("tags", {})
+            features.append({
+                "type": "Feature",
+                "id": f"osm-{element.get('type')}-{element.get('id')}",
+                "geometry": {"type": "LineString", "coordinates": coords},
+                "properties": {"name": tags.get("name"), "piste_type": tags.get("piste:type"), "aerialway": tags.get("aerialway"), "source": "OpenStreetMap"},
+            })
+        return {"status": "AVAILABLE" if features else "PARTIAL", "source": "OpenStreetMap Overpass API", "source_url": OVERPASS_URL, "retrieved_at": now_utc(), "features": features, "feature_count": len(features), "reason": None if features else "No mapped piste/lift geometries returned for the requested bounding boxes."}, None
+    except Exception as exc:
+        return {"status": "PARTIAL", "source": "OpenStreetMap Overpass API", "source_url": OVERPASS_URL, "retrieved_at": now_utc(), "features": [], "feature_count": 0, "reason": str(exc)}, str(exc)
+
+
+def daily_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        grouped[row["valid_at"][:10]].append(row)
+    result = []
+    for day, items in sorted(grouped.items()):
+        temps = [finite(x.get("temperature_c")) for x in items]
+        temps = [x for x in temps if x is not None]
+        precips = [finite(x.get("precipitation_mm")) for x in items]
+        result.append({
+            "date": day,
+            "temperature_min_c": min(temps) if temps else None,
+            "temperature_max_c": max(temps) if temps else None,
+            "precipitation_mm_sum_of_forecast_intervals": sum(x for x in precips if x is not None) if any(x is not None for x in precips) else None,
+            "forecast_steps": len(items),
+        })
+    return result
+
+
+def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict[str, Any]:
+    alerts = []
+    partial = []
+    for area, bundle in forecasts.items():
+        rows = bundle.get("rows", [])
+        if not rows:
+            partial.append(f"{area}:forecast_missing")
+            continue
+        start = datetime.fromisoformat(rows[0]["valid_at"].replace("Z", "+00:00"))
+        end = start + timedelta(hours=24)
+        window = [row for row in rows if start <= datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) <= end]
+        if len(window) < 2:
+            partial.append(f"{area}:24h_window_incomplete")
+        precip = [finite(row.get("precipitation_mm")) for row in window]
+        precip_total = sum(x for x in precip if x is not None) if any(x is not None for x in precip) else None
+        gusts = [finite(row.get("wind_gust_kmh")) for row in window]
+        gust_max = max((x for x in gusts if x is not None), default=None)
+        if precip_total is not None and precip_total >= 20:
+            alerts.append({"id": f"{area}-PRECIP-24H", "area": area, "type": "PRECIPITATION", "severity": "MODERATE", "value_mm": round(precip_total, 1), "horizon": "24h", "window_hours": 24, "source": bundle.get("source"), "classification": "forecast_screening_not_official_warning"})
+        if gust_max is not None and gust_max >= 60:
+            alerts.append({"id": f"{area}-WIND-24H", "area": area, "type": "WIND_GUST", "severity": "MODERATE", "value_kmh": round(gust_max, 1), "horizon": "24h", "window_hours": 24, "source": bundle.get("source"), "classification": "forecast_screening_not_official_warning"})
+    return {"schema_version": "1.0", "generated_at": generated_at, "status": "PARTIAL" if partial else "EVALUATED", "reason": "; ".join(partial) if partial else None, "alerts": alerts, "maximum_window_hours": 24, "classification": "screening_modelled_not_official"}
+
+
+def make_planner(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict[str, Any]:
+    areas = {}
+    for area, bundle in forecasts.items():
+        rows = bundle.get("rows", [])
+        favourable = [row for row in rows if finite(row.get("wet_bulb_c")) is not None and row["wet_bulb_c"] <= -2.0]
+        hours = sum(int(row.get("precipitation_period_hours") or 1) for row in favourable)
+        areas[area] = {
+            "favourable_forecast_hours_screening": hours,
+            "threshold_wet_bulb_c": -2.0,
+            "status": "FAVOURABLE_SCREENING_WINDOW" if hours else "NO_FAVOURABLE_WINDOW",
+            "reason": None if hours else "No forecast time step at or below -2 °C wet-bulb temperature; no operational window inferred.",
+            "source": bundle.get("source"),
+            "observed": False,
+        }
+    return {"schema_version": "1.0", "generated_at": generated_at, "areas": areas, "classification": "forecast_screening_only_not_machine_performance"}
+
+
+def _snapshot_files() -> list[Path]:
+    if not HISTORY_DIR.exists():
+        return []
+    return sorted(HISTORY_DIR.glob("*.json"), reverse=True)
+
+
+def _read_previous_forecast() -> dict[str, Any] | None:
+    for path in _snapshot_files():
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(payload, dict) and payload.get("forecasts"):
+                return payload
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def validate_contracts(products: dict[str, dict[str, Any]]) -> None:
+    if tuple(products) != CONTRACTS:
+        raise ValueError("contract_names_mismatch")
+    for name, value in products.items():
+        if not isinstance(value, dict) or value.get("schema_version") != "1.0":
+            raise ValueError(f"{name}:invalid_contract_root")
+        if not value.get("generated_at") or not value.get("status"):
+            raise ValueError(f"{name}:missing_generated_at_or_status")
+        if value.get("status") in {"PARTIAL", "BLOCKED", "UNAVAILABLE", "NO_DATA"} and not value.get("reason"):
+            raise ValueError(f"{name}:incomplete_status_requires_reason")
+    forecast = products["forecast"]
+    rows = sum(len(bundle.get("rows", [])) for bundle in forecast.get("areas", {}).values())
+    if rows <= 0:
+        raise ValueError("forecast_has_zero_rows")
+    if int(forecast.get("horizon_days") or 0) < 7:
+        raise ValueError("forecast_horizon_less_than_7_days")
+    if products["alerts"].get("maximum_window_hours") != 24:
+        raise ValueError("alerts_window_must_be_24h")
+    if len(products["map"].get("centres", [])) != 2:
+        raise ValueError("map_requires_both_resorts")
+
+
+def publish_atomic(products: dict[str, dict[str, Any]]) -> None:
+    validate_contracts(products)
+    DATA_ROOT.mkdir(parents=True, exist_ok=True)
+    stage = DATA_ROOT / f".stage-{uuid.uuid4().hex}"
+    backup = DATA_ROOT / ".previous"
+    stage.mkdir()
+    try:
+        for name, payload in products.items():
+            (stage / f"{name}.json").write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2) + "\n", encoding="utf-8")
+        for name in CONTRACTS:
+            json.loads((stage / f"{name}.json").read_text(encoding="utf-8"))
+        if backup.exists():
+            shutil.rmtree(backup)
+        if CURRENT_DIR.exists():
+            CURRENT_DIR.replace(backup)
+        try:
+            stage.replace(CURRENT_DIR)
+        except Exception:
+            if backup.exists() and not CURRENT_DIR.exists():
+                backup.replace(CURRENT_DIR)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage, ignore_errors=True)
+
+
+async def refresh_all() -> dict[str, Any]:
+    async with _refresh_lock:
+        DATA_ROOT.mkdir(parents=True, exist_ok=True)
+        HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+        timeout = httpx.Timeout(12.0, connect=5.0)
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            results = await asyncio.gather(*(fetch_metno(client, area) for area in AREAS), return_exceptions=True)
+            forecasts: dict[str, dict[str, Any]] = {}
+            errors = {}
+            for area, result in zip(AREAS, results):
+                if isinstance(result, Exception):
+                    errors[area] = f"{type(result).__name__}: {result}"
+                else:
+                    forecasts[area] = result
+            previous = _read_previous_forecast()
+            if previous:
+                for area in AREAS:
+                    if area not in forecasts and area in previous.get("forecasts", {}):
+                        fallback = dict(previous["forecasts"][area])
+                        fallback["freshness"] = "STALE"
+                        forecasts[area] = fallback
+            if not forecasts:
+                raise RuntimeError("MET Norway unavailable and no previous valid snapshot exists: " + json.dumps(errors, ensure_ascii=False))
+            # If one resort has no fresh or cached forecast, preserve an explicit null contract.
+            for area in AREAS:
+                if area not in forecasts:
+                    forecasts[area] = {"rows": [], "retrieved_at": None, "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL, "horizon_days": 0, "freshness": "UNAVAILABLE", "reason": errors.get(area, "No forecast available.")}
+            elevation_task = fetch_elevations(client)
+            map_task = fetch_overpass(client)
+            elevation, overpass = await asyncio.gather(elevation_task, map_task)
+        generated = now_utc()
+        for area, bundle in forecasts.items():
+            bundle.setdefault("freshness", "LIVE")
+            bundle.setdefault("reason", errors.get(area))
+        forecast_rows = sum(len(bundle.get("rows", [])) for bundle in forecasts.values())
+        horizon = min((int(bundle.get("horizon_days") or 0) for bundle in forecasts.values() if bundle.get("rows")), default=0)
+        if forecast_rows <= 0 or horizon < 7:
+            raise RuntimeError(f"forecast validation failed: rows={forecast_rows}, horizon_days={horizon}")
+        snapshot = {"generated_at": generated, "forecasts": forecasts, "elevation": elevation, "map": overpass}
+        snap_path = HISTORY_DIR / (generated.replace(":", "").replace("-", "") + ".json")
+        tmp_path = snap_path.with_suffix(".tmp")
+        tmp_path.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        tmp_path.replace(snap_path)
+        snapshots = _snapshot_files()
+        for stale in snapshots[30:]:
+            stale.unlink(missing_ok=True)
+        history_items = []
+        for path in _snapshot_files():
+            try:
+                item = json.loads(path.read_text(encoding="utf-8"))
+                history_items.append({"snapshot": path.name, "generated_at": item.get("generated_at"), "forecast_rows": sum(len(x.get("rows", [])) for x in item.get("forecasts", {}).values()), "status": "PERSISTED"})
+            except (OSError, ValueError):
+                continue
+        conditions = {
+            "schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE",
+            "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL,
+            "data_type": "forecast_not_observation", "observed": False,
+            "areas": {area: (bundle["rows"][0] if bundle.get("rows") else None) for area, bundle in forecasts.items()},
+            "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no forecast; values remain null.",
+        }
+        daily = {area: daily_summary(bundle.get("rows", [])) for area, bundle in forecasts.items()}
+        forecast_contract = {
+            "schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL",
+            "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL,
+            "areas": forecasts, "daily": daily, "horizon_days": horizon,
+            "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "A resort forecast is unavailable; last valid snapshot retained where present.",
+        }
+        map_contract = {
+            "schema_version": "1.0", "generated_at": generated, "status": overpass.get("status", "PARTIAL"),
+            "source": "OpenStreetMap + Overpass API", "source_url": OVERPASS_URL,
+            "tile_url": OSM_TILES, "attribution": "© OpenStreetMap contributors",
+            "centres": [{"name": area, **coords, "elevation_m": elevation.get("elevation_m", {}).get(area)} for area, coords in AREAS.items()],
+            "features": overpass.get("features", []), "feature_count": overpass.get("feature_count", 0),
+            "reason": overpass.get("reason"),
+        }
+        if map_contract["status"] == "PARTIAL" and not map_contract["reason"]:
+            map_contract["reason"] = "OpenStreetMap features are incomplete."
+        history_contract = {
+            "schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if len(history_items) > 1 else "PARTIAL",
+            "source": "NIEVE persistent forecast snapshots", "items": history_items,
+            "reason": None if len(history_items) > 1 else "Only the first valid snapshot exists; historical comparisons will populate after later refresh cycles.",
+        }
+        alerts = make_alerts(forecasts, generated)
+        if alerts["status"] == "PARTIAL" and not alerts["reason"]:
+            alerts["reason"] = "At least one 24-hour window is incomplete."
+        comparison_areas = {}
+        for area, bundle in forecasts.items():
+            first = bundle.get("rows", [{}])[0] if bundle.get("rows") else {}
+            comparison_areas[area] = {"temperature_c": first.get("temperature_c"), "precipitation_mm_next_interval": first.get("precipitation_mm"), "wind_gust_kmh": first.get("wind_gust_kmh"), "horizon_days": bundle.get("horizon_days"), "freshness": bundle.get("freshness", "LIVE")}
+        comparison = {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL", "source": "MET Norway Locationforecast 2.0", "areas": comparison_areas, "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast."}
+        planner = make_planner(forecasts, generated)
+        reliability_sources = [
+            {"id": "MET_NORWAY", "state": "LIVE" if all(bundle.get("freshness") == "LIVE" for bundle in forecasts.values()) else "STALE", "retrieved_at": max((bundle.get("retrieved_at") or "" for bundle in forecasts.values()), default=None), "source_url": METNO_URL, "reason": None if not errors else json.dumps(errors, ensure_ascii=False)},
+            {"id": "OPENTOPO_DATA", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "source_url": OPENTOPO_URL, "reason": elevation.get("reason")},
+            {"id": "OVERPASS", "state": overpass.get("status"), "retrieved_at": overpass.get("retrieved_at"), "source_url": OVERPASS_URL, "reason": overpass.get("reason")},
+            {"id": "NOMINATIM", "state": "READY", "retrieved_at": None, "source_url": NOMINATIM_URL, "reason": "Geocoding is requested on demand; rate limited to one request per second."},
+            {"id": "OPENSTREETMAP_TILES", "state": "READY", "retrieved_at": None, "source_url": "https://www.openstreetmap.org", "reason": "Leaflet map uses standard OSM tiles with attribution."},
+            *BLOCKED_SOURCES,
+        ]
+        reliability = {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL" if errors or elevation.get("status") != "AVAILABLE" or overpass.get("status") != "AVAILABLE" else "AVAILABLE", "sources": reliability_sources, "reason": "Some optional sources are blocked or partial; MET Norway is the active forecast source."}
+        products = {
+            "conditions": conditions,
+            "forecast": forecast_contract,
+            "map": map_contract,
+            "history": history_contract,
+            "alerts": alerts,
+            "comparison": comparison,
+            "planner": planner,
+            "reliability": reliability,
+        }
+        validate_contracts(products)
+        publish_atomic(products)
+        return {"status": "SUCCESS", "generated_at": generated, "contracts": list(CONTRACTS), "forecast_rows": forecast_rows, "horizon_days": horizon, "source_errors": errors}
+
+
+def read_contract(name: str) -> dict[str, Any]:
+    if name not in CONTRACTS:
+        raise KeyError(name)
+    path = CURRENT_DIR / f"{name}.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise FileNotFoundError(f"{name}.json is not available") from exc
+    return payload
+
+
+@app.on_event("startup")
+async def startup() -> None:
+    global _background_task
+    try:
+        await asyncio.wait_for(refresh_all(), timeout=55)
+    except Exception as exc:
+        LOG.error("initial_refresh_failed: %s", exc)
+    _background_task = asyncio.create_task(refresh_loop())
+
+
+@app.on_event("shutdown")
+async def shutdown() -> None:
+    global _background_task
+    if _background_task:
+        _background_task.cancel()
+        try:
+            await _background_task
+        except asyncio.CancelledError:
+            pass
+
+
+async def refresh_loop() -> None:
+    while True:
+        await asyncio.sleep(6 * 60 * 60)
+        try:
+            await refresh_all()
+        except Exception:
+            LOG.exception("scheduled_refresh_failed")
+
+
+@app.get("/", include_in_schema=False)
+async def index():
+    return FileResponse(ROOT / "index.html")
+
+
+@app.get("/health")
+async def health():
+    counts = {}
+    total = 0
+    forecast_rows = 0
+    horizon = 0
+    for name in CONTRACTS:
+        path = CURRENT_DIR / f"{name}.json"
+        size = path.stat().st_size if path.is_file() else 0
+        total += bool(size)
+        counts[name] = {"bytes": size, "exists": bool(size)}
+    try:
+        forecast = read_contract("forecast")
+        forecast_rows = sum(len(item.get("rows", [])) for item in forecast.get("areas", {}).values())
+        horizon = int(forecast.get("horizon_days") or 0)
+    except Exception:
+        pass
+    valid = total == 8 and forecast_rows > 0 and horizon >= 7
+    payload = {"status": "ok" if valid else "degraded", "contract_count": total, "contracts": counts, "forecast_rows": forecast_rows, "horizon_days": horizon, "generated_at": now_utc()}
+    return JSONResponse(payload, status_code=200 if valid else 503, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/debug/contracts")
+async def debug_contracts():
+    result = {}
+    for name in CONTRACTS:
+        path = CURRENT_DIR / f"{name}.json"
+        error = None
+        try:
+            if not path.is_file():
+                raise FileNotFoundError(name + ".json missing")
+            json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+        result[name] = {"exists": path.is_file(), "bytes": path.stat().st_size if path.is_file() else 0, "error": error}
+    return {"contracts": result, "count": sum(1 for value in result.values() if value["exists"] and not value["error"]), "total": 8}
+
+
+@app.get("/data/{name}.json")
+async def data(name: str):
+    try:
+        return JSONResponse(read_contract(name), headers={"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"})
+    except KeyError:
+        raise HTTPException(404, "unknown_contract")
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc))
+
+
+@app.get("/api/geocode")
+async def geocode(q: str = Query(min_length=2, max_length=120)):
+    global _last_geocode_at
+    async with _geocode_lock:
+        wait = 1.0 - (time.monotonic() - _last_geocode_at)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        _last_geocode_at = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=True) as client:
+            payload, _ = await get_json(client, NOMINATIM_URL, params={"q": q, "format": "jsonv2", "limit": 5})
+        return {"status": "AVAILABLE", "source": "Nominatim", "source_url": NOMINATIM_URL, "results": payload if isinstance(payload, list) else []}
+    except Exception as exc:
+        return {"status": "UNAVAILABLE", "source": "Nominatim", "source_url": NOMINATIM_URL, "results": [], "reason": str(exc)}
+
+
+@app.post("/api/refresh")
+async def manual_refresh():
+    try:
+        return await refresh_all()
+    except Exception as exc:
+        raise HTTPException(503, detail={"status": "FAILED", "reason": str(exc)})
+
+
+@app.get("/ready")
+async def ready():
+    result = await health()
+    if result.status_code != 200:
+        raise HTTPException(503, "eight validated contracts and at least seven forecast days are required")
+    return {"status": "ready", "contracts": 8}

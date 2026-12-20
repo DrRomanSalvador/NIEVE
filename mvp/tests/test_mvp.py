@@ -136,6 +136,12 @@ def test_mobile_interface_has_ten_panels_and_pdf_action():
     assert ".source-badge.stale" in html
     assert ".source-badge.blocked" in html
     assert ".source-badge.error" in html
+    assert "function renderValue" in html
+    assert "function renderPrintDocument" in html
+    assert "Resumen por estación" in html
+    assert "Próximas 24 horas" in html
+    assert "@page{size:A4 portrait" in html
+    assert "JSON.stringify(" not in html
     assert "Ã" not in html
 
 

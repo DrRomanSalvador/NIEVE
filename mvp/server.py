@@ -37,11 +37,11 @@ AREAS = {
     "Panticosa": {"latitude": 42.7044444, "longitude": -0.2752778},
 }
 BLOCKED_SOURCES = [
-    {"id": "AEMET", "state": "BLOCKED", "reason": "No API key or authorised feed configured."},
-    {"id": "SAIH", "state": "BLOCKED", "reason": "No authorised feed or credentials configured."},
-    {"id": "Sentinel", "state": "BLOCKED", "reason": "No imagery ingestion credentials/product gate configured."},
-    {"id": "ECMWF", "state": "BLOCKED", "reason": "No direct Open Data ingestion adapter configured in this MVP."},
-    {"id": "Open-Meteo", "state": "BLOCKED", "reason": "Hosted free API is non-commercial only; commercial-use rights are not established."},
+    {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No API key or authorised feed configured."},
+    {"id": "saih", "name": "SAIH", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No authorised feed or credentials configured."},
+    {"id": "sentinel", "name": "Sentinel", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No imagery ingestion credentials/product gate configured."},
+    {"id": "ecmwf", "name": "ECMWF", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No direct Open Data ingestion adapter configured in this MVP."},
+    {"id": "open_meteo", "name": "Open-Meteo", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "Hosted free API is non-commercial only; commercial-use rights are not established."},
 ]
 _refresh_lock = asyncio.Lock()
 _geocode_lock = asyncio.Lock()
@@ -53,6 +53,92 @@ app = FastAPI(title="NIEVE · Free MVP", version="0.1.0", docs_url=None, redoc_u
 
 def now_utc() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+def classify_source_status(record: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    raw = str(record.get("state") or record.get("status") or "").upper()
+    freshness = int(record.get("freshness_minutes") or 180)
+    last_ok = record.get("retrieved_at") or record.get("last_ok")
+    reason = record.get("reason")
+    if raw == "BLOCKED":
+        status = "blocked"
+    elif raw == "DISABLED":
+        status = "disabled"
+    elif raw not in {"AVAILABLE", "LIVE", "READY", "STALE"}:
+        status = "error"
+        reason = reason or "The last provider request failed or returned incomplete data."
+    else:
+        try:
+            stamp = datetime.fromisoformat(str(last_ok).replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                raise ValueError("timestamp_without_timezone")
+            age = (now - stamp.astimezone(timezone.utc)).total_seconds() / 60
+            if age < 0:
+                status, reason = "error", reason or "Provider timestamp is in the future."
+            elif age >= freshness or raw == "STALE":
+                status, reason = "stale", reason or "Last successful response is outside the freshness window."
+            else:
+                status = "available"
+        except (TypeError, ValueError):
+            status, reason = "error", reason or "No valid last successful response timestamp."
+    return {
+        "id": record["id"],
+        "name": record.get("name", record["id"]),
+        "status": status,
+        "last_ok": last_ok,
+        "freshness_minutes": freshness if status not in {"blocked", "disabled"} else None,
+        "reason": reason,
+        "source_url": record.get("source_url"),
+    }
+
+
+def build_reliability_contract(
+    active_records: list[dict[str, Any]],
+    forecast_rows: int,
+    forecast_last_ok: str | None,
+    generated_at: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    source_status = [classify_source_status(item, now) for item in active_records]
+    source_status.extend(dict(item) for item in BLOCKED_SOURCES)
+    active = [item for item in source_status if item["status"] in {"available", "stale", "error"}]
+    try:
+        stamp = datetime.fromisoformat(str(forecast_last_ok).replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise ValueError("timestamp_without_timezone")
+        forecast_age = (now - stamp.astimezone(timezone.utc)).total_seconds() / 60
+    except (TypeError, ValueError):
+        forecast_age = None
+    if forecast_rows < 100 or forecast_age is None or forecast_age < 0:
+        forecast_status = "error"
+        forecast_reason = "Forecast requires at least 100 rows and a valid provider timestamp."
+    elif forecast_age > 180:
+        forecast_status = "stale"
+        forecast_reason = "Forecast provider data is older than 180 minutes."
+    else:
+        forecast_status = "available"
+        forecast_reason = None
+    states = [item["status"] for item in source_status]
+    overall = "AVAILABLE" if all(value == "available" for value in states) and forecast_status == "available" else "PARTIAL"
+    return {
+        "schema_version": "1.1",
+        "generated_at": generated_at,
+        "status": overall,
+        "sources": active,
+        "blocked_sources": [dict(item) for item in BLOCKED_SOURCES],
+        "source_status": source_status,
+        "forecast": {
+            "status": forecast_status,
+            "rows": forecast_rows,
+            "last_ok": forecast_last_ok,
+            "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
+            "freshness_minutes": 180,
+            "reason": forecast_reason,
+        },
+        "reason": "Blocked sources are separated from connected sources and are not calculation inputs.",
+    }
+
 
 
 def finite(value: Any) -> float | None:
@@ -522,16 +608,17 @@ async def refresh_all() -> dict[str, Any]:
             comparison_areas[area] = {"temperature_c": first.get("temperature_c"), "precipitation_mm_next_interval": first.get("precipitation_mm"), "wind_gust_kmh": first.get("wind_gust_kmh"), "horizon_days": bundle.get("horizon_days"), "freshness": bundle.get("freshness", "LIVE")}
         comparison = {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL", "source": "MET Norway Locationforecast 2.0", "areas": comparison_areas, "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast."}
         planner = make_planner(forecasts, generated)
+        metno_timestamps = [bundle.get("retrieved_at") for bundle in forecasts.values() if bundle.get("retrieved_at")]
+        metno_last_ok = min(metno_timestamps) if metno_timestamps else None
         reliability_sources = [
-            {"id": "MET_NORWAY", "state": "LIVE" if all(bundle.get("freshness") == "LIVE" for bundle in forecasts.values()) else "STALE", "retrieved_at": max((bundle.get("retrieved_at") or "" for bundle in forecasts.values()), default=None), "source_url": METNO_URL, "reason": None if not errors else json.dumps(errors, ensure_ascii=False)},
-            {"id": "OPENTOPO_DATA", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "source_url": OPENTOPO_URL, "reason": elevation.get("reason")},
-            {"id": "OVERPASS", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "source_url": OVERPASS_URL, "reason": overpass.get("overpass_reason", overpass.get("reason"))},
-            {"id": "OPENSTREETMAP_API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "READY", "retrieved_at": overpass.get("retrieved_at"), "source_url": OSM_MAP_URL, "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Bounded OSM API fallback available; not needed on this refresh."},
-            {"id": "NOMINATIM", "state": "READY", "retrieved_at": None, "source_url": NOMINATIM_URL, "reason": "Geocoding is requested on demand; rate limited to one request per second."},
-            {"id": "OPENSTREETMAP_TILES", "state": "READY", "retrieved_at": None, "source_url": "https://www.openstreetmap.org", "reason": "Leaflet map uses standard OSM tiles with attribution."},
-            *BLOCKED_SOURCES,
+            {"id": "MET_NORWAY", "name": "MET Norway Locationforecast 2.0", "state": "ERROR" if errors else ("LIVE" if all(bundle.get("freshness") == "LIVE" for bundle in forecasts.values()) else "STALE"), "retrieved_at": metno_last_ok, "freshness_minutes": 180, "source_url": METNO_URL, "reason": json.dumps(errors, ensure_ascii=False) if errors else None},
+            {"id": "OPENTOPO_DATA", "name": "OpenTopoData SRTM90m", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "freshness_minutes": 10080, "source_url": OPENTOPO_URL, "reason": elevation.get("reason")},
+            {"id": "OVERPASS", "name": "Overpass API", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OVERPASS_URL, "reason": overpass.get("overpass_reason", overpass.get("reason"))},
+            {"id": "OPENSTREETMAP_API", "name": "OpenStreetMap bounded map API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "DISABLED", "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OSM_MAP_URL, "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Fallback was not used in this refresh."},
+            {"id": "NOMINATIM", "name": "Nominatim geocoding", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 60, "source_url": NOMINATIM_URL, "reason": "On-demand geocoding has not been called in this refresh."},
+            {"id": "OPENSTREETMAP_TILES", "name": "OpenStreetMap tiles", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 1440, "source_url": "https://www.openstreetmap.org", "reason": "Browser tile requests are not measured by the backend refresh."},
         ]
-        reliability = {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "sources": reliability_sources, "reason": "Some optional sources are blocked or partial; MET Norway is the active forecast source."}
+        reliability = build_reliability_contract(reliability_sources, forecast_rows, metno_last_ok, generated)
         products = {
             "conditions": conditions,
             "forecast": forecast_contract,

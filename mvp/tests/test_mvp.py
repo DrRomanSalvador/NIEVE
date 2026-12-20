@@ -36,7 +36,7 @@ def valid_products() -> dict:
     return {
         "conditions": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"temperature_c": -2.0}}, "reason": None},
         "forecast": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"rows": [{"valid_at": generated}], "horizon_days": 9}, "Panticosa": {"rows": [{"valid_at": generated}], "horizon_days": 9}}, "horizon_days": 9, "reason": None},
-        "map": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "centres": [{"name": "Formigal"}, {"name": "Panticosa"}], "reason": None},
+        "map": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "centres": [{"name": "Formigal"}, {"name": "Panticosa"}], "features": [{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-0.3, 42.7], [-0.301, 42.701]]}, "properties": {"source": "fixture"}}], "feature_count": 1, "reason": None},
         "history": {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "items": [], "reason": "Solo existe una captura."},
         "alerts": {"schema_version": "1.0", "generated_at": generated, "status": "EVALUATED", "alerts": [], "maximum_window_hours": 24, "reason": None},
         "comparison": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {}, "reason": None},

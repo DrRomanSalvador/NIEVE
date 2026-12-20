@@ -289,6 +289,22 @@ def test_forecast_rejects_underpopulated_resort_even_when_total_rows_exceed_100(
     assert "24 rows" in result["forecast"]["reason"]
 
 
+def test_forecast_rejects_short_horizon_for_one_resort():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=10)).isoformat()
+    result = server.build_reliability_contract(
+        metno_sources(last_ok),
+        120,
+        last_ok,
+        now.isoformat(),
+        now,
+        area_row_counts={"Formigal": 60, "Panticosa": 60},
+        area_horizons={"Formigal": 9, "Panticosa": 6},
+    )
+    assert result["forecast"]["status"] == "error"
+    assert "7 forecast days" in result["forecast"]["reason"]
+
+
 def test_blocked_sources_are_not_in_active_sources_or_marked_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()

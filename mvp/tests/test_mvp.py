@@ -226,20 +226,44 @@ def test_met_norway_age_four_hundred_minutes_is_stale():
     assert server.classify_source_status(record, now)["status"] == "stale"
 
 
+def metno_sources(last_ok: str, second_state: str = "LIVE") -> list[dict]:
+    return [
+        {"id": "met_norway_formigal", "name": "MET Norway · Formigal", "state": "LIVE", "retrieved_at": last_ok, "freshness_minutes": 180},
+        {"id": "met_norway_panticosa", "name": "MET Norway · Panticosa", "state": second_state, "retrieved_at": last_ok, "freshness_minutes": 180},
+    ]
+
+
 def test_forecast_zero_rows_is_error_and_120_rows_age_thirty_minutes_is_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=30)).isoformat()
-    empty = server.build_reliability_contract([], 0, last_ok, now.isoformat(), now)
-    valid = server.build_reliability_contract([], 120, last_ok, now.isoformat(), now)
+    active = metno_sources(last_ok)
+    empty = server.build_reliability_contract(active, 0, last_ok, now.isoformat(), now)
+    valid = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now)
     assert empty["forecast"]["status"] == "error"
     assert valid["forecast"]["status"] == "available"
     assert valid["forecast"]["rows"] == 120
 
 
+def test_forecast_is_error_when_one_resort_feed_failed_even_with_recent_rows():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=10)).isoformat()
+    result = server.build_reliability_contract(metno_sources(last_ok, "ERROR"), 120, last_ok, now.isoformat(), now)
+    assert result["forecast"]["status"] == "error"
+    assert result["forecast"]["reason"]
+
+
+def test_forecast_is_stale_when_one_resort_uses_a_fallback_snapshot():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=10)).isoformat()
+    result = server.build_reliability_contract(metno_sources(last_ok, "STALE"), 120, last_ok, now.isoformat(), now)
+    assert result["forecast"]["status"] == "stale"
+    assert result["forecast"]["reason"]
+
+
 def test_blocked_sources_are_not_in_active_sources_or_marked_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()
-    active = [{"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": last_ok, "freshness_minutes": 180}]
+    active = metno_sources(last_ok)
     result = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now)
     blocked_ids = {item["id"] for item in result["blocked_sources"]}
     active_ids = {item["id"] for item in result["sources"]}

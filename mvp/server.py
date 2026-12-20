@@ -290,10 +290,13 @@ def validate_contracts(products: dict[str, dict[str, Any]]) -> None:
         if value.get("status") in {"PARTIAL", "BLOCKED", "UNAVAILABLE", "NO_DATA"} and not value.get("reason"):
             raise ValueError(f"{name}:incomplete_status_requires_reason")
     forecast = products["forecast"]
-    rows = sum(len(bundle.get("rows", [])) for bundle in forecast.get("areas", {}).values())
+    area_data = forecast.get("areas", {})
+    if any(not area_data.get(area, {}).get("rows") for area in AREAS):
+        raise ValueError("forecast_missing_resort_rows")
+    rows = sum(len(bundle.get("rows", [])) for bundle in area_data.values())
     if rows <= 0:
         raise ValueError("forecast_has_zero_rows")
-    if int(forecast.get("horizon_days") or 0) < 7:
+    if int(forecast.get("horizon_days") or 0) < 7 or any(int(area_data[area].get("horizon_days") or 0) < 7 for area in AREAS):
         raise ValueError("forecast_horizon_less_than_7_days")
     if products["alerts"].get("maximum_window_hours") != 24:
         raise ValueError("alerts_window_must_be_24h")
@@ -352,10 +355,9 @@ async def refresh_all() -> dict[str, Any]:
                         forecasts[area] = fallback
             if not forecasts:
                 raise RuntimeError("MET Norway unavailable and no previous valid snapshot exists: " + json.dumps(errors, ensure_ascii=False))
-            # If one resort has no fresh or cached forecast, preserve an explicit null contract.
-            for area in AREAS:
-                if area not in forecasts:
-                    forecasts[area] = {"rows": [], "retrieved_at": None, "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL, "horizon_days": 0, "freshness": "UNAVAILABLE", "reason": errors.get(area, "No forecast available.")}
+            missing = [area for area in AREAS if area not in forecasts or not forecasts[area].get("rows")]
+            if missing:
+                raise RuntimeError("No current or cached forecast for required resorts: " + ", ".join(missing) + "; " + json.dumps(errors, ensure_ascii=False))
             elevation_task = fetch_elevations(client)
             map_task = fetch_overpass(client)
             (elevation, elevation_error), (overpass, overpass_error) = await asyncio.gather(elevation_task, map_task)
@@ -364,7 +366,7 @@ async def refresh_all() -> dict[str, Any]:
             bundle.setdefault("freshness", "LIVE")
             bundle.setdefault("reason", errors.get(area))
         forecast_rows = sum(len(bundle.get("rows", [])) for bundle in forecasts.values())
-        horizon = min((int(bundle.get("horizon_days") or 0) for bundle in forecasts.values() if bundle.get("rows")), default=0)
+        horizon = min((int(forecasts[area].get("horizon_days") or 0) for area in AREAS), default=0)
         if forecast_rows <= 0 or horizon < 7:
             raise RuntimeError(f"forecast validation failed: rows={forecast_rows}, horizon_days={horizon}")
         snapshot = {"generated_at": generated, "forecasts": forecasts, "elevation": elevation, "map": overpass}
@@ -428,7 +430,7 @@ async def refresh_all() -> dict[str, Any]:
             {"id": "OPENSTREETMAP_TILES", "state": "READY", "retrieved_at": None, "source_url": "https://www.openstreetmap.org", "reason": "Leaflet map uses standard OSM tiles with attribution."},
             *BLOCKED_SOURCES,
         ]
-        reliability = {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL" if errors or elevation.get("status") != "AVAILABLE" or overpass.get("status") != "AVAILABLE" else "AVAILABLE", "sources": reliability_sources, "reason": "Some optional sources are blocked or partial; MET Norway is the active forecast source."}
+        reliability = {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "sources": reliability_sources, "reason": "Some optional sources are blocked or partial; MET Norway is the active forecast source."}
         products = {
             "conditions": conditions,
             "forecast": forecast_contract,
@@ -526,6 +528,15 @@ async def debug_contracts():
             error = f"{type(exc).__name__}: {exc}"
         result[name] = {"exists": path.is_file(), "bytes": path.stat().st_size if path.is_file() else 0, "error": error}
     return {"contracts": result, "count": sum(1 for value in result.values() if value["exists"] and not value["error"]), "total": 8}
+
+
+@app.get("/api/contracts")
+async def all_contracts():
+    try:
+        payload = {name: read_contract(name) for name in CONTRACTS}
+        return JSONResponse(payload, headers={"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"})
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc))
 
 
 @app.get("/data/{name}.json")

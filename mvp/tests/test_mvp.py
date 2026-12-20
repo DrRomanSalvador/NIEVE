@@ -120,6 +120,9 @@ def test_mobile_interface_has_ten_panels_and_pdf_action():
     assert 'name="viewport"' in html
     assert 'id="print-report"' in html
     assert "window.print()" in html
+    assert 'history.replaceState(null,"","#"+b.dataset.tab)' in html
+    assert 'fetch("/api/contracts"' in html
+    assert "1800" in html
     assert "sin dato" in html
     assert "Ã" not in html
 

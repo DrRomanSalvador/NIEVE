@@ -239,13 +239,19 @@ def metno_sources(last_ok: str, second_state: str = "LIVE") -> list[dict]:
         {"id": "met_norway_panticosa", "name": "MET Norway · Panticosa", "state": second_state, "retrieved_at": last_ok, "freshness_minutes": 180},
     ]
 
+def complete_forecast_coverage() -> dict:
+    return {
+        "area_row_counts": {"Formigal": 60, "Panticosa": 60},
+        "area_horizons": {"Formigal": 9, "Panticosa": 9},
+    }
+
 
 def test_forecast_zero_rows_is_error_and_120_rows_age_thirty_minutes_is_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=30)).isoformat()
     active = metno_sources(last_ok)
-    empty = server.build_reliability_contract(active, 0, last_ok, now.isoformat(), now)
-    valid = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now)
+    empty = server.build_reliability_contract(active, 0, last_ok, now.isoformat(), now, **complete_forecast_coverage())
+    valid = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
     assert empty["forecast"]["status"] == "error"
     assert valid["forecast"]["status"] == "available"
     assert valid["forecast"]["rows"] == 120
@@ -254,7 +260,7 @@ def test_forecast_zero_rows_is_error_and_120_rows_age_thirty_minutes_is_availabl
 def test_forecast_is_error_when_one_resort_feed_failed_even_with_recent_rows():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()
-    result = server.build_reliability_contract(metno_sources(last_ok, "ERROR"), 120, last_ok, now.isoformat(), now)
+    result = server.build_reliability_contract(metno_sources(last_ok, "ERROR"), 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
     assert result["forecast"]["status"] == "error"
     assert result["forecast"]["reason"]
 
@@ -262,16 +268,48 @@ def test_forecast_is_error_when_one_resort_feed_failed_even_with_recent_rows():
 def test_forecast_is_stale_when_one_resort_uses_a_fallback_snapshot():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()
-    result = server.build_reliability_contract(metno_sources(last_ok, "STALE"), 120, last_ok, now.isoformat(), now)
+    result = server.build_reliability_contract(metno_sources(last_ok, "STALE"), 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
     assert result["forecast"]["status"] == "stale"
     assert result["forecast"]["reason"]
+
+
+def test_forecast_rejects_underpopulated_resort_even_when_total_rows_exceed_100():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=10)).isoformat()
+    result = server.build_reliability_contract(
+        metno_sources(last_ok),
+        120,
+        last_ok,
+        now.isoformat(),
+        now,
+        area_row_counts={"Formigal": 110, "Panticosa": 10},
+        area_horizons={"Formigal": 9, "Panticosa": 9},
+    )
+    assert result["forecast"]["status"] == "error"
+    assert "24 rows" in result["forecast"]["reason"]
+
+
+def test_forecast_rejects_short_horizon_for_one_resort():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=10)).isoformat()
+    result = server.build_reliability_contract(
+        metno_sources(last_ok),
+        120,
+        last_ok,
+        now.isoformat(),
+        now,
+        area_row_counts={"Formigal": 60, "Panticosa": 60},
+        area_horizons={"Formigal": 9, "Panticosa": 6},
+    )
+    assert result["forecast"]["status"] == "error"
+    assert "7 forecast days" in result["forecast"]["reason"]
 
 
 def test_blocked_sources_are_not_in_active_sources_or_marked_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()
     active = metno_sources(last_ok)
-    result = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now)
+    result = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
     blocked_ids = {item["id"] for item in result["blocked_sources"]}
     active_ids = {item["id"] for item in result["sources"]}
     assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo"} <= blocked_ids

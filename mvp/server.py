@@ -8,6 +8,7 @@ import os
 import shutil
 import time
 import uuid
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -27,6 +28,8 @@ METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
 OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OSM_MAP_URL = "https://api.openstreetmap.org/api/0.6/map"
+OSM_MAP_BBOXES = {"Formigal": "-0.410,42.750,-0.375,42.780", "Panticosa": "-0.295,42.690,-0.255,42.720"}
 OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
 AREAS = {
@@ -165,6 +168,84 @@ async def fetch_elevations(client: httpx.AsyncClient) -> tuple[dict[str, Any], s
         return {"status": "PARTIAL", "source": "OpenTopoData SRTM90m", "source_url": OPENTOPO_URL, "retrieved_at": now_utc(), "elevation_m": {area: None for area in AREAS}, "reason": str(exc), "daily_limit": 100}, str(exc)
 
 
+def parse_osm_map_xml(content: bytes, area: str) -> list[dict[str, Any]]:
+    """Convert a bounded OSM API map response into piste/aerialway GeoJSON features."""
+    root = ET.fromstring(content)
+    nodes: dict[str, tuple[float, float]] = {}
+    for node in root.findall("node"):
+        try:
+            nodes[str(node.attrib["id"])] = (float(node.attrib["lon"]), float(node.attrib["lat"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    features = []
+    for way in root.findall("way"):
+        tags = {tag.attrib.get("k"): tag.attrib.get("v") for tag in way.findall("tag")}
+        if "piste:type" not in tags and "aerialway" not in tags:
+            continue
+        coords = [list(nodes[nd.attrib["ref"]]) for nd in way.findall("nd") if nd.attrib.get("ref") in nodes]
+        if len(coords) < 2:
+            continue
+        features.append({
+            "type": "Feature",
+            "id": f"osm-way-{way.attrib.get('id')}",
+            "geometry": {"type": "LineString", "coordinates": coords},
+            "properties": {
+                "name": tags.get("name"),
+                "piste_type": tags.get("piste:type"),
+                "aerialway": tags.get("aerialway"),
+                "resort": area,
+                "source": "OpenStreetMap API map",
+            },
+        })
+    return features
+
+
+async def fetch_osm_map_fallback(client: httpx.AsyncClient, overpass_error: str) -> tuple[dict[str, Any], str | None]:
+    features: list[dict[str, Any]] = []
+    area_counts: dict[str, int] = {}
+    errors: dict[str, str] = {}
+    for index, (area, bbox) in enumerate(OSM_MAP_BBOXES.items()):
+        if index:
+            await asyncio.sleep(1.0)
+        try:
+            response = await client.get(
+                OSM_MAP_URL,
+                params={"bbox": bbox},
+                headers={"User-Agent": USER_AGENT, "Accept": "application/xml"},
+            )
+            response.raise_for_status()
+            area_features = parse_osm_map_xml(response.content, area)
+            area_counts[area] = len(area_features)
+            features.extend(area_features)
+        except Exception as exc:
+            errors[area] = f"{type(exc).__name__}: {exc}"
+            area_counts[area] = 0
+    covered = [area for area, count in area_counts.items() if count > 0]
+    reason = None
+    status = "AVAILABLE" if len(covered) == len(AREAS) else "PARTIAL"
+    if not features:
+        reason = "Overpass unavailable and bounded OpenStreetMap API fallback returned no piste/aerialway geometries."
+        if errors:
+            reason += " " + json.dumps(errors, ensure_ascii=False)
+    elif status == "PARTIAL":
+        reason = "OpenStreetMap API fallback returned geometries for " + ", ".join(covered) + " only."
+    result = {
+        "status": status,
+        "source": "OpenStreetMap API map fallback",
+        "source_url": OSM_MAP_URL,
+        "retrieved_at": now_utc(),
+        "features": features[:250],
+        "feature_count": len(features),
+        "feature_counts_by_area": area_counts,
+        "fallback_source": "OPENSTREETMAP_MAP_API",
+        "fallback_reason": overpass_error,
+        "overpass_state": "PARTIAL",
+        "overpass_reason": overpass_error,
+        "reason": reason,
+    }
+    return result, reason
+
+
 async def fetch_overpass(client: httpx.AsyncClient) -> tuple[dict[str, Any], str | None]:
     query = """
     [out:json][timeout:12];
@@ -176,8 +257,9 @@ async def fetch_overpass(client: httpx.AsyncClient) -> tuple[dict[str, Any], str
     );
     out geom;
     """
+    overpass_error = None
     try:
-        response = await client.post(OVERPASS_URL, data={"data": query}, headers={"User-Agent": USER_AGENT})
+        response = await client.post(OVERPASS_URL, data={"data": query}, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
         response.raise_for_status()
         payload = response.json()
         features = []
@@ -193,11 +275,25 @@ async def fetch_overpass(client: httpx.AsyncClient) -> tuple[dict[str, Any], str
                 "type": "Feature",
                 "id": f"osm-{element.get('type')}-{element.get('id')}",
                 "geometry": {"type": "LineString", "coordinates": coords},
-                "properties": {"name": tags.get("name"), "piste_type": tags.get("piste:type"), "aerialway": tags.get("aerialway"), "source": "OpenStreetMap"},
+                "properties": {"name": tags.get("name"), "piste_type": tags.get("piste:type"), "aerialway": tags.get("aerialway"), "source": "OpenStreetMap Overpass API"},
             })
-        return {"status": "AVAILABLE" if features else "PARTIAL", "source": "OpenStreetMap Overpass API", "source_url": OVERPASS_URL, "retrieved_at": now_utc(), "features": features, "feature_count": len(features), "reason": None if features else "No mapped piste/lift geometries returned for the requested bounding boxes."}, None
+        if features:
+            return {
+                "status": "AVAILABLE",
+                "source": "OpenStreetMap Overpass API",
+                "source_url": OVERPASS_URL,
+                "retrieved_at": now_utc(),
+                "features": features,
+                "feature_count": len(features),
+                "overpass_state": "LIVE",
+                "overpass_reason": None,
+                "fallback_source": None,
+                "reason": None,
+            }, None
+        overpass_error = "Overpass returned zero piste/aerialway geometries."
     except Exception as exc:
-        return {"status": "PARTIAL", "source": "OpenStreetMap Overpass API", "source_url": OVERPASS_URL, "retrieved_at": now_utc(), "features": [], "feature_count": 0, "reason": str(exc)}, str(exc)
+        overpass_error = f"{type(exc).__name__}: {exc}"
+    return await fetch_osm_map_fallback(client, overpass_error)
 
 
 def daily_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -300,6 +396,8 @@ def validate_contracts(products: dict[str, dict[str, Any]]) -> None:
         raise ValueError("alerts_window_must_be_24h")
     if len(products["map"].get("centres", [])) != 2:
         raise ValueError("map_requires_both_resorts")
+    if not products["map"].get("features") and not products["map"].get("reason"):
+        raise ValueError("map_without_features_requires_reason")
 
 
 def publish_atomic(products: dict[str, dict[str, Any]]) -> None:
@@ -398,10 +496,14 @@ async def refresh_all() -> dict[str, Any]:
         }
         map_contract = {
             "schema_version": "1.0", "generated_at": generated, "status": overpass.get("status", "PARTIAL"),
-            "source": "OpenStreetMap + Overpass API", "source_url": OVERPASS_URL,
+            "source": overpass.get("source", "OpenStreetMap + Overpass API"), "source_url": overpass.get("source_url", OVERPASS_URL),
             "tile_url": OSM_TILES, "attribution": "© OpenStreetMap contributors",
             "centres": [{"name": area, **coords, "elevation_m": elevation.get("elevation_m", {}).get(area)} for area, coords in AREAS.items()],
             "features": overpass.get("features", []), "feature_count": overpass.get("feature_count", 0),
+            "feature_counts_by_area": overpass.get("feature_counts_by_area", {}),
+            "overpass_state": overpass.get("overpass_state", overpass.get("status", "PARTIAL")),
+            "fallback_source": overpass.get("fallback_source"),
+            "fallback_reason": overpass.get("fallback_reason"),
             "reason": overpass.get("reason"),
         }
         if map_contract["status"] == "PARTIAL" and not map_contract["reason"]:
@@ -423,7 +525,8 @@ async def refresh_all() -> dict[str, Any]:
         reliability_sources = [
             {"id": "MET_NORWAY", "state": "LIVE" if all(bundle.get("freshness") == "LIVE" for bundle in forecasts.values()) else "STALE", "retrieved_at": max((bundle.get("retrieved_at") or "" for bundle in forecasts.values()), default=None), "source_url": METNO_URL, "reason": None if not errors else json.dumps(errors, ensure_ascii=False)},
             {"id": "OPENTOPO_DATA", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "source_url": OPENTOPO_URL, "reason": elevation.get("reason")},
-            {"id": "OVERPASS", "state": overpass.get("status"), "retrieved_at": overpass.get("retrieved_at"), "source_url": OVERPASS_URL, "reason": overpass.get("reason")},
+            {"id": "OVERPASS", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "source_url": OVERPASS_URL, "reason": overpass.get("overpass_reason", overpass.get("reason"))},
+            {"id": "OPENSTREETMAP_API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "READY", "retrieved_at": overpass.get("retrieved_at"), "source_url": OSM_MAP_URL, "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Bounded OSM API fallback available; not needed on this refresh."},
             {"id": "NOMINATIM", "state": "READY", "retrieved_at": None, "source_url": NOMINATIM_URL, "reason": "Geocoding is requested on demand; rate limited to one request per second."},
             {"id": "OPENSTREETMAP_TILES", "state": "READY", "retrieved_at": None, "source_url": "https://www.openstreetmap.org", "reason": "Leaflet map uses standard OSM tiles with attribution."},
             *BLOCKED_SOURCES,

@@ -358,7 +358,7 @@ async def refresh_all() -> dict[str, Any]:
                     forecasts[area] = {"rows": [], "retrieved_at": None, "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL, "horizon_days": 0, "freshness": "UNAVAILABLE", "reason": errors.get(area, "No forecast available.")}
             elevation_task = fetch_elevations(client)
             map_task = fetch_overpass(client)
-            elevation, overpass = await asyncio.gather(elevation_task, map_task)
+            (elevation, elevation_error), (overpass, overpass_error) = await asyncio.gather(elevation_task, map_task)
         generated = now_utc()
         for area, bundle in forecasts.items():
             bundle.setdefault("freshness", "LIVE")

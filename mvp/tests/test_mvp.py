@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+import server
+
+
+def metno_payload(hours: int = 200) -> dict:
+    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    timeseries = []
+    for index in range(hours):
+        stamp = start + timedelta(hours=index)
+        timeseries.append({
+            "time": stamp.isoformat().replace("+00:00", "Z"),
+            "data": {
+                "instant": {"details": {
+                    "air_temperature": -3.0,
+                    "relative_humidity": 80.0,
+                    "wind_speed": 5.0,
+                    "wind_speed_of_gust": 12.0,
+                    "cloud_area_fraction": 60.0,
+                }},
+                "next_1_hours": {"summary": {"symbol_code": "snow"}, "details": {"precipitation_amount": 1.5}},
+            },
+        })
+    return {"properties": {"timeseries": timeseries}}
+
+
+def valid_products() -> dict:
+    generated = "2026-12-20T00:00:00Z"
+    return {
+        "conditions": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"temperature_c": -2.0}}, "reason": None},
+        "forecast": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {"Formigal": {"rows": [{"valid_at": generated}]}}, "horizon_days": 9, "reason": None},
+        "map": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "centres": [{"name": "Formigal"}, {"name": "Panticosa"}], "reason": None},
+        "history": {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "items": [], "reason": "Solo existe una captura."},
+        "alerts": {"schema_version": "1.0", "generated_at": generated, "status": "EVALUATED", "alerts": [], "maximum_window_hours": 24, "reason": None},
+        "comparison": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {}, "reason": None},
+        "planner": {"schema_version": "1.0", "generated_at": generated, "areas": {}, "reason": None},
+        "reliability": {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "sources": [], "reason": "Algunas fuentes están bloqueadas."},
+    }
+
+
+def test_metno_parser_converts_wind_and_preserves_precipitation_units():
+    rows = server.parse_metno(metno_payload(10))
+    assert rows[0]["precipitation_mm"] == 1.5
+    assert rows[0]["wind_speed_kmh"] == 18.0
+    assert rows[0]["wind_gust_kmh"] == pytest.approx(43.2)
+    assert rows[0]["snow_depth_cm"] is None
+    assert rows[0]["snowfall_cm"] is None
+    assert rows[0]["data_type"] == "forecast_not_observation"
+
+
+def test_forecast_horizon_requires_at_least_seven_days():
+    products = valid_products()
+    products["forecast"]["horizon_days"] = 6
+    with pytest.raises(ValueError, match="forecast_horizon_less_than_7_days"):
+        server.validate_contracts(products)
+
+
+def test_alerts_are_bounded_to_24_hours():
+    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    rows = []
+    for index in range(40):
+        rows.append({
+            "valid_at": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z"),
+            "precipitation_mm": 1.0,
+            "wind_gust_kmh": 70.0,
+            "wet_bulb_c": -1.0,
+        })
+    result = server.make_alerts({"Formigal": {"rows": rows, "source": "fixture"}}, "2026-12-20T00:00:00Z")
+    assert result["maximum_window_hours"] == 24
+    assert all(item["window_hours"] <= 24 for item in result["alerts"])
+    assert all(item["horizon"] == "24h" for item in result["alerts"])
+
+
+def test_zero_favourable_planner_hours_have_reason():
+    rows = [{"wet_bulb_c": -1.0, "precipitation_period_hours": 1}]
+    result = server.make_planner({"Formigal": {"rows": rows, "source": "fixture"}}, "2026-12-20T00:00:00Z")
+    item = result["areas"]["Formigal"]
+    assert item["favourable_forecast_hours_screening"] == 0
+    assert item["status"] == "NO_FAVOURABLE_WINDOW"
+    assert item["reason"]
+
+
+def test_all_eight_contracts_validate_and_utf8_publish_is_atomic(tmp_path, monkeypatch):
+    products = valid_products()
+    products["reliability"]["sources"] = [{"id": "AEMET", "state": "BLOCKED", "reason": "Sin clave"}]
+    monkeypatch.setattr(server, "DATA_ROOT", tmp_path)
+    monkeypatch.setattr(server, "CURRENT_DIR", tmp_path / "current")
+    server.publish_atomic(products)
+    assert len(list((tmp_path / "current").glob("*.json"))) == 8
+    text = (tmp_path / "current" / "reliability.json").read_text(encoding="utf-8")
+    assert "Sin clave" in text
+    assert "Ã" not in text
+    assert json.loads(text)["sources"][0]["state"] == "BLOCKED"
+
+
+def test_contract_validator_rejects_empty_forecast():
+    products = valid_products()
+    products["forecast"]["areas"] = {"Formigal": {"rows": []}}
+    with pytest.raises(ValueError, match="forecast_has_zero_rows"):
+        server.validate_contracts(products)
+
+
+def test_map_requires_both_resorts():
+    products = valid_products()
+    products["map"]["centres"] = [{"name": "Formigal"}]
+    with pytest.raises(ValueError, match="map_requires_both_resorts"):
+        server.validate_contracts(products)
+
+
+def test_mobile_interface_has_ten_panels_and_pdf_action():
+    html = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
+    assert html.count('data-tab="') == 10
+    assert 'name="viewport"' in html
+    assert 'id="print-report"' in html
+    assert "window.print()" in html
+    assert "sin dato" in html
+    assert "Ã" not in html

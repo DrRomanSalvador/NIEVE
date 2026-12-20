@@ -940,12 +940,4 @@ async def manual_refresh():
         raise HTTPException(503, detail={"status": "FAILED", "reason": str(exc)})
 
 
-@app.get("/ready")
-async def ready():
-    snapshot = readiness_snapshot()
-    payload = {"status": "ready" if snapshot["data_ready"] else "not_ready", **snapshot}
-    return JSONResponse(
-        payload,
-        status_code=200 if snapshot["data_ready"] else 503,
-        headers={"Cache-Control": "no-store"},
-    )
+

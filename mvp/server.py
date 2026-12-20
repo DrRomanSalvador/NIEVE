@@ -782,29 +782,101 @@ async def index():
     return FileResponse(ROOT / "index.html")
 
 
-@app.get("/health")
-async def health():
+def readiness_snapshot() -> dict[str, Any]:
     counts = {}
-    total = 0
-    forecast_rows = 0
-    horizon = 0
+    contract_count = 0
     for name in CONTRACTS:
         path = CURRENT_DIR / f"{name}.json"
         size = path.stat().st_size if path.is_file() else 0
-        total += bool(size)
+        contract_count += bool(size)
         counts[name] = {"bytes": size, "exists": bool(size)}
-    resort_rows = {}
+
+    forecast_rows = 0
+    resort_rows = {area: 0 for area in AREAS}
+    area_horizons = {area: 0 for area in AREAS}
+    daily_days = {area: 0 for area in AREAS}
+    forecast_status = "error"
+    horizon = 0
+    reason = "Forecast readiness has not been established."
     try:
         forecast = read_contract("forecast")
-        forecast_areas = forecast.get("areas", {})
-        resort_rows = {area: len(forecast_areas.get(area, {}).get("rows", [])) for area in AREAS}
+        reliability = read_contract("reliability")
+        daily = read_contract("daily")
+        forecast_areas = forecast.get("areas", {}) if isinstance(forecast.get("areas"), dict) else {}
+        resort_rows = {
+            area: len(forecast_areas.get(area, {}).get("rows", []))
+            if isinstance(forecast_areas.get(area), dict) else 0
+            for area in AREAS
+        }
         forecast_rows = sum(resort_rows.values())
-        horizon = int(forecast.get("horizon_days") or 0)
-    except Exception:
-        pass
-    valid = total == 8 and forecast_rows > 0 and horizon >= 7 and all(count > 0 for count in resort_rows.values())
-    payload = {"status": "ok" if valid else "degraded", "contract_count": total, "contracts": counts, "forecast_rows": forecast_rows, "resort_rows": resort_rows, "horizon_days": horizon, "generated_at": now_utc()}
-    return JSONResponse(payload, status_code=200 if valid else 503, headers={"Cache-Control": "no-store"})
+
+        reliability_forecast = reliability.get("forecast", {}) if isinstance(reliability.get("forecast"), dict) else {}
+        forecast_status = str(reliability_forecast.get("status", "error")).lower()
+        area_row_counts = reliability_forecast.get("area_row_counts", {})
+        if isinstance(area_row_counts, dict) and area_row_counts:
+            resort_rows = {area: int(area_row_counts.get(area, resort_rows[area]) or 0) for area in AREAS}
+            forecast_rows = sum(resort_rows.values())
+
+        stored_horizons = reliability_forecast.get("area_horizons_days", {})
+        if isinstance(stored_horizons, dict) and stored_horizons:
+            area_horizons = {area: int(stored_horizons.get(area, 0) or 0) for area in AREAS}
+        else:
+            common_horizon = int(forecast.get("horizon_days") or 0)
+            area_horizons = {area: common_horizon for area in AREAS}
+        horizon = min(area_horizons.values(), default=0)
+
+        daily_areas = daily.get("areas", {}) if isinstance(daily.get("areas"), dict) else {}
+        daily_days = {
+            area: len(daily_areas.get(area, [])) if isinstance(daily_areas.get(area), list) else 0
+            for area in AREAS
+        }
+
+        ready = (
+            contract_count == len(CONTRACTS)
+            and forecast_status == "available"
+            and forecast_rows >= 100
+            and all(resort_rows[area] >= 24 for area in AREAS)
+            and all(area_horizons[area] >= 7 for area in AREAS)
+            and all(daily_days[area] >= 7 for area in AREAS)
+        )
+        reason = None if ready else (
+            "Readiness requires all contracts, an available forecast, at least 100 total rows, "
+            "24 rows and 7 forecast days per resort, and 7 daily aggregates per resort."
+        )
+    except Exception as exc:
+        ready = False
+        reason = f"Readiness could not be established: {type(exc).__name__}."
+
+    return {
+        "data_ready": ready,
+        "readiness_reason": reason,
+        "contract_count": contract_count,
+        "contracts": counts,
+        "forecast_status": forecast_status,
+        "forecast_rows": forecast_rows,
+        "resort_rows": resort_rows,
+        "area_horizons_days": area_horizons,
+        "daily_days_by_area": daily_days,
+        "horizon_days": horizon,
+    }
+
+
+@app.get("/health")
+async def health():
+    snapshot = readiness_snapshot()
+    payload = {"status": "ok", **snapshot, "generated_at": now_utc()}
+    return JSONResponse(payload, status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/ready")
+async def ready():
+    snapshot = readiness_snapshot()
+    payload = {"status": "ready" if snapshot["data_ready"] else "not_ready", **snapshot}
+    return JSONResponse(
+        payload,
+        status_code=200 if snapshot["data_ready"] else 503,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/debug/contracts")

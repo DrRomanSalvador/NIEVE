@@ -433,7 +433,7 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             continue
         start = datetime.fromisoformat(rows[0]["valid_at"].replace("Z", "+00:00"))
         end = start + timedelta(hours=24)
-        window = [row for row in rows if start <= datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) <= end]
+        window = [row for row in rows if start <= datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) < end]
         if len(window) < 2:
             partial.append(f"{area}:24h_window_incomplete")
         precip = [finite(row.get("precipitation_mm")) for row in window]

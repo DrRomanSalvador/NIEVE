@@ -39,7 +39,7 @@ def valid_products() -> dict:
         "history": {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "items": [], "reason": "Solo existe una captura."},
         "alerts": {"schema_version": "1.0", "generated_at": generated, "status": "EVALUATED", "alerts": [], "maximum_window_hours": 24, "reason": None},
         "comparison": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {}, "reason": None},
-        "planner": {"schema_version": "1.0", "generated_at": generated, "areas": {}, "reason": None},
+        "planner": {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE", "areas": {}, "reason": None},
         "reliability": {"schema_version": "1.0", "generated_at": generated, "status": "PARTIAL", "sources": [], "reason": "Algunas fuentes están bloqueadas."},
     }
 

@@ -129,6 +129,9 @@ def test_mobile_interface_has_ten_panels_and_pdf_action():
     assert "1800" in html
     assert "sin dato" in html
     assert "renderReliability" in html
+    assert "Fuentes consultadas" in html
+    assert "Fuentes bloqueadas" in html
+    assert "source_status" in html
     assert ".source-badge.available" in html
     assert ".source-badge.stale" in html
     assert ".source-badge.blocked" in html

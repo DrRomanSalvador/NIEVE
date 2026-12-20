@@ -73,7 +73,7 @@ function renderReliability(r){
  const card=s=>{
   const status=["available","stale","blocked","error","disabled"].includes(s.status)?s.status:"error";
   const detail=[s.last_ok?"Último éxito: "+s.last_ok:null,s.reason||null].filter(Boolean).join(" · ");
-  return "<div class='source-item'><div class='source-head'><b>"+esc(s.name||s.id)+"</b><span class='status "+status+"'>"+esc(status)+"</span></div><div class='source-detail'>"+esc(detail||"Sin incidencias registradas.")+"</div></div>";
+  return "<div class='source-item'><div class='source-head'><b>"+esc(s.name||s.id)+"</b><span class='source-badge "+status+"'>"+esc(status)+"</span></div><div class='source-detail'>"+esc(detail||"Sin incidencias registradas.")+"</div></div>";
  };
  const group=(title,items)=>"<h3>"+title+"</h3>"+(items.length?items.map(card).join(""):"<p class='muted'>Sin fuentes en esta categoría.</p>");
  const blocked=states.filter(s=>s.status==="blocked");

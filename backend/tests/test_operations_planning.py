@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.operations_planning import (
@@ -31,12 +32,12 @@ def _payload():
 
 def test_operations_api_key_fails_closed(monkeypatch):
     monkeypatch.delenv("NIEVE_OPERATIONS_API_KEY", raising=False)
-    with pytest.raises(Exception) as missing:
+    with pytest.raises(HTTPException) as missing:
         require_operations_key("anything")
     assert getattr(missing.value, "status_code", None) == 503
 
     monkeypatch.setenv("NIEVE_OPERATIONS_API_KEY", "expected-secret")
-    with pytest.raises(Exception) as invalid:
+    with pytest.raises(HTTPException) as invalid:
         require_operations_key("wrong-secret")
     assert getattr(invalid.value, "status_code", None) == 401
     assert require_operations_key("expected-secret") is None

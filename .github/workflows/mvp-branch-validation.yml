@@ -53,6 +53,11 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:nieve_ci_password@localhost:5432/nieve_ci
+      READONLY_DATABASE_URL: postgresql://nieve_readonly_ci:nieve_readonly_ci_password@localhost:5432/nieve_ci_empty
+      AUTO_INIT_TRUE_DATABASE_URL: postgresql://postgres:nieve_ci_password@localhost:5432/nieve_ci_autoinit
+      AUTO_INIT_EMPTY_SCHEMA_TEST: "1"
+      AUTO_INIT_READY_TEST: "1"
+      READINESS_EXPECTED_STATUS: ready
       MIGRATION_TEST_POSTGIS: "1"
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +68,25 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install backend dependencies
         run: python -m pip install -r backend/requirements.txt
+      - name: Initialize isolated PostGIS databases and read-only role
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+
+          admin_url = os.environ["DATABASE_URL"]
+          with psycopg.connect(admin_url, autocommit=True) as connection:
+              connection.execute(
+                  "CREATE ROLE nieve_readonly_ci LOGIN PASSWORD %s",
+                  ("nieve_readonly_ci_password",),
+              )
+              connection.execute("CREATE DATABASE nieve_ci_empty TEMPLATE template_postgis")
+              connection.execute("CREATE DATABASE nieve_ci_autoinit TEMPLATE template_postgis")
+              connection.execute("GRANT CONNECT ON DATABASE nieve_ci_empty TO nieve_readonly_ci")
+          with psycopg.connect(os.environ["READONLY_DATABASE_URL"]) as connection:
+              connection.execute("GRANT USAGE ON SCHEMA public TO nieve_readonly_ci")
+              connection.execute("GRANT SELECT ON ALL TABLES IN SCHEMA public TO nieve_readonly_ci")
+          PY
       - name: Initialize isolated PostGIS schema
         run: |
           python - <<'PY'

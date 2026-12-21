@@ -1,8 +1,6 @@
 name: SAIH public historical snow-data discovery
 
 on:
-  pull_request:
-  push:
   workflow_dispatch:
 
 concurrency:

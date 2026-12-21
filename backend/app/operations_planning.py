@@ -6,11 +6,13 @@ trained weather-sensitive demand model and must not be presented as one.
 import bisect
 import csv
 import io
+import json
 import os
 import secrets
 from collections import defaultdict
 from datetime import date
 from math import ceil
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
@@ -30,6 +32,38 @@ router = APIRouter(
     dependencies=[Depends(require_operations_key)],
 )
 MIN_MATCHING_HISTORY = 3
+
+IAEST_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "iaest_context.json"
+
+
+def load_iaest_tourism_context() -> dict:
+    """Load a published regional tourism snapshot without converting it to resort visits."""
+    try:
+        context = json.loads(IAEST_CONTEXT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="iaest_context_unavailable") from exc
+    source = context.get("source", {})
+    if (
+        context.get("schema_version") != "1.0.0"
+        or source.get("id") != "iaest_tourism_context"
+        or source.get("geographic_scope") != "Pirineo aragonés"
+        or source.get("reference_period") != "2026-03"
+        or not isinstance(context.get("categories"), list)
+        or len(context["categories"]) != 4
+    ):
+        raise HTTPException(status_code=503, detail="iaest_context_contract_invalid")
+    context["interpretation"] = (
+        "Regional monthly accommodation indicators only. Not Formigal/Panticosa skier visits, "
+        "daily resort demand, lift usage or a workforce forecast. Do not feed these values "
+        "into station-level staffing calculations without a separately validated model."
+    )
+    return context
+
+
+@router.get("/tourism-context")
+def get_iaest_tourism_context() -> dict:
+    return load_iaest_tourism_context()
+
 
 
 class StrictInputModel(BaseModel):

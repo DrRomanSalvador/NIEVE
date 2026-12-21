@@ -146,7 +146,7 @@ Validación: rolling-origin temporal, holdout de temporada y holdout por estaci�
 8. Módulo de nieve producida con telemetría y límites verificados.
 9. Seguridad, RGPD, auditoría, roles y aprobación humana.
 
-## 7. Capacidades backend implementadas en la rama de producto
+## 8. Capacidades backend implementadas en la rama de producto
 
 La rama incorpora una primera API stateless de planificación y tres herramientas de control de datos/validación. Su disponibilidad en producción depende de merge, CI y despliegue; una rama abierta no equivale a servicio operativo.
 
@@ -177,7 +177,7 @@ Ejemplo de registro:
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.
 
 
-## 8. Dirección por estación: contrato de salida
+## 9. Dirección por estación: contrato de salida
 
 La respuesta de planificación separa explícitamente Formigal y Panticosa. Además del detalle por día/zona/actividad, expone:
 - `coverage_by_resort`: periodos evaluados, recomendaciones disponibles y periodos sin recomendación por estación.

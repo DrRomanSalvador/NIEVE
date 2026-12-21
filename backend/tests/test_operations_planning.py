@@ -36,6 +36,10 @@ def test_iaest_context_is_regional_and_never_promoted_to_resort_visits():
     assert context["source"]["geographic_scope"] == "Pirineo aragonés"
     assert context["source"]["reference_period"] == "2026-03"
     assert len(context["categories"]) == 4
+    assert {row["type"]: (row["travelers"], row["overnights"]) for row in context["categories"]} == {
+        "hoteles": (69140, 173622), "turismo_rural": (7420, 20254),
+        "apartamentos_turisticos": (9795, 23688), "campings": (7611, 20733),
+    }
     assert "Not Formigal/Panticosa skier visits" in context["interpretation"]
     assert context["source"]["license_status"] == "LICENSE_REVIEW_REQUIRED_FOR_COMMERCIAL_REUSE"
 

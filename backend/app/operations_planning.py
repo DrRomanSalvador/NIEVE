@@ -80,6 +80,7 @@ def load_weather_context() -> dict:
         or source.get("id") != "nevasport_joseba_forecast"
         or source.get("valid_from") != "2026-12-19"
         or source.get("valid_until") != "2026-12-23"
+        or source.get("forecast_skill_validation") != "NOT_BACKTESTED"
         or forecast.get("snow_accumulation_cm", {}).get("formigal", {}).get("min") != 100
         or forecast.get("snow_accumulation_cm", {}).get("panticosa", {}).get("approx") != 100
         or context.get("secondary_source", {}).get("status") != "UNVERIFIED"

@@ -35,6 +35,8 @@ def test_iaest_context_is_regional_and_never_promoted_to_resort_visits():
     context = load_iaest_tourism_context()
     assert context["source"]["geographic_scope"] == "Pirineo aragonés"
     assert context["source"]["reference_period"] == "2026-03"
+    assert context["source"]["latest_available_reference_period"] == "2026-10"
+    assert context["source"]["latest_available_data_status"] == "NOT_YET_IMPORTED"
     assert len(context["categories"]) == 4
     assert {row["type"]: (row["travelers"], row["overnights"]) for row in context["categories"]} == {
         "hoteles": (69140, 173622), "turismo_rural": (7420, 20254),

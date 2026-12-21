@@ -371,14 +371,12 @@ def test_input_contract_rejects_extra_fields_and_coercion():
 def test_input_contract_strips_strings_and_rejects_blank_values():
     row = DemandObservation(resort="formigal", 
         day=date(2026, 12, 1), zone="  Anayet  ", activity=" rental ",
-        visitors=120,
-    , open=True)
+        visitors=120, open=True)
     assert row.zone == "Anayet"
     assert row.activity == "rental"
     with pytest.raises(ValidationError):
         DemandObservation(resort="formigal", 
-            day=date(2026, 12, 1), zone="   ", activity="rental", visitors=120,
-        , open=True)
+            day=date(2026, 12, 1), zone="   ", activity="rental", visitors=120, open=True)
 
 
 def test_input_contract_rejects_non_finite_and_coerced_numeric_values():

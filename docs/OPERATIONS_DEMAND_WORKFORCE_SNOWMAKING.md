@@ -181,7 +181,7 @@ El backtest es descriptivo y evalúa únicamente el baseline histórico. No acre
 
 La respuesta de planificación separa explícitamente Formigal y Panticosa. Además del detalle por día/zona/actividad, expone:
 - `coverage_by_resort`: periodos evaluados, recomendaciones disponibles y periodos sin recomendación por estación.
-- `aggregate_cost_by_resort_eur`: coste cargado P50/P90 agregado por estación, calculado únicamente sobre periodos con recomendación válida.
-- `aggregate_cost_eur`: total combinado de los periodos válidos de ambas estaciones; no debe sustituir los subtotales por estación ni interpretarse como presupuesto aprobado.
+- `sum_of_period_cost_quantiles_by_resort_eur`: suma aritmética de las estimaciones P50/P90 de coste de cada periodo válido, separada por estación. No es un cuantil de coste de cartera/temporada ni modela dependencia entre periodos.
+- `aggregate_cost_eur`: suma combinada de las estimaciones de coste por periodo de ambas estaciones. Sus P50/P90 son sumas de cuantiles por periodo, no cuantiles conjuntos; no deben interpretarse como distribución de coste total ni presupuesto aprobado.
 
 La ausencia de históricos suficientes o de estándares aprobados produce abstención para el periodo afectado. Un resultado disponible es un baseline empírico de escenario, no una previsión validada ni una orden de plantilla. El responsable debe poder revisar los datos, estándares, supuestos, periodos sin cobertura y costes de cada estación por separado antes de aprobar cualquier decisión.

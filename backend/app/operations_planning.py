@@ -34,6 +34,7 @@ router = APIRouter(
 MIN_MATCHING_HISTORY = 3
 
 IAEST_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "iaest_context.json"
+WEATHER_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "weather_context.json"
 
 
 def load_iaest_tourism_context() -> dict:
@@ -63,6 +64,37 @@ def load_iaest_tourism_context() -> dict:
 @router.get("/tourism-context")
 def get_iaest_tourism_context() -> dict:
     return load_iaest_tourism_context()
+
+
+def load_weather_context() -> dict:
+    """Load an attributed, short-lived editorial forecast without promoting it to observations."""
+    try:
+        context = json.loads(WEATHER_CONTEXT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="weather_context_unavailable") from exc
+    source = context.get("source", {})
+    forecast = context.get("regional_forecast", {})
+    if (
+        context.get("schema_version") != "1.0.0"
+        or context.get("status") != "REFERENCE_ONLY"
+        or source.get("id") != "nevasport_joseba_forecast"
+        or source.get("valid_from") != "2026-12-19"
+        or source.get("valid_until") != "2026-12-23"
+        or forecast.get("snow_accumulation_cm", {}).get("formigal", {}).get("min") != 100
+        or forecast.get("snow_accumulation_cm", {}).get("panticosa", {}).get("approx") != 100
+        or context.get("secondary_source", {}).get("status") != "UNVERIFIED"
+    ):
+        raise HTTPException(status_code=503, detail="weather_context_contract_invalid")
+    context["interpretation"] = (
+        "External editorial forecast only. Values are forecasts, not observed snowfall or snow depth. "
+        "This context must not feed operational alerts, snowmaking, opening decisions or workforce calculations."
+    )
+    return context
+
+
+@router.get("/forecast-context")
+def get_weather_forecast_context() -> dict:
+    return load_weather_context()
 
 
 

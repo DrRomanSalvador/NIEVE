@@ -424,3 +424,95 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .history-filter input { min-width:125px; }
 .history-export-grid h3 { margin:0; }
 .history-export-grid > article > a { color:var(--ice); }
+
+
+/* Official CAP alerts remain visually separate from experimental model signals. */
+.official-alerts {
+  margin: 12px 0 16px;
+  padding: 12px;
+  border: 1px solid #547184;
+  border-radius: 12px;
+  background: #0c202d;
+}
+.official-alerts-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.official-alerts-heading h3,
+.model-alerts-heading h3 { margin: 0; font-size: .96rem; }
+.official-alerts-heading p,
+.model-alerts-heading p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: .72rem;
+  line-height: 1.45;
+}
+#official-alerts-refresh {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 1px solid #527d91;
+  border-radius: 8px;
+  background: #17384a;
+  color: var(--white);
+  font-weight: 700;
+}
+#official-alerts-refresh:disabled { opacity: .6; cursor: wait; }
+.official-alert-status {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-left: 3px solid #79a8bd;
+  background: #132d3d;
+  color: var(--white);
+  font-size: .75rem;
+  line-height: 1.45;
+}
+.official-alert-list { display: grid; gap: 8px; }
+.official-alert-card {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #142b39;
+  overflow-wrap: anywhere;
+}
+.official-alert-card.is-stale { border-style: dashed; opacity: .82; }
+.official-alert-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 9px;
+}
+.official-alert-card-head strong { font-size: .83rem; line-height: 1.35; }
+.official-alert-severity {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border: 1px solid #7893a3;
+  border-radius: 6px;
+  color: var(--white);
+  font-size: .65rem;
+  font-weight: 700;
+}
+.official-alert-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 9px 0;
+}
+.official-alert-card dl > div { min-width: 0; }
+.official-alert-card dt { color: var(--muted); font-size: .65rem; }
+.official-alert-card dd { margin: 2px 0 0; color: var(--white); font-size: .72rem; }
+.official-alert-card p { margin: 7px 0; color: var(--white); font-size: .73rem; line-height: 1.45; }
+.official-alert-card a { color: var(--ice); font-size: .73rem; font-weight: 700; }
+.official-alert-updated { margin: 8px 0 0; color: var(--muted); font-size: .65rem; }
+.model-alerts-heading {
+  margin: 12px 0 8px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+@media(max-width:520px) {
+  .official-alerts-heading { flex-direction: column; }
+  #official-alerts-refresh { width: 100%; }
+  .official-alert-card-head { flex-direction: column; }
+}

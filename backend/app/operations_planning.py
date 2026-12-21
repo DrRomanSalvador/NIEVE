@@ -108,6 +108,14 @@ FORMIGAL_WEATHER_COLS = [
 ]
 
 
+def _valid_weather_number(value) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, int):
+        return abs(value) <= 1_000_000_000
+    return isfinite(value) and abs(value) <= 1_000_000_000
+
+
 def _parse_feed_timestamp(value: str) -> datetime:
     if not isinstance(value, str):
         raise ValueError("generated_utc_missing")
@@ -142,7 +150,7 @@ async def load_formigal_weather_snapshot() -> dict:
             raise ValueError("feed_columns_contract_invalid")
         if (
             not isinstance(point, list) or len(point) != 3
-            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in point)
+            or any(not _valid_weather_number(v) for v in point)
             or not -90 <= point[0] <= 90 or not -180 <= point[1] <= 180
             or not -500 <= point[2] <= 9000
         ):
@@ -163,8 +171,7 @@ async def load_formigal_weather_snapshot() -> dict:
                 dates.add(day)
                 for value in values:
                     if value is not None and (
-                        isinstance(value, bool) or not isinstance(value, (int, float))
-                        or not isfinite(value)
+                        not _valid_weather_number(value)
                     ):
                         raise ValueError("non_finite_forecast_value")
                 for index in (2, 3, 4, 5, 6):

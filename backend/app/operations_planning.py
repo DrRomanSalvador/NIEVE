@@ -311,6 +311,15 @@ def _quantile_sorted(ordered: list[float], q: float) -> float:
 
 def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
     """Expanding-window, strictly chronological backtest of the weekday baseline."""
+    keys = [(row.day, row.zone, row.activity) for row in rows]
+    if len(keys) != len(set(keys)):
+        return {
+            "status": "invalid_duplicate_observations",
+            "prediction_count": 0,
+            "metrics": None,
+            "predictions": [],
+            "reason": "Resolve duplicate day/zone/activity keys before backtesting; no silent deduplication is performed.",
+        }
     if len(rows) > 5000:
         return {
             "status": "input_limit_exceeded",

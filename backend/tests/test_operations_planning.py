@@ -228,6 +228,20 @@ def test_workforce_plan_excludes_same_day_and_future_history():
     assert period["expected_visitors"]["p50"] == 120
 
 
+def test_rolling_backtest_rejects_duplicate_business_keys():
+    rows = [
+        DemandObservation(day=date(2026, 12, 7), resort="formigal",
+                          zone="Anayet", activity="rental", visitors=value)
+        for value in (100, 120)
+    ]
+    result = build_rolling_backtest(rows)
+    assert result["status"] == "duplicate_input_keys"
+    assert result["duplicate_key_count"] == 1
+    assert result["prediction_count"] == 0
+    assert result["metrics"] is None
+    assert result["predictions"] == []
+
+
 def test_rolling_backtest_enforces_input_limit():
     rows = [
         DemandObservation(day=date(2020, 1, 6) + timedelta(days=7 * i),

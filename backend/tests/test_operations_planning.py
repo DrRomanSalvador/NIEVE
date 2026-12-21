@@ -211,6 +211,29 @@ def test_rolling_backtest_never_uses_same_day_or_future_observations():
 
 
 
+
+def test_identical_zone_activity_and_date_are_distinct_between_resorts():
+    rows = [
+        DemandObservation(day=date(2026, 12, 7), resort="formigal",
+                          zone="Anayet", activity="rental", visitors=100),
+        DemandObservation(day=date(2026, 12, 7), resort="panticosa",
+                          zone="Anayet", activity="rental", visitors=200),
+    ]
+    quality = build_workforce_data_quality(rows)
+    assert quality["duplicate_key_count"] == 0
+    assert {group["resort"] for group in quality["groups"]} == {"formigal", "panticosa"}
+
+
+def test_csv_requires_explicit_resort_column():
+    raw = (
+        "day,zone,activity,visitors,open\n"
+        "2026-12-01,Anayet,rental,120,true\n"
+    ).encode()
+    result = parse_demand_csv(raw)
+    assert result["status"] == "rejected"
+    assert result["errors"][0]["code"] == "invalid_headers"
+    assert "resort" in result["errors"][0]["missing"]
+
 def test_csv_preview_accepts_explicit_schema_and_does_not_persist():
     raw = (
         "day,resort,zone,activity,visitors,open,capacity\n"

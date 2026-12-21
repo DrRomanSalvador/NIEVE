@@ -8,7 +8,7 @@ from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
     build_workforce_data_quality, build_rolling_backtest, parse_demand_csv,
-    require_operations_key, router as operations_router, load_iaest_tourism_context,
+    require_operations_key, router as operations_router, load_iaest_tourism_context, load_weather_context,
 )
 
 
@@ -29,6 +29,16 @@ def _payload():
         )],
     )
 
+
+
+def test_nevasport_forecast_is_reference_only_and_formigal_weather_unverified():
+    context = load_weather_context()
+    assert context["status"] == "REFERENCE_ONLY"
+    assert context["source"]["valid_until"] == "2026-12-23"
+    assert context["regional_forecast"]["snow_accumulation_cm"]["formigal"]["min"] == 100
+    assert context["regional_forecast"]["snow_accumulation_cm"]["panticosa"]["approx"] == 100
+    assert context["secondary_source"]["status"] == "UNVERIFIED"
+    assert "not observed" in context["interpretation"]
 
 
 def test_iaest_context_is_regional_and_never_promoted_to_resort_visits():

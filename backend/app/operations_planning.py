@@ -6,12 +6,13 @@ trained weather-sensitive demand model and must not be presented as one.
 import bisect
 import csv
 import io
+import httpx
 import json
 import os
 import secrets
 from collections import defaultdict
-from datetime import date
-from math import ceil
+from datetime import date, datetime, timezone
+from math import ceil, isfinite
 from pathlib import Path
 from typing import Literal
 
@@ -99,39 +100,76 @@ def get_weather_forecast_context() -> dict:
     return load_weather_context()
 
 
-def load_formigal_weather_snapshot() -> dict:
-    """Load a published Formigal multi-model forecast snapshot, never claim live ingestion."""
+FORMIGAL_WEATHER_FEED_URL = "https://formigal-weather.onrender.com/published.json"
+FORMIGAL_WEATHER_MAX_AGE_SECONDS = 6 * 60 * 60
+
+
+def _parse_feed_timestamp(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("generated_utc_missing")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("generated_utc_must_be_offset_aware")
+    return parsed.astimezone(timezone.utc)
+
+
+async def load_formigal_weather_snapshot() -> dict:
+    """Fetch the published feed on demand; never fall back to a stale local snapshot."""
     try:
-        snapshot = json.loads(FORMIGAL_WEATHER_SNAPSHOT_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise HTTPException(status_code=503, detail="formigal_weather_snapshot_unavailable") from exc
-    source = snapshot.get("source", {})
-    daily = snapshot.get("daily", [])
-    summary = snapshot.get("summary", {})
-    official = snapshot.get("official_status", {})
-    if (
-        snapshot.get("schema_version") != "1.0.0"
-        or snapshot.get("record_type") != "MULTIMODEL_FORECAST_SNAPSHOT"
-        or snapshot.get("status") != "USER_SUPPLIED_SNAPSHOT_NOT_LIVE_INGESTION"
-        or source.get("id") != "formigal_weather_multimodel"
-        or source.get("live_api_verified") is not False
-        or source.get("automated_refresh_enabled") is not False
-        or len(daily) != 10
-        or summary.get("new_snow_total_cm") != 52.8
-        or summary.get("precipitation_total_mm") != 89.2
-        or official.get("skiing_status") != "CLOSED_FOR_SKIING"
-    ):
-        raise HTTPException(status_code=503, detail="formigal_weather_snapshot_contract_invalid")
-    snapshot["interpretation"] = (
-        "Published multi-model forecast snapshot for Formigal at 1800 m. "
-        "Not live observations, not an automatically refreshed feed, and not an official resort opening or safety bulletin."
-    )
-    return snapshot
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0), follow_redirects=True) as client:
+            response = await client.get(
+                FORMIGAL_WEATHER_FEED_URL,
+                headers={"Accept": "application/json", "User-Agent": "NIEVE/1.0 (Formigal forecast attribution)"},
+            )
+            response.raise_for_status()
+            payload = response.json()
+        generated = _parse_feed_timestamp(payload.get("generated_utc"))
+        now = datetime.now(timezone.utc)
+        age = (now - generated).total_seconds()
+        if age < -300:
+            raise ValueError("feed_timestamp_in_future")
+        if age > FORMIGAL_WEATHER_MAX_AGE_SECONDS:
+            raise ValueError("feed_stale_over_6h")
+        models = payload.get("models")
+        cols = payload.get("cols")
+        if not isinstance(models, dict) or not models or not isinstance(cols, list) or len(cols) != 10:
+            raise ValueError("feed_schema_invalid")
+        dates = set()
+        for name, model in models.items():
+            if not isinstance(model, dict) or not isinstance(model.get("days"), dict):
+                raise ValueError("model_contract_invalid")
+            _parse_feed_timestamp(model.get("retrieved_utc"))
+            for day, values in model["days"].items():
+                if not isinstance(values, list) or len(values) != 10:
+                    raise ValueError("daily_row_contract_invalid")
+                dates.add(day)
+                for value in values:
+                    if value is not None and (
+                        isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not isfinite(value)
+                    ):
+                        raise ValueError("non_finite_forecast_value")
+        if not dates or len(dates) > 11:
+            raise ValueError("feed_date_coverage_invalid")
+        payload["_ingestion"] = {
+            "status": "LIVE_FEED",
+            "source_url": FORMIGAL_WEATHER_FEED_URL,
+            "retrieved_at": now.isoformat(),
+            "generated_utc": generated.isoformat(),
+            "age_seconds": int(age),
+            "freshness": "FRESH",
+            "max_age_seconds": FORMIGAL_WEATHER_MAX_AGE_SECONDS,
+            "automated_refresh": False,
+            "note": "Fetched on request; this endpoint does not run a background scheduler.",
+        }
+        return payload
+    except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(status_code=503, detail="formigal_weather_live_feed_unavailable_or_invalid") from exc
 
 
 @router.get("/formigal-weather-snapshot")
-def get_formigal_weather_snapshot() -> dict:
-    return load_formigal_weather_snapshot()
+async def get_formigal_weather_snapshot() -> dict:
+    return await load_formigal_weather_snapshot()
 
 
 

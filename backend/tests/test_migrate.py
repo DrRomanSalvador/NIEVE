@@ -101,6 +101,8 @@ def _legacy_snapshot(connection):
         "ORDER BY tablename, indexname",
         (list(LEGACY_TABLES),),
     ).fetchall()
+    # This one additive index is explicitly allowed to accelerate resort/date history reads.
+    indexes = [row for row in indexes if row[1] != "piste_prediction_piste_valid_idx"]
     triggers = connection.execute(
         "SELECT rel.relname, trg.tgname, pg_get_triggerdef(trg.oid) "
         "FROM pg_trigger trg JOIN pg_class rel ON rel.oid=trg.tgrelid "

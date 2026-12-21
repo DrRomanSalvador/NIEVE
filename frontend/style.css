@@ -449,7 +449,8 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   font-size: .72rem;
   line-height: 1.45;
 }
-#official-alerts-refresh {
+#official-alerts-refresh,
+#official-avalanche-refresh {
   flex: 0 0 auto;
   min-height: 40px;
   padding: 7px 11px;
@@ -459,7 +460,10 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   color: var(--white);
   font-weight: 700;
 }
-#official-alerts-refresh:disabled { opacity: .6; cursor: wait; }
+#official-alerts-refresh:disabled,
+#official-avalanche-refresh:disabled { opacity: .6; cursor: wait; }
+#official-alerts-refresh:focus-visible,
+#official-avalanche-refresh:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
 .official-alert-status {
   margin: 10px 0;
   padding: 8px 10px;
@@ -513,6 +517,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 }
 @media(max-width:520px) {
   .official-alerts-heading { flex-direction: column; }
-  #official-alerts-refresh { width: 100%; }
+  #official-alerts-refresh,
+  #official-avalanche-refresh { width: 100%; }
   .official-alert-card-head { flex-direction: column; }
 }

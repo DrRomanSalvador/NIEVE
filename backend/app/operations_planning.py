@@ -250,7 +250,7 @@ def parse_demand_csv(raw: bytes) -> dict:
         except Exception:
             errors.append({"row": row_number, "code": "schema_validation_failed"})
         if len(errors) >= 100:
-            errors.append({"row": row_number, "code": "error_limit_reached"})
+            errors[-1] = {"row": row_number, "code": "error_limit_reached"}
             break
 
     if errors:

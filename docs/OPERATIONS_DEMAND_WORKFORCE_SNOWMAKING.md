@@ -175,3 +175,13 @@ Ejemplo de registro:
 
 
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.
+
+
+## 8. Dirección por estación: contrato de salida
+
+La respuesta de planificación separa explícitamente Formigal y Panticosa. Además del detalle por día/zona/actividad, expone:
+- `coverage_by_resort`: periodos evaluados, recomendaciones disponibles y periodos sin recomendación por estación.
+- `aggregate_cost_by_resort_eur`: coste cargado P50/P90 agregado por estación, calculado únicamente sobre periodos con recomendación válida.
+- `aggregate_cost_eur`: total combinado de los periodos válidos de ambas estaciones; no debe sustituir los subtotales por estación ni interpretarse como presupuesto aprobado.
+
+La ausencia de históricos suficientes o de estándares aprobados produce abstención para el periodo afectado. Un resultado disponible es un baseline empírico de escenario, no una previsión validada ni una orden de plantilla. El responsable debe poder revisar los datos, estándares, supuestos, periodos sin cobertura y costes de cada estación por separado antes de aprobar cualquier decisión.

@@ -76,6 +76,6 @@ test("missing or unavailable avalanche bulletin is unknown, never danger level o
 
   await page.goto("/");
   await expect(page.locator("#official-avalanche-status")).toContainText("peligro es DESCONOCIDO");
-  await expect(page.locator("#official-avalanche-list")).toContainText("no equivale a nivel 1");
+  await expect(page.locator("#official-avalanche-status")).toContainText("no se interpreta como nivel 1");
   await expect(page.locator("#official-avalanche-list")).not.toContainText("Nivel 1");
 });

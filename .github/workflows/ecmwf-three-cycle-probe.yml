@@ -2,8 +2,7 @@ name: ECMWF three distinct forecast cycle probe
 
 on:
   pull_request:
-    branches: [main]
-
+  workflow_dispatch:
 concurrency:
   group: ecmwf-three-cycle-probe-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

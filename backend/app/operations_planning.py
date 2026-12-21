@@ -322,7 +322,10 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
     predictions = []
     skipped_censored = 0
     skipped_history = 0
-    for group_rows in grouped.values():
+    # Stable group ordering makes the backtest response reproducible regardless
+    # of the order in which the caller supplied observations.
+    for group_key in sorted(grouped):
+        group_rows = grouped[group_key]
         group_rows.sort(key=lambda row: row.day)
         sorted_values = []
         index = 0

@@ -212,6 +212,13 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             raise ValueError("initial_snow_observation must be a mapping")
         if initial_snow_observation.get("resort") != piste.resort or initial_snow_observation.get("sector") != piste.sector:
             raise ValueError("snow observation resort and sector must match the piste")
+        if (
+            initial_snow_observation.get("spatial_scope") != "individual_piste"
+            or initial_snow_observation.get("piste_id") != piste.id
+        ):
+            raise ValueError(
+                "initial snow observation must identify this exact piste; sector reports are context only"
+            )
         depth_min = _finite(initial_snow_observation.get("depth_min_cm"), "depth_min_cm")
         depth_max = _finite(initial_snow_observation.get("depth_max_cm"), "depth_max_cm")
         if depth_min < 0 or depth_max < depth_min or depth_max <= 0 or depth_max > 1000:
@@ -222,7 +229,7 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)
         initial_depth = rng.uniform(depth_min, depth_max, members)
         initial_ice_swe = initial_depth * density * 10.0
-        initial_swe_status = "derived_from_fresh_aramon_sector_depth_range"
+        initial_swe_status = "derived_from_piste_specific_depth_range"
         initial_observation_metadata = {
             "source": initial_snow_observation.get("source_id", "aramon"),
             "source_record_id": initial_snow_observation.get("source_record_id"),
@@ -231,7 +238,8 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             "depth_min_cm": depth_min,
             "depth_max_cm": depth_max,
             "unit": "cm",
-            "spatial_scope": "sector_report_not_individual_piste",
+            "spatial_scope": "individual_piste",
+            "piste_id": piste.id,
             "swe_conversion": "estimated_from_depth_using_simulated_density_prior_kg_l",
             "within_range_assignment": "uniform_ensemble_assumption_not_observed_piste_distribution",
         }

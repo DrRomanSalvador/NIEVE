@@ -175,7 +175,7 @@ def test_unknown_piste_length_uses_explicit_internal_1000m_proxy():
 
 
 
-def test_fresh_sector_depth_observation_initializes_swe_with_density_prior():
+def test_sector_depth_report_is_rejected_as_piste_initial_condition():
     observation = {
         "resort": PISTES[0].resort,
         "sector": PISTES[0].sector,
@@ -185,20 +185,17 @@ def test_fresh_sector_depth_observation_initializes_swe_with_density_prior():
         "source_id": "aramon_public_daily_snow_report",
         "source_record_id": "report-1:sector-1",
         "source_url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+        "spatial_scope": "sector_report_not_individual_piste",
     }
-    result = simulate(PISTES[0], _weather(), 100, initial_snow_observation=observation)
-    assert result["initial_swe_status"] == "derived_from_fresh_aramon_sector_depth_range"
-    assert result["initial_snow_observation"]["depth_min_cm"] == 30
-    assert result["initial_snow_observation"]["depth_max_cm"] == 50
-    assert result["initial_snow_depth_cm"]["p10"] >= 30
-    assert result["initial_snow_depth_cm"]["p90"] <= 50
-    assert result["initial_snow_observation"]["swe_conversion"].startswith("estimated_from_depth")
+    with pytest.raises(ValueError, match="sector reports are context only"):
+        simulate(PISTES[0], _weather(), 100, initial_snow_observation=observation)
 
 
 def test_snow_observation_cannot_be_applied_to_another_sector():
     observation = {
         "resort": "panticosa", "sector": "Petrosos",
         "depth_min_cm": 20, "depth_max_cm": 30,
+        "spatial_scope": "individual_piste", "piste_id": PISTES[0].id,
     }
     with pytest.raises(ValueError, match="must match the piste"):
         simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)
@@ -208,6 +205,7 @@ def test_invalid_snow_depth_range_is_rejected():
     observation = {
         "resort": PISTES[0].resort, "sector": PISTES[0].sector,
         "depth_min_cm": 40, "depth_max_cm": 20,
+        "spatial_scope": "individual_piste", "piste_id": PISTES[0].id,
     }
     with pytest.raises(ValueError, match="range is invalid"):
         simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)
@@ -361,6 +359,8 @@ def test_refreeze_after_complete_melt_reinitializes_positive_solid_volume():
     observation = {
         "resort": PISTES[0].resort,
         "sector": PISTES[0].sector,
+        "spatial_scope": "individual_piste",
+        "piste_id": PISTES[0].id,
         "depth_min_cm": 1.0,
         "depth_max_cm": 1.1,
         "observed_at": "2026-12-13T00:00:00+00:00",

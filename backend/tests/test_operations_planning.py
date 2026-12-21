@@ -31,15 +31,46 @@ def _payload():
 
 
 
-def test_formigal_weather_snapshot_preserves_multimodel_data_and_discloses_not_live():
-    snapshot = load_formigal_weather_snapshot()
-    assert snapshot["status"] == "USER_SUPPLIED_SNAPSHOT_NOT_LIVE_INGESTION"
-    assert len(snapshot["daily"]) == 10
-    assert snapshot["summary"]["precipitation_total_mm"] == 89.2
-    assert snapshot["summary"]["new_snow_total_cm"] == 52.8
-    assert snapshot["daily"][-1]["new_snow_range_cm"] == [5.8, 42.4]
-    assert snapshot["source"]["automated_refresh_enabled"] is False
-    assert "Not live observations" in snapshot["interpretation"]
+def test_formigal_weather_endpoint_fetches_live_feed_and_marks_retrieval():
+    import asyncio
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+    import app.operations_planning as module
+
+    stamp = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "generated_utc": stamp,
+        "cols": ["Tmin_C", "Tmax_C", "precip_mm", "lluvia_mm", "nieve_cm",
+                 "viento_max_kmh", "racha_max_kmh", "viento_dir_grados",
+                 "isocero_min_m", "isocero_max_m"],
+        "models": {"GFS": {
+            "retrieved_utc": stamp,
+            "days": {"2026-12-21": [-4, -1, 2, 0, 1, 10, 20, 180, 900, 1500]},
+        }},
+    }
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return payload
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def get(self, *args, **kwargs):
+            return Response()
+
+    with patch.object(module.httpx, "AsyncClient", Client):
+        result = asyncio.run(module.load_formigal_weather_snapshot())
+    assert result["_ingestion"]["status"] == "LIVE_FEED"
+    assert result["_ingestion"]["freshness"] == "FRESH"
+    assert result["_ingestion"]["automated_refresh"] is False
+    assert result["generated_utc"] == stamp
 
 
 def test_nevasport_forecast_is_reference_only_and_formigal_weather_unverified():

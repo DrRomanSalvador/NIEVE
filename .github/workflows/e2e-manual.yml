@@ -1,6 +1,5 @@
 name: e2e-manual
 on:
-  push:
   workflow_dispatch:
 permissions:
   contents: read

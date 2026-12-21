@@ -2,14 +2,7 @@ name: ERHIN official station-network probe
 
 on:
   pull_request:
-    paths:
-      - "scripts/probe_erhin_official_network.py"
-      - ".github/workflows/erhin-official-network-probe.yml"
   push:
-    branches: [main]
-    paths:
-      - "scripts/probe_erhin_official_network.py"
-      - ".github/workflows/erhin-official-network-probe.yml"
   workflow_dispatch:
 
 permissions:

@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "frontend/**"
       - "database/**"
       - "scripts/**"
       - "data/**"
@@ -31,6 +32,20 @@ jobs:
         run: python -m pip install -r backend/requirements.txt
       - name: Compile backend
         run: python -m compileall -q backend
+      - name: Validate frontend HTML and JavaScript syntax
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Parser(HTMLParser):
+              pass
+
+          parser = Parser(convert_charrefs=True)
+          parser.feed(Path("frontend/index.html").read_text(encoding="utf-8"))
+          parser.close()
+          PY
+          for file in frontend/*.js; do node --check "$file"; done
       - name: Run backend test suite
         working-directory: backend
         run: python -m pytest -q

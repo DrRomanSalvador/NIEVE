@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+from dataclasses import replace
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -85,6 +86,22 @@ def test_prediction_history_persists_provider_and_exact_weather_snapshot():
         assert {item["provider"] for item in matches} == {"ci_test_provider"}
         assert {item["weather_snapshot"]["snapshot_id"] for item in matches} == {snapshot_id}
         assert {item["weather_snapshot"]["source"] for item in matches} == {"ci_test_provider"}
+
+        invalid_piste = replace(piste, id="ci-history-missing-piste")
+        rejected = asyncio.run(db.persist_predictions(
+            [(invalid_piste, result)],
+            "public",
+            [],
+            weather_snapshot_sha256=digest,
+            provider="ci_test_provider",
+        ))
+        assert rejected is False
+        with psycopg.connect(DATABASE_URL) as connection:
+            provenance_rows = connection.execute(
+                "SELECT COUNT(*) FROM forecast_run_provenance WHERE weather_snapshot_sha256 = %s",
+                (digest,),
+            ).fetchone()[0]
+        assert provenance_rows == 1
 
         panticosa = asyncio.run(db.load_prediction_history("panticosa", limit=100))
         assert panticosa["status"] == "OK"

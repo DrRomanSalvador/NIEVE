@@ -644,50 +644,51 @@ async def persist_predictions(
                     if any(item.get("source_family") == "open_meteo" for item in observations)
                     else "synthetic_demo"
                 )
-                cursor = await _CONNECTION.execute(
-                    "INSERT INTO forecast_run (provider, model_version, mode) VALUES (%s, %s, %s) RETURNING id",
-                    (resolved_provider, MODEL_VERSION, mode),
-                )
-                run_id = (await cursor.fetchone())[0]
-                await _CONNECTION.execute(
-                    """INSERT INTO forecast_run_provenance
-                       (run_id, weather_snapshot_sha256) VALUES (%s, %s)""",
-                    (run_id, weather_snapshot_sha256),
-                )
-                rows = []
-                for piste, result in entries:
-                    for horizon, hours in HORIZONS.items():
-                        values = result["horizons"][horizon]
-                        swe = values["swe_mm"]
-                        rows.append((
-                            run_id, piste.id, now + timedelta(hours=hours), hours,
-                            swe["p10"], swe["p50"], swe["p90"],
-                            values["physical_continuity_probability"],
-                            values["ros_risk_probability"], "unknown",
-                        ))
-                async with _CONNECTION.cursor() as cursor:
-                    await cursor.executemany(
-                        """INSERT INTO piste_prediction
-                       (run_id, piste_id, valid_at, horizon_hours, swe_p10, swe_p50,
-                        swe_p90, continuity_probability, ros_risk_index, operational_status)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                        rows,
+                async with _CONNECTION.transaction():
+                    cursor = await _CONNECTION.execute(
+                        "INSERT INTO forecast_run (provider, model_version, mode) VALUES (%s, %s, %s) RETURNING id",
+                        (resolved_provider, MODEL_VERSION, mode),
                     )
-                    if pending_observations:
+                    run_id = (await cursor.fetchone())[0]
+                    await _CONNECTION.execute(
+                        """INSERT INTO forecast_run_provenance
+                           (run_id, weather_snapshot_sha256) VALUES (%s, %s)""",
+                        (run_id, weather_snapshot_sha256),
+                    )
+                    rows = []
+                    for piste, result in entries:
+                        for horizon, hours in HORIZONS.items():
+                            values = result["horizons"][horizon]
+                            swe = values["swe_mm"]
+                            rows.append((
+                                run_id, piste.id, now + timedelta(hours=hours), hours,
+                                swe["p10"], swe["p50"], swe["p90"],
+                                values["physical_continuity_probability"],
+                                values["ros_risk_probability"], "unknown",
+                            ))
+                    async with _CONNECTION.cursor() as cursor:
                         await cursor.executemany(
-                            """INSERT INTO normalized_observation
-                           (source_family, source_id, source_record_id, resort_id,
-                            variable, value, unit, observed_at, valid_at, quality_flag,
-                            license_or_terms, payload_sha256)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                           ON CONFLICT (source_family, source_id, source_record_id) DO NOTHING""",
-                            [(
-                                item["source_family"], item["source_id"], item["source_record_id"],
-                                item["resort"], item["variable"], Jsonb(item["value"]), item["unit"],
-                                item["observed_at"], item.get("valid_at"), item["quality_flag"],
-                                item["license_or_terms"], item["payload_sha256"],
-                            ) for item in pending_observations],
+                            """INSERT INTO piste_prediction
+                           (run_id, piste_id, valid_at, horizon_hours, swe_p10, swe_p50,
+                            swe_p90, continuity_probability, ros_risk_index, operational_status)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                            rows,
                         )
+                        if pending_observations:
+                            await cursor.executemany(
+                                """INSERT INTO normalized_observation
+                               (source_family, source_id, source_record_id, resort_id,
+                                variable, value, unit, observed_at, valid_at, quality_flag,
+                                license_or_terms, payload_sha256)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                               ON CONFLICT (source_family, source_id, source_record_id) DO NOTHING""",
+                                [(
+                                    item["source_family"], item["source_id"], item["source_record_id"],
+                                    item["resort"], item["variable"], Jsonb(item["value"]), item["unit"],
+                                    item["observed_at"], item.get("valid_at"), item["quality_flag"],
+                                    item["license_or_terms"], item["payload_sha256"],
+                                ) for item in pending_observations],
+                            )
         for item in pending_observations:
             _MEMORY_OBSERVATIONS.pop(_observation_key(item), None)
         _record_success()

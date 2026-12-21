@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS forecast_run_provenance (
 );
 CREATE INDEX IF NOT EXISTS forecast_run_provenance_snapshot_idx
     ON forecast_run_provenance (weather_snapshot_sha256);
+CREATE INDEX IF NOT EXISTS piste_prediction_piste_valid_idx
+    ON piste_prediction (piste_id, valid_at DESC);
 
 
 -- Append-only ECMWF IFS/AIFS NWP forecast storage; not auto-applied in production.

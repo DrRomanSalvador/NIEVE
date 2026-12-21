@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -98,3 +99,14 @@ def test_history_api_fails_closed_when_database_is_unavailable(monkeypatch):
     response = TestClient(main.app).get("/api/history?resort=panticosa")
     assert response.status_code == 503
     assert response.json()["detail"] == "database_url_not_configured"
+
+
+def test_frontend_exposes_history_and_exports_for_both_resorts():
+    html_path = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
+    html = html_path.read_text(encoding="utf-8")
+    for resort in ("formigal", "panticosa"):
+        assert f"/api/history?resort={resort}" in html
+        assert f'value="{resort}"' in html
+    assert "/api/history/export.csv" in html
+    assert "/api/history/export.pdf" in html
+    assert 'name="from"' in html and 'name="to"' in html

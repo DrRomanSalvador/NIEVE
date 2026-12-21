@@ -21,7 +21,7 @@ def test_readiness_matches_real_postgres_extensions_and_schema():
         required = {
             "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
             "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
-            "nwp_forecast_run", "nwp_forecast_value",
+            "forecast_run_provenance", "nwp_forecast_run", "nwp_forecast_value",
         }
         present = {row[0] for row in conn.execute(
             "SELECT tablename FROM pg_tables WHERE schemaname='public'"

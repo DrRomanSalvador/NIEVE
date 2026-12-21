@@ -48,7 +48,7 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     async def result(*args):
         return {"horizons": {"24h": {"snow_continuity_probability": 0.8}}}
 
-    async def persist(*args):
+    async def persist(*args, **kwargs):
         return None
 
     async def osm(resort):

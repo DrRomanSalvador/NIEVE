@@ -3,6 +3,7 @@ const { test, expect } = require("@playwright/test");
 const avalanchePayload = {
   source: "ARAGON_AVALANCHE_BULLETIN",
   source_url: "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+  source_homepage: "https://aludes.aragon.es/",
   format: "CAAML_XML",
   fetched_at: "2026-12-22T09:00:00+01:00",
   status: "AVAILABLE",
@@ -58,6 +59,7 @@ test("official Aragón avalanche bulletin preserves categorical levels and sourc
     "href", "https://www.aemet.es/es/conocermas/montana/detalles/escala_peligro_aludes"
   );
   await expect(page.locator("#official-avalanche-title")).toContainText("Aragón");
+  await expect(page.locator("#official-avalanche-list a")).toHaveAttribute("href", "https://aludes.aragon.es/");
   await expect(page.locator(".official-avalanche")).toContainText("No es una evaluación de ladera, pista o itinerario");
 });
 
@@ -78,4 +80,28 @@ test("missing or unavailable avalanche bulletin is unknown, never danger level o
   await expect(page.locator("#official-avalanche-status")).toContainText("peligro es DESCONOCIDO");
   await expect(page.locator("#official-avalanche-status")).toContainText("no se interpreta como nivel 1");
   await expect(page.locator("#official-avalanche-list")).not.toContainText("Nivel 1");
+});
+
+
+
+test("commercial mode disables Aragón bulletin until written reuse permission exists", async ({ page }) => {
+  await openApp(page);
+  await page.route("**/api/v1/avalanche/aragon", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      status: "DISABLED",
+      error_code: "COMMERCIAL_REUSE_PERMISSION_REQUIRED",
+      fetched_at: "2026-12-22T09:00:00+01:00",
+      source_homepage: "https://aludes.aragon.es/",
+      license_reference: "https://aludes.aragon.es/aviso-legal/",
+      bulletins: []
+    })
+  }));
+
+  await page.goto("/");
+  await expect(page.locator("#official-avalanche-status")).toContainText("Fuente deshabilitada en modo comercial");
+  await expect(page.locator("#official-avalanche-status")).toContainText("peligro es DESCONOCIDO");
+  await expect(page.locator("#official-avalanche-list")).not.toContainText("Nivel 1");
+  await expect(page.locator("#official-avalanche-list a")).toHaveAttribute("href", "https://aludes.aragon.es/");
 });

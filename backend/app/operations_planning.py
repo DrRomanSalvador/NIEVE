@@ -374,6 +374,8 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
                     bisect.insort(sorted_values, float(row.visitors))
             index = end
 
+    predictions.sort(key=lambda item: (item["day"], item["zone"], item["activity"]))
+
     if not predictions:
         return {
             "status": "insufficient_backtest_samples",

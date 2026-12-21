@@ -13,6 +13,7 @@ Actualización: 21 de diciembre de 2026.
 - [x] API de planificación con validación estricta, discriminación obligatoria por estación y clave compartida de 32+ caracteres.
 - [x] Estado operativo explícito: no se infiere que una pista esté abierta cuando falta el dato.
 - [x] Los espesores del parte Aramón se conservan como contexto sectorial; nunca se usan como condición inicial de una pista individual. El motor rechaza observaciones sin alcance y pista exactos.
+- [x] Cotas y longitudes proxy no verificadas no se usan como covariables numéricas; sin datos específicos, el alcance se declara como celda meteorológica compartida del resort.
 - [x] Contexto turístico IAEST separado de observaciones de estación y demanda diaria.
 - [x] Contexto editorial Nevasport expuesto como referencia, sin promoverlo a dato observado.
 - [x] Endpoint bajo demanda para Formigal Weather con validación de coordenadas, timestamps, frescura por modelo y rangos físicos; falla cerrado si el feed no es válido.

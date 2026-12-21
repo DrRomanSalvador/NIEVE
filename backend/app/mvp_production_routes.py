@@ -76,7 +76,7 @@ def _current_snowmaking_screen(weather: dict[str, Any]) -> dict[str, Any]:
         "station_pressure_hpa": pressure,
         "wet_bulb_temperature_c": round(wet_bulb, 2),
         "screening_threshold_met": wet_bulb <= -2.0,
-        "suitable_for_snowmaking": wet_bulb <= -2.0 if weather.get("status") == "AVAILABLE" else None,
+        "suitable_for_snowmaking": None,
         "operational_decision": "NOT_PROVIDED",
         "forecast_window": None,
         "limitations": [

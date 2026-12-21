@@ -20,16 +20,31 @@ def test_mvp_routes_are_mounted_in_openapi():
     assert "/api/v1/alerts/official" in paths
 
 
-def test_manual_refresh_requires_admin_token(monkeypatch):
-    monkeypatch.setenv("INGESTION_ADMIN_TOKEN", "test-token")
-    try:
-        _require_admin(None)
-    except HTTPException as exc:
-        assert exc.status_code == 401
-    else:
-        raise AssertionError("missing token must be rejected")
+def test_manual_refresh_requires_strong_bearer_admin_token(monkeypatch):
+    token = "test-admin-token-with-at-least-32-characters"
+    monkeypatch.setenv("INGESTION_ADMIN_TOKEN", token)
 
-    _require_admin("Bearer test-token")
+    for supplied in (None, token, f"Basic {token}", "Bearer wrong-token"):
+        try:
+            _require_admin(supplied)
+        except HTTPException as exc:
+            assert exc.status_code == 401
+        else:
+            raise AssertionError("missing, non-Bearer or incorrect token must be rejected")
+
+    _require_admin(f"Bearer {token}")
+
+
+def test_manual_refresh_fails_closed_when_admin_token_is_weak_or_missing(monkeypatch):
+    for token in ("", "short-token"):
+        monkeypatch.setenv("INGESTION_ADMIN_TOKEN", token)
+        try:
+            _require_admin("Bearer short-token")
+        except HTTPException as exc:
+            assert exc.status_code == 503
+            assert exc.detail == "ingestion_admin_token_not_configured"
+        else:
+            raise AssertionError("weak or missing admin token must disable refresh")
 
 
 def test_realtime_endpoint_declares_no_store_cache():
@@ -218,3 +233,20 @@ def test_current_snowmaking_screen_does_not_turn_missing_measurements_into_zero(
     assert result["status"] == "UNAVAILABLE_REQUIRED_MEASUREMENTS_MISSING"
     assert result["wet_bulb_temperature_c"] is None
     assert result["suitable_for_snowmaking"] is None
+
+
+
+def test_stale_station_observation_never_produces_snowmaking_suitability():
+    result = _current_snowmaking_screen({
+        "status": "STALE",
+        "source_url": "https://www.aemet.es/station",
+        "observed_at": "2026-12-19T10:00:00+00:00",
+        "elevation_m": 1800,
+        "temperature_c": -5.0,
+        "relative_humidity_pct": 80.0,
+        "pressure_hpa": 806.0,
+    })
+    assert result["status"] == "STALE_CURRENT_OBSERVATION"
+    assert result["screening_threshold_met"] is True
+    assert result["suitable_for_snowmaking"] is None
+    assert result["operational_decision"] == "NOT_PROVIDED"

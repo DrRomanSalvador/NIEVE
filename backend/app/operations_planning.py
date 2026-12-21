@@ -123,6 +123,8 @@ async def load_formigal_weather_snapshot() -> dict:
             )
             response.raise_for_status()
             payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("feed_root_must_be_object")
         generated = _parse_feed_timestamp(payload.get("generated_utc"))
         now = datetime.now(timezone.utc)
         age = (now - generated).total_seconds()

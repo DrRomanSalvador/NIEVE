@@ -228,6 +228,21 @@ def test_workforce_plan_excludes_same_day_and_future_history():
     assert period["expected_visitors"]["p50"] == 120
 
 
+def test_rolling_backtest_output_is_independent_of_input_order():
+    mondays = [date(2026, 12, 7) + timedelta(days=7 * i) for i in range(5)]
+    rows = [
+        DemandObservation(day=day, resort=resort, zone="Anayet",
+                          activity="rental", visitors=value)
+        for resort, values in (("panticosa", [1000, 1100, 1200, 1300, 1400]),
+                               ("formigal", [100, 110, 120, 130, 140]))
+        for day, value in zip(mondays, values)
+    ]
+    forward = build_rolling_backtest(rows)
+    reversed_input = build_rolling_backtest(list(reversed(rows)))
+    assert forward["predictions"] == reversed_input["predictions"]
+    assert forward["metrics"] == reversed_input["metrics"]
+
+
 def test_rolling_backtest_rejects_duplicate_business_keys():
     rows = [
         DemandObservation(day=date(2026, 12, 7), resort="formigal",

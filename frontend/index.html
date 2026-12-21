@@ -87,6 +87,15 @@
         <div id="official-alert-list" class="official-alert-list" aria-live="polite"><p class="muted">Esperando respuesta de AEMET.</p></div>
         <p id="official-alert-updated" class="official-alert-updated">Última consulta: pendiente.</p>
       </section>
+      <section class="official-alerts official-avalanche" aria-labelledby="official-avalanche-title">
+        <div class="official-alerts-heading">
+          <div><h3 id="official-avalanche-title">Boletín oficial de peligro de aludes · Aragón</h3><p>Boletín regional experto. No es una evaluación de ladera, pista o itinerario. La escala es categórica, no una probabilidad ni un índice lineal.</p></div>
+          <button id="official-avalanche-refresh" type="button">Consultar boletín</button>
+        </div>
+        <p id="official-avalanche-status" class="official-alert-status" role="status" aria-live="polite">Consultando el boletín oficial…</p>
+        <div id="official-avalanche-list" class="official-alert-list" aria-live="polite"><p class="muted">Esperando respuesta del servicio de aludes de Aragón.</p></div>
+        <p id="official-avalanche-updated" class="official-alert-updated">Última consulta: pendiente.</p>
+      </section>
       <div class="model-alerts-heading"><h3>Alertas del modelo experimental</h3><p>No son avisos oficiales ni alertas de seguridad.</p></div>
       <div class="alert-filters" role="group" aria-label="Filtrar alertas modeladas">
         <button class="filter-chip active" type="button" data-alert-filter="all" aria-pressed="true">Todas</button>

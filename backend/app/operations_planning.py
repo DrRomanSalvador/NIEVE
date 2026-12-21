@@ -11,38 +11,42 @@ from datetime import date
 from math import ceil
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 router = APIRouter(prefix="/api/v1/operations", tags=["operations-planning"])
 MIN_MATCHING_HISTORY = 3
 
 
-class DemandObservation(BaseModel):
+class StrictInputModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class DemandObservation(StrictInputModel):
     day: date
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    visitors: int = Field(ge=0)
-    open: bool = True
-    capacity: int | None = Field(default=None, ge=1)
+    visitors: int = Field(ge=0, strict=True)
+    open: bool = Field(default=True, strict=True)
+    capacity: int | None = Field(default=None, ge=1, strict=True)
 
 
-class PlanningPeriod(BaseModel):
+class PlanningPeriod(StrictInputModel):
     day: date
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    scenario_multiplier: float = Field(default=1.0, ge=0.5, le=1.5)
+    scenario_multiplier: float = Field(default=1.0, ge=0.5, le=1.5, strict=True, allow_inf_nan=False)
 
 
-class StaffingStandard(BaseModel):
+class StaffingStandard(StrictInputModel):
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    visitors_per_worker_per_shift: float = Field(gt=0, le=100000)
-    minimum_workers: int = Field(default=0, ge=0, le=10000)
-    shift_hours: float = Field(gt=0, le=24)
-    loaded_hourly_cost_eur: float = Field(ge=0, le=100000)
+    visitors_per_worker_per_shift: float = Field(gt=0, le=100000, strict=True, allow_inf_nan=False)
+    minimum_workers: int = Field(default=0, ge=0, le=10000, strict=True)
+    shift_hours: float = Field(gt=0, le=24, strict=True, allow_inf_nan=False)
+    loaded_hourly_cost_eur: float = Field(ge=0, le=100000, strict=True, allow_inf_nan=False)
 
 
-class WorkforcePlanRequest(BaseModel):
+class WorkforcePlanRequest(StrictInputModel):
     history: list[DemandObservation] = Field(min_length=1, max_length=20000)
     periods: list[PlanningPeriod] = Field(min_length=1, max_length=500)
     staffing_standards: list[StaffingStandard] = Field(min_length=1, max_length=500)
@@ -52,13 +56,16 @@ class WorkforcePlanRequest(BaseModel):
         standard_keys = [(x.zone, x.activity) for x in self.staffing_standards]
         if len(standard_keys) != len(set(standard_keys)):
             raise ValueError("staffing_standards must be unique by zone and activity")
+        period_keys = [(x.day, x.zone, x.activity) for x in self.periods]
+        if len(period_keys) != len(set(period_keys)):
+            raise ValueError("periods must be unique by day, zone and activity")
         history_keys = [(x.day, x.zone, x.activity) for x in self.history]
         if len(history_keys) != len(set(history_keys)):
             raise ValueError("history must be unique by day, zone and activity; profile duplicates separately")
         return self
 
 
-class WorkforceHistoryRequest(BaseModel):
+class WorkforceHistoryRequest(StrictInputModel):
     history: list[DemandObservation] = Field(min_length=1, max_length=20000)
 
 

@@ -1,6 +1,5 @@
 name: phase5-public-data-discovery
 on:
-  push:
   workflow_dispatch:
 
 concurrency:

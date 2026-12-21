@@ -110,3 +110,7 @@ La primera API stateless de planificación usa un baseline histórico por mismo 
 The deployed `main` build is not certified for commercial distribution. The README's production snapshot records the legacy Open-Meteo public endpoint; Open-Meteo's Free hosted API is non-commercial only. This valuation branch excludes it from the commercial source registry, but the code-level guard has not been merged or tested on `main`. PR #191 is closed without merge and its checks failed. Do not treat this branch or the current production deployment as a commercially cleared release.
 
 Aramón report, piste/lift status, map and webcam content remain link-only pending written commercial permission. AEMET, ECMWF Open Data and CLMS have commercial reuse paths with attribution, but their live ingestion/persistence/QA are not all verified. The predictor remains unvalidated on independent local snow-depth/ROS data.
+
+
+### Formigal Weather multi-model snapshot
+The repository includes `backend/app/data/formigal_weather_snapshot.json`, a structured ten-day forecast snapshot for Formigal at 1,800 m. It preserves daily medians, model spreads, model counts, model grid/retrieval metadata, and the separately reported Aramón skiing status. It preserves the declared 89.2 mm precipitation aggregate and the 89.3 mm sum of displayed daily medians as a disclosed 0.1 mm discrepancy. The authenticated endpoint is `GET /api/v1/operations/formigal-weather-snapshot`. This is a user-supplied published snapshot, not an automatically refreshed or live feed; no public API has been verified.

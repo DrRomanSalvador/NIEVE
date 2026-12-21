@@ -42,6 +42,7 @@ def test_migration_discovery_includes_legacy_and_calendar_versioned_files():
         "20261215_001_nwp_forecasts.sql",
         "20261217_001_continuous_feed_snapshots.sql",
         "20261217_002_erhin_historical_provenance.sql",
+        "20261221_003_forecast_snapshot_link.sql",
     ]
 
 

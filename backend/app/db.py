@@ -9,7 +9,7 @@ import logging
 import os
 from collections import OrderedDict
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
@@ -609,9 +609,23 @@ async def persist_weather_snapshot(bundle: dict) -> dict:
         raise RuntimeError(message) from exc
 
 
-async def persist_predictions(entries, mode: str, observations=None) -> bool:
-    """Persist forecasts and normalized source records in one bounded DB operation."""
+async def persist_predictions(
+    entries,
+    mode: str,
+    observations=None,
+    *,
+    weather_snapshot_sha256: str | None = None,
+    provider: str | None = None,
+) -> bool:
+    """Persist forecasts with their immutable weather snapshot and normalized source records."""
     observations = observations or []
+    if weather_snapshot_sha256 is not None and (
+        not isinstance(weather_snapshot_sha256, str)
+        or len(weather_snapshot_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in weather_snapshot_sha256)
+    ):
+        _record_failure(ValueError("invalid_weather_snapshot_sha256"), phase="write")
+        return False
     if not _DATABASE_URL:
         _buffer_observations(observations)
         _record_failure(RuntimeError("DATABASE_URL not configured"), phase="disabled")
@@ -625,14 +639,16 @@ async def persist_predictions(entries, mode: str, observations=None) -> bool:
                     _buffer_observations(observations)
                     return False
                 now = datetime.now(timezone.utc)
-                provider = (
+                resolved_provider = str(provider or "").strip()[:120] or (
                     "open_meteo"
                     if any(item.get("source_family") == "open_meteo" for item in observations)
                     else "synthetic_demo"
                 )
                 cursor = await _CONNECTION.execute(
-                    "INSERT INTO forecast_run (provider, model_version, mode) VALUES (%s, %s, %s) RETURNING id",
-                    (provider, MODEL_VERSION, mode),
+                    """INSERT INTO forecast_run
+                       (provider, model_version, mode, weather_snapshot_sha256)
+                       VALUES (%s, %s, %s, %s) RETURNING id""",
+                    (resolved_provider, MODEL_VERSION, mode, weather_snapshot_sha256),
                 )
                 run_id = (await cursor.fetchone())[0]
                 rows = []
@@ -1081,3 +1097,135 @@ async def persist_nwp_forecast_bundle(bundle: dict) -> dict:
         await _close_connection()
         return {"persisted": False, "status": "PERSISTENCE_FAILED",
                 "error_type": type(exc).__name__, "runs": 0, "values": 0}
+
+
+async def load_prediction_history(
+    resort: str,
+    *,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> dict:
+    """Read persisted predictions and their exact weather-capture provenance."""
+    if resort not in {"formigal", "panticosa"}:
+        return {"status": "INVALID", "reason": "unknown_resort", "items": []}
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+        return {"status": "INVALID", "reason": "limit_out_of_range", "items": []}
+    if not isinstance(offset, int) or isinstance(offset, bool) or not 0 <= offset <= 1_000_000:
+        return {"status": "INVALID", "reason": "offset_out_of_range", "items": []}
+    if start_date is not None and end_date is not None and start_date > end_date:
+        return {"status": "INVALID", "reason": "date_range_inverted", "items": []}
+    if not _DATABASE_URL:
+        return {"status": "UNAVAILABLE", "reason": "database_url_not_configured", "items": []}
+
+    start_at = datetime.combine(start_date, datetime.min.time(), tzinfo=timezone.utc) if start_date else None
+    end_at = datetime.combine(end_date + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc) if end_date else None
+    filters = ["pi.resort_id = %s"]
+    parameters: list = [resort]
+    if start_at is not None:
+        filters.append("pp.valid_at >= %s")
+        parameters.append(start_at)
+    if end_at is not None:
+        filters.append("pp.valid_at < %s")
+        parameters.append(end_at)
+    where_sql = " AND ".join(filters)
+    connection = None
+    try:
+        async with asyncio.timeout(_PERSISTENCE_TIMEOUT_SECONDS * 3):
+            connection = await psycopg.AsyncConnection.connect(
+                _DATABASE_URL, connect_timeout=_CONNECT_TIMEOUT_SECONDS, autocommit=True,
+            )
+            await connection.execute("BEGIN READ ONLY")
+            await connection.execute("SET LOCAL statement_timeout = '2500ms'")
+            cursor = await connection.execute(
+                """SELECT to_regclass('public.forecast_run'),
+                          to_regclass('public.piste_prediction'),
+                          to_regclass('public.piste'),
+                          to_regclass('public.weather_snapshot'),
+                          to_regclass('public.weather_snapshot_capture')"""
+            )
+            if any(value is None for value in await cursor.fetchone()):
+                return {"status": "UNAVAILABLE", "reason": "prediction_history_schema_missing", "items": []}
+            cursor = await connection.execute(
+                f"""SELECT COUNT(*)
+                    FROM public.piste_prediction pp
+                    JOIN public.piste pi ON pi.id = pp.piste_id
+                    JOIN public.forecast_run fr ON fr.id = pp.run_id
+                    WHERE {where_sql}""",
+                tuple(parameters),
+            )
+            total = int((await cursor.fetchone())[0])
+            cursor = await connection.execute(
+                f"""SELECT pp.id, pp.run_id, pi.id, pi.official_name, pi.sector,
+                           pp.valid_at, pp.horizon_hours, pp.swe_p10, pp.swe_p50, pp.swe_p90,
+                           pp.continuity_probability, pp.ros_risk_index, pp.operational_status,
+                           fr.created_at, fr.provider, fr.model_version, fr.mode,
+                           fr.weather_snapshot_sha256, ws.snapshot_id,
+                           capture.fetched_at, capture.source, capture.provenance_status
+                    FROM public.piste_prediction pp
+                    JOIN public.piste pi ON pi.id = pp.piste_id
+                    JOIN public.forecast_run fr ON fr.id = pp.run_id
+                    LEFT JOIN public.weather_snapshot ws
+                      ON ws.snapshot_sha256 = fr.weather_snapshot_sha256
+                    LEFT JOIN LATERAL (
+                        SELECT fetched_at, source, provenance_status
+                        FROM public.weather_snapshot_capture
+                        WHERE snapshot_sha256 = fr.weather_snapshot_sha256
+                        ORDER BY ingested_at DESC, capture_id DESC
+                        LIMIT 1
+                    ) capture ON TRUE
+                    WHERE {where_sql}
+                    ORDER BY fr.created_at DESC, pp.valid_at DESC, pi.id, pp.horizon_hours
+                    LIMIT %s OFFSET %s""",
+                tuple(parameters + [limit, offset]),
+            )
+            rows = await cursor.fetchall()
+            items = []
+            for row in rows:
+                digest = row[17].strip() if row[17] else None
+                items.append({
+                    "prediction_id": int(row[0]), "run_id": int(row[1]),
+                    "resort": resort, "piste_id": row[2], "piste": row[3], "sector": row[4],
+                    "valid_at": row[5].isoformat(), "horizon_hours": int(row[6]),
+                    "swe_mm": {
+                        "p10": float(row[7]) if row[7] is not None else None,
+                        "p50": float(row[8]) if row[8] is not None else None,
+                        "p90": float(row[9]) if row[9] is not None else None,
+                    },
+                    "continuity_probability": float(row[10]) if row[10] is not None else None,
+                    "ros_risk_index": float(row[11]) if row[11] is not None else None,
+                    "operational_status": row[12], "run_created_at": row[13].isoformat(),
+                    "provider": row[14], "model_version": row[15], "mode": row[16],
+                    "weather_snapshot": ({
+                        "sha256": digest,
+                        "snapshot_id": row[18].strip() if row[18] else None,
+                        "fetched_at": row[19].isoformat() if row[19] else None,
+                        "source": row[20], "provenance_status": row[21],
+                    } if digest else None),
+                })
+            return {
+                "status": "OK", "resort": resort, "items": items,
+                "pagination": {
+                    "total": total, "limit": limit, "offset": offset,
+                    "has_more": offset + len(items) < total,
+                },
+                "date_filter_utc": {
+                    "from": start_at.isoformat() if start_at else None,
+                    "to_exclusive": end_at.isoformat() if end_at else None,
+                },
+            }
+    except Exception as exc:
+        logger.warning("prediction_history_read_failed error=%s", type(exc).__name__)
+        return {"status": "UNAVAILABLE", "reason": "prediction_history_query_failed",
+                "error_type": type(exc).__name__, "items": []}
+    finally:
+        if connection is not None:
+            try:
+                await connection.rollback()
+            except Exception:
+                pass
+            try:
+                await connection.close()
+            except Exception:
+                pass

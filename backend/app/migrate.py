@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 )
 """
 REQUIRED_COLUMNS = {
+    "forecast_run": {"id", "created_at", "provider", "model_version", "mode", "weather_snapshot_sha256"},
     "weather_snapshot": {
         "snapshot_sha256", "snapshot_id", "coordinates", "hour_count",
         "start_time", "end_time", "created_at",

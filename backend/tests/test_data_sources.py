@@ -193,3 +193,9 @@ def test_open_meteo_rejects_invalid_physical_values(field, value):
     hourly[field][5] = value
     with pytest.raises(ValueError):
         weather._validate_open_meteo(hourly)
+
+
+@pytest.mark.parametrize("invalid_payload", [None, [], "not-an-object"])
+def test_open_meteo_rejects_non_object_hourly_payload(invalid_payload):
+    with pytest.raises(ValueError, match="payload must be an object"):
+        weather._validate_open_meteo(invalid_payload)

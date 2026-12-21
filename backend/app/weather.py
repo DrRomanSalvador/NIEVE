@@ -56,10 +56,10 @@ def _synthetic(lat, lon, *, reason=None):
 def _validate_open_meteo(raw):
     required = ("time", "temperature_2m", "precipitation", "rain", "snowfall",
                 "wind_speed_10m", "shortwave_radiation")
-    if any(key not in raw for key in required):
-        raise ValueError("Open-Meteo response is missing required hourly fields")
     if not isinstance(raw, dict):
         raise ValueError("Open-Meteo hourly payload must be an object")
+    if any(key not in raw for key in required):
+        raise ValueError("Open-Meteo response is missing required hourly fields")
     if any(not isinstance(raw[key], list) for key in required):
         raise ValueError("Open-Meteo hourly fields must be arrays")
     count = min(len(raw["time"]), 336)

@@ -35,6 +35,7 @@ MIN_MATCHING_HISTORY = 3
 
 IAEST_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "iaest_context.json"
 WEATHER_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "weather_context.json"
+FORMIGAL_WEATHER_SNAPSHOT_PATH = Path(__file__).resolve().parent / "data" / "formigal_weather_snapshot.json"
 
 
 def load_iaest_tourism_context() -> dict:
@@ -96,6 +97,41 @@ def load_weather_context() -> dict:
 @router.get("/forecast-context")
 def get_weather_forecast_context() -> dict:
     return load_weather_context()
+
+
+def load_formigal_weather_snapshot() -> dict:
+    """Load a published Formigal multi-model forecast snapshot, never claim live ingestion."""
+    try:
+        snapshot = json.loads(FORMIGAL_WEATHER_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="formigal_weather_snapshot_unavailable") from exc
+    source = snapshot.get("source", {})
+    daily = snapshot.get("daily", [])
+    summary = snapshot.get("summary", {})
+    official = snapshot.get("official_status", {})
+    if (
+        snapshot.get("schema_version") != "1.0.0"
+        or snapshot.get("record_type") != "MULTIMODEL_FORECAST_SNAPSHOT"
+        or snapshot.get("status") != "USER_SUPPLIED_SNAPSHOT_NOT_LIVE_INGESTION"
+        or source.get("id") != "formigal_weather_multimodel"
+        or source.get("live_api_verified") is not False
+        or source.get("automated_refresh_enabled") is not False
+        or len(daily) != 10
+        or summary.get("new_snow_total_cm") != 52.8
+        or summary.get("precipitation_total_mm") != 89.2
+        or official.get("skiing_status") != "CLOSED_FOR_SKIING"
+    ):
+        raise HTTPException(status_code=503, detail="formigal_weather_snapshot_contract_invalid")
+    snapshot["interpretation"] = (
+        "Published multi-model forecast snapshot for Formigal at 1800 m. "
+        "Not live observations, not an automatically refreshed feed, and not an official resort opening or safety bulletin."
+    )
+    return snapshot
+
+
+@router.get("/formigal-weather-snapshot")
+def get_formigal_weather_snapshot() -> dict:
+    return load_formigal_weather_snapshot()
 
 
 

@@ -189,6 +189,6 @@ La ausencia de históricos suficientes o de estándares aprobados produce absten
 
 ## 10. Contexto turístico externo IAEST
 
-Se expone `GET /api/v1/operations/tourism-context` con autenticación de operaciones. El endpoint devuelve un snapshot de marzo de 2026 del Pirineo aragonés, con viajeros, pernoctaciones, ocupación de plazas, estancia media y empleo en hoteles, turismo rural, apartamentos y campings.
+Se expone `GET /api/v1/operations/tourism-context` con autenticación de operaciones. El endpoint devuelve un snapshot de marzo de 2026 del Pirineo aragonés; IAEST ya publica el boletín de octubre de 2026 (15/12/2026), pero ese detalle aún no está importado, con viajeros, pernoctaciones, ocupación de plazas, estancia media y empleo en hoteles, turismo rural, apartamentos y campings.
 
 Este contexto territorial es mensual y agregado. No representa afluencia de esquiadores, forfaits, visitas diarias, demanda por estación ni ocupación de pistas de Formigal o Panticosa. No entra en el cálculo de plantilla ni sustituye históricos de estación. La licencia para reutilización comercial permanece pendiente de revisión; el endpoint incluye atribución y periodo de referencia.

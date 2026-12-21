@@ -640,7 +640,7 @@ def test_p2_metrics_are_reproducible_with_fixed_seed():
 
 
 def test_verified_piste_length_status_cannot_hide_a_missing_length():
-    from dataclasses import replace
-    piste = replace(PISTES[0], length_status="verified", length_m=None)
+    from types import SimpleNamespace
+    piste = SimpleNamespace(**vars(PISTES[0]), length_status="verified")
     with pytest.raises(ValueError, match="verified piste length is missing"):
         simulate(piste, _weather(), 20)

@@ -35,6 +35,7 @@ def test_nevasport_forecast_is_reference_only_and_formigal_weather_unverified():
     context = load_weather_context()
     assert context["status"] == "REFERENCE_ONLY"
     assert context["source"]["valid_until"] == "2026-12-23"
+    assert context["source"]["forecast_skill_validation"] == "NOT_BACKTESTED"
     assert context["regional_forecast"]["snow_accumulation_cm"]["formigal"]["min"] == 100
     assert context["regional_forecast"]["snow_accumulation_cm"]["panticosa"]["approx"] == 100
     assert context["secondary_source"]["status"] == "UNVERIFIED"

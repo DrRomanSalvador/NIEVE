@@ -44,6 +44,7 @@ class FakeConnection:
         (False, True, [], "postgis_not_enabled"),
         (True, True, ["piste_prediction"], "schema_missing"),
         (True, True, ["nwp_forecast_run"], "schema_missing"),
+        (True, True, ["forecast_run_provenance"], "schema_missing"),
         (True, True, [], "ready"),
     ],
 )

@@ -1148,7 +1148,8 @@ async def load_prediction_history(
                           to_regclass('public.piste_prediction'),
                           to_regclass('public.piste'),
                           to_regclass('public.weather_snapshot'),
-                          to_regclass('public.weather_snapshot_capture')"""
+                          to_regclass('public.weather_snapshot_capture'),
+                          to_regclass('public.forecast_run_provenance')"""
             )
             if any(value is None for value in await cursor.fetchone()):
                 return {"status": "UNAVAILABLE", "reason": "prediction_history_schema_missing", "items": []}

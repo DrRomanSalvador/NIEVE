@@ -63,6 +63,7 @@ and independent review.
 
 ```
 cd backend && pytest -q tests/independent_backtest
+cd ..
 python -m scripts.independent_backtest.audit_erhin_sources --out-dir docs/validation/independent_backtest/artifacts
 python -m scripts.independent_backtest.runner --out-dir docs/validation/independent_backtest/artifacts \
    --source-audit docs/validation/independent_backtest/artifacts/erhin_source_audit.json

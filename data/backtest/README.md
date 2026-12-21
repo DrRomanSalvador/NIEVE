@@ -1,13 +1,7 @@
-# Independent validation dataset intake
+# Legacy backtest intake — deprecated
 
-Place only an authorised, independent CSV here. Expected columns are documented in `scripts/backtest_nieve.py`. Do not commit raw restricted datasets to Git.
+This folder belongs to the original lightweight backtest helper and is **not an accepted scientific-validation workflow**. Do not use the legacy `model_depth_cm` or `model_ros_probability` columns in `observations.template.csv` to establish model skill, calibration, or independent validation.
 
-Minimum requested coverage: five complete snow seasons. The executable split holds out the latest season chronologically and uses earlier seasons for training baselines. At least two seasons are required to run the minimal split; five seasons are the target for a more credible evaluation.
+Use the controlled pipeline documented at [docs/validation/independent_backtest/README.md](../../docs/validation/independent_backtest/README.md). It requires independently sourced in-situ observations and an archived forecast dataset, with source identity, licence, timestamps, hashes, station coordinates/CRS, QC and leakage-safe joins. The current repository report is `NO_EVALUABLE` with 0 compatible forecast-observation pairs.
 
-Run:
-
-```bash
-python scripts/backtest_nieve.py --dataset /secure/path/observations.csv --output backtest-results.json
-```
-
-With no dataset, empty file, invalid schema, no independent accepted rows or insufficient seasons, the command exits non-zero with `dataset no disponible`. No metrics are emitted.
+Do not place restricted raw datasets in Git. Do not substitute reanalysis, synthetic data, demo fixtures, annual aggregates, or model-generated values for archived forecasts or independent observations.

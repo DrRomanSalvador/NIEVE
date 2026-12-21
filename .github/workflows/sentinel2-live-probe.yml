@@ -2,8 +2,7 @@ name: Sentinel-2 public COG probe
 
 on:
   pull_request:
-    branches: [main]
-
+  workflow_dispatch:
 concurrency:
   group: sentinel2-live-probe-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

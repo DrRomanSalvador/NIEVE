@@ -28,6 +28,18 @@ def _payload():
     )
 
 
+def test_resort_is_a_strict_required_discriminator():
+    with pytest.raises(ValidationError):
+        DemandObservation(day=date(2026, 12, 7), resort="both",
+                          zone="Anayet", activity="rental", visitors=100)
+    with pytest.raises(ValidationError):
+        PlanningPeriod(day=date(2026, 12, 7), resort="unknown",
+                       zone="Anayet", activity="rental")
+    with pytest.raises(ValidationError):
+        StaffingStandard(resort="unknown", zone="Anayet", activity="rental",
+                         visitors_per_worker_per_shift=25, shift_hours=8,
+                         loaded_hourly_cost_eur=18)
+
 def test_workforce_plan_uses_same_weekday_quantiles_and_costs():
     result = build_workforce_plan(_payload())
     period = result["periods"][0]

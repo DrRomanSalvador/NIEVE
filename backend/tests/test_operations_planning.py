@@ -104,9 +104,10 @@ def test_workforce_history_and_standards_are_isolated_by_resort():
     assert panticosa["expected_visitors"]["p50"] == 600
     assert result["coverage_by_resort"]["formigal"]["periods_with_recommendations"] == 1
     assert result["coverage_by_resort"]["panticosa"]["periods_with_recommendations"] == 1
-    assert result["aggregate_cost_by_resort_eur"]["formigal"]["p50"] == 720
-    assert result["aggregate_cost_by_resort_eur"]["panticosa"]["p50"] == 3456
+    assert result["sum_of_period_cost_quantiles_by_resort_eur"]["formigal"]["p50"] == 720
+    assert result["sum_of_period_cost_quantiles_by_resort_eur"]["panticosa"]["p50"] == 3456
     assert result["aggregate_cost_eur"]["p50"] == 4176
+    assert "not portfolio-level quantiles" in result["aggregate_cost_interpretation"]
 
 def test_workforce_plan_uses_same_weekday_quantiles_and_costs():
     result = build_workforce_plan(_payload())

@@ -237,7 +237,9 @@ def test_p3_predictions_and_alerts_endpoints_share_projection_for_same_snapshot(
         return {"data": [], "metadata": dict(snapshot)}
     async def fake_snow():
         return {"stale": False, "freshness": "fresh", "status": "ok"}
+    result_inputs = []
     async def fake_result(piste, weather, snow_observation=None):
+        result_inputs.append(snow_observation)
         result = _alert_fixture()
         result["piste_id"] = piste.id
         return result
@@ -258,6 +260,7 @@ def test_p3_predictions_and_alerts_endpoints_share_projection_for_same_snapshot(
     assert prediction_payload["weather_snapshot_id"] == alert_payload["weather_snapshot_id"] == "p3-test-snapshot"
     assert prediction_payload["model_version"] == alert_payload["model_version"]
     assert prediction_payload["alert_items"] == alert_payload["items"]
+    assert result_inputs and all(value is None for value in result_inputs)
 
 
 def test_p3_missing_source_provenance_marks_computed_alerts_degraded():
@@ -402,3 +405,58 @@ def test_piste_prediction_keeps_sector_report_as_context_not_initial_condition(m
     assert payload["snow_initial_state"]["synthetic"] is True
     assert payload["snow_initial_state"]["source"] == "synthetic_model_prior"
     assert payload["initial_state"]["kind"] == "synthetic"
+
+
+def test_commercial_fusion_abstains_when_only_sector_snow_depth_is_available(monkeypatch):
+    import app.main as main_module
+    import app.aemet_open_data as aemet_open_data_module
+
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "false")
+
+    async def available(*args, **kwargs):
+        return {"status": "AVAILABLE", "observations": []}
+
+    async def source_available(*args, **kwargs):
+        return {"status": "AVAILABLE", "source_id": "fixture"}
+
+    async def fake_weather(*args, **kwargs):
+        return {"data": [], "metadata": {
+            "source": "ecmwf_aifs_single", "synthetic": False, "stale": False,
+            "provenance_status": "valid", "snapshot_sha256": "a" * 64,
+        }}
+
+    async def fake_snow():
+        return {
+            "status": "fresh_sector_depth_observations",
+            "freshness": "fresh", "stale": False,
+            "observations": {
+                "anayet": {
+                    "resort": "formigal", "sector": "Anayet",
+                    "depth_min_cm": 30, "depth_max_cm": 50,
+                    "spatial_scope": "sector_report_not_individual_piste",
+                    "observed_at": "2026-12-21T10:00:00Z",
+                }
+            },
+        }
+
+    async def prediction_must_not_run(*args, **kwargs):
+        raise AssertionError("commercial fusion must abstain without piste-specific snow observations")
+
+    monkeypatch.setattr(main_module, "fetch_aemet_station_observations", available)
+    monkeypatch.setattr(aemet_open_data_module, "fetch_aemet_station_inventory", available)
+    monkeypatch.setattr(main_module, "_fusion_saih_context", source_available)
+    monkeypatch.setattr(main_module, "_fusion_erhin_context", source_available)
+    monkeypatch.setattr(main_module, "_fusion_dem_for_resort", source_available)
+    monkeypatch.setattr(main_module, "_fusion_sentinel2_for_resort", source_available)
+    monkeypatch.setattr(main_module, "load_source_evidence", source_available)
+    monkeypatch.setattr(main_module, "_weather_for_request", fake_weather)
+    monkeypatch.setattr(main_module, "_snow_report_safe", fake_snow)
+    monkeypatch.setattr(main_module, "_result", prediction_must_not_run)
+
+    response = client.get("/api/prediction/fusion?resort=formigal")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["prediction_status"] == "UNAVAILABLE"
+    assert payload["prediction"] is None
+    assert "piste-specific" in payload["prediction_reason"]

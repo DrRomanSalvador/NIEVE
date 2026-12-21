@@ -477,10 +477,10 @@ async def unified_prediction_fusion(
 ):
     """Unified forecast plus live, provenance-preserving environmental evidence.
 
-    The physical engine still consumes hourly forecast forcing and Aramon sector
-    snow-depth reports. Other sources are acquired and exposed independently,
-    but are not converted into incompatible snow-depth values or piste-level
-    features without verified spatial and temporal support.
+    The experimental physical engine consumes hourly forecast forcing only.
+    Aramon sector depth reports remain contextual evidence and are never used
+    as individual-piste initial conditions. Other sources remain separate until
+    their spatial and temporal support is verified.
     """
     from .geospatial_pipeline import fetch_osm_pistes, fetch_sentinel_catalogue
     from .openskidata import openskidata_resort_area
@@ -538,21 +538,18 @@ async def unified_prediction_fusion(
             prediction_status = "UNAVAILABLE"
             prediction_reason = str(exc.detail)
         else:
-            if weather_bundle.get("metadata", {}).get("source") == "ecmwf_aifs_single" and not (
-                snow_report.get("freshness") == "fresh"
-                and snow_report.get("stale") is not True
-                and any(
-                    item.get("resort") == resort
-                    for item in (snow_report.get("observations") or {}).values()
-                )
-            ):
+            if weather_bundle.get("metadata", {}).get("source") == "ecmwf_aifs_single":
                 prediction_status = "UNAVAILABLE"
-                prediction_reason = "A fresh Aramon sector snow-depth observation is required; synthetic initial snowpack is disabled for commercial AIFS predictions."
+                prediction_reason = (
+                    "No eligible piste-specific snow-depth observation is available. "
+                    "A fresh sector-level Aramon report cannot initialize individual pistes; "
+                    "commercial prediction abstains rather than using a synthetic initial snowpack."
+                )
             else:
                 weather = weather_bundle["data"]
                 pistes = [item for item in PISTES if item.resort == resort]
                 results = await asyncio.gather(*(
-                    _result(item, weather, sector_observation(snow_report, item.resort, item.sector))
+                    _result(item, weather, None)
                     for item in pistes
                 ))
                 normalized = build_normalized_observations(resort, weather_bundle, snow_report)
@@ -609,7 +606,7 @@ async def unified_prediction_fusion(
         "weather_forecast_provenance": weather_bundle.get("metadata", {}) if isinstance(weather_bundle, dict) else None,
         "prediction_inputs_current_engine": [
             "hourly_weather_forecast",
-            "aramon_sector_snow_depth_observation",
+            "synthetic_unobserved_initial_snowpack_prior",
         ] if prediction is not None else [],
         "evidence_layers": source_results,
         "source_failures": source_failures,
@@ -621,11 +618,12 @@ async def unified_prediction_fusion(
             "CNIG MDT05: terrain elevation/slope/aspect around resort station; no verified piste geometry to sample.",
             "OpenStreetMap/OpenSkiData community geometry: not operator-certified piste alignments.",
             "Sentinel-1 STAC catalogue metadata: no remotely acquired and processed raster features in this route.",
-            "ECMWF IFS/AIFS/ENS raw NWP values persist separately; AIFS Single is consumed as hourly forcing only for Formigal in commercial mode, while IFS/ENS are not assimilated."
+            "ECMWF IFS/AIFS/ENS raw NWP values persist separately; AIFS Single is consumed as hourly forcing only for Formigal in commercial mode, while IFS/ENS are not assimilated.",
+            "Aramon sector snow-depth reports are contextual evidence only; they are not used as individual-piste initial conditions.",
             "GNSS client tracks: no customer-supplied validated track in this request.",
         ],
         "limitations": [
-            "Only hourly weather forecast and Aramon sector snow-depth observations currently enter engine.simulate.",
+            "The route passes hourly weather forecast forcing and a synthetic unobserved initial snowpack prior to engine.simulate; Aramon sector reports are context only and are not passed as piste-level initial conditions.",
             "The 147-entry piste catalogue has no verified GPS geometry; its elevation values are explicitly unverified sector proxies.",
             "Sentinel-2 is acquired and processed when a full-AOI scene with required assets and cloud limits is available; no scene means no pixel-derived feature.",
             "DEM is bare-earth terrain, not snow-surface elevation or snow depth.",
@@ -1469,7 +1467,7 @@ async def alerts(
     source_evidence = await load_source_evidence(resort)
     pistes_for_resort = [p for p in PISTES if p.resort == resort]
     results = await asyncio.gather(*(
-        _result(p, weather, sector_observation(snow_report, p.resort, p.sector))
+        _result(p, weather, None)
         for p in pistes_for_resort
     ))
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)

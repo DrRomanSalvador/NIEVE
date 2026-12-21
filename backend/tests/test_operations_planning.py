@@ -16,7 +16,7 @@ def _payload():
     target = date(2027, 1, 4)  # Monday
     history = [
         DemandObservation(resort="formigal", day=target - timedelta(days=7 * n), zone="Anayet",
-                          activity="rental", visitors=value)
+                          activity="rental", visitors=value, open=True)
         for n, value in enumerate([100, 120, 140], start=1)
     ]
     return WorkforcePlanRequest(
@@ -59,10 +59,16 @@ def test_every_workforce_route_has_the_authentication_dependency():
 
 
 
+def test_observation_open_state_is_required_not_assumed():
+    with pytest.raises(ValidationError):
+        DemandObservation(day=date(2026, 12, 7), resort="formigal",
+                          zone="Anayet", activity="rental", visitors=100)
+
+
 def test_resort_is_a_strict_required_discriminator():
     with pytest.raises(ValidationError):
         DemandObservation(day=date(2026, 12, 7), resort="both",
-                          zone="Anayet", activity="rental", visitors=100)
+                          zone="Anayet", activity="rental", visitors=100, open=True)
     with pytest.raises(ValidationError):
         PlanningPeriod(day=date(2026, 12, 7), resort="unknown",
                        zone="Anayet", activity="rental")
@@ -77,7 +83,7 @@ def test_workforce_history_and_standards_are_isolated_by_resort():
     target = payload.periods[0].day
     payload.history.extend([
         DemandObservation(day=target - timedelta(days=7 * n), resort="panticosa",
-                          zone="Anayet", activity="rental", visitors=value)
+                          zone="Anayet", activity="rental", visitors=value, open=True)
         for n, value in enumerate([500, 600, 700], start=1)
     ])
     payload.periods.append(PlanningPeriod(
@@ -124,7 +130,7 @@ def test_closed_and_capacity_censored_days_are_excluded():
     target = payload.periods[0].day
     payload.history.extend([
         DemandObservation(resort="formigal", day=target - timedelta(days=28), zone="Anayet",
-                          activity="rental", visitors=500, capacity=500),
+                          activity="rental", visitors=500, capacity=500, open=True),
         DemandObservation(resort="formigal", day=target - timedelta(days=35), zone="Anayet",
                           activity="rental", visitors=500, open=False),
     ])
@@ -158,10 +164,10 @@ def test_missing_staffing_standard_does_not_invent_staffing():
 
 def test_data_quality_reports_duplicates_and_censored_rows_without_deduping():
     rows = [
-        DemandObservation(resort="formigal", day=date(2026, 12, 7), zone="Anayet", activity="rental", visitors=100),
-        DemandObservation(resort="formigal", day=date(2026, 12, 7), zone="Anayet", activity="rental", visitors=105),
+        DemandObservation(resort="formigal", day=date(2026, 12, 7), zone="Anayet", activity="rental", visitors=100, open=True),
+        DemandObservation(resort="formigal", day=date(2026, 12, 7), zone="Anayet", activity="rental", visitors=105, open=True),
         DemandObservation(resort="formigal", day=date(2026, 12, 14), zone="Anayet", activity="rental",
-                          visitors=500, capacity=500),
+                          visitors=500, capacity=500, open=True),
         DemandObservation(resort="formigal", day=date(2026, 12, 21), zone="Anayet", activity="rental",
                           visitors=0, open=False),
     ]
@@ -177,7 +183,7 @@ def test_data_quality_reports_duplicates_and_censored_rows_without_deduping():
 def test_rolling_backtest_is_chronological_and_skips_first_three_matching_days():
     mondays = [date(2026, 12, 7) + timedelta(days=7 * i) for i in range(5)]
     rows = [
-        DemandObservation(resort="formigal", day=day, zone="Anayet", activity="rental", visitors=value)
+        DemandObservation(resort="formigal", day=day, zone="Anayet", activity="rental", visitors=value, open=True)
         for day, value in zip(mondays, [100, 120, 140, 160, 180])
     ]
     result = build_rolling_backtest(rows)
@@ -195,14 +201,14 @@ def test_rolling_backtest_never_uses_same_day_or_future_observations():
     target = date(2027, 1, 4)
     rows = [
         DemandObservation(resort="formigal", day=target - timedelta(days=21), zone="Anayet",
-                          activity="rental", visitors=100),
+                          activity="rental", visitors=100, open=True),
         DemandObservation(resort="formigal", day=target - timedelta(days=14), zone="Anayet",
-                          activity="rental", visitors=100),
+                          activity="rental", visitors=100, open=True),
         DemandObservation(resort="formigal", day=target - timedelta(days=7), zone="Anayet",
-                          activity="rental", visitors=100),
-        DemandObservation(resort="formigal", day=target, zone="Anayet", activity="rental", visitors=200),
+                          activity="rental", visitors=100, open=True),
+        DemandObservation(resort="formigal", day=target, zone="Anayet", activity="rental", visitors=200, open=True),
         DemandObservation(resort="formigal", day=target + timedelta(days=7), zone="Anayet",
-                          activity="rental", visitors=10000),
+                          activity="rental", visitors=10000, open=True),
     ]
     result = build_rolling_backtest(rows)
     target_prediction = next(p for p in result["predictions"] if p["day"] == target.isoformat())
@@ -215,9 +221,9 @@ def test_rolling_backtest_never_uses_same_day_or_future_observations():
 def test_identical_zone_activity_and_date_are_distinct_between_resorts():
     rows = [
         DemandObservation(day=date(2026, 12, 7), resort="formigal",
-                          zone="Anayet", activity="rental", visitors=100),
+                          zone="Anayet", activity="rental", visitors=100, open=True),
         DemandObservation(day=date(2026, 12, 7), resort="panticosa",
-                          zone="Anayet", activity="rental", visitors=200),
+                          zone="Anayet", activity="rental", visitors=200, open=True),
     ]
     quality = build_workforce_data_quality(rows)
     assert quality["duplicate_key_count"] == 0
@@ -294,9 +300,9 @@ def test_workforce_plan_excludes_same_day_and_future_history():
     payload = _payload()
     target = payload.periods[0].day
     payload.history.extend([
-        DemandObservation(resort="formigal", day=target, zone="Anayet", activity="rental", visitors=9000),
+        DemandObservation(resort="formigal", day=target, zone="Anayet", activity="rental", visitors=9000, open=True),
         DemandObservation(resort="formigal", day=target + timedelta(days=7), zone="Anayet",
-                          activity="rental", visitors=10000),
+                          activity="rental", visitors=10000, open=True),
     ])
     result = build_workforce_plan(payload)
     period = result["periods"][0]
@@ -309,7 +315,7 @@ def test_rolling_backtest_returns_predictions_globally_chronological():
     rows = []
     for zone in ("Anayet", "Portalet"):
         rows.extend(
-            DemandObservation(resort="formigal", day=day, zone=zone, activity="rental", visitors=100 + i)
+            DemandObservation(resort="formigal", day=day, zone=zone, activity="rental", visitors=100 + i, open=True)
             for i, day in enumerate(mondays)
         )
     result = build_rolling_backtest(rows)
@@ -320,8 +326,8 @@ def test_rolling_backtest_returns_predictions_globally_chronological():
 def test_rolling_backtest_rejects_duplicate_business_keys_without_deduping():
     day = date(2026, 12, 7)
     rows = [
-        DemandObservation(resort="formigal", day=day, zone="Anayet", activity="rental", visitors=100),
-        DemandObservation(resort="formigal", day=day, zone="Anayet", activity="rental", visitors=105),
+        DemandObservation(resort="formigal", day=day, zone="Anayet", activity="rental", visitors=100, open=True),
+        DemandObservation(resort="formigal", day=day, zone="Anayet", activity="rental", visitors=105, open=True),
     ]
     result = build_rolling_backtest(rows)
     assert result["status"] == "invalid_duplicate_observations"
@@ -333,7 +339,7 @@ def test_rolling_backtest_rejects_duplicate_business_keys_without_deduping():
 def test_rolling_backtest_enforces_input_limit():
     rows = [
         DemandObservation(resort="formigal", day=date(2020, 1, 6) + timedelta(days=7 * i),
-                          zone="Anayet", activity="rental", visitors=100)
+                          zone="Anayet", activity="rental", visitors=100, open=True)
         for i in range(5001)
     ]
     result = build_rolling_backtest(rows)
@@ -366,13 +372,13 @@ def test_input_contract_strips_strings_and_rejects_blank_values():
     row = DemandObservation(resort="formigal", 
         day=date(2026, 12, 1), zone="  Anayet  ", activity=" rental ",
         visitors=120,
-    )
+    , open=True)
     assert row.zone == "Anayet"
     assert row.activity == "rental"
     with pytest.raises(ValidationError):
         DemandObservation(resort="formigal", 
             day=date(2026, 12, 1), zone="   ", activity="rental", visitors=120,
-        )
+        , open=True)
 
 
 def test_input_contract_rejects_non_finite_and_coerced_numeric_values():

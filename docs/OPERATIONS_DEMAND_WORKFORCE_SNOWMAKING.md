@@ -191,4 +191,5 @@ day,resort,zone,activity,visitors,open,capacity
 ```
 
 resort admite exclusivamente formigal o panticosa. Las fechas del ejemplo ilustran el formato del contrato; no son datos operativos reales.
+
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.

@@ -645,10 +645,8 @@ async def persist_predictions(
                     else "synthetic_demo"
                 )
                 cursor = await _CONNECTION.execute(
-                    """INSERT INTO forecast_run
-                       (provider, model_version, mode, weather_snapshot_sha256)
-                       VALUES (%s, %s, %s, %s) RETURNING id""",
-                    (resolved_provider, MODEL_VERSION, mode, weather_snapshot_sha256),
+                    "INSERT INTO forecast_run (provider, model_version, mode) VALUES (%s, %s, %s) RETURNING id",
+                    (resolved_provider, MODEL_VERSION, mode),
                 )
                 run_id = (await cursor.fetchone())[0]
                 await _CONNECTION.execute(

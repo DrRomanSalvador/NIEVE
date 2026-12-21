@@ -307,3 +307,100 @@ def test_stratified_calibration_rejects_leakage_and_negative_precipitation():
             dataset_id="bad", forecast_key="forecast_precipitation_mm",
             observation_key="observed_precipitation_mm", method="multiplicative", min_samples=2,
         )
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_measurements_are_rejected_not_counted_as_missing(bad_value):
+    with pytest.raises(ValueError, match="must be finite"):
+        continuous_metrics(
+            [{"f": bad_value, "o": 1.0}],
+            forecast_key="f", observation_key="o",
+        )
+
+
+def test_null_remains_the_only_missing_numeric_measurement():
+    got = continuous_metrics(
+        [{"f": None, "o": 1.0}, {"f": 2.0, "o": 1.0}],
+        forecast_key="f", observation_key="o",
+    )
+    assert got["n"] == 1
+    assert got["missing_pairs"] == 1
+    assert got["mae"] == 1.0
+
+
+def test_temporal_forward_split_keeps_entire_storm_groups_out_of_training():
+    rows = [
+        {"forecast_issued_at_utc": "2026-01-01T00:00:00Z", "storm_id": "storm-a"},
+        {"forecast_issued_at_utc": "2026-01-02T00:00:00Z", "storm_id": "storm-a"},
+        {"forecast_issued_at_utc": "2026-01-01T12:00:00Z", "storm_id": "storm-b"},
+        {"forecast_issued_at_utc": "2026-01-03T00:00:00Z", "storm_id": "storm-c"},
+    ]
+    train, test = temporal_forward_split(
+        rows, cutoff_utc="2026-01-02T00:00:00Z", group_key="storm_id"
+    )
+    assert [row["storm_id"] for row in train] == ["storm-b"]
+    assert [row["storm_id"] for row in test] == ["storm-a", "storm-a", "storm-c"]
+    assert not ({row["storm_id"] for row in train} & {row["storm_id"] for row in test})
+
+
+def test_temporal_forward_split_rejects_missing_group_identifiers():
+    with pytest.raises(ValueError, match="storm_id"):
+        temporal_forward_split(
+            [{"forecast_issued_at_utc": "2026-01-01T00:00:00Z", "storm_id": None}],
+            cutoff_utc="2026-01-02T00:00:00Z", group_key="storm_id",
+        )
+
+
+def test_probability_calibrator_rejects_duplicate_evaluation_case_ids():
+    from app.model_validation import (
+        apply_isotonic_probability_calibrator,
+        fit_isotonic_probability_calibrator,
+    )
+    training = [
+        {"case_id": "tr-1", "forecast_snow_loss_probability": .1, "observed_snow_loss_event": False},
+        {"case_id": "tr-2", "forecast_snow_loss_probability": .9, "observed_snow_loss_event": True},
+    ]
+    calibrator = fit_isotonic_probability_calibrator(
+        training, dataset_id="train", min_samples=2,
+    )
+    duplicate = [
+        {"case_id": "eval-1", "forecast_snow_loss_probability": .2},
+        {"case_id": "eval-1", "forecast_snow_loss_probability": .8},
+    ]
+    with pytest.raises(ValueError, match="unique"):
+        apply_isotonic_probability_calibrator(
+            duplicate, calibrator, evaluation_dataset_id="test",
+        )
+
+
+def test_continuous_calibrator_rejects_duplicate_evaluation_case_ids():
+    from app.model_validation import (
+        apply_stratified_bias_calibrator, fit_stratified_bias_calibrator,
+    )
+    training = [
+        {"case_id": "tr-1", "band": "high", "forecast": 1.0, "observed": 2.0},
+        {"case_id": "tr-2", "band": "high", "forecast": 2.0, "observed": 3.0},
+    ]
+    calibrator = fit_stratified_bias_calibrator(
+        training, dataset_id="train", forecast_key="forecast",
+        observation_key="observed", stratum_keys=("band",), min_samples=2,
+    )
+    duplicate = [
+        {"case_id": "eval-1", "band": "high", "forecast": 1.0},
+        {"case_id": "eval-1", "band": "high", "forecast": 2.0},
+    ]
+    with pytest.raises(ValueError, match="unique"):
+        apply_stratified_bias_calibrator(
+            duplicate, calibrator, evaluation_dataset_id="test",
+        )
+
+
+def test_non_finite_calibration_strata_are_rejected():
+    from app.model_validation import fit_stratified_bias_calibrator
+    with pytest.raises(ValueError, match="finite"):
+        fit_stratified_bias_calibrator(
+            [{"case_id": "a", "band": float("nan"), "forecast": 1.0, "observed": 2.0},
+             {"case_id": "b", "band": float("nan"), "forecast": 2.0, "observed": 3.0}],
+            dataset_id="train", forecast_key="forecast", observation_key="observed",
+            stratum_keys=("band",), min_samples=2,
+        )

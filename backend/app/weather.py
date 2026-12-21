@@ -56,16 +56,37 @@ def _synthetic(lat, lon, *, reason=None):
 def _validate_open_meteo(raw):
     required = ("time", "temperature_2m", "precipitation", "rain", "snowfall",
                 "wind_speed_10m", "shortwave_radiation")
+    if not isinstance(raw, dict):
+        raise ValueError("Open-Meteo hourly payload must be an object")
     if any(key not in raw for key in required):
         raise ValueError("Open-Meteo response is missing required hourly fields")
+    if any(not isinstance(raw[key], list) for key in required):
+        raise ValueError("Open-Meteo hourly fields must be arrays")
     count = min(len(raw["time"]), 336)
     if count < 336 or any(len(raw[key]) < count for key in required[1:]):
         raise ValueError("Open-Meteo response has fewer than 336 complete hourly steps")
     rows = []
+    previous_timestamp = None
     for i in range(count):
         values = [raw[key][i] for key in required[1:]]
-        if any(value is None or not math.isfinite(float(value)) for value in values):
-            raise ValueError("Open-Meteo response contains a missing or non-finite value")
+        if any(
+            value is None or isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+            for value in values
+        ):
+            raise ValueError("Open-Meteo response contains a missing, non-numeric or non-finite value")
+        temperature, precipitation, rain, snowfall, wind, radiation = map(float, values)
+        if not -90.0 <= temperature <= 60.0:
+            raise ValueError("Open-Meteo temperature is outside the supported physical range")
+        if any(value < 0.0 for value in (precipitation, rain, snowfall, wind, radiation)):
+            raise ValueError("Open-Meteo precipitation, snowfall, wind and radiation must be non-negative")
+        if precipitation > 1000.0 or rain > 1000.0 or snowfall > 1000.0:
+            raise ValueError("Open-Meteo precipitation or snowfall exceeds the supported physical range")
+        if wind > 250.0 or radiation > 2000.0:
+            raise ValueError("Open-Meteo wind or radiation exceeds the supported physical range")
+        if rain > precipitation + 1e-6:
+            raise ValueError("Open-Meteo rain cannot exceed total precipitation")
         raw_time = raw["time"][i]
         try:
             timestamp = datetime.fromisoformat(str(raw_time).replace("Z", "+00:00"))
@@ -77,14 +98,19 @@ def _validate_open_meteo(raw):
             timestamp = timestamp.replace(tzinfo=timezone.utc)
         else:
             timestamp = timestamp.astimezone(timezone.utc)
+        if timestamp.minute or timestamp.second or timestamp.microsecond:
+            raise ValueError(f"Open-Meteo timestamp at index {i} is not aligned to an hourly boundary")
+        if previous_timestamp is not None and timestamp - previous_timestamp != timedelta(hours=1):
+            raise ValueError("Open-Meteo timestamps must be unique, ordered and exactly one hour apart")
+        previous_timestamp = timestamp
         rows.append({
             "time": timestamp.isoformat(),
-            "temperature_c": float(values[0]),
-            "precip_mm": float(values[1]),
-            "rain_mm": float(values[2]),
-            "snowfall_cm": float(values[3]),
-            "wind_kmh": float(values[4]),
-            "radiation_wm2": float(values[5]),
+            "temperature_c": temperature,
+            "precip_mm": precipitation,
+            "rain_mm": rain,
+            "snowfall_cm": snowfall,
+            "wind_kmh": wind,
+            "radiation_wm2": radiation,
         })
     return rows
 

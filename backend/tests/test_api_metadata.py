@@ -88,7 +88,10 @@ def _alert_projection(result, weather=None, snow_report=None, snow_observation=N
         [piste], [result],
         weather if weather is not None else {"synthetic": False, "stale": False, "provenance_status": "valid"},
         snow_report if snow_report is not None else {"stale": False, "freshness": "fresh"},
-        {"piste-1": snow_observation if snow_observation is not None else {"observed_at": "2026-12-13T10:00:00Z"}},
+        {"piste-1": snow_observation if snow_observation is not None else {
+            "observed_at": "2026-12-13T10:00:00Z",
+            "spatial_scope": "individual_piste", "piste_id": "piste-1",
+        }},
     )
 
 
@@ -234,7 +237,9 @@ def test_p3_predictions_and_alerts_endpoints_share_projection_for_same_snapshot(
         return {"data": [], "metadata": dict(snapshot)}
     async def fake_snow():
         return {"stale": False, "freshness": "fresh", "status": "ok"}
+    result_inputs = []
     async def fake_result(piste, weather, snow_observation=None):
+        result_inputs.append(snow_observation)
         result = _alert_fixture()
         result["piste_id"] = piste.id
         return result
@@ -255,6 +260,7 @@ def test_p3_predictions_and_alerts_endpoints_share_projection_for_same_snapshot(
     assert prediction_payload["weather_snapshot_id"] == alert_payload["weather_snapshot_id"] == "p3-test-snapshot"
     assert prediction_payload["model_version"] == alert_payload["model_version"]
     assert prediction_payload["alert_items"] == alert_payload["items"]
+    assert result_inputs and all(value is None for value in result_inputs)
 
 
 def test_p3_missing_source_provenance_marks_computed_alerts_degraded():
@@ -283,7 +289,9 @@ def test_weather_provenance_status_is_propagated_to_alert_quality(status, expect
     quality, actual_reasons = _alert_input_quality(
         metadata,
         {"stale": False, "freshness": "fresh"},
-        {"observed_at": "2026-12-13T10:00:00Z"},
+        {"observed_at": "2026-12-13T10:00:00Z",
+         "spatial_scope": "individual_piste", "piste_id": "piste-1"},
+        piste_id="piste-1",
     )
     assert quality == expected
     assert all(reason in actual_reasons for reason in reasons)
@@ -294,7 +302,9 @@ def test_valid_provenance_with_contradictory_synthetic_flag_is_degraded():
     quality, reasons = _alert_input_quality(
         {"provenance_status": "valid", "synthetic": True, "stale": False},
         {"stale": False, "freshness": "fresh"},
-        {"observed_at": "2026-12-13T10:00:00Z"},
+        {"observed_at": "2026-12-13T10:00:00Z",
+         "spatial_scope": "individual_piste", "piste_id": "piste-1"},
+        piste_id="piste-1",
     )
     assert quality == "degraded"
     assert "synthetic_weather_forecast" in reasons
@@ -322,3 +332,131 @@ def test_open_meteo_source_metadata_discloses_fail_closed_commercial_mode(monkey
     assert source["commercial_credentials_configured"] is False
     assert source["synthetic_fallback_in_commercial_mode"] is False
     assert "http_503_no_synthetic_fallback" in source["resilience"]
+
+
+def test_sector_depth_report_cannot_be_treated_as_piste_level_alert_input():
+    from app.main import _alert_input_quality
+    quality, reasons = _alert_input_quality(
+        {"provenance_status": "valid", "synthetic": False, "stale": False},
+        {"stale": False, "freshness": "fresh"},
+        {
+            "observed_at": "2026-12-21T10:00:00Z",
+            "spatial_scope": "sector_report_not_individual_piste",
+            "resort": "formigal", "sector": "Anayet",
+        },
+        piste_id="for-001",
+    )
+    assert quality == "degraded"
+    assert "snow_observation_not_piste_specific" in reasons
+
+
+def test_piste_prediction_keeps_sector_report_as_context_not_initial_condition(monkeypatch):
+    import app.main as main_module
+
+    sector_record = {
+        "resort": "formigal", "sector": "Anayet",
+        "depth_min_cm": 30, "depth_max_cm": 50,
+        "observed_at": "2026-12-21T10:00:00Z",
+        "spatial_scope": "sector_report_not_individual_piste",
+    }
+    calls = []
+
+    async def fake_weather(*args, **kwargs):
+        return {"data": [], "metadata": {
+            "source": "open_meteo_public", "snapshot_id": "test-snapshot",
+            "snapshot_sha256": "a" * 64, "synthetic": False, "stale": False,
+            "provenance_status": "valid",
+        }}
+
+    async def fake_snow():
+        return {"status": "fresh_sector_depth_observations", "freshness": "fresh",
+                "stale": False, "observations": {"anayet": sector_record}}
+
+    async def fake_result(piste, weather, snow_observation=None):
+        calls.append(snow_observation)
+        return {"piste_id": piste.id, "initial_swe_status": "synthetic_unobserved_prior",
+                "horizons": {}}
+
+    async def fake_geo(piste_ids):
+        return {}
+
+    async def fake_source(resort):
+        return {"status": "AVAILABLE"}
+
+    async def fake_persist(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(main_module, "_weather_for_request", fake_weather)
+    monkeypatch.setattr(main_module, "_snow_report_safe", fake_snow)
+    monkeypatch.setattr(main_module, "sector_observation", lambda *args: dict(sector_record))
+    monkeypatch.setattr(main_module, "_result", fake_result)
+    monkeypatch.setattr(main_module, "get_piste_geospatial", fake_geo)
+    monkeypatch.setattr(main_module, "load_source_evidence", fake_source)
+    monkeypatch.setattr(main_module, "build_normalized_observations", lambda *args: [])
+    monkeypatch.setattr(main_module, "persist_predictions", fake_persist)
+
+    response = client.get("/api/predictions/for-001?mode=demo")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert calls == [None]
+    assert payload["snow_observation"]["spatial_scope"] == "sector_report_not_individual_piste"
+    assert payload["snow_observation_use"]["used_as_piste_initial_condition"] is False
+    assert payload["snow_observation_use"]["status"] == "CONTEXT_ONLY_NOT_USED_AS_PISTE_INITIAL_CONDITION"
+    assert payload["snow_initial_state"]["synthetic"] is True
+    assert payload["snow_initial_state"]["source"] == "synthetic_model_prior"
+    assert payload["initial_state"]["kind"] == "synthetic"
+
+
+def test_commercial_fusion_abstains_when_only_sector_snow_depth_is_available(monkeypatch):
+    import app.main as main_module
+    import app.aemet_open_data as aemet_open_data_module
+
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "false")
+
+    async def available(*args, **kwargs):
+        return {"status": "AVAILABLE", "observations": []}
+
+    async def source_available(*args, **kwargs):
+        return {"status": "AVAILABLE", "source_id": "fixture"}
+
+    async def fake_weather(*args, **kwargs):
+        return {"data": [], "metadata": {
+            "source": "ecmwf_aifs_single", "synthetic": False, "stale": False,
+            "provenance_status": "valid", "snapshot_sha256": "a" * 64,
+        }}
+
+    async def fake_snow():
+        return {
+            "status": "fresh_sector_depth_observations",
+            "freshness": "fresh", "stale": False,
+            "observations": {
+                "anayet": {
+                    "resort": "formigal", "sector": "Anayet",
+                    "depth_min_cm": 30, "depth_max_cm": 50,
+                    "spatial_scope": "sector_report_not_individual_piste",
+                    "observed_at": "2026-12-21T10:00:00Z",
+                }
+            },
+        }
+
+    async def prediction_must_not_run(*args, **kwargs):
+        raise AssertionError("commercial fusion must abstain without piste-specific snow observations")
+
+    monkeypatch.setattr(main_module, "fetch_aemet_station_observations", available)
+    monkeypatch.setattr(aemet_open_data_module, "fetch_aemet_station_inventory", available)
+    monkeypatch.setattr(main_module, "_fusion_saih_context", source_available)
+    monkeypatch.setattr(main_module, "_fusion_erhin_context", source_available)
+    monkeypatch.setattr(main_module, "_fusion_dem_for_resort", source_available)
+    monkeypatch.setattr(main_module, "_fusion_sentinel2_for_resort", source_available)
+    monkeypatch.setattr(main_module, "load_source_evidence", source_available)
+    monkeypatch.setattr(main_module, "_weather_for_request", fake_weather)
+    monkeypatch.setattr(main_module, "_snow_report_safe", fake_snow)
+    monkeypatch.setattr(main_module, "_result", prediction_must_not_run)
+
+    response = client.get("/api/prediction/fusion?resort=formigal")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["prediction_status"] == "UNAVAILABLE"
+    assert payload["prediction"] is None
+    assert "piste-specific" in payload["prediction_reason"]

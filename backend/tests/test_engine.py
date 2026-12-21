@@ -31,7 +31,7 @@ def test_catalog_is_official_sector_inventory_and_scope():
 def test_five_horizons_and_operational_separation():
     result = simulate(PISTES[0], _weather(), 120)
     assert set(result["horizons"]) == set(HORIZONS)
-    assert result["model_version"] == MODEL_VERSION == "0.6.1"
+    assert result["model_version"] == MODEL_VERSION == "0.6.2"
     assert result["operational_open_probability"] is None
     assert result["operational_status"] == "unknown_no_official_feed"
     for horizon in result["horizons"].values():
@@ -140,7 +140,7 @@ def test_api_metadata_and_catalogue_do_not_publish_unverified_altitudes():
 
     client = TestClient(app)
     metadata = client.get("/api/metadata").json()
-    assert metadata["model_version"] == "0.6.1"
+    assert metadata["model_version"] == "0.6.2"
     assert metadata["catalog_count"] == 147
     assert metadata["catalog_count_by_resort"] == {"formigal": 101, "panticosa": 46}
     assert metadata["scope"] == ["formigal", "panticosa"]
@@ -167,15 +167,31 @@ def test_api_sources_reports_unconnected_sources_explicitly():
 
 
 
-def test_unknown_piste_length_uses_explicit_internal_1000m_proxy():
+def test_unverified_piste_length_is_not_replaced_with_an_assumed_proxy():
     result = simulate(PISTES[0], _weather(), 20)
     assert PISTES[0].length_m is None
-    assert result["model_length_proxy_m"] == 1000.0
-    assert result["model_length_proxy_status"] == "assumed_1000m_when_length_missing"
+    assert result["model_length_proxy_m"] is None
+    assert result["model_length_proxy_status"] == "not_available_unverified_not_used"
+    assert result["piste_length_used_m"] is None
+    assert result["spatial_scope"] == "resort_weather_cell_not_individual_piste"
+
+
+def test_unverified_piste_elevation_is_not_used_for_downscaling():
+    result = simulate(PISTES[0], _weather(), 20)
+    assert result["piste_elevation_used_m"] is None
+    assert result["piste_elevation_used_status"] == "unavailable_not_used"
+    assert "unverified_piste_elevation_not_used_for_downscaling" in result["limitations"]
+
+
+def test_identical_resort_forcing_does_not_create_random_per_piste_differences():
+    first = simulate(PISTES[0], _weather(), 100, seed=91)
+    second = simulate(PISTES[1], _weather(), 100, seed=91)
+    assert first["spatial_scope"] == second["spatial_scope"] == "resort_weather_cell_not_individual_piste"
+    assert first["horizons"] == second["horizons"]
 
 
 
-def test_fresh_sector_depth_observation_initializes_swe_with_density_prior():
+def test_sector_depth_report_is_rejected_as_piste_initial_condition():
     observation = {
         "resort": PISTES[0].resort,
         "sector": PISTES[0].sector,
@@ -185,20 +201,17 @@ def test_fresh_sector_depth_observation_initializes_swe_with_density_prior():
         "source_id": "aramon_public_daily_snow_report",
         "source_record_id": "report-1:sector-1",
         "source_url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+        "spatial_scope": "sector_report_not_individual_piste",
     }
-    result = simulate(PISTES[0], _weather(), 100, initial_snow_observation=observation)
-    assert result["initial_swe_status"] == "derived_from_fresh_aramon_sector_depth_range"
-    assert result["initial_snow_observation"]["depth_min_cm"] == 30
-    assert result["initial_snow_observation"]["depth_max_cm"] == 50
-    assert result["initial_snow_depth_cm"]["p10"] >= 30
-    assert result["initial_snow_depth_cm"]["p90"] <= 50
-    assert result["initial_snow_observation"]["swe_conversion"].startswith("estimated_from_depth")
+    with pytest.raises(ValueError, match="sector reports are context only"):
+        simulate(PISTES[0], _weather(), 100, initial_snow_observation=observation)
 
 
 def test_snow_observation_cannot_be_applied_to_another_sector():
     observation = {
         "resort": "panticosa", "sector": "Petrosos",
         "depth_min_cm": 20, "depth_max_cm": 30,
+        "spatial_scope": "individual_piste", "piste_id": PISTES[0].id,
     }
     with pytest.raises(ValueError, match="must match the piste"):
         simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)
@@ -208,6 +221,7 @@ def test_invalid_snow_depth_range_is_rejected():
     observation = {
         "resort": PISTES[0].resort, "sector": PISTES[0].sector,
         "depth_min_cm": 40, "depth_max_cm": 20,
+        "spatial_scope": "individual_piste", "piste_id": PISTES[0].id,
     }
     with pytest.raises(ValueError, match="range is invalid"):
         simulate(PISTES[0], _weather(), 20, initial_snow_observation=observation)
@@ -361,6 +375,8 @@ def test_refreeze_after_complete_melt_reinitializes_positive_solid_volume():
     observation = {
         "resort": PISTES[0].resort,
         "sector": PISTES[0].sector,
+        "spatial_scope": "individual_piste",
+        "piste_id": PISTES[0].id,
         "depth_min_cm": 1.0,
         "depth_max_cm": 1.1,
         "observed_at": "2026-12-13T00:00:00+00:00",
@@ -621,3 +637,25 @@ def test_p2_metrics_are_reproducible_with_fixed_seed():
             "physical_continuity_counts",
         ):
             assert first["horizons"][horizon][key] == second["horizons"][horizon][key]
+
+
+def test_verified_piste_length_status_cannot_hide_a_missing_length():
+    from types import SimpleNamespace
+    piste = SimpleNamespace(**vars(PISTES[0]), length_status="verified")
+    with pytest.raises(ValueError, match="verified piste length is missing"):
+        simulate(piste, _weather(), 20)
+
+
+@pytest.mark.parametrize("field,value", [("temperature_c", True), ("precip_mm", False)])
+def test_engine_rejects_boolean_weather_forcing(field, value):
+    rows = _weather()
+    rows[0][field] = value
+    with pytest.raises(ValueError, match="not boolean"):
+        simulate(PISTES[0], rows, 20)
+
+
+@pytest.mark.parametrize("field,value", [("members", True), ("seed", False)])
+def test_engine_rejects_boolean_integer_controls(field, value):
+    kwargs = {field: value}
+    with pytest.raises(ValueError, match="not booleans"):
+        simulate(PISTES[0], _weather(), **kwargs)

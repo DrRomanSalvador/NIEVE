@@ -89,7 +89,7 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     assert payload["prediction_status"] == "AVAILABLE"
     assert payload["prediction"]["piste_count"] > 0
     assert payload["prediction_inputs_current_engine"] == [
-        "hourly_weather_forecast", "aramon_sector_snow_depth_observation"
+        "hourly_weather_forecast", "synthetic_unobserved_initial_snowpack_prior"
     ]
     layers = {item["source_id"]: item for item in payload["evidence_layers"]}
     assert layers["OPENSTREETMAP_PISTES"]["payload"]["features"]

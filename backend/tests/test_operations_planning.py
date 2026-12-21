@@ -8,7 +8,7 @@ from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
     build_workforce_data_quality, build_rolling_backtest, parse_demand_csv,
-    require_operations_key, router as operations_router, load_iaest_tourism_context, load_weather_context,
+    require_operations_key, router as operations_router, load_iaest_tourism_context, load_weather_context, load_formigal_weather_snapshot,
 )
 
 
@@ -29,6 +29,17 @@ def _payload():
         )],
     )
 
+
+
+def test_formigal_weather_snapshot_preserves_multimodel_data_and_discloses_not_live():
+    snapshot = load_formigal_weather_snapshot()
+    assert snapshot["status"] == "USER_SUPPLIED_SNAPSHOT_NOT_LIVE_INGESTION"
+    assert len(snapshot["daily"]) == 10
+    assert snapshot["summary"]["precipitation_total_mm"] == 89.2
+    assert snapshot["summary"]["new_snow_total_cm"] == 52.8
+    assert snapshot["daily"][-1]["new_snow_range_cm"] == [5.8, 42.4]
+    assert snapshot["source"]["automated_refresh_enabled"] is False
+    assert "Not live observations" in snapshot["interpretation"]
 
 
 def test_nevasport_forecast_is_reference_only_and_formigal_weather_unverified():

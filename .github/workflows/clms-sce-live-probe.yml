@@ -2,11 +2,6 @@ name: CLMS SCE raster live probe
 
 on:
   pull_request:
-    branches: [main]
-    paths:
-      - "backend/app/clms_raster_ingestion.py"
-      - "scripts/probe_clms_sce_raster.py"
-      - ".github/workflows/clms-sce-live-probe.yml"
   workflow_dispatch:
 
 permissions:

@@ -1,8 +1,6 @@
 name: ERHIN field measurements georeferencing probe
 
 on:
-  pull_request:
-  push:
   workflow_dispatch:
 
 concurrency:

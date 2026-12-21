@@ -33,3 +33,90 @@ jobs:
       - name: Run backend test suite
         working-directory: backend
         run: python -m pytest -q
+
+  postgres-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_DB: nieve_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: nieve_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nieve_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:nieve_ci_password@localhost:5432/nieve_ci
+      READONLY_DATABASE_URL: postgresql://nieve_readonly_ci:nieve_readonly_ci_password@localhost:5432/nieve_ci_empty
+      AUTO_INIT_TRUE_DATABASE_URL: postgresql://postgres:nieve_ci_password@localhost:5432/nieve_ci_autoinit
+      AUTO_INIT_EMPTY_SCHEMA_TEST: "1"
+      AUTO_INIT_READY_TEST: "1"
+      READINESS_EXPECTED_STATUS: ready
+      MIGRATION_TEST_POSTGIS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Initialize isolated PostGIS databases and read-only role
+        run: |
+          python - <<'PY'
+          import os
+          import psycopg
+
+          admin_url = os.environ["DATABASE_URL"]
+          with psycopg.connect(admin_url, autocommit=True) as connection:
+              connection.execute("CREATE ROLE nieve_readonly_ci LOGIN PASSWORD 'nieve_readonly_ci_password'")
+              connection.execute("ALTER ROLE nieve_readonly_ci SET default_transaction_read_only = on")
+              connection.execute("CREATE DATABASE nieve_ci_empty TEMPLATE template_postgis")
+              connection.execute("CREATE DATABASE nieve_ci_autoinit TEMPLATE template_postgis")
+              connection.execute("GRANT CONNECT ON DATABASE nieve_ci_empty TO nieve_readonly_ci")
+          from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+          empty_admin_params = conninfo_to_dict(admin_url)
+          empty_admin_params["dbname"] = "nieve_ci_empty"
+          with psycopg.connect(make_conninfo(**empty_admin_params)) as connection:
+              connection.execute("GRANT USAGE ON SCHEMA public TO nieve_readonly_ci")
+              connection.execute("GRANT SELECT ON ALL TABLES IN SCHEMA public TO nieve_readonly_ci")
+          PY
+      - name: Initialize isolated PostGIS schema
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import psycopg
+
+          schema = Path("database/init.sql").read_text(encoding="utf-8")
+          with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+              connection.execute(schema, prepare=False)
+          PY
+      - name: Apply and verify additive migrations on isolated PostGIS
+        working-directory: backend
+        env:
+          MIGRATE_ENV: development
+        run: |
+          python -m app.migrate apply
+          python -m app.migrate --verify
+      - name: Run PostGIS migration, readiness and continuous-store integration tests
+        working-directory: backend
+        run: |
+          python -m pytest -q \
+            tests/test_migrate.py \
+            tests/test_persistence_readiness_integration.py \
+            tests/test_continuous_store_postgres.py
+      - name: Run ECMWF append-only persistence tests in an isolated process
+        working-directory: backend
+        run: python -m pytest -q tests/test_ecmwf_persistence.py
+      - name: Run immutable weather snapshot transaction tests
+        working-directory: backend
+        run: python -m pytest -q tests/test_weather_snapshot_postgres.py

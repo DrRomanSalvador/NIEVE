@@ -27,10 +27,11 @@ def manual_only(path: Path, text: str, errors: list[str]) -> None:
     if not path.is_file():
         errors.append(f"missing workflow: {path}")
         return
-    if "on:\\n  workflow_dispatch:" not in text:
+    lines = [line.rstrip() for line in text.splitlines()]
+    if "workflow_dispatch:" not in lines:
         errors.append(f"{path}: workflow_dispatch must be enabled")
     for trigger in ("  push:", "  pull_request:", "  schedule:"):
-        if trigger in text:
+        if trigger in lines:
             errors.append(f"{path}: automatic trigger is not permitted: {trigger.strip()}")
 
 
@@ -47,16 +48,17 @@ def main() -> int:
     manual_only(TEST_WORKFLOW, tests, errors)
     manual_only(MVP_WORKFLOW, mvp, errors)
 
+    free_lines = [line.rstrip() for line in free.splitlines()]
     for token in FORBIDDEN:
         if token.lower() in free.lower():
             errors.append(f"free workflow contains forbidden token: {token}")
-    if "permissions:\\n  contents: read" not in free:
+    if "permissions:" not in free_lines or "  contents: read" not in free_lines:
         errors.append("free workflow must grant only contents: read")
-    if "runs-on: ubuntu-latest" not in free:
+    if "runs-on: ubuntu-latest" not in free_lines:
         errors.append("free workflow must use ubuntu-latest")
-    if "timeout-minutes: 5" not in free:
+    if "timeout-minutes: 5" not in free_lines:
         errors.append("free workflow must set a five-minute timeout")
-    if "concurrency:" not in free or "cancel-in-progress: true" not in free:
+    if "concurrency:" not in free_lines or "  cancel-in-progress: true" not in free_lines:
         errors.append("free workflow must cancel superseded runs")
 
     actions = {

@@ -1,5 +1,13 @@
-name: e2e-manual
+name: NIEVE browser E2E
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "database/**"
+      - "frontend/**"
+      - "scripts/**"
+      - ".github/workflows/e2e-manual.yml"
   workflow_dispatch:
 permissions:
   contents: read

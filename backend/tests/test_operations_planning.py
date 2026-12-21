@@ -7,6 +7,7 @@ from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
     build_workforce_data_quality, build_rolling_backtest, parse_demand_csv,
+    require_operations_key,
 )
 
 
@@ -26,6 +27,19 @@ def _payload():
             shift_hours=8, loaded_hourly_cost_eur=18,
         )],
     )
+
+
+def test_operations_api_key_fails_closed(monkeypatch):
+    monkeypatch.delenv("NIEVE_OPERATIONS_API_KEY", raising=False)
+    with pytest.raises(Exception) as missing:
+        require_operations_key("anything")
+    assert getattr(missing.value, "status_code", None) == 503
+
+    monkeypatch.setenv("NIEVE_OPERATIONS_API_KEY", "expected-secret")
+    with pytest.raises(Exception) as invalid:
+        require_operations_key("wrong-secret")
+    assert getattr(invalid.value, "status_code", None) == 401
+    assert require_operations_key("expected-secret") is None
 
 
 def test_workforce_plan_uses_same_weekday_quantiles_and_costs():

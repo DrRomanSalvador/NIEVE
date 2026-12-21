@@ -1,7 +1,6 @@
 name: CLMS SCE raster live probe
 
 on:
-  pull_request:
   workflow_dispatch:
 
 permissions:

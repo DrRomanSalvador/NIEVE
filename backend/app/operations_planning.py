@@ -16,8 +16,8 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 def require_operations_key(x_operations_key: str | None = Header(default=None, alias="X-Operations-Key")):
-    expected = os.getenv("NIEVE_OPERATIONS_API_KEY")
-    if not expected:
+    expected = os.getenv("NIEVE_OPERATIONS_API_KEY", "")
+    if len(expected) < 32:
         raise HTTPException(status_code=503, detail="operations_api_not_configured")
     if not x_operations_key or not secrets.compare_digest(x_operations_key, expected):
         raise HTTPException(status_code=401, detail="operations_api_unauthorized")

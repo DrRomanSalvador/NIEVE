@@ -40,6 +40,7 @@ def test_formigal_weather_endpoint_fetches_live_feed_and_marks_retrieval():
     stamp = datetime.now(timezone.utc).isoformat()
     payload = {
         "generated_utc": stamp,
+        "point": [42.7771, -0.3593, 1800],
         "cols": ["Tmin_C", "Tmax_C", "precip_mm", "lluvia_mm", "nieve_cm",
                  "viento_max_kmh", "racha_max_kmh", "viento_dir_grados",
                  "isocero_min_m", "isocero_max_m"],

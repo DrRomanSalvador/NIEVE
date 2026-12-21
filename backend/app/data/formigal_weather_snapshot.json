@@ -1,0 +1,483 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "MULTIMODEL_FORECAST_SNAPSHOT",
+  "status": "USER_SUPPLIED_SNAPSHOT_NOT_LIVE_INGESTION",
+  "source": {
+    "id": "formigal_weather_multimodel",
+    "name": "Formigal Weather",
+    "url": "https://formigal-weather.onrender.com/",
+    "provider_claim": "Portal independiente; no oficial.",
+    "edition_at": "2026-12-21T13:15:42+01:00",
+    "retrieved_at": "2026-12-21T12:15:42.936234+00:00",
+    "publication_status": "Datos publicados; contenido transcrito del texto aportado por el usuario.",
+    "license": "Open-Meteo numerical data declared CC BY 4.0 by the source page; original GRIB files are not supplied.",
+    "attribution_required": true,
+    "live_api_verified": false,
+    "automated_refresh_enabled": false
+  },
+  "location": {
+    "resort": "Formigal",
+    "region": "Pirineo aragonés",
+    "altitude_m": 1800,
+    "latitude": 42.7065,
+    "longitude": -0.3988037,
+    "grid_note": "La fuente muestra puntos de malla distintos por modelo; coordenada de referencia del parte."
+  },
+  "valid_period": {
+    "from": "2026-12-21",
+    "to": "2026-12-30",
+    "days": 10
+  },
+  "summary": {
+    "precipitation_total_mm": 89.2,
+    "precipitation_aggregation": "Suma de medianas diarias declarada por la fuente; las cifras diarias visibles suman 89.3 mm. Diferencia de 0.1 mm pendiente de aclaración.",
+    "precipitation_days_with_positive_median": [
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-27",
+      "2026-12-29",
+      "2026-12-30"
+    ],
+    "new_snow_total_cm": 52.8,
+    "new_snow_aggregation": "Suma de medianas diarias; 10 días con datos.",
+    "new_snow_days_with_positive_median": [
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-27",
+      "2026-12-29",
+      "2026-12-30"
+    ],
+    "maximum_model_gust_kmh": 99.4,
+    "maximum_model_gust_date": "2026-12-23",
+    "largest_daily_snow_spread": {
+      "date": "2026-12-30",
+      "min_cm": 5.8,
+      "max_cm": 42.4,
+      "interpretation": "Discrepancia entre modelos; no es un intervalo probabilístico."
+    }
+  },
+  "horizons": [
+    {
+      "name": "short_term",
+      "from": "2026-12-21",
+      "to": "2026-12-23",
+      "days_with_precipitation_median_ge_0_1_mm": 2,
+      "days_with_snow_signal": [
+        "2026-12-21",
+        "2026-12-22"
+      ],
+      "model_coverage_min": 3,
+      "model_coverage_max": 4
+    },
+    {
+      "name": "medium_term",
+      "from": "2026-12-24",
+      "to": "2026-12-26",
+      "days_with_precipitation_median_ge_0_1_mm": 0,
+      "snow_median_signal_ge_0_1_cm": false,
+      "model_coverage_min": 2,
+      "model_coverage_max": 3
+    },
+    {
+      "name": "long_term_trend",
+      "from": "2026-12-27",
+      "to": "2026-12-30",
+      "days_with_precipitation_median_ge_0_1_mm": 3,
+      "days_with_snow_signal": [
+        "2026-12-27",
+        "2026-12-29",
+        "2026-12-30"
+      ],
+      "model_coverage_min": 2,
+      "model_coverage_max": 2,
+      "confidence_note": "Tendencia sujeta a cambios importantes."
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-12-21",
+      "precipitation_median_mm": 14.4,
+      "new_snow_median_cm": 8.6,
+      "rain_median_mm": 0.4,
+      "temperature_min_c": -3.6,
+      "temperature_max_c": -0.4,
+      "wind_speed_kmh": 25.4,
+      "wind_gust_kmh": 71.5,
+      "freezing_level_min_m": 1195,
+      "freezing_level_max_m": 1845,
+      "model_count": 4,
+      "precipitation_range_mm": [
+        10.3,
+        23.4
+      ],
+      "new_snow_range_cm": [
+        7.1,
+        16.3
+      ],
+      "temperature_max_range_c": [
+        -0.9,
+        0.5
+      ],
+      "wind_gust_range_kmh": [
+        31.3,
+        98.6
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "precipitation_median_mm": 31.5,
+      "new_snow_median_cm": 14.7,
+      "rain_median_mm": 1.2,
+      "temperature_min_c": -5.4,
+      "temperature_max_c": -0.2,
+      "wind_speed_kmh": 31.3,
+      "wind_gust_kmh": 76,
+      "freezing_level_min_m": 1095,
+      "freezing_level_max_m": 1835,
+      "model_count": 4,
+      "precipitation_range_mm": [
+        18.7,
+        66.9
+      ],
+      "new_snow_range_cm": [
+        13.1,
+        45
+      ],
+      "temperature_max_range_c": [
+        -1.4,
+        0.2
+      ],
+      "wind_gust_range_kmh": [
+        46.8,
+        98.3
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "precipitation_median_mm": 0,
+      "new_snow_median_cm": 0,
+      "rain_median_mm": 0,
+      "temperature_min_c": -8.6,
+      "temperature_max_c": -1.3,
+      "wind_speed_kmh": 21,
+      "wind_gust_kmh": 52.6,
+      "freezing_level_min_m": 870,
+      "freezing_level_max_m": 2295,
+      "model_count": 3,
+      "precipitation_range_mm": [
+        0,
+        0
+      ],
+      "new_snow_range_cm": [
+        0,
+        0
+      ],
+      "temperature_max_range_c": [
+        -2.8,
+        3.3
+      ],
+      "wind_gust_range_kmh": [
+        43.9,
+        99.4
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "precipitation_median_mm": 0,
+      "new_snow_median_cm": 0,
+      "rain_median_mm": 0,
+      "temperature_min_c": -4.9,
+      "temperature_max_c": 4.2,
+      "wind_speed_kmh": 13.7,
+      "wind_gust_kmh": 30.2,
+      "freezing_level_min_m": 2020,
+      "freezing_level_max_m": 3290,
+      "model_count": 3,
+      "precipitation_range_mm": [
+        0,
+        0
+      ],
+      "new_snow_range_cm": [
+        0,
+        0
+      ],
+      "temperature_max_range_c": [
+        4.1,
+        5.1
+      ],
+      "wind_gust_range_kmh": [
+        22.7,
+        57.6
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "precipitation_median_mm": 0,
+      "new_snow_median_cm": 0,
+      "rain_median_mm": 0,
+      "temperature_min_c": 0.5,
+      "temperature_max_c": 7.7,
+      "wind_speed_kmh": 9.8,
+      "wind_gust_kmh": 27,
+      "freezing_level_min_m": 2615,
+      "freezing_level_max_m": 3790,
+      "model_count": 3,
+      "precipitation_range_mm": [
+        0,
+        0
+      ],
+      "new_snow_range_cm": [
+        0,
+        0
+      ],
+      "temperature_max_range_c": [
+        6.2,
+        8.1
+      ],
+      "wind_gust_range_kmh": [
+        9.4,
+        40.3
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "precipitation_median_mm": 0,
+      "new_snow_median_cm": 0,
+      "rain_median_mm": 0,
+      "temperature_min_c": -1.3,
+      "temperature_max_c": 7.1,
+      "wind_speed_kmh": 12.7,
+      "wind_gust_kmh": 41.6,
+      "freezing_level_min_m": 1490,
+      "freezing_level_max_m": 3620,
+      "model_count": 2,
+      "precipitation_range_mm": [
+        0,
+        0
+      ],
+      "new_snow_range_cm": [
+        0,
+        0
+      ],
+      "temperature_max_range_c": [
+        5.1,
+        9.1
+      ],
+      "wind_gust_range_kmh": [
+        9,
+        74.2
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "precipitation_median_mm": 5.1,
+      "new_snow_median_cm": 2.8,
+      "rain_median_mm": 1.1,
+      "temperature_min_c": -6.6,
+      "temperature_max_c": 1.6,
+      "wind_speed_kmh": 20.3,
+      "wind_gust_kmh": 53.1,
+      "freezing_level_min_m": 830,
+      "freezing_level_max_m": 1610,
+      "model_count": 2,
+      "precipitation_range_mm": [
+        0,
+        10.2
+      ],
+      "new_snow_range_cm": [
+        0,
+        5.6
+      ],
+      "temperature_max_range_c": [
+        1,
+        2.1
+      ],
+      "wind_gust_range_kmh": [
+        25.9,
+        80.3
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "precipitation_median_mm": 0,
+      "new_snow_median_cm": 0,
+      "rain_median_mm": 0,
+      "temperature_min_c": -8.4,
+      "temperature_max_c": -1.2,
+      "wind_speed_kmh": 12.5,
+      "wind_gust_kmh": 30.3,
+      "freezing_level_min_m": 440,
+      "freezing_level_max_m": 1750,
+      "model_count": 2,
+      "precipitation_range_mm": [
+        0,
+        0
+      ],
+      "new_snow_range_cm": [
+        0,
+        0
+      ],
+      "temperature_max_range_c": [
+        -5.6,
+        3.3
+      ],
+      "wind_gust_range_kmh": [
+        22.3,
+        38.2
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "precipitation_median_mm": 3.7,
+      "new_snow_median_cm": 2.6,
+      "rain_median_mm": 0,
+      "temperature_min_c": -8.9,
+      "temperature_max_c": 1.5,
+      "wind_speed_kmh": 14.3,
+      "wind_gust_kmh": 32.4,
+      "freezing_level_min_m": 310,
+      "freezing_level_max_m": 1400,
+      "model_count": 2,
+      "precipitation_range_mm": [
+        0,
+        7.3
+      ],
+      "new_snow_range_cm": [
+        0,
+        5.1
+      ],
+      "temperature_max_range_c": [
+        -0.7,
+        3.6
+      ],
+      "wind_gust_range_kmh": [
+        11.2,
+        53.6
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "precipitation_median_mm": 34.6,
+      "new_snow_median_cm": 24.1,
+      "rain_median_mm": 0,
+      "temperature_min_c": -3.6,
+      "temperature_max_c": -0.2,
+      "wind_speed_kmh": 22.5,
+      "wind_gust_kmh": 42.3,
+      "freezing_level_min_m": 340,
+      "freezing_level_max_m": 1340,
+      "model_count": 2,
+      "precipitation_range_mm": [
+        8.3,
+        60.9
+      ],
+      "new_snow_range_cm": [
+        5.8,
+        42.4
+      ],
+      "temperature_max_range_c": [
+        -0.7,
+        0.2
+      ],
+      "wind_gust_range_kmh": [
+        13.7,
+        70.9
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "ECMWF IFS",
+      "horizon_days": 10,
+      "grid": [
+        42.7065,
+        -0.3988037,
+        1800
+      ],
+      "cycle_utc": null,
+      "retrieved_at": "2026-12-21T12:15:42.936234+00:00",
+      "data_type": "Consulta numérica"
+    },
+    {
+      "name": "GFS",
+      "horizon_days": 10,
+      "grid": [
+        42.8181,
+        -0.3515625,
+        1800
+      ],
+      "cycle_utc": null,
+      "retrieved_at": "2026-12-21T12:15:42.934749+00:00",
+      "data_type": "Consulta numérica"
+    },
+    {
+      "name": "ICON-EU",
+      "horizon_days": 5,
+      "grid": [
+        42.744034,
+        -0.36043435,
+        1800
+      ],
+      "cycle_utc": null,
+      "retrieved_at": "2026-12-21T12:15:42.903713+00:00",
+      "data_type": "Consulta numérica"
+    },
+    {
+      "name": "AROME France",
+      "horizon_days": 2,
+      "grid": [
+        42.75,
+        -0.375,
+        1800
+      ],
+      "cycle_utc": null,
+      "retrieved_at": "2026-12-21T12:15:42.904719+00:00",
+      "data_type": "Consulta numérica"
+    }
+  ],
+  "official_status": {
+    "skiing_status": "CLOSED_FOR_SKIING",
+    "issuer": "Aramón",
+    "issued_at": "2026-12-21T12:43:00+01:00",
+    "page_reported_as_of": "2026-12-21T12:15:45.062331+00:00",
+    "independently_verified": false,
+    "aemet_warnings": "N/V",
+    "avalanche_danger_level": "N/V",
+    "safety_note": "N/V no significa ausencia de peligro. Consultar boletines oficiales.",
+    "operational_note": "La meteorología no confirma apertura ni cierre; el estado de esquí es un dato separado."
+  },
+  "methodology": {
+    "source_models": [
+      "ECMWF IFS",
+      "GFS",
+      "ICON-EU",
+      "AROME France"
+    ],
+    "input_data": "Datos numéricos individuales Open-Meteo, declarados CC BY 4.0 por el portal; preprocesados y ajustados estadísticamente a 1.800 m.",
+    "not_original_grib": true,
+    "precipitation_unit": "mm de agua equivalente",
+    "rain_unit": "mm",
+    "new_snow_unit": "cm",
+    "wind": "Viento sostenido máximo y racha máxima a 10 m.",
+    "freezing_level": "Isocero; no equivale a cota de nieve.",
+    "snowline": "N/V",
+    "current_day": "Los datos del día actual incluyen horas ya transcurridas.",
+    "spread": "Rangos entre modelos; no intervalos probabilísticos.",
+    "model_cycle": "N/V"
+  },
+  "limitations": [
+    "Este registro reproduce una edición publicada y aportada por el usuario; no demuestra que la página se actualice en tiempo real.",
+    "No se ha identificado ni verificado una API pública o endpoint de ingestión de Formigal Weather.",
+    "No se reciben observaciones de estación ni mediciones reales de espesor.",
+    "La previsión de nieve nueva no equivale a espesor total en pista ni a nieve disponible para esquiar.",
+    "No convertir mm de precipitación en cm de nieve por una razón fija.",
+    "No usar como estado oficial de pistas, remontes, avisos AEMET o peligro de aludes.",
+    "Los ciclos de los modelos aparecen N/V y la cobertura disminuye con el horizonte.",
+    "El total de precipitación declarado (89.2 mm) difiere en 0.1 mm de la suma de las medianas diarias visibles (89.3 mm); conservar ambas cifras y advertirlo."
+  ],
+  "previous_editorial_source": {
+    "id": "nevasport_joseba_forecast",
+    "status": "REFERENCE_ONLY",
+    "note": "Fuente independiente; no mezclar sus estimaciones con esta salida multimodelo."
+  }
+}

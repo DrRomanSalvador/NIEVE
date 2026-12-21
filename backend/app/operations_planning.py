@@ -304,6 +304,17 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
             "predictions": [],
         }
 
+    business_keys = [(row.resort, row.day, row.zone, row.activity) for row in rows]
+    duplicate_key_count = len(business_keys) - len(set(business_keys))
+    if duplicate_key_count:
+        return {
+            "status": "duplicate_input_keys",
+            "duplicate_key_count": duplicate_key_count,
+            "prediction_count": 0,
+            "metrics": None,
+            "predictions": [],
+        }
+
     grouped = defaultdict(list)
     for row in rows:
         grouped[(row.resort, row.zone, row.activity, row.day.weekday())].append(row)

@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -9,7 +9,8 @@ from app.ingestion import build_normalized_observations
 
 
 def _open_meteo_payload():
-    times = [f"2026-12-13T{hour:02d}:00" for hour in range(24)] * 14
+    start = datetime(2026, 12, 13, tzinfo=timezone.utc)
+    times = [(start + timedelta(hours=hour)).strftime("%Y-%m-%dT%H:%M") for hour in range(336)]
     return {"hourly": {
         "time": times,
         "temperature_2m": [-3.0] * 336,
@@ -162,3 +163,33 @@ def test_normalized_observations_are_buffered_when_database_is_disabled(monkeypa
     assert result is False
     assert len(db._MEMORY_OBSERVATIONS) == 1
     assert db.persistence_status()["memory_observation_count"] == 1
+
+
+@pytest.mark.parametrize("mutation", ["duplicate", "out_of_order", "off_hour"])
+def test_open_meteo_rejects_non_contiguous_hourly_timeline(mutation):
+    hourly = _open_meteo_payload()["hourly"]
+    if mutation == "duplicate":
+        hourly["time"][10] = hourly["time"][9]
+    elif mutation == "out_of_order":
+        hourly["time"][10], hourly["time"][11] = hourly["time"][11], hourly["time"][10]
+    else:
+        hourly["time"][10] = "2026-12-13T10:30"
+    with pytest.raises(ValueError, match="timestamps|hourly boundary"):
+        weather._validate_open_meteo(hourly)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("temperature_2m", float("nan")),
+        ("temperature_2m", True),
+        ("precipitation", -1.0),
+        ("rain", 2.0),
+        ("wind_speed_10m", 251.0),
+    ],
+)
+def test_open_meteo_rejects_invalid_physical_values(field, value):
+    hourly = _open_meteo_payload()["hourly"]
+    hourly[field][5] = value
+    with pytest.raises(ValueError):
+        weather._validate_open_meteo(hourly)

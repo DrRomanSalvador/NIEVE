@@ -271,7 +271,7 @@ def test_csv_preview_rejects_entire_file_on_any_invalid_row():
 def test_csv_preview_caps_error_report_at_100_entries():
     rows = ["day,resort,zone,activity,visitors,open"]
     rows.extend(["invalid-date,formigal,Anayet,rental,not-an-int,maybe"] * 120)
-    result = parse_demand_csv("\\n".join(rows).encode())
+    result = parse_demand_csv("\n".join(rows).encode())
     assert result["status"] == "rejected"
     assert result["error_count"] == 100
     assert len(result["errors"]) == 100

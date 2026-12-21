@@ -12,6 +12,7 @@ Actualización: 21 de diciembre de 2026.
 - [x] Exportación CSV UTF-8 y PDF con límites de filas y advertencias explícitas sobre el carácter modelado de los resultados.
 - [x] API de planificación con validación estricta, discriminación obligatoria por estación y clave compartida de 32+ caracteres.
 - [x] Estado operativo explícito: no se infiere que una pista esté abierta cuando falta el dato.
+- [x] Los espesores del parte Aramón se conservan como contexto sectorial; nunca se usan como condición inicial de una pista individual. El motor rechaza observaciones sin alcance y pista exactos.
 - [x] Contexto turístico IAEST separado de observaciones de estación y demanda diaria.
 - [x] Contexto editorial Nevasport expuesto como referencia, sin promoverlo a dato observado.
 - [x] Endpoint bajo demanda para Formigal Weather con validación de coordenadas, timestamps, frescura por modelo y rangos físicos; falla cerrado si el feed no es válido.
@@ -20,6 +21,7 @@ Actualización: 21 de diciembre de 2026.
 ## Pendiente; no debe declararse aceptado
 
 - [ ] Validación científica independiente y backtesting con observaciones originales suficientes. El motor físico continúa siendo experimental y no calibrado.
+- [ ] Observaciones de espesor/SWE con soporte individual por pista; el parte sectorial de Aramón no es admisible como verdad-terreno ni como condición inicial por pista.
 - [ ] Políticas operativas configurables y auditoría de cambios. No se han definido ni autorizado umbrales operativos de la estación.
 - [ ] Identidad por usuario, roles y aislamiento multi-organización. La clave compartida de API no sustituye autenticación individual ni autorización por organización.
 - [ ] Integración de la planificación de plantilla en la interfaz y gestión segura de credenciales de operador.

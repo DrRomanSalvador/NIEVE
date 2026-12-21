@@ -1219,7 +1219,8 @@ async def prediction(
         "snow_observation_use": {
             "status": "CONTEXT_ONLY_NOT_USED_AS_PISTE_INITIAL_CONDITION" if snow_observation else "NO_SECTOR_OBSERVATION_AVAILABLE",
             "used_as_piste_initial_condition": False,
-            "reason": "sector_report_not_individual_piste_measurement",
+            "reason": ("sector_report_not_individual_piste_measurement" if snow_observation
+                       else "no_eligible_piste_level_observation"),
             "spatial_scope": snow_observation.get("spatial_scope") if snow_observation else None,
         },
         "snow_initial_state": {

@@ -18,8 +18,15 @@ def _no_store(payload: dict[str, Any]) -> JSONResponse:
 
 def _require_admin(authorization: str | None) -> None:
     expected = os.getenv("INGESTION_ADMIN_TOKEN", "").strip()
-    supplied = (authorization or "").removeprefix("Bearer ").strip()
-    if not expected or not supplied or not hmac.compare_digest(supplied, expected):
+    if len(expected) < 32:
+        raise HTTPException(status_code=503, detail="ingestion_admin_token_not_configured")
+    scheme, separator, supplied = (authorization or "").partition(" ")
+    if (
+        scheme.lower() != "bearer"
+        or not separator
+        or not supplied.strip()
+        or not hmac.compare_digest(supplied.strip(), expected)
+    ):
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
@@ -68,7 +75,9 @@ def _current_snowmaking_screen(weather: dict[str, Any]) -> dict[str, Any]:
         "relative_humidity_pct": humidity,
         "station_pressure_hpa": pressure,
         "wet_bulb_temperature_c": round(wet_bulb, 2),
-        "suitable_for_snowmaking": wet_bulb <= -2.0,
+        "screening_threshold_met": wet_bulb <= -2.0,
+        "suitable_for_snowmaking": wet_bulb <= -2.0 if weather.get("status") == "AVAILABLE" else None,
+        "operational_decision": "NOT_PROVIDED",
         "forecast_window": None,
         "limitations": [
             "current AEMET station observation only; not a forecast window",

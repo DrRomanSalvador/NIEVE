@@ -438,7 +438,7 @@ function officialAvalancheBulletinMarkup(bulletin, index, stale = false, sourceU
     ' – ' + escapeHTML(formatCapInstant(validity.end)) + '</p>' +
     '<strong>Grados de peligro publicados</strong>' + ratingMarkup +
     '<strong>Problemas típicos publicados</strong>' + problemMarkup +
-    (link ? '<a href="' + escapeHTML(link) + '" target="_blank" rel="noopener noreferrer">Abrir XML oficial del boletín</a>' : '') +
+    (link ? '<a href="' + escapeHTML(link) + '" target="_blank" rel="noopener noreferrer">Abrir portal oficial Aludes Aragón</a>' : '') +
     '</article>';
 }
 function renderOfficialAvalancheBulletin(payload, stale = false, errorMessage = "") {

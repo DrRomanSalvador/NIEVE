@@ -219,3 +219,55 @@ def test_planning_rejects_duplicate_observation_keys():
     payload.history.append(payload.history[0].model_copy())
     with pytest.raises(ValidationError, match="history must be unique"):
         WorkforcePlanRequest.model_validate(payload.model_dump())
+
+
+def test_input_contract_rejects_extra_fields_and_coercion():
+    row = {
+        "day": date(2026, 12, 1), "zone": "Anayet", "activity": "rental",
+        "visitors": 120, "open": True,
+    }
+    with pytest.raises(ValidationError):
+        DemandObservation.model_validate({**row, "unexpected": "value"})
+    with pytest.raises(ValidationError):
+        DemandObservation.model_validate({**row, "visitors": "120"})
+    with pytest.raises(ValidationError):
+        DemandObservation.model_validate({**row, "open": "false"})
+
+
+def test_input_contract_strips_strings_and_rejects_blank_values():
+    row = DemandObservation(
+        day=date(2026, 12, 1), zone="  Anayet  ", activity=" rental ",
+        visitors=120,
+    )
+    assert row.zone == "Anayet"
+    assert row.activity == "rental"
+    with pytest.raises(ValidationError):
+        DemandObservation(
+            day=date(2026, 12, 1), zone="   ", activity="rental", visitors=120,
+        )
+
+
+def test_input_contract_rejects_non_finite_and_coerced_numeric_values():
+    with pytest.raises(ValidationError):
+        PlanningPeriod(
+            day=date(2027, 1, 4), zone="Anayet", activity="rental",
+            scenario_multiplier=float("nan"),
+        )
+    with pytest.raises(ValidationError):
+        PlanningPeriod(
+            day=date(2027, 1, 4), zone="Anayet", activity="rental",
+            scenario_multiplier="1.0",
+        )
+    with pytest.raises(ValidationError):
+        StaffingStandard(
+            zone="Anayet", activity="rental",
+            visitors_per_worker_per_shift=float("inf"),
+            shift_hours=8, loaded_hourly_cost_eur=18,
+        )
+
+
+def test_workforce_plan_rejects_duplicate_planning_periods():
+    payload = _payload()
+    payload.periods.append(payload.periods[0].model_copy())
+    with pytest.raises(ValidationError, match="periods must be unique"):
+        WorkforcePlanRequest.model_validate(payload.model_dump())

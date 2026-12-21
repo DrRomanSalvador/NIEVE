@@ -8,8 +8,8 @@ import csv
 import io
 from collections import defaultdict
 from datetime import date
-from typing import Literal
 from math import ceil
+from typing import Literal
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field, model_validator
@@ -55,10 +55,10 @@ class WorkforcePlanRequest(BaseModel):
     def validate_unique_inputs(self):
         standard_keys = [(x.resort, x.zone, x.activity) for x in self.staffing_standards]
         if len(standard_keys) != len(set(standard_keys)):
-            raise ValueError("staffing_standards must be unique by zone and activity")
+            raise ValueError("staffing_standards must be unique by resort, zone and activity")
         history_keys = [(x.resort, x.day, x.zone, x.activity) for x in self.history]
         if len(history_keys) != len(set(history_keys)):
-            raise ValueError("history must be unique by day, zone and activity; profile duplicates separately")
+            raise ValueError("history must be unique by resort, day, zone and activity; profile duplicates separately")
         return self
 
 
@@ -106,7 +106,7 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
             results.append({
                 "day": period.day.isoformat(), "resort": period.resort, "zone": period.zone, "activity": period.activity,
                 "status": "missing_staffing_standard", "staffing_recommendation": None,
-                "reason": "No client-approved productivity and cost standard for this zone/activity.",
+                "reason": "No client-approved productivity and cost standard for this resort/zone/activity.",
             })
             continue
 
@@ -119,7 +119,7 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
                 "day": period.day.isoformat(), "resort": period.resort, "zone": period.zone, "activity": period.activity,
                 "status": "insufficient_matching_history", "matching_history_count": len(samples),
                 "minimum_required": MIN_MATCHING_HISTORY, "staffing_recommendation": None,
-                "reason": "At least three uncensored observations for the same weekday, zone and activity are required.",
+                "reason": "At least three uncensored observations for the same resort, weekday, zone and activity are required.",
             })
             continue
 

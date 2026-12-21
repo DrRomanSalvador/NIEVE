@@ -150,10 +150,28 @@ Validación: rolling-origin temporal, holdout de temporada y holdout por estaci�
 
 La rama incorpora una primera API stateless de planificación y tres herramientas de control de datos/validación. Su disponibilidad en producción depende de merge, CI y despliegue; una rama abierta no equivale a servicio operativo.
 
-- `POST /api/v1/operations/workforce/plan`: baseline empírico por mismo día de semana, zona y actividad, usando solo observaciones anteriores a cada fecha planificada; escenarios explícitos; conversión a dotación y coste con estándares introducidos por el cliente; abstención si faltan muestras o estándares.
-- `POST /api/v1/operations/workforce/import/csv/preview`: valida CSV UTF-8 con esquema explícito (fecha, zona, actividad, visitantes y estado de apertura; capacidad opcional), límite de 5 MiB/20.000 filas, rechazo de archivo completo ante errores y detección de duplicados. No persiste los datos.
-- `POST /api/v1/operations/workforce/data-quality`: perfil estructural de fechas, grupos, duplicados, cierres y observaciones censuradas por capacidad. No corrige ni elimina registros automáticamente.
-- `POST /api/v1/operations/workforce/backtest`: replay temporal expanding-window del baseline, usando exclusivamente fechas anteriores a cada observación evaluada y con límite de 5.000 filas por ejecución. Informa MAE, sesgo, WAPE y cobertura empírica P10–P90.
+- `POST /api/v1/operations/workforce/plan`: baseline empírico aislado por estación, zona y actividad, usando solo observaciones anteriores del mismo día de semana; escenarios explícitos; conversión a dotación y coste con estándares introducidos por el cliente; abstención si faltan muestras o estándares. `resort` es obligatorio (`formigal` o `panticosa`) en históricos, periodos y estándares.
+- `POST /api/v1/operations/workforce/import/csv/preview`: valida CSV UTF-8 con esquema explícito (fecha, estación, zona, actividad, visitantes y estado de apertura; capacidad opcional), límite de 5 MiB/20.000 filas, rechazo de archivo completo ante errores y detección de duplicados por estación/zona/actividad/fecha. No persiste los datos.
+- `POST /api/v1/operations/workforce/data-quality`: perfil estructural de fechas, grupos separados por estación, duplicados, cierres y observaciones censuradas por capacidad. No corrige ni elimina registros automáticamente.
+- `POST /api/v1/operations/workforce/backtest`: rechaza claves de negocio duplicadas (estación/fecha/zona/actividad) en lugar de contar observaciones repetidas como muestras independientes; después ejecuta un backtest temporal expanding-window del baseline, usando exclusivamente fechas anteriores a cada observación evaluada y con límite de 5.000 filas por ejecución. Informa MAE, sesgo, WAPE y cobertura empírica P10–P90.
 - `GET /api/v1/operations/workforce/health`: declara método y capacidades presentes.
+
+
+### Contrato mínimo de planificación
+
+La estación se especifica en cada observación, periodo y estándar; no se infiere a partir de la zona ni se aplica una estación por defecto. Los valores admitidos son exclusivamente `formigal` y `panticosa`.
+
+El CSV debe incluir la cabecera exacta:
+
+```csv
+day,resort,zone,activity,visitors,open,capacity
+```
+
+Ejemplo de registro:
+
+```csv
+2026-12-01,formigal,Anayet,rental,120,true,300
+```
+
 
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.

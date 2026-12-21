@@ -1,7 +1,6 @@
 name: ecmwf-open-data-probe
 
 on:
-  schedule:
   workflow_dispatch:
 
 concurrency:

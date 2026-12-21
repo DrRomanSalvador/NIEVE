@@ -193,3 +193,16 @@ day,resort,zone,activity,visitors,open,capacity
 resort admite exclusivamente formigal o panticosa. Las fechas del ejemplo ilustran el formato del contrato; no son datos operativos reales.
 
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.
+
+
+## 8. Seguridad de la API de workforce
+
+Los endpoints de importación, planificación, calidad y backtest requieren un bearer token asociado a un tenant. La variable de entorno `WORKFORCE_API_KEYS_SHA256_JSON` contiene un objeto JSON que relaciona el SHA-256 de cada token con su identificador de tenant; no se almacena el token en el repositorio ni se devuelve al cliente. El endpoint de health no expone datos y permanece público.
+
+Ejemplo de estructura (usa un digest real generado fuera del repositorio):
+
+```json
+{"<sha256-del-token>":"aramon-pilot"}
+```
+
+La API es stateless: los datos de planificación se reciben en cada petición y no se persisten. El identificador de tenant se devuelve para trazabilidad de la respuesta; esto no equivale a aislamiento de una base de datos multiempresa. No introducir datos personales o confidenciales de empleados. Los límites actuales son 5 MiB, 20.000 filas y 65.536 caracteres por campo para CSV. No hay rate limiting distribuido en esta versión.

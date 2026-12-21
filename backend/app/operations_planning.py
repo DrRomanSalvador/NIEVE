@@ -5,48 +5,102 @@ trained weather-sensitive demand model and must not be presented as one.
 """
 import bisect
 import csv
+import hashlib
+import hmac
 import io
+import json
+import os
+import re
 from collections import defaultdict
 from datetime import date
 from math import ceil
 from typing import Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
-from pydantic import BaseModel, Field, model_validator
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 router = APIRouter(prefix="/api/v1/operations", tags=["operations-planning"])
 MIN_MATCHING_HISTORY = 3
+MAX_CSV_BYTES = 5 * 1024 * 1024
+MAX_CSV_ROWS = 20000
+MAX_CSV_FIELD_CHARS = 65536
+_WORKFORCE_BEARER = HTTPBearer(auto_error=False)
 
 
-class DemandObservation(BaseModel):
+def _workforce_key_map() -> dict[str, str]:
+    raw = os.getenv("WORKFORCE_API_KEYS_SHA256_JSON", "").strip()
+    if not raw:
+        raise HTTPException(status_code=503, detail="Workforce API authentication is not configured")
+    try:
+        configured = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=503, detail="Workforce API key map is invalid") from exc
+    if not isinstance(configured, dict) or not configured:
+        raise HTTPException(status_code=503, detail="Workforce API key map is empty or invalid")
+    result = {}
+    for digest, tenant_id in configured.items():
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None:
+            raise HTTPException(status_code=503, detail="Workforce API key map contains an invalid digest")
+        if not isinstance(tenant_id, str) or not tenant_id.strip() or len(tenant_id.strip()) > 80:
+            raise HTTPException(status_code=503, detail="Workforce API key map contains an invalid tenant")
+        result[digest.lower()] = tenant_id.strip()
+    return result
+
+
+def require_workforce_tenant(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_WORKFORCE_BEARER),
+) -> str:
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise HTTPException(
+            status_code=401,
+            detail="Bearer token required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token_digest = hashlib.sha256(credentials.credentials.encode("utf-8")).hexdigest()
+    for configured_digest, tenant_id in _workforce_key_map().items():
+        if hmac.compare_digest(token_digest, configured_digest):
+            return tenant_id
+    raise HTTPException(
+        status_code=401,
+        detail="Invalid bearer token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+class WorkforceInputModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class DemandObservation(WorkforceInputModel):
     day: date
     resort: Literal["formigal", "panticosa"]
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    visitors: int = Field(ge=0)
-    open: bool = True
-    capacity: int | None = Field(default=None, ge=1)
+    visitors: int = Field(ge=0, strict=True)
+    open: bool = Field(default=True, strict=True)
+    capacity: int | None = Field(default=None, ge=1, strict=True)
 
 
-class PlanningPeriod(BaseModel):
+class PlanningPeriod(WorkforceInputModel):
     day: date
     resort: Literal["formigal", "panticosa"]
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    scenario_multiplier: float = Field(default=1.0, ge=0.5, le=1.5)
+    scenario_multiplier: float = Field(default=1.0, ge=0.5, le=1.5, strict=True, allow_inf_nan=False)
 
 
-class StaffingStandard(BaseModel):
+class StaffingStandard(WorkforceInputModel):
     resort: Literal["formigal", "panticosa"]
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    visitors_per_worker_per_shift: float = Field(gt=0, le=100000)
-    minimum_workers: int = Field(default=0, ge=0, le=10000)
-    shift_hours: float = Field(gt=0, le=24)
-    loaded_hourly_cost_eur: float = Field(ge=0, le=100000)
+    visitors_per_worker_per_shift: float = Field(gt=0, le=100000, strict=True, allow_inf_nan=False)
+    minimum_workers: int = Field(default=0, ge=0, le=10000, strict=True)
+    shift_hours: float = Field(gt=0, le=24, strict=True, allow_inf_nan=False)
+    loaded_hourly_cost_eur: float = Field(ge=0, le=100000, strict=True, allow_inf_nan=False)
 
 
-class WorkforcePlanRequest(BaseModel):
+class WorkforcePlanRequest(WorkforceInputModel):
     history: list[DemandObservation] = Field(min_length=1, max_length=20000)
     periods: list[PlanningPeriod] = Field(min_length=1, max_length=500)
     staffing_standards: list[StaffingStandard] = Field(min_length=1, max_length=500)
@@ -56,13 +110,16 @@ class WorkforcePlanRequest(BaseModel):
         standard_keys = [(x.resort, x.zone, x.activity) for x in self.staffing_standards]
         if len(standard_keys) != len(set(standard_keys)):
             raise ValueError("staffing_standards must be unique by resort, zone and activity")
+        period_keys = [(x.resort, x.day, x.zone, x.activity) for x in self.periods]
+        if len(period_keys) != len(set(period_keys)):
+            raise ValueError("periods must be unique by resort, day, zone and activity")
         history_keys = [(x.resort, x.day, x.zone, x.activity) for x in self.history]
         if len(history_keys) != len(set(history_keys)):
             raise ValueError("history must be unique by resort, day, zone and activity; profile duplicates separately")
         return self
 
 
-class WorkforceHistoryRequest(BaseModel):
+class WorkforceHistoryRequest(WorkforceInputModel):
     history: list[DemandObservation] = Field(min_length=1, max_length=20000)
 
 
@@ -176,16 +233,27 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
 
 
 def parse_demand_csv(raw: bytes) -> dict:
-    """Strict, non-persistent CSV intake for aggregated daily demand observations."""
+    """Strict, bounded, non-persistent CSV intake for aggregated demand observations."""
+    if len(raw) > MAX_CSV_BYTES:
+        return {"status": "rejected", "errors": [{"row": 0, "code": "file_too_large", "maximum_bytes": MAX_CSV_BYTES}], "observations": []}
     try:
         decoded = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         return {"status": "rejected", "errors": [{"row": 0, "code": "invalid_utf8"}], "observations": []}
 
-    reader = csv.DictReader(io.StringIO(decoded))
-    if not reader.fieldnames:
+    try:
+        reader = csv.DictReader(io.StringIO(decoded), strict=True)
+        headers_raw = reader.fieldnames
+        raw_rows = list(reader)
+    except csv.Error:
+        return {"status": "rejected", "errors": [{"row": 0, "code": "invalid_csv_structure"}], "observations": []}
+
+    if not headers_raw:
         return {"status": "rejected", "errors": [{"row": 1, "code": "missing_header"}], "observations": []}
-    headers = [header.strip() if header else "" for header in reader.fieldnames]
+    if len(raw_rows) > MAX_CSV_ROWS:
+        return {"status": "rejected", "errors": [{"row": MAX_CSV_ROWS + 2, "code": "row_limit_exceeded", "maximum": MAX_CSV_ROWS}], "observations": []}
+
+    headers = [header.strip() if header else "" for header in headers_raw]
     required = {"day", "resort", "zone", "activity", "visitors", "open"}
     allowed = required | {"capacity"}
     missing = sorted(required - set(headers))
@@ -201,41 +269,45 @@ def parse_demand_csv(raw: bytes) -> dict:
 
     observations = []
     errors = []
-    for row_number, raw_row in enumerate(reader, start=2):
-        if row_number > 20001:
-            errors.append({"row": row_number, "code": "row_limit_exceeded", "maximum": 20000})
-            break
+    for row_number, raw_row in enumerate(raw_rows, start=2):
         if None in raw_row:
             errors.append({"row": row_number, "code": "extra_columns"})
             continue
+        if any(value is None for value in raw_row.values()):
+            errors.append({"row": row_number, "code": "missing_columns"})
+            continue
+        if any(len(value) > MAX_CSV_FIELD_CHARS for value in raw_row.values()):
+            errors.append({"row": row_number, "code": "field_too_large"})
+            continue
         try:
-            values = {key.strip(): value for key, value in raw_row.items()}
-            open_value = (values.get("open") or "").strip().lower()
+            values = {key.strip(): value.strip() for key, value in raw_row.items()}
+            open_value = values["open"].lower()
             if open_value not in {"true", "false", "1", "0", "yes", "no"}:
                 raise ValueError("open_must_be_explicit_boolean")
-            capacity_value = (values.get("capacity") or "").strip()
+            capacity_value = values.get("capacity", "")
             observation = DemandObservation.model_validate({
-                "day": (values.get("day") or "").strip(),
-                "resort": (values.get("resort") or "").strip().lower(),
-                "zone": (values.get("zone") or "").strip(),
-                "activity": (values.get("activity") or "").strip(),
-                "visitors": int((values.get("visitors") or "").strip()),
+                "day": date.fromisoformat(values["day"]),
+                "resort": values["resort"].lower(),
+                "zone": values["zone"],
+                "activity": values["activity"],
+                "visitors": int(values["visitors"]),
                 "open": open_value in {"true", "1", "yes"},
                 "capacity": int(capacity_value) if capacity_value else None,
             })
             observations.append(observation)
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, ValidationError):
             errors.append({"row": row_number, "code": "invalid_observation"})
-        except Exception:
-            errors.append({"row": row_number, "code": "schema_validation_failed"})
         if len(errors) >= 100:
             errors.append({"row": row_number, "code": "error_limit_reached"})
             break
 
     if errors:
         return {
-            "status": "rejected", "valid_rows_before_rejection": len(observations),
-            "error_count": len(errors), "errors": errors[:100], "observations": [],
+            "status": "rejected",
+            "valid_rows_before_rejection": len(observations),
+            "error_count": len(errors),
+            "errors": errors[:100],
+            "observations": [],
         }
     if not observations:
         return {"status": "rejected", "errors": [{"row": 0, "code": "no_data_rows"}], "observations": []}
@@ -401,14 +473,17 @@ def build_rolling_backtest(rows: list[DemandObservation]) -> dict:
 
 
 @router.post("/workforce/import/csv/preview")
-async def workforce_csv_preview(file: UploadFile = File(...)):
-    raw = await file.read(5 * 1024 * 1024 + 1)
-    if len(raw) > 5 * 1024 * 1024:
+async def workforce_csv_preview(
+    file: UploadFile = File(...),
+    tenant_id: str = Depends(require_workforce_tenant),
+):
+    raw = await file.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
         raise HTTPException(status_code=413, detail="CSV exceeds the 5 MiB limit")
     result = parse_demand_csv(raw)
     if result["status"] == "rejected":
         raise HTTPException(status_code=422, detail=result)
-    return result
+    return {**result, "tenant_id": tenant_id}
 
 
 @router.get("/workforce/health")
@@ -423,15 +498,24 @@ def workforce_planning_health():
 
 
 @router.post("/workforce/plan")
-def workforce_plan(payload: WorkforcePlanRequest):
-    return build_workforce_plan(payload)
+def workforce_plan(
+    payload: WorkforcePlanRequest,
+    tenant_id: str = Depends(require_workforce_tenant),
+):
+    return {**build_workforce_plan(payload), "tenant_id": tenant_id}
 
 
 @router.post("/workforce/data-quality")
-def workforce_data_quality(payload: WorkforceHistoryRequest):
-    return build_workforce_data_quality(payload.history)
+def workforce_data_quality(
+    payload: WorkforceHistoryRequest,
+    tenant_id: str = Depends(require_workforce_tenant),
+):
+    return {**build_workforce_data_quality(payload.history), "tenant_id": tenant_id}
 
 
 @router.post("/workforce/backtest")
-def workforce_backtest(payload: WorkforceHistoryRequest):
-    return build_rolling_backtest(payload.history)
+def workforce_backtest(
+    payload: WorkforceHistoryRequest,
+    tenant_id: str = Depends(require_workforce_tenant),
+):
+    return {**build_rolling_backtest(payload.history), "tenant_id": tenant_id}

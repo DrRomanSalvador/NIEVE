@@ -1,12 +1,16 @@
+import hashlib
+import json
 from datetime import date, timedelta
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
-    build_workforce_data_quality, build_rolling_backtest, parse_demand_csv,
+    build_workforce_data_quality, build_rolling_backtest, parse_demand_csv, router,
 )
 
 
@@ -314,3 +318,72 @@ def test_data_quality_does_not_flag_same_business_key_across_different_resorts()
     assert result["duplicate_key_count"] == 0
     assert len(result["groups"]) == 2
     assert {group["resort"] for group in result["groups"]} == {"formigal", "panticosa"}
+
+
+def _workforce_client():
+    app = FastAPI()
+    app.include_router(router)
+    return TestClient(app)
+
+
+def test_input_models_reject_extra_fields_booleans_and_blank_labels():
+    row = _payload().history[0].model_dump()
+    with pytest.raises(ValidationError):
+        DemandObservation.model_validate({**row, "unexpected": "field"})
+    with pytest.raises(ValidationError):
+        DemandObservation.model_validate({**row, "visitors": True})
+    with pytest.raises(ValidationError):
+        DemandObservation.model_validate({**row, "zone": "   "})
+
+
+def test_plan_rejects_duplicate_period_keys():
+    payload = _payload()
+    payload.periods.append(payload.periods[0].model_copy())
+    with pytest.raises(ValidationError, match="periods must be unique"):
+        WorkforcePlanRequest.model_validate(payload.model_dump())
+
+
+def test_csv_rejects_malformed_structure_and_oversized_inputs():
+    malformed = (
+        b"day,resort,zone,activity,visitors,open\n"
+        b'"2026-12-01,formigal,Anayet,rental,120,true\n'
+    )
+    assert parse_demand_csv(malformed)["errors"][0]["code"] == "invalid_csv_structure"
+    oversized = parse_demand_csv(b"x" * (5 * 1024 * 1024 + 1))
+    assert oversized["errors"][0]["code"] == "file_too_large"
+
+
+def test_csv_rejects_oversized_fields_without_partial_rows():
+    raw = (
+        "day,resort,zone,activity,visitors,open\n"
+        + "2026-12-01,formigal," + ("x" * 65537) + ",rental,120,true\n"
+    ).encode()
+    result = parse_demand_csv(raw)
+    assert result["status"] == "rejected"
+    assert result["observations"] == []
+    assert result["errors"][0]["code"] == "field_too_large"
+
+
+def test_workforce_health_is_public_but_planning_requires_auth(monkeypatch):
+    monkeypatch.delenv("WORKFORCE_API_KEYS_SHA256_JSON", raising=False)
+    client = _workforce_client()
+    assert client.get("/api/v1/operations/workforce/health").status_code == 200
+    response = client.post(
+        "/api/v1/operations/workforce/plan",
+        json=_payload().model_dump(mode="json"),
+    )
+    assert response.status_code == 401
+
+
+def test_authenticated_workforce_plan_is_bound_to_tenant(monkeypatch):
+    token = "local-test-token"
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    monkeypatch.setenv("WORKFORCE_API_KEYS_SHA256_JSON", json.dumps({digest: "test-tenant"}))
+    response = _workforce_client().post(
+        "/api/v1/operations/workforce/plan",
+        headers={"Authorization": f"Bearer {token}"},
+        json=_payload().model_dump(mode="json"),
+    )
+    assert response.status_code == 200
+    assert response.json()["tenant_id"] == "test-tenant"
+    assert response.json()["validated_forecast"] is False

@@ -408,7 +408,7 @@ function avalancheDangerLabel(raw) {
 function officialAvalancheLink(value) {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "static-aludes.aragon.es" ? url.href : null;
+    return url.protocol === "https:" && url.hostname === "aludes.aragon.es" && url.pathname === "/" && !url.search && !url.hash ? url.href : null;
   } catch {
     return null;
   }
@@ -453,19 +453,22 @@ function renderOfficialAvalancheBulletin(payload, stale = false, errorMessage = 
       (bulletins.length ? "Se conserva la última respuesta solo como referencia NO VERIFICADA. " : "") +
       (errorMessage ? "(" + errorMessage + ")" : "");
     list.innerHTML = bulletins.length
-      ? bulletins.map((item, index) => officialAvalancheBulletinMarkup(item, index, true, payload.source_url)).join("")
+      ? bulletins.map((item, index) => officialAvalancheBulletinMarkup(item, index, true, payload.source_homepage)).join("")
       : '<p class="muted">No hay una respuesta anterior utilizable. Peligro no disponible; no equivale a nivel 1.</p>';
+  } else if (payload?.status === "DISABLED") {
+    status.textContent = "Fuente deshabilitada en modo comercial hasta obtener autorización escrita del titular. El peligro es DESCONOCIDO; no se interpreta como nivel 1 ni como ausencia de aludes.";
+    list.innerHTML = '<p class="muted">No se muestran datos del boletín. Consulta la fuente oficial directamente.</p><a href="https://aludes.aragon.es/" target="_blank" rel="noopener noreferrer">Abrir portal oficial Aludes Aragón</a>';
   } else if (payload?.status === "AVAILABLE" && bulletins.length) {
     status.textContent = "Boletín oficial recibido · " + bulletins.length +
       " registro(s) regional(es). Los niveles se muestran como categorías oficiales y no se extrapolan a pistas.";
     list.innerHTML = bulletins.map((item, index) =>
-      officialAvalancheBulletinMarkup(item, index, false, payload.source_url)).join("");
+      officialAvalancheBulletinMarkup(item, index, false, payload.source_homepage)).join("");
   } else {
     status.textContent = "Boletín no disponible o sin contenido semántico utilizable. El peligro es DESCONOCIDO; no se interpreta como nivel 1 ni como ausencia de aludes.";
     list.innerHTML = '<p class="muted">No hay grados de peligro verificables en la respuesta recibida.</p>';
   }
   updated.innerHTML = 'Última consulta: ' + escapeHTML(fetchedAt) +
-    ' · <a href="https://www.aemet.es/es/conocermas/montana/detalles/escala_peligro_aludes" target="_blank" rel="noopener noreferrer">Escala europea de peligro de aludes · AEMET</a>';
+    ' · consulta automática cada 30 min · <a href="https://www.aemet.es/es/conocermas/montana/detalles/escala_peligro_aludes" target="_blank" rel="noopener noreferrer">Escala europea de peligro de aludes · AEMET</a>';
 }
 async function loadOfficialAvalancheBulletin() {
   if (state.avalancheBusy) return;
@@ -476,7 +479,7 @@ async function loadOfficialAvalancheBulletin() {
     const response = await fetchWithTimeout("/api/v1/avalanche/aragon", { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const payload = await response.json();
-    if (!payload || !["AVAILABLE", "NO_USABLE_BULLETIN_CONTENT", "UNAVAILABLE"].includes(payload.status)) {
+    if (!payload || !["AVAILABLE", "NO_USABLE_BULLETIN_CONTENT", "UNAVAILABLE", "DISABLED"].includes(payload.status)) {
       throw new Error("respuesta del boletín no válida");
     }
     state.avalanchePayload = payload;
@@ -1564,7 +1567,7 @@ $("#official-avalanche-refresh").addEventListener("click", loadOfficialAvalanche
 loadOfficialAemetAlerts();
 state.officialAlertTimer = window.setInterval(loadOfficialAemetAlerts, 60000);
 loadOfficialAvalancheBulletin();
-state.avalancheTimer = window.setInterval(loadOfficialAvalancheBulletin, 600000);
+state.avalancheTimer = window.setInterval(loadOfficialAvalancheBulletin, 1800000);
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {
     state.alertFilter = button.dataset.alertFilter;

@@ -172,6 +172,21 @@ def test_every_workforce_route_has_the_authentication_dependency():
 
 
 
+def test_workforce_numeric_inputs_have_safe_domain_bounds():
+    with pytest.raises(ValidationError):
+        DemandObservation(day=date(2026, 12, 7), resort="formigal",
+                          zone="Anayet", activity="rental",
+                          visitors=1_000_000_001, open=True)
+    with pytest.raises(ValidationError):
+        DemandObservation(day=date(2026, 12, 7), resort="formigal",
+                          zone="Anayet", activity="rental",
+                          visitors=100, capacity=1_000_000_001, open=True)
+    with pytest.raises(ValidationError):
+        StaffingStandard(resort="formigal", zone="Anayet", activity="rental",
+                         visitors_per_worker_per_shift=0.0001, shift_hours=8,
+                         loaded_hourly_cost_eur=18)
+
+
 def test_observation_open_state_is_required_not_assumed():
     with pytest.raises(ValidationError):
         DemandObservation(day=date(2026, 12, 7), resort="formigal",

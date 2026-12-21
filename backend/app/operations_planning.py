@@ -223,9 +223,9 @@ class DemandObservation(StrictInputModel):
     resort: Literal["formigal", "panticosa"]
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    visitors: int = Field(ge=0, strict=True)
+    visitors: int = Field(ge=0, le=1_000_000_000, strict=True)
     open: bool = Field(strict=True)
-    capacity: int | None = Field(default=None, ge=1, strict=True)
+    capacity: int | None = Field(default=None, ge=1, le=1_000_000_000, strict=True)
 
 
 class PlanningPeriod(StrictInputModel):
@@ -240,7 +240,7 @@ class StaffingStandard(StrictInputModel):
     resort: Literal["formigal", "panticosa"]
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
-    visitors_per_worker_per_shift: float = Field(gt=0, le=100000, strict=True, allow_inf_nan=False)
+    visitors_per_worker_per_shift: float = Field(ge=0.001, le=100000, strict=True, allow_inf_nan=False)
     minimum_workers: int = Field(default=0, ge=0, le=10000, strict=True)
     shift_hours: float = Field(gt=0, le=24, strict=True, allow_inf_nan=False)
     loaded_hourly_cost_eur: float = Field(ge=0, le=100000, strict=True, allow_inf_nan=False)

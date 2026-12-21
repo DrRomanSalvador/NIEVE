@@ -75,10 +75,29 @@
 
     <section class="alerts panel" id="alerts-tab" aria-labelledby="alerts-title">
       <div class="section-heading">
-        <div><div class="eyebrow">CRIBADO AUTOMÁTICO</div><h2 id="alerts-title">Alertas</h2></div>
+        <div><div class="eyebrow">AVISOS Y CRIBADO</div><h2 id="alerts-title">Alertas y avisos</h2></div>
         <span class="count-pill" id="alert-count">—</span>
       </div>
-      <div class="alert-filters" role="group" aria-label="Filtrar alertas">
+      <section class="official-alerts" aria-labelledby="official-alerts-title">
+        <div class="official-alerts-heading">
+          <div><h3 id="official-alerts-title">Avisos meteorológicos oficiales · AEMET</h3><p>Ámbito: Pirineo oscense. Fuente oficial CAP; no equivale a un aviso de pista, aludes ni decisión operativa.</p></div>
+          <button id="official-alerts-refresh" type="button">Consultar ahora</button>
+        </div>
+        <p id="official-alert-status" class="official-alert-status" role="status" aria-live="polite">Consultando el feed oficial…</p>
+        <div id="official-alert-list" class="official-alert-list" aria-live="polite"><p class="muted">Esperando respuesta de AEMET.</p></div>
+        <p id="official-alert-updated" class="official-alert-updated">Última consulta: pendiente.</p>
+      </section>
+      <section class="official-alerts official-avalanche" aria-labelledby="official-avalanche-title">
+        <div class="official-alerts-heading">
+          <div><h3 id="official-avalanche-title">Boletín oficial de peligro de aludes · Aragón</h3><p>Boletín regional experto; no evalúa una ladera o pista. La escala es categórica, no un índice lineal. La reutilización comercial requiere autorización escrita y queda desactivada sin ella.</p></div>
+          <button id="official-avalanche-refresh" type="button">Consultar boletín</button>
+        </div>
+        <p id="official-avalanche-status" class="official-alert-status" role="status" aria-live="polite">Consultando el boletín oficial…</p>
+        <div id="official-avalanche-list" class="official-alert-list" aria-live="polite"><p class="muted">Esperando respuesta del servicio de aludes de Aragón.</p></div>
+        <p id="official-avalanche-updated" class="official-alert-updated">Última consulta: pendiente.</p>
+      </section>
+      <div class="model-alerts-heading"><h3>Alertas del modelo experimental</h3><p>No son avisos oficiales ni alertas de seguridad.</p></div>
+      <div class="alert-filters" role="group" aria-label="Filtrar alertas modeladas">
         <button class="filter-chip active" type="button" data-alert-filter="all" aria-pressed="true">Todas</button>
         <button class="filter-chip" type="button" data-alert-filter="ROS_RISK" aria-pressed="false">Riesgo ROS</button>
         <button class="filter-chip" type="button" data-alert-filter="LOW_PHYSICAL_CONTINUITY" aria-pressed="false">Continuidad baja</button>

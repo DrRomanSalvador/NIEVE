@@ -22,7 +22,7 @@ async function fetchWithTimeout(input, options = {}) {
     throw error;
   }
 }
-const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
+const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -354,6 +354,199 @@ function renderAlertRows() {
     ? "Hay " + grouped.length + " eventos agrupados que afectan a " + affected + " pistas. " +
       highRecords + " registros tienen prioridad alta. Los horizontes de 7 y 14 días se muestran como tendencia."
     : "No se han generado eventos de alerta para este filtro.";
+}
+const CAP_SEVERITY_ORDER = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 };
+const CAP_LABELS = {
+  severity: { Extreme: "Extrema", Severe: "Severa", Moderate: "Moderada", Minor: "Menor" },
+  urgency: { Immediate: "Inmediata", Expected: "Prevista", Future: "Futura", Past: "Pasada" },
+  certainty: { Observed: "Observada", Likely: "Probable", Possible: "Posible", Unlikely: "Improbable" }
+};
+function formatCapInstant(value) {
+  if (!value) return "No indicada";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString("es-ES", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Madrid"
+  });
+}
+function officialAemetLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["www.aemet.es", "aemet.es"].includes(url.hostname) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+function officialAlertMarkup(item, stale = false) {
+  const severity = CAP_LABELS.severity[item.severity] || "No indicada";
+  const urgency = CAP_LABELS.urgency[item.urgency] || "No indicada";
+  const certainty = CAP_LABELS.certainty[item.certainty] || "No indicada";
+  const areas = Array.isArray(item.areas) ? item.areas.join(" · ") : "Ámbito no detallado";
+  const link = officialAemetLink(item.url);
+  const title = item.headline || item.event || "Aviso meteorológico AEMET";
+  return '<article class="official-alert-card' + (stale ? ' is-stale' : '') + '">' +
+    '<div class="official-alert-card-head"><strong>' + escapeHTML(title) + '</strong>' +
+    '<span class="official-alert-severity">' + escapeHTML(severity) + (stale ? ' · NO VERIFICADO' : '') + '</span></div>' +
+    '<dl><div><dt>Urgencia</dt><dd>' + escapeHTML(urgency) + '</dd></div>' +
+    '<div><dt>Certeza</dt><dd>' + escapeHTML(certainty) + '</dd></div>' +
+    '<div><dt>Inicio efectivo</dt><dd>' + escapeHTML(formatCapInstant(item.effective || item.onset)) + '</dd></div>' +
+    '<div><dt>Caducidad publicada</dt><dd>' + escapeHTML(formatCapInstant(item.expires)) + '</dd></div></dl>' +
+    '<p><strong>Ámbito publicado:</strong> ' + escapeHTML(areas) + '</p>' +
+    (item.description ? '<p>' + escapeHTML(item.description) + '</p>' : '') +
+    (item.instruction ? '<p><strong>Instrucción AEMET:</strong> ' + escapeHTML(item.instruction) + '</p>' : '') +
+    (link ? '<a href="' + escapeHTML(link) + '" target="_blank" rel="noopener noreferrer">Abrir mensaje oficial AEMET</a>' : '') +
+    '</article>';
+}
+const AVALANCHE_LEVEL_LABELS = {
+  "1": "Débil", "2": "Limitado", "3": "Notable", "4": "Fuerte", "5": "Muy fuerte"
+};
+function avalancheDangerLabel(raw) {
+  const value = String(raw ?? "").trim();
+  return AVALANCHE_LEVEL_LABELS[value]
+    ? "Nivel " + value + " · " + AVALANCHE_LEVEL_LABELS[value]
+    : "Nivel publicado: " + (value || "No indicado");
+}
+function officialAvalancheLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "aludes.aragon.es" && url.pathname === "/" && !url.search && !url.hash ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+function officialAvalancheBulletinMarkup(bulletin, index, stale = false, sourceUrl = "") {
+  const validity = bulletin.validity || {};
+  const ratings = Array.isArray(bulletin.danger_ratings) ? bulletin.danger_ratings : [];
+  const problems = Array.isArray(bulletin.avalanche_problems) ? bulletin.avalanche_problems : [];
+  const ratingMarkup = ratings.length ? '<ul>' + ratings.map(rating => {
+    const elevation = Array.isArray(rating.elevation_refs) ? rating.elevation_refs.join(", ") : "";
+    const aspects = Array.isArray(rating.aspect_refs) ? rating.aspect_refs.join(", ") : "";
+    return '<li><strong>' + escapeHTML(avalancheDangerLabel(rating.danger_level)) + '</strong>' +
+      '<small>Referencias originales · altitud: ' + escapeHTML(elevation || "no indicada") +
+      ' · orientación: ' + escapeHTML(aspects || "no indicada") + '</small></li>';
+  }).join("") + '</ul>' : '<p class="muted">Sin grados de peligro extraídos de este registro.</p>';
+  const problemMarkup = problems.length ? '<ul>' + problems.map(problem =>
+    '<li>' + escapeHTML(problem.problem_type || "Problema no especificado") +
+    ' · tamaño publicado: ' + escapeHTML(problem.size || "no indicado") +
+    ' · refs. altitud: ' + escapeHTML((problem.elevation_refs || []).join(", ") || "no indicada") +
+    ' · refs. orientación: ' + escapeHTML((problem.aspect_refs || []).join(", ") || "no indicada") + '</li>'
+  ).join("") + '</ul>' : '<p class="muted">Problemas típicos no disponibles en el registro parseado.</p>';
+  const link = officialAvalancheLink(sourceUrl);
+  return '<article class="official-alert-card' + (stale ? ' is-stale' : '') + '">' +
+    '<div class="official-alert-card-head"><strong>Registro regional ' + (index + 1) + '</strong>' +
+    '<span class="official-alert-severity">' + (stale ? 'NO VERIFICADO' : 'BOLETÍN OFICIAL') + '</span></div>' +
+    '<p><strong>Validez publicada:</strong> ' + escapeHTML(formatCapInstant(validity.start)) +
+    ' – ' + escapeHTML(formatCapInstant(validity.end)) + '</p>' +
+    '<strong>Grados de peligro publicados</strong>' + ratingMarkup +
+    '<strong>Problemas típicos publicados</strong>' + problemMarkup +
+    (link ? '<a href="' + escapeHTML(link) + '" target="_blank" rel="noopener noreferrer">Abrir portal oficial Aludes Aragón</a>' : '') +
+    '</article>';
+}
+function renderOfficialAvalancheBulletin(payload, stale = false, errorMessage = "") {
+  const status = $("#official-avalanche-status");
+  const list = $("#official-avalanche-list");
+  const updated = $("#official-avalanche-updated");
+  if (!status || !list || !updated) return;
+  const bulletins = Array.isArray(payload?.bulletins) ? payload.bulletins : [];
+  const fetchedAt = payload?.fetched_at ? formatCapInstant(payload.fetched_at) : "No disponible";
+  if (stale) {
+    status.textContent = "Consulta fallida: el boletín actual no está verificado. " +
+      (bulletins.length ? "Se conserva la última respuesta solo como referencia NO VERIFICADA. " : "") +
+      (errorMessage ? "(" + errorMessage + ")" : "");
+    list.innerHTML = bulletins.length
+      ? bulletins.map((item, index) => officialAvalancheBulletinMarkup(item, index, true, payload.source_homepage)).join("")
+      : '<p class="muted">No hay una respuesta anterior utilizable. Peligro no disponible; no equivale a nivel 1.</p>';
+  } else if (payload?.status === "DISABLED") {
+    status.textContent = "Fuente deshabilitada en modo comercial hasta obtener autorización escrita del titular. El peligro es DESCONOCIDO; no se interpreta como nivel 1 ni como ausencia de aludes.";
+    list.innerHTML = '<p class="muted">No se muestran datos del boletín. Consulta la fuente oficial directamente.</p><a href="https://aludes.aragon.es/" target="_blank" rel="noopener noreferrer">Abrir portal oficial Aludes Aragón</a>';
+  } else if (payload?.status === "AVAILABLE" && bulletins.length) {
+    status.textContent = "Boletín oficial recibido · " + bulletins.length +
+      " registro(s) regional(es). Los niveles se muestran como categorías oficiales y no se extrapolan a pistas.";
+    list.innerHTML = bulletins.map((item, index) =>
+      officialAvalancheBulletinMarkup(item, index, false, payload.source_homepage)).join("");
+  } else {
+    status.textContent = "Boletín no disponible o sin contenido semántico utilizable. El peligro es DESCONOCIDO; no se interpreta como nivel 1 ni como ausencia de aludes.";
+    list.innerHTML = '<p class="muted">No hay grados de peligro verificables en la respuesta recibida.</p>';
+  }
+  updated.innerHTML = 'Última consulta: ' + escapeHTML(fetchedAt) +
+    ' · consulta automática cada 30 min · <a href="https://www.aemet.es/es/conocermas/montana/detalles/escala_peligro_aludes" target="_blank" rel="noopener noreferrer">Escala europea de peligro de aludes · AEMET</a>';
+}
+async function loadOfficialAvalancheBulletin() {
+  if (state.avalancheBusy) return;
+  state.avalancheBusy = true;
+  const button = $("#official-avalanche-refresh");
+  if (button) button.disabled = true;
+  try {
+    const response = await fetchWithTimeout("/api/v1/avalanche/aragon", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    if (!payload || !["AVAILABLE", "NO_USABLE_BULLETIN_CONTENT", "UNAVAILABLE", "DISABLED"].includes(payload.status)) {
+      throw new Error("respuesta del boletín no válida");
+    }
+    state.avalanchePayload = payload;
+    renderOfficialAvalancheBulletin(payload);
+  } catch (error) {
+    renderOfficialAvalancheBulletin(state.avalanchePayload, true, error.message);
+  } finally {
+    state.avalancheBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+function renderOfficialAemetAlerts(payload, stale = false, errorMessage = "") {
+  const status = $("#official-alert-status");
+  const list = $("#official-alert-list");
+  const updated = $("#official-alert-updated");
+  if (!status || !list || !updated) return;
+  const items = Array.isArray(payload?.alerts) ? [...payload.alerts] : [];
+  items.sort((a, b) => (CAP_SEVERITY_ORDER[b.severity] || 0) - (CAP_SEVERITY_ORDER[a.severity] || 0) ||
+    String(a.expires || "").localeCompare(String(b.expires || "")));
+  const fetchedAt = payload?.fetched_at ? formatCapInstant(payload.fetched_at) : "No disponible";
+  if (stale) {
+    status.textContent = "Consulta fallida: el estado actual de AEMET es desconocido. " +
+      (items.length ? "Se conserva la última respuesta solo como referencia NO VERIFICADA; no se afirma que siga vigente. " : "") +
+      (errorMessage ? "(" + errorMessage + ")" : "");
+    list.innerHTML = items.length
+      ? items.map(item => officialAlertMarkup(item, true)).join("")
+      : '<p class="muted">No hay una respuesta anterior utilizable. No interpretes este estado como ausencia de avisos.</p>';
+  } else if (payload?.status === "AVAILABLE") {
+    const count = Number.isInteger(payload.active_count) ? payload.active_count : items.length;
+    status.textContent = "Feed oficial consultado correctamente · " + count + " aviso(s) CAP activo(s) en el ámbito publicado." +
+      " La ausencia de avisos publicados no demuestra ausencia de riesgo." +
+      (payload.served_from_cache ? " Respuesta servida desde caché del servidor." : "");
+    list.innerHTML = items.length
+      ? items.map(item => officialAlertMarkup(item)).join("")
+      : '<p class="muted">AEMET no publica avisos CAP activos para el ámbito consultado en esta respuesta.</p>';
+  } else if (payload?.status === "DEGRADED") {
+    status.textContent = "Feed degradado: respuesta parcial; no se puede confirmar que el listado esté completo." +
+      (payload.served_from_cache ? " Respuesta de caché." : "");
+    list.innerHTML = items.length
+      ? items.map(item => officialAlertMarkup(item)).join("")
+      : '<p class="muted">No hay avisos utilizables en la respuesta parcial; estado no confirmado.</p>';
+  } else {
+    status.textContent = "Feed oficial no disponible. El estado de avisos es DESCONOCIDO; no equivale a cero avisos ni a ausencia de riesgo.";
+    list.innerHTML = '<p class="muted">No se han podido verificar los avisos meteorológicos oficiales.</p>';
+  }
+  updated.textContent = "Última consulta: " + fetchedAt + " · consulta automática cada minuto · caché del servidor de hasta 120 s · ámbito regional, no por pista.";
+}
+async function loadOfficialAemetAlerts() {
+  if (state.officialAlertsBusy) return;
+  state.officialAlertsBusy = true;
+  const button = $("#official-alerts-refresh");
+  if (button) button.disabled = true;
+  try {
+    const response = await fetchWithTimeout("/api/v1/alerts/official", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    if (!payload || !["AVAILABLE", "DEGRADED", "UNAVAILABLE"].includes(payload.status)) {
+      throw new Error("respuesta AEMET no válida");
+    }
+    state.officialAlertsPayload = payload;
+    renderOfficialAemetAlerts(payload);
+  } catch (error) {
+    renderOfficialAemetAlerts(state.officialAlertsPayload, true, error.message);
+  } finally {
+    state.officialAlertsBusy = false;
+    if (button) button.disabled = false;
+  }
 }
 async function loadCaptureComparison() {
   const output = document.querySelector("#capture-change");
@@ -1358,7 +1551,7 @@ $("#play-timeline").addEventListener("click", toggleTimeline);
 $("#poll-interval").addEventListener("change", configurePolling);
 $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
-window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
+window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); if (state.officialAlertTimer) window.clearInterval(state.officialAlertTimer); if (state.avalancheTimer) window.clearInterval(state.avalancheTimer); });
 loadBrand();
 loadBuildInfo();
 restorePreferences();
@@ -1369,6 +1562,12 @@ $("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
 });
 configurePolling();
 configureRuntimeMode().then(loadCommercialSourceStatus).then(load).catch(() => load());
+$("#official-alerts-refresh").addEventListener("click", loadOfficialAemetAlerts);
+$("#official-avalanche-refresh").addEventListener("click", loadOfficialAvalancheBulletin);
+loadOfficialAemetAlerts();
+state.officialAlertTimer = window.setInterval(loadOfficialAemetAlerts, 60000);
+loadOfficialAvalancheBulletin();
+state.avalancheTimer = window.setInterval(loadOfficialAvalancheBulletin, 1800000);
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {
     state.alertFilter = button.dataset.alertFilter;

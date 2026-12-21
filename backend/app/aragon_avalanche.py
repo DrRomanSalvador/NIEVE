@@ -6,6 +6,7 @@ piste, converted to snow depth, or blended into numerical weather forecasts.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -16,6 +17,8 @@ from fastapi import APIRouter
 
 SOURCE_ID = "ARAGON_AVALANCHE_BULLETIN"
 SOURCE_URL = "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+SOURCE_HOME_URL = "https://aludes.aragon.es/"
+LEGAL_URL = "https://aludes.aragon.es/aviso-legal/"
 TIMEOUT = httpx.Timeout(12.0, connect=5.0)
 MAX_XML_BYTES = 2 * 1024 * 1024
 
@@ -149,6 +152,26 @@ def _source_error_code(exc: Exception) -> tuple[str, int | None]:
 
 async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dict[str, Any]:
     del force_refresh  # The endpoint is fetched on demand; persistence/cache belongs to ingestion orchestration.
+    commercial_mode = os.getenv("PILOT_COMMERCIAL_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    written_permission = os.getenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if commercial_mode and not written_permission:
+        return {
+            "source": SOURCE_ID,
+            "source_url": SOURCE_URL,
+            "source_homepage": SOURCE_HOME_URL,
+            "license_reference": LEGAL_URL,
+            "format": "CAAML_XML",
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "status": "DISABLED",
+            "error_code": "COMMERCIAL_REUSE_PERMISSION_REQUIRED",
+            "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
+            "bulletins": [],
+            "limitations": [
+                "commercial reuse is disabled until prior express written authorization is obtained from the rights holder",
+                "the official legal notice restricts reproduction and exploitation for commercial purposes without written authorization",
+                "no avalanche danger level is inferred while the source is disabled",
+            ],
+        }
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                      headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragón avalanche bulletin)"}) as client:
@@ -158,12 +181,17 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
                 raise ValueError("aragon_caaml_payload_size_invalid")
             payload = parse_aragon_avalanche_caaml(response.text)
             payload["http_status"] = response.status_code
+            payload["source_homepage"] = SOURCE_HOME_URL
+            payload["license_reference"] = LEGAL_URL
+            payload["commercial_reuse_authorized"] = (not commercial_mode) or written_permission
             return payload
     except (httpx.HTTPError, UnicodeError, ValueError) as exc:
         error_code, http_status = _source_error_code(exc)
         return {
             "source": SOURCE_ID,
             "source_url": SOURCE_URL,
+            "source_homepage": SOURCE_HOME_URL,
+            "license_reference": LEGAL_URL,
             "format": "CAAML_XML",
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "status": "UNAVAILABLE",

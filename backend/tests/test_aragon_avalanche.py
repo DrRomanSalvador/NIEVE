@@ -1,8 +1,9 @@
+import asyncio
 from datetime import datetime, timezone
 
 import pytest
 
-from app.aragon_avalanche import parse_aragon_avalanche_caaml
+from app.aragon_avalanche import fetch_aragon_avalanche_bulletin, parse_aragon_avalanche_caaml
 
 
 FIXTURE = """<?xml version="1.0" encoding="UTF-8"?>
@@ -91,3 +92,55 @@ def test_unknown_source_exception_does_not_leak_details():
     assert _source_error_code(RuntimeError("secret header=value")) == (
         "SOURCE_FETCH_OR_PARSE_ERROR", None
     )
+
+
+
+def test_aragon_bulletin_is_disabled_for_commercial_mode_without_written_permission(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.delenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", raising=False)
+
+    def network_must_not_be_called(*args, **kwargs):
+        raise AssertionError("commercial feed must be blocked before any network request")
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", network_must_not_be_called)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "DISABLED"
+    assert result["error_code"] == "COMMERCIAL_REUSE_PERMISSION_REQUIRED"
+    assert result["bulletins"] == []
+    assert result["source_homepage"] == "https://aludes.aragon.es/"
+    assert result["license_reference"] == "https://aludes.aragon.es/aviso-legal/"
+
+
+def test_aragon_bulletin_commercial_fetch_requires_explicit_permission_flag(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
+    monkeypatch.setenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", "true")
+
+    class FakeResponse:
+        content = FIXTURE.encode("utf-8")
+        text = FIXTURE
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            assert url == "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+            return FakeResponse()
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "AVAILABLE"
+    assert result["commercial_reuse_authorized"] is True
+    assert result["source_homepage"] == "https://aludes.aragon.es/"

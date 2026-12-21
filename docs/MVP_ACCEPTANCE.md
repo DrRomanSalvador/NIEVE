@@ -1,6 +1,6 @@
 # NIEVE MVP acceptance
 
-Actualización: 21 de diciembre de 2026.
+Actualización: 22 de diciembre de 2026.
 
 ## Implementado y validado en CI
 
@@ -17,7 +17,13 @@ Actualización: 21 de diciembre de 2026.
 - [x] Contexto turístico IAEST separado de observaciones de estación y demanda diaria.
 - [x] Contexto editorial Nevasport expuesto como referencia, sin promoverlo a dato observado.
 - [x] Endpoint bajo demanda para Formigal Weather con validación de coordenadas, timestamps, frescura por modelo y rangos físicos; falla cerrado si el feed no es válido.
-- [x] Pruebas unitarias, de contrato y de integración PostgreSQL/PostGIS ejecutadas en runners públicos aislados.
+- [x] Panel separado de avisos meteorológicos oficiales AEMET CAP: severidad, urgencia, certeza, validez, ámbito, instrucciones, fuente y estado desconocido ante fallo; consulta de interfaz cada 60 s y caché de servidor de 120 s.
+- [x] Panel separado del boletín regional de aludes CAAML de Aragón: niveles categóricos, validez y referencias originales de altitud/orientación; sin proyección a pista ni conversión a índice lineal.
+- [x] Bloqueo de reutilización del boletín de Aragón en modo comercial si no existe autorización previa y expresa por escrito; la interfaz enlaza solo a la página de inicio oficial.
+- [x] Las alertas del modelo permanecen separadas de los avisos oficiales; ausencia de feed, datos no utilizables o fuente deshabilitada se presentan como desconocido, nunca como riesgo cero.
+- [x] Endpoints de ingesta manual protegidos con Bearer token configurado de al menos 32 caracteres y comparación en tiempo constante.
+- [x] El cribado de fabricación de nieve no convierte una observación AEMET caducada en una indicación positiva de idoneidad ni en una decisión operativa.
+- [x] Pruebas unitarias, de contrato, de integración PostgreSQL/PostGIS y E2E de escritorio/móvil ejecutadas en runners públicos aislados.
 
 ## Pendiente; no debe declararse aceptado
 
@@ -27,12 +33,14 @@ Actualización: 21 de diciembre de 2026.
 - [ ] Identidad por usuario, roles y aislamiento multi-organización. La clave compartida de API no sustituye autenticación individual ni autorización por organización.
 - [ ] Integración de la planificación de plantilla en la interfaz y gestión segura de credenciales de operador.
 - [ ] Derechos comerciales y de redistribución verificados para cada proveedor y conjunto de datos usado en un producto comercial.
+- [ ] Autorización escrita del Gobierno de Aragón para cualquier reproducción, transformación o explotación comercial del boletín de aludes; hasta entonces, la fuente debe permanecer deshabilitada en modo comercial.
 - [ ] Despliegue externo accesible y prueba de extremo a extremo en producción. Railway permanece detenido; no se ha iniciado ni desplegado ningún recurso.
 - [ ] Migraciones aplicadas y verificadas en la base de datos de producción.
 - [ ] Demostración operativa con datos actuales de ambos centros, no fixtures de CI.
+- [ ] Notificaciones push/email/SMS, entrega garantizada y SLA; el panel actual solo consulta mientras la interfaz está abierta.
 
 ## Estado
 
-**Prototipo backend validado; MVP de producción/comercial todavía no aceptado.** Los tests de CI demuestran comportamiento del código y de una base PostGIS efímera; no demuestran disponibilidad de fuentes externas, exactitud científica, derechos comerciales, migración de la base de producción ni operación en producción.
+**Prototipo backend y centro de avisos validados por CI; MVP de producción/comercial todavía no aceptado.** Los tests de CI demuestran comportamiento del código y de una base PostGIS efímera; no demuestran disponibilidad continua de fuentes externas, exactitud científica, derechos comerciales, entrega de notificaciones, migración de la base de producción ni operación en producción.
 
 No afirmar que el sistema predice apertura, garantiza espesores, mide nieve de pista, evalúa seguridad ni produce ahorros. La previsión meteorológica es modelada; las observaciones oficiales y el estado de apertura deben proceder de sus fuentes correspondientes.

@@ -81,7 +81,11 @@ jobs:
               connection.execute("CREATE DATABASE nieve_ci_empty TEMPLATE template_postgis")
               connection.execute("CREATE DATABASE nieve_ci_autoinit TEMPLATE template_postgis")
               connection.execute("GRANT CONNECT ON DATABASE nieve_ci_empty TO nieve_readonly_ci")
-          with psycopg.connect(os.environ["READONLY_DATABASE_URL"]) as connection:
+          from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+          empty_admin_params = conninfo_to_dict(admin_url)
+          empty_admin_params["dbname"] = "nieve_ci_empty"
+          with psycopg.connect(make_conninfo(**empty_admin_params)) as connection:
               connection.execute("GRANT USAGE ON SCHEMA public TO nieve_readonly_ci")
               connection.execute("GRANT SELECT ON ALL TABLES IN SCHEMA public TO nieve_readonly_ci")
           PY

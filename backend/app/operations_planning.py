@@ -101,6 +101,7 @@ def get_weather_forecast_context() -> dict:
 
 FORMIGAL_WEATHER_FEED_URL = "https://formigal-weather.onrender.com/published.json"
 FORMIGAL_WEATHER_MAX_AGE_SECONDS = 6 * 60 * 60
+FORMIGAL_WEATHER_POINT = (42.7771, -0.3593, 1800.0)
 FORMIGAL_WEATHER_COLS = [
     "Tmin_C", "Tmax_C", "precip_mm", "lluvia_mm", "nieve_cm",
     "viento_max_kmh", "racha_max_kmh", "viento_dir_grados",
@@ -153,6 +154,9 @@ async def load_formigal_weather_snapshot() -> dict:
             or any(not _valid_weather_number(v) for v in point)
             or not -90 <= point[0] <= 90 or not -180 <= point[1] <= 180
             or not -500 <= point[2] <= 9000
+            or abs(point[0] - FORMIGAL_WEATHER_POINT[0]) > 0.001
+            or abs(point[1] - FORMIGAL_WEATHER_POINT[1]) > 0.001
+            or abs(point[2] - FORMIGAL_WEATHER_POINT[2]) > 1
         ):
             raise ValueError("feed_point_contract_invalid")
         if not isinstance(models, dict) or not models:
@@ -179,9 +183,16 @@ async def load_formigal_weather_snapshot() -> dict:
                         not _valid_weather_number(value)
                     ):
                         raise ValueError("non_finite_forecast_value")
-                for index in (2, 3, 4, 5, 6):
-                    if values[index] is not None and values[index] < 0:
-                        raise ValueError("negative_nonnegative_weather_value")
+                bounds = {
+                    0: (-90, 60), 1: (-90, 60),
+                    2: (0, 1000), 3: (0, 1000), 4: (0, 1000),
+                    5: (0, 250), 6: (0, 350),
+                    7: (0, 360), 8: (-500, 9000), 9: (-500, 9000),
+                }
+                for index, (minimum, maximum) in bounds.items():
+                    value = values[index]
+                    if value is not None and not minimum <= value <= maximum:
+                        raise ValueError("forecast_value_out_of_physical_range")
                 if values[7] is not None and not 0 <= values[7] <= 360:
                     raise ValueError("wind_direction_out_of_range")
                 if values[0] is not None and values[1] is not None and values[0] > values[1]:

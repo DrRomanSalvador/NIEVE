@@ -116,6 +116,76 @@ def test_formigal_weather_endpoint_rejects_stale_model_even_when_edition_is_fres
     assert error.value.status_code == 503
 
 
+
+def test_formigal_weather_endpoint_rejects_a_different_geographic_point():
+    import asyncio
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+    import app.operations_planning as module
+
+    stamp = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "generated_utc": stamp,
+        "point": [42.72, -0.28, 1800],
+        "cols": module.FORMIGAL_WEATHER_COLS,
+        "models": {"GFS": {
+            "retrieved_utc": stamp,
+            "days": {"2026-12-21": [-4, -1, 2, 0, 1, 10, 20, 180, 900, 1500]},
+        }},
+    }
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return payload
+
+    class Client:
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, *args, **kwargs): return Response()
+
+    with patch.object(module.httpx, "AsyncClient", Client):
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(module.load_formigal_weather_snapshot())
+    assert error.value.status_code == 503
+
+
+def test_formigal_weather_endpoint_rejects_physically_implausible_values():
+    import asyncio
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+    import app.operations_planning as module
+
+    stamp = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "generated_utc": stamp,
+        "point": [42.7771, -0.3593, 1800],
+        "cols": module.FORMIGAL_WEATHER_COLS,
+        "models": {"GFS": {
+            "retrieved_utc": stamp,
+            "days": {"2026-12-21": [-4, -1, 2, 0, 1, 10, 9999, 180, 900, 1500]},
+        }},
+    }
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return payload
+
+    class Client:
+        def __init__(self, *args, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return False
+        async def get(self, *args, **kwargs): return Response()
+
+    with patch.object(module.httpx, "AsyncClient", Client):
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(module.load_formigal_weather_snapshot())
+    assert error.value.status_code == 503
+
 def test_nevasport_forecast_is_reference_only_and_formigal_weather_unverified():
     context = load_weather_context()
     assert context["status"] == "REFERENCE_ONLY"

@@ -42,7 +42,7 @@ class DemandObservation(StrictInputModel):
     zone: str = Field(min_length=1, max_length=80)
     activity: str = Field(min_length=1, max_length=80)
     visitors: int = Field(ge=0, strict=True)
-    open: bool = Field(default=True, strict=True)
+    open: bool = Field(strict=True)
     capacity: int | None = Field(default=None, ge=1, strict=True)
 
 

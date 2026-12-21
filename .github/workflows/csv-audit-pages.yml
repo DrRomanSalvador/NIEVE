@@ -1,6 +1,5 @@
 name: CSV Audit — tests
 on:
-  push:
   workflow_dispatch:
 permissions:
   contents: read

@@ -18,7 +18,9 @@ def _number(value, field):
         value = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{field} must be numeric or null") from exc
-    return value if math.isfinite(value) else None
+    if not math.isfinite(value):
+        raise ValueError(f"{field} must be finite; use null only for genuinely missing data")
+    return value
 
 
 def _rows(rows):
@@ -210,22 +212,56 @@ def compare_reference_model(forecast_rows, reference_rows, *,
         "status": "SCORED" if common else "INSUFFICIENT_MATCHED_CASES"}
 
 
-def temporal_forward_split(rows, *, cutoff_utc, time_key="forecast_issued_at_utc"):
+def temporal_forward_split(rows, *, cutoff_utc, time_key="forecast_issued_at_utc",
+                         group_key=None):
+    """Split forward in time, optionally keeping whole storm/event groups together.
+
+    When group_key is supplied, every row in a group is assigned to test if any
+    row in that group is on/after the cutoff. This prevents a storm/event whose
+    records straddle the cutoff from leaking into both train and test.
+    """
+    if not isinstance(cutoff_utc, str):
+        raise ValueError("cutoff_utc must be ISO-8601 text")
     try:
         cutoff = datetime.fromisoformat(cutoff_utc.replace("Z", "+00:00"))
     except (TypeError, ValueError, AttributeError) as exc:
         raise ValueError("cutoff_utc must be ISO-8601") from exc
     if cutoff.tzinfo is None or cutoff.utcoffset() is None:
         raise ValueError("cutoff_utc must include timezone")
-    train, test = [], []
+    if group_key is not None and (
+        not isinstance(group_key, str) or not group_key or group_key == time_key
+    ):
+        raise ValueError("group_key must be a non-empty field name distinct from time_key")
+
+    parsed = []
+    group_is_test = {}
     for row in _rows(rows):
+        raw_timestamp = row.get(time_key)
+        if not isinstance(raw_timestamp, str):
+            raise ValueError(f"{time_key} must be timezone-aware ISO-8601 text")
         try:
-            timestamp = datetime.fromisoformat(str(row.get(time_key)).replace("Z", "+00:00"))
+            timestamp = datetime.fromisoformat(raw_timestamp.replace("Z", "+00:00"))
         except (TypeError, ValueError):
             raise ValueError(f"{time_key} must be timezone-aware ISO-8601") from None
         if timestamp.tzinfo is None or timestamp.utcoffset() is None:
             raise ValueError(f"{time_key} must include timezone")
-        (train if timestamp < cutoff else test).append(row)
+        group = None
+        if group_key is not None:
+            group = row.get(group_key)
+            if not isinstance(group, str) or not group.strip():
+                raise ValueError(f"{group_key} must be a non-empty string")
+            group_is_test[group] = group_is_test.get(group, False) or timestamp >= cutoff
+        parsed.append((row, timestamp, group))
+
+    train, test = [], []
+    for row, timestamp, group in parsed:
+        is_test = group_is_test[group] if group_key is not None else timestamp >= cutoff
+        (test if is_test else train).append(row)
+    if group_key is not None:
+        train_groups = {row[group_key] for row in train}
+        test_groups = {row[group_key] for row in test}
+        if train_groups & test_groups:
+            raise ArithmeticError("temporal event groups leaked across train/test")
     return train, test
 
 
@@ -420,10 +456,15 @@ def apply_isotonic_probability_calibrator(
             or any(not 0 <= float(value) <= 1 for value in thresholds + frequencies)):
         raise ValueError("calibrator_monotonicity_invalid")
     training_ids = set(calibrator.get("training_case_ids", []))
+    evaluation_ids = set()
     result = []
     for row in _rows(rows):
         case_id = row.get(case_key)
-        if case_id is None or str(case_id) in training_ids:
+        normalized_case_id = str(case_id) if case_id is not None else ""
+        if not normalized_case_id or normalized_case_id in evaluation_ids:
+            raise ValueError("calibration_evaluation_case_ids_must_be_present_and_unique")
+        evaluation_ids.add(normalized_case_id)
+        if normalized_case_id in training_ids:
             raise ValueError("calibration_training_evaluation_case_overlap")
         probability = _number(row.get(probability_key), probability_key)
         if probability is None:
@@ -495,7 +536,7 @@ def _calibration_stratum_key(row, stratum_keys):
             return None
         value = row.get(key)
         if isinstance(value, float) and not math.isfinite(value):
-            return None
+            raise ValueError("calibration_stratum_values_must_be_finite")
         if not isinstance(value, (str, int, float, bool)):
             raise ValueError("calibration_stratum_values_must_be_scalar")
         values[key] = value
@@ -592,10 +633,15 @@ def apply_stratified_bias_calibrator(
         for item in strata
     }
     training_ids = set(calibrator.get("training_case_ids", []))
+    evaluation_ids = set()
     result = []
     for row in _rows(rows):
         case_id = row.get(case_key)
-        if case_id is None or str(case_id) in training_ids:
+        normalized_case_id = str(case_id) if case_id is not None else ""
+        if not normalized_case_id or normalized_case_id in evaluation_ids:
+            raise ValueError("calibration_evaluation_case_ids_must_be_present_and_unique")
+        evaluation_ids.add(normalized_case_id)
+        if normalized_case_id in training_ids:
             raise ValueError("calibration_training_evaluation_case_overlap")
         forecast = _number(row.get(calibrator["forecast_key"]), calibrator["forecast_key"])
         stratum = _calibration_stratum_key(row, stratum_keys)

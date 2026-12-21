@@ -70,6 +70,7 @@ def test_formigal_weather_endpoint_fetches_live_feed_and_marks_retrieval():
     assert result["_ingestion"]["status"] == "LIVE_FEED"
     assert result["_ingestion"]["freshness"] == "FRESH"
     assert result["_ingestion"]["automated_refresh"] is False
+    assert result["_ingestion"]["commercial_use_status"] == "UNVERIFIED"
     assert result["generated_utc"] == stamp
 
 

@@ -116,10 +116,10 @@ def test_auto_init_false_empty_schema_prediction_requests_are_read_only(monkeypa
         missing = conn.execute(
             "SELECT name FROM unnest(%s::text[]) AS name "
             "WHERE to_regclass('public.' || name) IS NULL ORDER BY name",
-            (["weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture"],),
+            (["weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture", "forecast_run_provenance"],),
         ).fetchall()
     assert [row[0] for row in missing] == [
-        "weather_snapshot", "weather_snapshot_capture", "weather_snapshot_hourly"
+        "forecast_run_provenance", "weather_snapshot", "weather_snapshot_capture", "weather_snapshot_hourly"
     ]
 
 

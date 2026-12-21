@@ -2,16 +2,7 @@ name: ERHIN field measurements georeferencing probe
 
 on:
   pull_request:
-    branches: [main]
   push:
-    branches: [main]
-    paths:
-      - ".github/workflows/erhin-georeferenced-field-probe.yml"
-      - "scripts/probe_erhin_georeferenced_field.py"
-      - "backend/app/miteco_erhin_gis.py"
-      - "backend/app/erhin_field_campaigns.py"
-      - "data/erhin_field_campaign_2013_2014.json"
-      - "data/erhin_published_annual_accumulation_2008_2013.json"
   workflow_dispatch:
 
 concurrency:

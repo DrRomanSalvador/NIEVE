@@ -84,7 +84,7 @@ def test_fusion_exposes_live_source_layers_without_promoting_unvalidated_data(mo
         "PERSISTED_INDEPENDENT_SOURCE_EVIDENCE",
     } <= set(layers)
     assert payload["prediction_inputs_current_engine"] == [
-        "hourly_weather_forecast", "aramon_sector_snow_depth_observation"
+        "hourly_weather_forecast", "synthetic_unobserved_initial_snowpack_prior"
     ]
     assert layers["PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"]["payload"]["sources"][0]["id"] == "ECMWF_OPEN_DATA"
     assert layers["PERSISTED_INDEPENDENT_SOURCE_EVIDENCE"]["payload"]["sources"][0]["numeric_model_input"] is False

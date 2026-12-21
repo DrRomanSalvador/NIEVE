@@ -192,3 +192,7 @@ La ausencia de históricos suficientes o de estándares aprobados produce absten
 Se expone `GET /api/v1/operations/tourism-context` con autenticación de operaciones. El endpoint devuelve un snapshot de marzo de 2026 del Pirineo aragonés; IAEST ya publica el boletín de octubre de 2026 (15/12/2026), pero ese detalle aún no está importado, con viajeros, pernoctaciones, ocupación de plazas, estancia media y empleo en hoteles, turismo rural, apartamentos y campings.
 
 Este contexto territorial es mensual y agregado. No representa afluencia de esquiadores, forfaits, visitas diarias, demanda por estación ni ocupación de pistas de Formigal o Panticosa. No entra en el cálculo de plantilla ni sustituye históricos de estación. La reutilización se rige por las condiciones generales publicadas por IAEST: no alterar el contenido ni su sentido, citar la fuente y la fecha de actualización, y no sugerir patrocinio de IAEST.
+
+
+### External weather context
+The authenticated `GET /api/v1/operations/forecast-context` endpoint returns the attributed Nevasport / La Meteo por Joseba forecast for 19–23 December 2026. Its snow accumulation figures are forecasts, not observations, and are excluded from operational alerts, snowmaking, opening decisions and workforce calculations. The supplied Formigal Weather application remains UNVERIFIED until its data sources, timestamps, methodology, API and reuse terms can be inspected.

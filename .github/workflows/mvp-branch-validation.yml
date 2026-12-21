@@ -76,10 +76,8 @@ jobs:
 
           admin_url = os.environ["DATABASE_URL"]
           with psycopg.connect(admin_url, autocommit=True) as connection:
-              connection.execute(
-                  "CREATE ROLE nieve_readonly_ci LOGIN PASSWORD %s",
-                  ("nieve_readonly_ci_password",),
-              )
+              connection.execute("CREATE ROLE nieve_readonly_ci LOGIN PASSWORD 'nieve_readonly_ci_password'")
+              connection.execute("ALTER ROLE nieve_readonly_ci SET default_transaction_read_only = on")
               connection.execute("CREATE DATABASE nieve_ci_empty TEMPLATE template_postgis")
               connection.execute("CREATE DATABASE nieve_ci_autoinit TEMPLATE template_postgis")
               connection.execute("GRANT CONNECT ON DATABASE nieve_ci_empty TO nieve_readonly_ci")

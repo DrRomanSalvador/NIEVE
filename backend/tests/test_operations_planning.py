@@ -8,7 +8,7 @@ from app.operations_planning import (
     DemandObservation, PlanningPeriod, StaffingStandard,
     WorkforcePlanRequest, build_workforce_plan,
     build_workforce_data_quality, build_rolling_backtest, parse_demand_csv,
-    require_operations_key,
+    require_operations_key, router as operations_router,
 )
 
 
@@ -36,11 +36,26 @@ def test_operations_api_key_fails_closed(monkeypatch):
         require_operations_key("anything")
     assert getattr(missing.value, "status_code", None) == 503
 
-    monkeypatch.setenv("NIEVE_OPERATIONS_API_KEY", "expected-secret")
+    monkeypatch.setenv("NIEVE_OPERATIONS_API_KEY", "short")
+    with pytest.raises(HTTPException) as weak:
+        require_operations_key("short")
+    assert getattr(weak.value, "status_code", None) == 503
+
+    strong_key = "x" * 48
+    monkeypatch.setenv("NIEVE_OPERATIONS_API_KEY", strong_key)
     with pytest.raises(HTTPException) as invalid:
         require_operations_key("wrong-secret")
     assert getattr(invalid.value, "status_code", None) == 401
-    assert require_operations_key("expected-secret") is None
+    assert require_operations_key(strong_key) is None
+
+
+def test_every_workforce_route_has_the_authentication_dependency():
+    assert operations_router.routes
+    for route in operations_router.routes:
+        assert any(
+            dependency.call is require_operations_key
+            for dependency in route.dependant.dependencies
+        ), route.path
 
 
 def test_workforce_plan_uses_same_weekday_quantiles_and_costs():

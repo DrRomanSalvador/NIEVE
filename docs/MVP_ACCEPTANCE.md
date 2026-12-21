@@ -15,3 +15,5 @@
 Estado global: PROTOTIPO con MVP FUNCIONAL parcial; no TÉCNICAMENTE COMERCIALIZABLE. Los tests de esta rama no se han ejecutado; no marcar criterios como aceptados hasta ejecutarlos y revisar el resultado.
 
 - [x] Nevasport forecast exposed through authenticated `/api/v1/operations/forecast-context`, with attribution, explicit validity and forecast-only semantics; Formigal Weather remains UNVERIFIED (regression test added; execution pending).
+
+- [x] Formigal Weather ten-day multi-model snapshot imported with daily medians, model ranges, coverage, model timestamps and separate reported resort status; automated live refresh remains unverified. Snapshot endpoint and regression test added; test execution pending.

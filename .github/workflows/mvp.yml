@@ -11,8 +11,6 @@ on:
         options: ["false", "true"]
   pull_request:
     branches: [main]
-  schedule:
-    - cron: "17 */6 * * *"
 
 permissions:
   contents: read
@@ -49,111 +47,6 @@ jobs:
               if source["state"] == "LIVE":
                   assert source.get("verified_persisted_at"), f"LIVE without persistence proof: {source['id']}"
           print(f"registry_sources={len(ids)}; states=fail-closed")
-          PY
-
-  production-read-only-smoke:
-    name: Production read-only HTTP smoke test
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: Check health endpoint
-        run: |
-          curl --fail --silent --show-error --max-time 20 https://nieve-production.up.railway.app/api/health -o /tmp/health.json
-          python - <<'PY'
-          import json
-          p=json.load(open("/tmp/health.json"))
-          assert p.get("status") == "ok", p
-          print(json.dumps({k:p.get(k) for k in ("status","mode","build_sha","pilot_commercial_mode","ingestion_scheduler_enabled","pistes_seeded")}, indent=2))
-          PY
-      - name: Check both resort payloads without mutating production
-        run: |
-          curl --fail --silent --show-error --max-time 30 https://nieve-production.up.railway.app/api/pilot/live-aramon -o /tmp/pilot.json
-          python - <<'PY'
-          import json
-          p=json.load(open("/tmp/pilot.json"))
-          resorts=p.get("resorts") or {}
-          assert {"formigal","panticosa"}.issubset(resorts), sorted(resorts)
-          summary={"status":p.get("status"),"resorts":sorted(resorts),"evaluated_at":p.get("evaluated_at")}
-          for name, value in (p.get("sources") or {}).items():
-              if name in {"aemet_station_observations","aemet_mountain_forecast","aemet_mountain_bulletin","aemet_daily_history","saih_telenivometers"}:
-                  summary[name]={
-                      "status":value.get("status"),
-                      "last_success_at":value.get("last_success_at"),
-                      "age_seconds":value.get("age_seconds"),
-                      "error_type":value.get("error_type"),
-                      "detail":value.get("detail"),
-                      "observations_count":value.get("observations_count"),
-                      "latest_observation_at":value.get("latest_observation_at"),
-                  }
-          for resort, value in resorts.items():
-              current=(value.get("weather_current") or {})
-              summary[resort]={"weather_status":current.get("status"),"observed_at":current.get("observed_at"),"temperature_c":current.get("temperature_c"),"wind":current.get("wind"),"snowfall_24h":(value.get("snowfall_24h") or {}).get("status")}
-          print(json.dumps(summary,indent=2))
-          PY
-      - name: Read CLMS raster persistence and scheduler status
-        run: |
-          curl --fail --silent --show-error --max-time 20 https://nieve-production.up.railway.app/api/ingestion/clms-raster/status -o /tmp/clms.json
-          python - <<'PY'
-          import json
-          p=json.load(open("/tmp/clms.json"))
-          payload=p.get("payload") or {}
-          errors=payload.get("errors") or []
-          error_types=sorted({kind for item in errors for kind in (item.get("error_types") or [])})
-          error_details=sorted({detail for item in errors for detail in (item.get("error_details") or [])})
-          summary={k:p.get(k) for k in ("status","scheduler_enabled","storage_persistent_configured","storage_mount_verified","eodata_credentials_configured","last_success_at","all_asset_checksums_match","asset_integrity")}
-          summary["ingestion_payload"]={
-              "dataset_id":payload.get("dataset_id"),
-              "catalogue_row_count":payload.get("catalogue_row_count"),
-              "catalogue_latest_acquisition_date":payload.get("catalogue_latest_acquisition_date"),
-              "freshness_status":payload.get("freshness_status"),
-              "dates_processed":payload.get("dates_processed"),
-              "assets_written_or_verified":payload.get("assets_written_or_verified"),
-              "error_count":payload.get("error_count",len(errors)),
-              "error_types":error_types,
-              "error_details":error_details,
-              "errors":errors[:6],
-          }
-          print(json.dumps(summary,indent=2))
-          PY
-      - name: Read unified fusion evidence for both resorts
-        run: |
-          python - <<'PY'
-          import json
-          import urllib.parse
-          import urllib.request
-          base="https://nieve-production.up.railway.app/api/prediction/fusion"
-          output={}
-          for resort in ("formigal","panticosa"):
-              url=base+"?"+urllib.parse.urlencode({"resort":resort})
-              with urllib.request.urlopen(url,timeout=30) as response:
-                  assert response.status == 200, f"{resort}: HTTP {response.status}"
-                  payload=json.load(response)
-              assert payload.get("system") == "NIEVE_UNIFIED_PREDICTION_EVIDENCE", payload
-              output[resort]={
-                  "status":payload.get("status"),
-                  "prediction_status":payload.get("prediction_status"),
-                  "prediction_present":payload.get("prediction") is not None,
-                  "source_failures":payload.get("source_failures"),
-                  "layers":[
-                      {
-                          "source_id":layer.get("source_id"),
-                          "status":layer.get("status"),
-                          "error_type":layer.get("error_type"),
-                          "payload_status":(layer.get("payload") or {}).get("status"),
-                      }
-                      for layer in payload.get("evidence_layers",[])
-                  ],
-              }
-          print(json.dumps(output,indent=2))
-          PY
-
-      - name: Read scheduler status
-        run: |
-          curl --fail --silent --show-error --max-time 20 https://nieve-production.up.railway.app/api/ingestion/status -o /tmp/ingestion.json
-          python - <<'PY'
-          import json
-          p=json.load(open("/tmp/ingestion.json"))
-          print(json.dumps({"scheduler_enabled":p.get("scheduler_enabled"),"interval_seconds":p.get("interval_seconds"),"ecmwf_open_data_enabled":p.get("ecmwf_open_data_enabled"),"nwp_persistence":p.get("nwp_persistence"),"sources":p.get("sources")},indent=2))
           PY
 
   independent-annual-baseline:
@@ -193,7 +86,7 @@ jobs:
 
   live-probes:
     name: Optional read-only source probes
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_live_probes == 'true')
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_probes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

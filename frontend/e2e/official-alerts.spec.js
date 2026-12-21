@@ -70,7 +70,7 @@ test("official feed failure is shown as unknown, never as zero active alerts", a
   await page.goto("/");
   await expect(page.locator("#official-alert-status")).toContainText("estado actual de AEMET es desconocido");
   await expect(page.locator("#official-alert-status")).not.toContainText("0 aviso");
-  await expect(page.locator("#official-alert-list")).toContainText("No se han podido verificar");
+  await expect(page.locator("#official-alert-list")).toContainText("No hay una respuesta anterior utilizable");
 });
 
 test("untrusted CAP message text is escaped and non-AEMET links are not rendered", async ({ page }) => {

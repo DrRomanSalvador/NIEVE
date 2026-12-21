@@ -58,7 +58,7 @@ test("official Aragón avalanche bulletin preserves categorical levels and sourc
     "href", "https://www.aemet.es/es/conocermas/montana/detalles/escala_peligro_aludes"
   );
   await expect(page.locator("#official-avalanche-title")).toContainText("Aragón");
-  await expect(page.locator(".official-avalanche")).toContainText("no es una evaluación de ladera, pista o itinerario");
+  await expect(page.locator(".official-avalanche")).toContainText("No es una evaluación de ladera, pista o itinerario");
 });
 
 test("missing or unavailable avalanche bulletin is unknown, never danger level one", async ({ page }) => {

@@ -245,3 +245,31 @@ def test_planning_rejects_duplicate_observation_keys():
     payload.history.append(payload.history[0].model_copy())
     with pytest.raises(ValidationError, match="history must be unique"):
         WorkforcePlanRequest.model_validate(payload.model_dump())
+
+
+
+def test_rolling_backtest_isolated_by_resort():
+    mondays = [date(2026, 12, 7) + timedelta(days=7 * i) for i in range(5)]
+    rows = [
+        DemandObservation(day=day, resort=resort, zone="Anayet", activity="rental", visitors=value)
+        for resort, values in (("formigal", [100, 100, 100, 200, 300]),
+                               ("panticosa", [1000, 1000, 1000, 2000, 3000]))
+        for day, value in zip(mondays, values)
+    ]
+    result = build_rolling_backtest(rows)
+    forecasts = {(p["resort"], p["day"]): p for p in result["predictions"]}
+    target = mondays[3].isoformat()
+    assert forecasts[("formigal", target)]["p50"] == 100
+    assert forecasts[("panticosa", target)]["p50"] == 1000
+
+
+def test_data_quality_does_not_flag_same_business_key_across_different_resorts():
+    rows = [
+        DemandObservation(day=date(2026, 12, 7), resort=resort, zone="Anayet",
+                          activity="rental", visitors=100)
+        for resort in ("formigal", "panticosa")
+    ]
+    result = build_workforce_data_quality(rows)
+    assert result["duplicate_key_count"] == 0
+    assert len(result["groups"]) == 2
+    assert {group["resort"] for group in result["groups"]} == {"formigal", "panticosa"}

@@ -624,8 +624,16 @@ async def stop_scheduler() -> None:
 
 
 def _authorized(authorization: str | None) -> bool:
-    token = os.getenv("INGESTION_ADMIN_TOKEN")
-    return bool(token and authorization and authorization == f"Bearer {token}")
+    token = os.getenv("INGESTION_ADMIN_TOKEN", "").strip()
+    if len(token) < 32 or not authorization:
+        return False
+    scheme, separator, supplied = authorization.partition(" ")
+    return bool(
+        scheme.lower() == "bearer"
+        and separator
+        and supplied.strip()
+        and secrets.compare_digest(supplied.strip(), token)
+    )
 
 
 @router.get("/status")

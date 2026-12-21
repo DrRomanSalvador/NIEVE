@@ -36,7 +36,6 @@ MIN_MATCHING_HISTORY = 3
 
 IAEST_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "iaest_context.json"
 WEATHER_CONTEXT_PATH = Path(__file__).resolve().parent / "data" / "weather_context.json"
-FORMIGAL_WEATHER_SNAPSHOT_PATH = Path(__file__).resolve().parent / "data" / "formigal_weather_snapshot.json"
 
 
 def load_iaest_tourism_context() -> dict:

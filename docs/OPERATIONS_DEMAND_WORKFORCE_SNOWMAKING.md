@@ -185,3 +185,10 @@ La respuesta de planificación separa explícitamente Formigal y Panticosa. Adem
 - `aggregate_cost_eur`: suma combinada de las estimaciones de coste por periodo de ambas estaciones. Sus P50/P90 son sumas de cuantiles por periodo, no cuantiles conjuntos; no deben interpretarse como distribución de coste total ni presupuesto aprobado.
 
 La ausencia de históricos suficientes o de estándares aprobados produce abstención para el periodo afectado. Un resultado disponible es un baseline empírico de escenario, no una previsión validada ni una orden de plantilla. El responsable debe poder revisar los datos, estándares, supuestos, periodos sin cobertura y costes de cada estación por separado antes de aprobar cualquier decisión.
+
+
+## 10. Contexto turístico externo IAEST
+
+Se expone `GET /api/v1/operations/tourism-context` con autenticación de operaciones. El endpoint devuelve un snapshot de marzo de 2026 del Pirineo aragonés, con viajeros, pernoctaciones, ocupación de plazas, estancia media y empleo en hoteles, turismo rural, apartamentos y campings.
+
+Este contexto territorial es mensual y agregado. No representa afluencia de esquiadores, forfaits, visitas diarias, demanda por estación ni ocupación de pistas de Formigal o Panticosa. No entra en el cálculo de plantilla ni sustituye históricos de estación. La licencia para reutilización comercial permanece pendiente de revisión; el endpoint incluye atribución y periodo de referencia.

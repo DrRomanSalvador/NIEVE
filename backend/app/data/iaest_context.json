@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0.0",
+  "source": {
+    "id": "iaest_tourism_context",
+    "name": "Instituto Aragonés de Estadística (IAEST) · Boletín de coyuntura turística",
+    "url": "https://www.aragon.es/documents/d/guest/boletin-coyuntura-turistica-marzo-2026",
+    "published_at": "2026-05-04",
+    "reference_period": "2026-03",
+    "geographic_scope": "Pirineo aragonés",
+    "attribution": "Fuente: IAEST, según encuestas de ocupación de alojamientos turísticos del INE. Boletín de coyuntura turística, marzo de 2026.",
+    "license_status": "LICENSE_REVIEW_REQUIRED_FOR_COMMERCIAL_REUSE"
+  },
+  "note": "Indicadores mensuales de alojamientos del conjunto del Pirineo aragonés. No representan visitantes de Formigal o Panticosa, esquiadores, forfaits, aforo de pistas ni demanda diaria de las estaciones. Se muestran como contexto territorial histórico, no como previsión ni dato operativo.",
+  "categories": [
+    {
+      "type": "hoteles",
+      "travelers": 69140,
+      "overnights": 173622,
+      "average_stay_days": 2.51,
+      "occupancy_beds_pct": 41.23,
+      "employees": 1367
+    },
+    {
+      "type": "turismo_rural",
+      "travelers": 7420,
+      "overnights": 20254,
+      "average_stay_days": 2.73,
+      "occupancy_beds_pct": 15.24,
+      "employees": 727
+    },
+    {
+      "type": "apartamentos_turisticos",
+      "travelers": 9795,
+      "overnights": 23688,
+      "average_stay_days": 2.42,
+      "occupancy_beds_pct": 19.62,
+      "employees": 317
+    },
+    {
+      "type": "campings",
+      "travelers": 7611,
+      "overnights": 20733,
+      "average_stay_days": 2.72,
+      "occupancy_beds_pct": 23.62,
+      "employees": 163
+    }
+  ]
+}

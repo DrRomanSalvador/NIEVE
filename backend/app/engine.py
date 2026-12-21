@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 HORIZONS = {"24h": 24, "48h": 48, "72h": 72, "7d": 168, "14d": 336}
-MODEL_VERSION = "0.6.1"
+MODEL_VERSION = "0.6.2"
 _REQUIRED_WEATHER_FIELDS = ("temperature_c", "precip_mm", "rain_mm", "snowfall_cm", "radiation_wm2")
 _MASS_BALANCE_ATOL_MM = 1e-8
 _VOLUME_ATOL_CM = 1e-10
@@ -200,10 +200,32 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("seed must be an integer") from exc
 
-    rng = np.random.default_rng(seed + sum(map(ord, piste.id)))
-    altitude = (float(piste.upper_m) + float(piste.lower_m)) / 2.0
-    if not np.isfinite(altitude):
-        raise ValueError("piste elevation metadata must be finite")
+    elevation_verified = getattr(piste, "elevation_status", None) == "verified"
+    altitude = None
+    if elevation_verified:
+        try:
+            upper_m, lower_m = float(piste.upper_m), float(piste.lower_m)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("verified piste elevations must be finite numbers") from exc
+        if not np.isfinite(upper_m) or not np.isfinite(lower_m) or upper_m < lower_m:
+            raise ValueError("verified piste elevation metadata is invalid")
+        altitude = (upper_m + lower_m) / 2.0
+
+    length_verified = (
+        getattr(piste, "length_status", None) == "verified"
+        and getattr(piste, "length_m", None) is not None
+    )
+    model_length_proxy_m = None
+    if length_verified:
+        model_length_proxy_m = _finite(piste.length_m, "piste.length_m")
+        if model_length_proxy_m <= 0:
+            raise ValueError("verified piste length must be positive")
+
+    # Common random numbers prevent arbitrary per-piste differences when all
+    # available numerical inputs are shared at resort-cell scale.
+    has_piste_specific_inputs = elevation_verified or length_verified or initial_snow_observation is not None
+    rng_seed = seed + sum(map(ord, piste.id)) if has_piste_specific_inputs else seed
+    rng = np.random.default_rng(rng_seed)
 
     liquid_storage = np.zeros(members, dtype=float)
     initial_observation_metadata = None
@@ -223,9 +245,9 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         depth_max = _finite(initial_snow_observation.get("depth_max_cm"), "depth_max_cm")
         if depth_min < 0 or depth_max < depth_min or depth_max <= 0 or depth_max > 1000:
             raise ValueError("snow observation depth range is invalid")
-        # Aramon reports depth, not SWE. SWE is derived with an explicit density
-        # prior; it is not an observed SWE measurement. A uniform draw within the
-        # reported sector range is an uncertainty assumption, not a piste reading.
+        # A piste-specific depth range is not SWE. SWE is derived with an explicit
+        # density prior; it is not an observed SWE measurement. A uniform draw
+        # within the range is an uncertainty assumption, not an observed distribution.
         density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)
         initial_depth = rng.uniform(depth_min, depth_max, members)
         initial_ice_swe = initial_depth * density * 10.0
@@ -244,8 +266,12 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             "within_range_assignment": "uniform_ensemble_assumption_not_observed_piste_distribution",
         }
     else:
+        initial_prior_mean_mm = (
+            180.0 + max(0.0, altitude - 1600.0) * 0.35
+            if altitude is not None else 180.0
+        )
         initial_ice_swe = np.clip(
-            rng.normal(180.0 + max(0.0, altitude - 1600.0) * 0.35, 65.0, members),
+            rng.normal(initial_prior_mean_mm, 65.0, members),
             5.0, 500.0
         )
         density = np.clip(rng.normal(0.32, 0.035, members), 0.22, 0.45)  # kg/L
@@ -263,9 +289,14 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
     max_mass_balance_error_mm = 0.0
     output = {}
 
-    lower_penalty = max(0.0, (1750.0 - float(piste.lower_m)) / 350.0)
-    model_length_proxy_m = float(piste.length_m) if piste.length_m is not None else 1000.0
-    length_penalty = max(0.0, (model_length_proxy_m - 1800.0) / 1800.0)
+    lower_penalty = (
+        max(0.0, (1750.0 - float(piste.lower_m)) / 350.0)
+        if elevation_verified else 0.0
+    )
+    length_penalty = (
+        max(0.0, (model_length_proxy_m - 1800.0) / 1800.0)
+        if model_length_proxy_m is not None else 0.0
+    )
     min_depth_cm = 12.0 + 5.0 * lower_penalty + 2.0 * length_penalty
     min_swe_mm = 25.0 + 8.0 * lower_penalty
 
@@ -274,8 +305,13 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         temp_bias = 0.88 * temp_bias + rng.normal(
             0.0, 0.12 + 0.035 * np.sqrt(lead_days), members
         )
-        air_temp = (forcing["temperature_c"] - 0.0065 * (altitude - 1900.0)
-                    + temp_bias + rng.normal(0.0, 0.25 + 0.035 * np.sqrt(lead_days), members))
+        lapse_rate_adjustment = (
+            0.0065 * (altitude - 1900.0) if altitude is not None else 0.0
+        )
+        air_temp = (
+            forcing["temperature_c"] - lapse_rate_adjustment
+            + temp_bias + rng.normal(0.0, 0.25 + 0.035 * np.sqrt(lead_days), members)
+        )
 
         mass_before_step = ice_swe + liquid_storage
         solid_input, liquid_input = partition_precipitation(
@@ -403,23 +439,43 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
                 "uncertainty": "very_high" if hour > 168 else "high",
                 "confidence": "low_unvalidated",
                 "uncertainty_drivers": (
-                    ["sector_report_depth_range_not_piste_measurement", "density_prior_used_to_derive_swe"]
-                    if initial_observation_metadata else ["synthetic_initial_swe", "no_current_sector_observation"]
-                ) + ["no_local_calibration", "single_station_weather_grid", "single_layer_parameterization"],
+                    ["piste_depth_range_not_swe_measurement", "density_prior_used_to_derive_swe"]
+                    if initial_observation_metadata else ["synthetic_initial_swe", "no_current_piste_specific_snow_observation"]
+                ) + [
+                    "no_local_calibration", "single_station_weather_grid",
+                    "single_layer_parameterization",
+                ] + (
+                    ["unverified_piste_elevation_not_used_for_downscaling"]
+                    if altitude is None else []
+                ) + (
+                    ["unverified_piste_length_not_used"]
+                    if model_length_proxy_m is None else []
+                ) + (
+                    ["resort_weather_cell_shared_across_pistes"]
+                    if getattr(piste, "geometry_status", None) != "verified" else []
+                ),
                 "ensemble_members": members
             }
 
     return {
         "piste_id": piste.id, "piste_name": piste.name, "resort": piste.resort,
         "sector": piste.sector, "difficulty": piste.difficulty,
-        "geometry_status": "not_available",
-        "elevation_status": "unverified_sector_proxy_not_piste_survey",
+        "geometry_status": getattr(piste, "geometry_status", "not_available"),
+        "elevation_status": getattr(piste, "elevation_status", "unverified_sector_proxy"),
         "model_length_proxy_m": model_length_proxy_m,
-        "model_length_proxy_status": "assumed_1000m_when_length_missing",
+        "model_length_proxy_status": "verified" if model_length_proxy_m is not None else "not_available_unverified_not_used",
         "initial_swe_status": initial_swe_status,
         "initial_snow_depth_cm": _quantiles(initial_depth),
         "initial_snow_observation": initial_observation_metadata,
         "model_version": MODEL_VERSION,
+        "spatial_scope": (
+            "individual_piste" if getattr(piste, "geometry_status", None) == "verified"
+            and elevation_verified else "resort_weather_cell_not_individual_piste"
+        ),
+        "piste_elevation_used_m": altitude,
+        "piste_elevation_used_status": "verified" if altitude is not None else "unavailable_not_used",
+        "piste_length_used_m": model_length_proxy_m,
+        "piste_length_used_status": "verified" if model_length_proxy_m is not None else "unavailable_not_used",
         "horizons": output,
         "skiability": {"physical": "modelled_probability", "operational": "unknown"},
         "operational_open_probability": None,
@@ -427,11 +483,14 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         "limitations": [
             "single_layer_degree_day_model",
             "no_piste_gps_geometry",
+            "resort_weather_cell_shared_across_pistes",
+            "unverified_piste_elevation_not_used_for_downscaling",
+            "unverified_piste_length_not_used",
             "no_local_probability_calibration",
             "refreezing_assumed_to_fill_existing_pore_space",
             "melt_volume_removed_at_pre_melt_bulk_density",
         ] + (
-            ["sector_report_not_piste_measurement", "swe_derived_using_density_prior"]
+            ["piste_depth_range_not_swe_measurement", "swe_derived_using_density_prior"]
             if initial_observation_metadata
             else ["synthetic_initial_swe", "no_fresh_sector_depth_observation"]
         )

@@ -167,11 +167,27 @@ def test_api_sources_reports_unconnected_sources_explicitly():
 
 
 
-def test_unknown_piste_length_uses_explicit_internal_1000m_proxy():
+def test_unverified_piste_length_is_not_replaced_with_an_assumed_proxy():
     result = simulate(PISTES[0], _weather(), 20)
     assert PISTES[0].length_m is None
-    assert result["model_length_proxy_m"] == 1000.0
-    assert result["model_length_proxy_status"] == "assumed_1000m_when_length_missing"
+    assert result["model_length_proxy_m"] is None
+    assert result["model_length_proxy_status"] == "not_available_unverified_not_used"
+    assert result["piste_length_used_m"] is None
+    assert result["spatial_scope"] == "resort_weather_cell_not_individual_piste"
+
+
+def test_unverified_piste_elevation_is_not_used_for_downscaling():
+    result = simulate(PISTES[0], _weather(), 20)
+    assert result["piste_elevation_used_m"] is None
+    assert result["piste_elevation_used_status"] == "unavailable_not_used"
+    assert "unverified_piste_elevation_not_used_for_downscaling" in result["limitations"]
+
+
+def test_identical_resort_forcing_does_not_create_random_per_piste_differences():
+    first = simulate(PISTES[0], _weather(), 100, seed=91)
+    second = simulate(PISTES[1], _weather(), 100, seed=91)
+    assert first["spatial_scope"] == second["spatial_scope"] == "resort_weather_cell_not_individual_piste"
+    assert first["horizons"] == second["horizons"]
 
 
 

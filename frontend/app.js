@@ -22,7 +22,7 @@ async function fetchWithTimeout(input, options = {}) {
     throw error;
   }
 }
-const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
+const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -354,6 +354,104 @@ function renderAlertRows() {
     ? "Hay " + grouped.length + " eventos agrupados que afectan a " + affected + " pistas. " +
       highRecords + " registros tienen prioridad alta. Los horizontes de 7 y 14 días se muestran como tendencia."
     : "No se han generado eventos de alerta para este filtro.";
+}
+const CAP_SEVERITY_ORDER = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 };
+const CAP_LABELS = {
+  severity: { Extreme: "Extrema", Severe: "Severa", Moderate: "Moderada", Minor: "Menor" },
+  urgency: { Immediate: "Inmediata", Expected: "Prevista", Future: "Futura", Past: "Pasada" },
+  certainty: { Observed: "Observada", Likely: "Probable", Possible: "Posible", Unlikely: "Improbable" }
+};
+function formatCapInstant(value) {
+  if (!value) return "No indicada";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString("es-ES", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Madrid"
+  });
+}
+function officialAemetLink(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["www.aemet.es", "aemet.es"].includes(url.hostname) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+function officialAlertMarkup(item, stale = false) {
+  const severity = CAP_LABELS.severity[item.severity] || "No indicada";
+  const urgency = CAP_LABELS.urgency[item.urgency] || "No indicada";
+  const certainty = CAP_LABELS.certainty[item.certainty] || "No indicada";
+  const areas = Array.isArray(item.areas) ? item.areas.join(" · ") : "Ámbito no detallado";
+  const link = officialAemetLink(item.url);
+  const title = item.headline || item.event || "Aviso meteorológico AEMET";
+  return '<article class="official-alert-card' + (stale ? ' is-stale' : '') + '">' +
+    '<div class="official-alert-card-head"><strong>' + escapeHTML(title) + '</strong>' +
+    '<span class="official-alert-severity">' + escapeHTML(severity) + (stale ? ' · NO VERIFICADO' : '') + '</span></div>' +
+    '<dl><div><dt>Urgencia</dt><dd>' + escapeHTML(urgency) + '</dd></div>' +
+    '<div><dt>Certeza</dt><dd>' + escapeHTML(certainty) + '</dd></div>' +
+    '<div><dt>Inicio efectivo</dt><dd>' + escapeHTML(formatCapInstant(item.effective || item.onset)) + '</dd></div>' +
+    '<div><dt>Caducidad publicada</dt><dd>' + escapeHTML(formatCapInstant(item.expires)) + '</dd></div></dl>' +
+    '<p><strong>Ámbito publicado:</strong> ' + escapeHTML(areas) + '</p>' +
+    (item.description ? '<p>' + escapeHTML(item.description) + '</p>' : '') +
+    (item.instruction ? '<p><strong>Instrucción AEMET:</strong> ' + escapeHTML(item.instruction) + '</p>' : '') +
+    (link ? '<a href="' + escapeHTML(link) + '" target="_blank" rel="noopener noreferrer">Abrir mensaje oficial AEMET</a>' : '') +
+    '</article>';
+}
+function renderOfficialAemetAlerts(payload, stale = false, errorMessage = "") {
+  const status = $("#official-alert-status");
+  const list = $("#official-alert-list");
+  const updated = $("#official-alert-updated");
+  if (!status || !list || !updated) return;
+  const items = Array.isArray(payload?.alerts) ? [...payload.alerts] : [];
+  items.sort((a, b) => (CAP_SEVERITY_ORDER[b.severity] || 0) - (CAP_SEVERITY_ORDER[a.severity] || 0) ||
+    String(a.expires || "").localeCompare(String(b.expires || "")));
+  const fetchedAt = payload?.fetched_at ? formatCapInstant(payload.fetched_at) : "No disponible";
+  if (stale) {
+    status.textContent = "Consulta fallida: el estado actual de AEMET es desconocido. " +
+      (items.length ? "Se conserva la última respuesta solo como referencia NO VERIFICADA; no se afirma que siga vigente. " : "") +
+      (errorMessage ? "(" + errorMessage + ")" : "");
+    list.innerHTML = items.length
+      ? items.map(item => officialAlertMarkup(item, true)).join("")
+      : '<p class="muted">No hay una respuesta anterior utilizable. No interpretes este estado como ausencia de avisos.</p>';
+  } else if (payload?.status === "AVAILABLE") {
+    const count = Number.isInteger(payload.active_count) ? payload.active_count : items.length;
+    status.textContent = "Feed oficial consultado correctamente · " + count + " aviso(s) CAP activo(s) en el ámbito publicado." +
+      " La ausencia de avisos publicados no demuestra ausencia de riesgo." +
+      (payload.served_from_cache ? " Respuesta servida desde caché del servidor." : "");
+    list.innerHTML = items.length
+      ? items.map(item => officialAlertMarkup(item)).join("")
+      : '<p class="muted">AEMET no publica avisos CAP activos para el ámbito consultado en esta respuesta.</p>';
+  } else if (payload?.status === "DEGRADED") {
+    status.textContent = "Feed degradado: respuesta parcial; no se puede confirmar que el listado esté completo." +
+      (payload.served_from_cache ? " Respuesta de caché." : "");
+    list.innerHTML = items.length
+      ? items.map(item => officialAlertMarkup(item)).join("")
+      : '<p class="muted">No hay avisos utilizables en la respuesta parcial; estado no confirmado.</p>';
+  } else {
+    status.textContent = "Feed oficial no disponible. El estado de avisos es DESCONOCIDO; no equivale a cero avisos ni a ausencia de riesgo.";
+    list.innerHTML = '<p class="muted">No se han podido verificar los avisos meteorológicos oficiales.</p>';
+  }
+  updated.textContent = "Última consulta: " + fetchedAt + " · actualización automática cada 2 min · ámbito regional, no por pista.";
+}
+async function loadOfficialAemetAlerts() {
+  if (state.officialAlertsBusy) return;
+  state.officialAlertsBusy = true;
+  const button = $("#official-alerts-refresh");
+  if (button) button.disabled = true;
+  try {
+    const response = await fetchWithTimeout("/api/v1/alerts/official", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    if (!payload || !["AVAILABLE", "DEGRADED", "UNAVAILABLE"].includes(payload.status)) {
+      throw new Error("respuesta AEMET no válida");
+    }
+    state.officialAlertsPayload = payload;
+    renderOfficialAemetAlerts(payload);
+  } catch (error) {
+    renderOfficialAemetAlerts(state.officialAlertsPayload, true, error.message);
+  } finally {
+    state.officialAlertsBusy = false;
+    if (button) button.disabled = false;
+  }
 }
 async function loadCaptureComparison() {
   const output = document.querySelector("#capture-change");
@@ -1358,7 +1456,7 @@ $("#play-timeline").addEventListener("click", toggleTimeline);
 $("#poll-interval").addEventListener("change", configurePolling);
 $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
-window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); });
+window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); if (state.officialAlertTimer) window.clearInterval(state.officialAlertTimer); });
 loadBrand();
 loadBuildInfo();
 restorePreferences();
@@ -1369,6 +1467,9 @@ $("#pistes").addEventListener("scroll", () => renderVirtualPistes(false));
 });
 configurePolling();
 configureRuntimeMode().then(loadCommercialSourceStatus).then(load).catch(() => load());
+$("#official-alerts-refresh").addEventListener("click", loadOfficialAemetAlerts);
+loadOfficialAemetAlerts();
+state.officialAlertTimer = window.setInterval(loadOfficialAemetAlerts, 120000);
 document.querySelectorAll("[data-alert-filter]").forEach(button => {
   button.addEventListener("click", () => {
     state.alertFilter = button.dataset.alertFilter;

@@ -2,14 +2,7 @@ name: SAIH public historical snow-data discovery
 
 on:
   pull_request:
-    branches: [main]
   push:
-    branches: [main]
-    paths:
-      - ".github/workflows/saih-public-history-probe.yml"
-      - "scripts/probe_saih_public_history.py"
-      - "scripts/probe_saih_telenivometers.py"
-      - "backend/app/saih_telenivometers.py"
   workflow_dispatch:
 
 concurrency:

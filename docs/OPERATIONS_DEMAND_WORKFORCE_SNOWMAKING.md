@@ -195,8 +195,8 @@ Este contexto territorial es mensual y agregado. No representa afluencia de esqu
 
 
 ### External weather context
-The authenticated `GET /api/v1/operations/forecast-context` endpoint returns the attributed Nevasport / La Meteo por Joseba forecast for 19–23 December 2026. Its snow accumulation figures are forecasts, not observations, and are excluded from operational alerts, snowmaking, opening decisions and workforce calculations. The supplied Formigal Weather application remains UNVERIFIED until its data sources, timestamps, methodology, API and reuse terms can be inspected.
+The authenticated `GET /api/v1/operations/forecast-context` endpoint returns the attributed Nevasport / La Meteo por Joseba forecast for 19–23 December 2026. Its snow accumulation figures are forecasts, not observations, and are excluded from operational alerts, snowmaking, opening decisions and workforce calculations. The published JSON endpoint has been identified as `https://formigal-weather.onrender.com/published.json`. The authenticated forecast endpoint fetches it on demand, validates the feed and refuses stale data. Direct retrieval has not yet been verified by an executed request. The portal's Open-Meteo API plan and commercial redistribution authority remain unknown.
 
 
 ### Formigal Weather snapshot
-A published ten-day Formigal forecast at 1,800 m is available through the authenticated `GET /api/v1/operations/formigal-weather-snapshot` endpoint. It is context only, not a measured snow depth, operational observation, official piste status or staffing input. The snapshot has no verified live API or automatic refresh. Model disagreement is a spread, not a probability.
+The authenticated `GET /api/v1/operations/formigal-weather-snapshot` endpoint fetches the published JSON feed on every request and rejects malformed or older-than-six-hour editions with HTTP 503. The expired local snapshot was removed; there is no stale fallback. This is request-time retrieval, not a background scheduler. It remains context only, not a measured snow depth, operational observation, official piste status or staffing input. Model disagreement is a spread, not a probability.

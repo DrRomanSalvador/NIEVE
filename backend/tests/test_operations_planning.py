@@ -43,7 +43,8 @@ def test_iaest_context_is_regional_and_never_promoted_to_resort_visits():
         "apartamentos_turisticos": (9795, 23688), "campings": (7611, 20733),
     }
     assert "Not Formigal/Panticosa skier visits" in context["interpretation"]
-    assert context["source"]["license_status"] == "LICENSE_REVIEW_REQUIRED_FOR_COMMERCIAL_REUSE"
+    assert context["source"]["license_status"] == "REUSE_PERMITTED_UNDER_LAW_37_2007_ATTRIBUTION_REQUIRED"
+    assert context["source"]["reuse_authorization_required"] is False
 
 
 def test_operations_api_key_fails_closed(monkeypatch):

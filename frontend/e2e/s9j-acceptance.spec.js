@@ -213,10 +213,15 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
 
 test("S9j D5: Formigal predictive coverage disclosure keeps Panticosa explicitly out of scope", async ({ page }, testInfo) => {
   await setupApp(page, 1);
-  await page.route("**/api/pistes*", route => route.fulfill({
+  await page.route(url => url.pathname === "/api/pistes" && url.searchParams.get("resort") === "formigal", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify([
-      { id: "for-001", resort: "formigal", sector: "Anayet", name: "Formigal fixture", difficulty: "blue", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" },
+      { id: "for-001", resort: "formigal", sector: "Anayet", name: "Formigal fixture", difficulty: "blue", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" }
+    ])
+  }));
+  await page.route(url => url.pathname === "/api/pistes" && url.searchParams.get("resort") === "panticosa", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify([
       { id: "pan-001", resort: "panticosa", sector: "Petrosos", name: "Panticosa fixture", difficulty: "red", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" }
     ])
   }));

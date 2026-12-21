@@ -203,7 +203,11 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
         "coverage_by_resort": coverage_by_resort,
         "periods": results,
         "aggregate_cost_eur": {"p50": round(total_p50_cost, 2), "p90": round(total_p90_cost, 2)},
-        "aggregate_cost_by_resort_eur": {
+        "aggregate_cost_interpretation": (
+            "Arithmetic sums of period-level P50/P90 staffing-cost estimates; "
+            "not portfolio-level quantiles and not adjusted for dependence across periods."
+        ),
+        "sum_of_period_cost_quantiles_by_resort_eur": {
             resort: {quantile: round(value, 2) for quantile, value in costs.items()}
             for resort, costs in resort_costs.items()
         },

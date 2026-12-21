@@ -156,4 +156,39 @@ La rama incorpora una primera API stateless de planificación y tres herramienta
 - `POST /api/v1/operations/workforce/backtest`: rechaza claves de negocio duplicadas (estación/fecha/zona/actividad) en lugar de contar observaciones repetidas como muestras independientes; después ejecuta un backtest temporal expanding-window del baseline, usando exclusivamente fechas anteriores a cada observación evaluada y con límite de 5.000 filas por ejecución. Informa MAE, sesgo, WAPE y cobertura empírica P10–P90.
 - `GET /api/v1/operations/workforce/health`: declara método y capacidades presentes.
 
+### Contrato mínimo de planificación
+
+La estación se especifica en cada observación, periodo y estándar; no se infiere a partir de la zona ni se aplica una estación por defecto.
+
+```json
+{
+  "history": [
+    {"day": "2026-12-07", "resort": "formigal", "zone": "Anayet", "activity": "rental", "visitors": 100, "open": true},
+    {"day": "2026-12-14", "resort": "formigal", "zone": "Anayet", "activity": "rental", "visitors": 120, "open": true},
+    {"day": "2026-12-21", "resort": "formigal", "zone": "Anayet", "activity": "rental", "visitors": 140, "open": true}
+  ],
+  "periods": [
+    {"day": "2026-12-28", "resort": "formigal", "zone": "Anayet", "activity": "rental"}
+  ],
+  "staffing_standards": [
+    {
+      "resort": "formigal",
+      "zone": "Anayet",
+      "activity": "rental",
+      "visitors_per_worker_per_shift": 25,
+      "minimum_workers": 2,
+      "shift_hours": 8,
+      "loaded_hourly_cost_eur": 18
+    }
+  ]
+}
+```
+
+Para el preview CSV, la cabecera exacta es:
+
+```csv
+day,resort,zone,activity,visitors,open,capacity
+```
+
+resort admite exclusivamente formigal o panticosa. Las fechas del ejemplo ilustran el formato del contrato; no son datos operativos reales.
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.

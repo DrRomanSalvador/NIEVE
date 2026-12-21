@@ -146,14 +146,57 @@ Validación: rolling-origin temporal, holdout de temporada y holdout por estaci�
 8. Módulo de nieve producida con telemetría y límites verificados.
 9. Seguridad, RGPD, auditoría, roles y aprobación humana.
 
-## 7. Capacidades backend implementadas en la rama de producto
+## 8. Capacidades backend implementadas en la rama de producto
 
 La rama incorpora una primera API stateless de planificación y tres herramientas de control de datos/validación. Su disponibilidad en producción depende de merge, CI y despliegue; una rama abierta no equivale a servicio operativo.
 
-- `POST /api/v1/operations/workforce/plan`: baseline empírico por mismo día de semana, zona y actividad, usando solo observaciones anteriores a cada fecha planificada; escenarios explícitos; conversión a dotación y coste con estándares introducidos por el cliente; abstención si faltan muestras o estándares.
-- `POST /api/v1/operations/workforce/import/csv/preview`: valida CSV UTF-8 con esquema explícito (fecha, zona, actividad, visitantes y estado de apertura; capacidad opcional), límite de 5 MiB/20.000 filas, rechazo de archivo completo ante errores y detección de duplicados. No persiste los datos.
-- `POST /api/v1/operations/workforce/data-quality`: perfil estructural de fechas, grupos, duplicados, cierres y observaciones censuradas por capacidad. No corrige ni elimina registros automáticamente.
-- `POST /api/v1/operations/workforce/backtest`: replay temporal expanding-window del baseline, usando exclusivamente fechas anteriores a cada observación evaluada y con límite de 5.000 filas por ejecución. Informa MAE, sesgo, WAPE y cobertura empírica P10–P90.
+- `POST /api/v1/operations/workforce/plan`: baseline empírico aislado por estación, zona y actividad, usando solo observaciones anteriores del mismo día de semana; escenarios explícitos; conversión a dotación y coste con estándares introducidos por el cliente; abstención si faltan muestras o estándares. `resort` es obligatorio (`formigal` o `panticosa`) en históricos, periodos y estándares.
+- `POST /api/v1/operations/workforce/import/csv/preview`: valida CSV UTF-8 con esquema explícito (fecha, estación, zona, actividad, visitantes y estado de apertura; capacidad opcional), límite de 5 MiB/20.000 filas, rechazo de archivo completo ante errores y detección de duplicados por estación/zona/actividad/fecha. No persiste los datos.
+- `POST /api/v1/operations/workforce/data-quality`: perfil estructural de fechas, grupos separados por estación, duplicados, cierres y observaciones censuradas por capacidad. No corrige ni elimina registros automáticamente.
+- `POST /api/v1/operations/workforce/backtest`: rechaza claves de negocio duplicadas (estación/fecha/zona/actividad) en lugar de contar observaciones repetidas como muestras independientes; después ejecuta un backtest temporal expanding-window del baseline, usando exclusivamente fechas anteriores a cada observación evaluada y con límite de 5.000 filas por ejecución. Informa MAE, sesgo, WAPE y cobertura empírica P10–P90.
 - `GET /api/v1/operations/workforce/health`: declara método y capacidades presentes.
 
+
+### Contrato mínimo de planificación
+
+La estación se especifica en cada observación, periodo y estándar; no se infiere a partir de la zona ni se aplica una estación por defecto. Los valores admitidos son exclusivamente `formigal` y `panticosa`.
+
+El CSV debe incluir la cabecera exacta:
+
+```csv
+day,resort,zone,activity,visitors,open,capacity
+```
+
+Ejemplo de registro:
+
+```csv
+2026-12-01,formigal,Anayet,rental,120,true,300
+```
+
+
 El backtest es descriptivo y evalúa únicamente el baseline histórico. No acredita sensibilidad meteorológica, causalidad, calibración probabilística ni rendimiento futuro. El umbral de censura del 98% es una regla provisional que debe validarse con Aramón y con la semántica real de capacidad. La API aún no incorpora carga CSV/XLSX, almacenamiento multiusuario, forecast entrenado, integración meteorológica/nival en el estimador, ni optimización matemática de turnos. No debe utilizarse para asignar personal sin validación y aprobación del cliente.
+
+
+## 9. Dirección por estación: contrato de salida
+
+La respuesta de planificación separa explícitamente Formigal y Panticosa. Además del detalle por día/zona/actividad, expone:
+- `coverage_by_resort`: periodos evaluados, recomendaciones disponibles y periodos sin recomendación por estación.
+- `sum_of_period_cost_quantiles_by_resort_eur`: suma aritmética de las estimaciones P50/P90 de coste de cada periodo válido, separada por estación. No es un cuantil de coste de cartera/temporada ni modela dependencia entre periodos.
+- `aggregate_cost_eur`: suma combinada de las estimaciones de coste por periodo de ambas estaciones. Sus P50/P90 son sumas de cuantiles por periodo, no cuantiles conjuntos; no deben interpretarse como distribución de coste total ni presupuesto aprobado.
+
+La ausencia de históricos suficientes o de estándares aprobados produce abstención para el periodo afectado. Un resultado disponible es un baseline empírico de escenario, no una previsión validada ni una orden de plantilla. El responsable debe poder revisar los datos, estándares, supuestos, periodos sin cobertura y costes de cada estación por separado antes de aprobar cualquier decisión.
+
+
+## 10. Contexto turístico externo IAEST
+
+Se expone `GET /api/v1/operations/tourism-context` con autenticación de operaciones. El endpoint devuelve un snapshot de marzo de 2026 del Pirineo aragonés; IAEST ya publica el boletín de octubre de 2026 (15/12/2026), pero ese detalle aún no está importado, con viajeros, pernoctaciones, ocupación de plazas, estancia media y empleo en hoteles, turismo rural, apartamentos y campings.
+
+Este contexto territorial es mensual y agregado. No representa afluencia de esquiadores, forfaits, visitas diarias, demanda por estación ni ocupación de pistas de Formigal o Panticosa. No entra en el cálculo de plantilla ni sustituye históricos de estación. La reutilización se rige por las condiciones generales publicadas por IAEST: no alterar el contenido ni su sentido, citar la fuente y la fecha de actualización, y no sugerir patrocinio de IAEST.
+
+
+### External weather context
+The authenticated `GET /api/v1/operations/forecast-context` endpoint returns the attributed Nevasport / La Meteo por Joseba forecast for 19–23 December 2026. Its snow accumulation figures are forecasts, not observations, and are excluded from operational alerts, snowmaking, opening decisions and workforce calculations. The published JSON endpoint has been identified as `https://formigal-weather.onrender.com/published.json`. The authenticated forecast endpoint fetches it on demand, validates the feed and refuses stale data. Direct retrieval has not yet been verified by an executed request. The portal's Open-Meteo API plan and commercial redistribution authority remain unknown.
+
+
+### Formigal Weather snapshot
+The authenticated `GET /api/v1/operations/formigal-weather-snapshot` endpoint fetches the published JSON feed on every request and rejects malformed or older-than-six-hour editions with HTTP 503. The expired local snapshot was removed; there is no stale fallback. This is request-time retrieval, not a background scheduler. It remains context only, not a measured snow depth, operational observation, official piste status or staffing input. Model disagreement is a spread, not a probability.

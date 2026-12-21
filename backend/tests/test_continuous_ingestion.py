@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 from app import continuous_ingestion, weather
 
@@ -54,7 +55,7 @@ def test_ingest_weather_disables_free_api_in_commercial_pilot(monkeypatch):
     assert captured[0][2]["extra"]["reason"] == "OPEN_METEO_EXCLUDED_FROM_COMMERCIAL_BUILD"
 
 
-def test_ingest_ecmwf_projects_database_state_without_second_provider_fetch(monkeypatch):
+def test_ingest_ecmwf_projects_fresh_database_state_without_second_provider_fetch(monkeypatch):
     from app import db
 
     captured = []
@@ -66,8 +67,8 @@ def test_ingest_ecmwf_projects_database_state_without_second_provider_fetch(monk
             "status": "ready",
             "runs_count": 3,
             "values_count": 120,
-            "latest_run_issued_at": "2026-12-19T12:00:00+00:00",
-            "latest_valid_at": "2026-12-20T12:00:00+00:00",
+            "latest_run_issued_at": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
+            "latest_valid_at": datetime.now(timezone.utc).isoformat(),
         }
 
     def fake_put(source, payload, **kwargs):
@@ -84,6 +85,7 @@ def test_ingest_ecmwf_projects_database_state_without_second_provider_fetch(monk
     assert result["persisted"] is True
     assert result["runs"] == 3
     assert result["values"] == 120
+    assert result["age_seconds"] <= 3600
     assert calls == ["database_status"]
     source, payload, kwargs = captured[0]
     assert source == "ecmwf_open_data"

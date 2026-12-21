@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "status": "REFERENCE_ONLY",
+  "attribution": "La Meteo por Joseba · Nevasport. Resumen factual de previsión; no sustituye al artículo original.",
+  "source": {
+    "id": "nevasport_joseba_forecast",
+    "author": "joseba",
+    "published_at": "2026-12-18T18:08:00+01:00",
+    "valid_from": "2026-12-19",
+    "valid_until": "2026-12-23",
+    "url": "https://www.nevasport.com/lameteoporjoseba/art/71874/Actualizacion-temporal-del-19-al-23-de-Diciembre/",
+    "original_user_supplied_url": "https://www.nevasport.com/lameteoporjoseba/art/71867/prevision-del-18-al-23-de-diciembre-y-posible-tendencia/",
+    "forecast_basis": "El artículo cita los modelos AROME y ARPEGE; incluye meteograma de Formigal de Iberiameteo.",
+    "values_are": "Predicciones publicadas por el autor, no mediciones verificadas.",
+    "forecast_skill_validation": "NOT_BACKTESTED",
+    "content_review_status": "ARTICLE_CONTENT_REVIEWED",
+    "model_basis": [
+      "AROME",
+      "ARPEGE",
+      "Iberiameteo Formigal meteogram"
+    ]
+  },
+  "regional_forecast": {
+    "precipitation_total_mm": {
+      "min": 100,
+      "max": 150,
+      "area": "Pirineo Occidental y zona occidental del Central; rango regional del episodio"
+    },
+    "snow_accumulation_cm": {
+      "formigal": {
+        "min": 100,
+        "qualifier": "más de",
+        "unit": "cm"
+      },
+      "panticosa": {
+        "approx": 100,
+        "qualifier": "en torno a",
+        "unit": "cm"
+      }
+    },
+    "snow_accumulation_caveat": "Acumulación prevista durante el episodio, no espesor observado sobre el terreno; el viento puede redistribuir la nieve y generar espesores irregulares.",
+    "snowline": "Variable durante el episodio; el artículo describe una subida transitoria a 1700–1800 m el lunes y posterior descenso.",
+    "wind": "El autor advierte de intensificación del viento norte el miércoles 23, con posibles problemas en zonas expuestas de la vertiente sur.",
+    "avalanche": "El autor advierte de un posible aumento importante del peligro de aludes desde el fin de semana. No es un boletín oficial de peligro.",
+    "peak_snowfall_days": [
+      "2026-12-20",
+      "2026-12-22"
+    ]
+  },
+  "limitations": [
+    "Boletín de vigencia corta; expira al finalizar 2026-12-23.",
+    "No es observación de estación, espesor real, estado de pistas ni confirmación de apertura de remontes.",
+    "No se utiliza para alimentar datos observados, alertas operativas, cálculos de innivación o decisiones de apertura.",
+    "Requiere contraste con observaciones y avisos oficiales antes de cualquier decisión operativa.",
+    "La habilidad predictiva del autor/modelos no ha sido cuantificada mediante backtesting independiente en estos repositorios."
+  ],
+  "secondary_source": {
+    "id": "formigal_weather_app",
+    "url": "https://formigal-weather.onrender.com/",
+    "status": "UNVERIFIED",
+    "reason": "No se ha podido inspeccionar el contenido o API desde el entorno de validación. Sin variables, fuentes, timestamps, metodología ni licencia verificadas; no se ingieren datos."
+  }
+}

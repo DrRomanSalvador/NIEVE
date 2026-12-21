@@ -7,6 +7,7 @@
 - [ ] Informes CSV/PDF.
 - [ ] Alertas sin duplicados.
 - [ ] Acceso externo sin asistencia técnica (requiere despliegue).
+- [x] Demand observations require an explicit `open` state; missing operating status is not inferred. Regression test added; execution pending.
 - [ ] API de planificación protegida por clave compartida de 32+ caracteres y fail-closed (`NIEVE_OPERATIONS_API_KEY`); implementación y tests añadidos en esta rama, pendientes de ejecución local.
 - [ ] Aislamiento por organización y permisos por usuario (la clave compartida no lo sustituye).
 - [ ] Integración de la API de planificación en el frontend y gestión segura de credenciales.

@@ -220,6 +220,9 @@ def test_current_snowmaking_screen_uses_station_pressure_and_does_not_claim_futu
     assert result["pressure_reference"] == "measured_station_pressure_at_station_elevation"
     assert result["station_pressure_hpa"] == 806.0
     assert result["wet_bulb_temperature_c"] < -5.0
+    assert result["screening_threshold_met"] is True
+    assert result["suitable_for_snowmaking"] is None
+    assert result["operational_decision"] == "NOT_PROVIDED"
     assert result["future_window_status"] == "UNAVAILABLE_AEMET_MOUNTAIN_FORECAST_IS_DAILY"
     assert result["forecast_window"] is None
 

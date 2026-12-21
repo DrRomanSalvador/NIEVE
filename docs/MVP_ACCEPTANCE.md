@@ -7,5 +7,7 @@
 - [ ] Informes CSV/PDF.
 - [ ] Alertas sin duplicados.
 - [ ] Acceso externo sin asistencia técnica (requiere despliegue).
-- [ ] Aislamiento por organización.
-Estado global: PROTOTIPO con MVP FUNCIONAL parcial; no TÉCNICAMENTE COMERCIALIZABLE.
+- [ ] API de planificación protegida por clave compartida de 32+ caracteres y fail-closed (`NIEVE_OPERATIONS_API_KEY`); implementación y tests añadidos en esta rama, pendientes de ejecución local.
+- [ ] Aislamiento por organización y permisos por usuario (la clave compartida no lo sustituye).
+- [ ] Integración de la API de planificación en el frontend y gestión segura de credenciales.
+Estado global: PROTOTIPO con MVP FUNCIONAL parcial; no TÉCNICAMENTE COMERCIALIZABLE. Los tests de esta rama no se han ejecutado; no marcar criterios como aceptados hasta ejecutarlos y revisar el resultado.

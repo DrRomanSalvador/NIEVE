@@ -67,7 +67,7 @@ def test_readiness_states_are_explicit_and_read_only(monkeypatch, installed, ava
         assert set(db.REQUIRED_PERSISTENCE_TABLES).issubset({
             "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
             "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
-            "nwp_forecast_run", "nwp_forecast_value",
+            "forecast_run_provenance", "nwp_forecast_run", "nwp_forecast_value",
         })
 
 

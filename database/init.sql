@@ -80,12 +80,6 @@ CREATE TABLE IF NOT EXISTS weather_snapshot (
     end_time timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE forecast_run
-    ADD COLUMN IF NOT EXISTS weather_snapshot_sha256 char(64)
-    REFERENCES weather_snapshot(snapshot_sha256) ON DELETE RESTRICT;
-CREATE INDEX IF NOT EXISTS forecast_run_snapshot_idx
-    ON forecast_run (weather_snapshot_sha256);
-
 CREATE TABLE IF NOT EXISTS weather_snapshot_hourly (
     snapshot_sha256 char(64) NOT NULL REFERENCES weather_snapshot(snapshot_sha256) ON DELETE RESTRICT,
     hour_index smallint NOT NULL CHECK (hour_index BETWEEN 0 AND 335),
@@ -130,6 +124,14 @@ CREATE TABLE IF NOT EXISTS weather_snapshot_capture (
 );
 CREATE INDEX IF NOT EXISTS weather_snapshot_capture_snapshot_idx
     ON weather_snapshot_capture (snapshot_sha256, ingested_at DESC);
+
+CREATE TABLE IF NOT EXISTS forecast_run_provenance (
+    run_id bigint PRIMARY KEY REFERENCES forecast_run(id) ON DELETE CASCADE,
+    weather_snapshot_sha256 char(64) REFERENCES weather_snapshot(snapshot_sha256) ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS forecast_run_provenance_snapshot_idx
+    ON forecast_run_provenance (weather_snapshot_sha256);
 
 
 -- Append-only ECMWF IFS/AIFS NWP forecast storage; not auto-applied in production.

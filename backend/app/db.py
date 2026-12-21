@@ -41,7 +41,7 @@ _MEMORY_FLUSH_BATCH = 2000
 REQUIRED_PERSISTENCE_TABLES = (
     "resort", "piste", "forecast_run", "piste_prediction", "normalized_observation",
     "weather_snapshot", "weather_snapshot_hourly", "weather_snapshot_capture",
-    "nwp_forecast_run", "nwp_forecast_value",
+    "forecast_run_provenance", "nwp_forecast_run", "nwp_forecast_value",
 )
 _READINESS_CACHE_SECONDS = 15.0
 _READINESS_CACHE = {}
@@ -651,6 +651,11 @@ async def persist_predictions(
                     (resolved_provider, MODEL_VERSION, mode, weather_snapshot_sha256),
                 )
                 run_id = (await cursor.fetchone())[0]
+                await _CONNECTION.execute(
+                    """INSERT INTO forecast_run_provenance
+                       (run_id, weather_snapshot_sha256) VALUES (%s, %s)""",
+                    (run_id, weather_snapshot_sha256),
+                )
                 rows = []
                 for piste, result in entries:
                     for horizon, hours in HORIZONS.items():
@@ -1161,17 +1166,18 @@ async def load_prediction_history(
                            pp.valid_at, pp.horizon_hours, pp.swe_p10, pp.swe_p50, pp.swe_p90,
                            pp.continuity_probability, pp.ros_risk_index, pp.operational_status,
                            fr.created_at, fr.provider, fr.model_version, fr.mode,
-                           fr.weather_snapshot_sha256, ws.snapshot_id,
+                           frp.weather_snapshot_sha256, ws.snapshot_id,
                            capture.fetched_at, capture.source, capture.provenance_status
                     FROM public.piste_prediction pp
                     JOIN public.piste pi ON pi.id = pp.piste_id
                     JOIN public.forecast_run fr ON fr.id = pp.run_id
+                    LEFT JOIN public.forecast_run_provenance frp ON frp.run_id = fr.id
                     LEFT JOIN public.weather_snapshot ws
-                      ON ws.snapshot_sha256 = fr.weather_snapshot_sha256
+                      ON ws.snapshot_sha256 = frp.weather_snapshot_sha256
                     LEFT JOIN LATERAL (
                         SELECT fetched_at, source, provenance_status
                         FROM public.weather_snapshot_capture
-                        WHERE snapshot_sha256 = fr.weather_snapshot_sha256
+                        WHERE snapshot_sha256 = frp.weather_snapshot_sha256
                         ORDER BY ingested_at DESC, capture_id DESC
                         LIMIT 1
                     ) capture ON TRUE

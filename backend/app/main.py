@@ -1528,7 +1528,7 @@ async def prediction_history(
 
 def _history_csv_content(items: list[dict]) -> str:
     output = io.StringIO(newline="")
-    writer = csv.writer(output, lineterminator="\\n")
+    writer = csv.writer(output, lineterminator="\n")
     writer.writerow([
         "prediction_id", "run_id", "resort", "piste_id", "piste", "sector",
         "valid_at_utc", "horizon_hours", "swe_p10_mm", "swe_p50_mm", "swe_p90_mm",
@@ -1551,7 +1551,7 @@ def _history_csv_content(items: list[dict]) -> str:
             snapshot.get("snapshot_id"), snapshot.get("source"),
             snapshot.get("fetched_at"), snapshot.get("provenance_status"),
         ])
-    return "\\ufeff" + output.getvalue()
+    return "\ufeff" + output.getvalue()
 
 
 @app.get("/api/history/export.csv")

@@ -32,7 +32,6 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 )
 """
 REQUIRED_COLUMNS = {
-    "forecast_run": {"id", "created_at", "provider", "model_version", "mode", "weather_snapshot_sha256"},
     "weather_snapshot": {
         "snapshot_sha256", "snapshot_id", "coordinates", "hour_count",
         "start_time", "end_time", "created_at",
@@ -41,6 +40,7 @@ REQUIRED_COLUMNS = {
         "snapshot_sha256", "hour_index", "valid_at", "temperature_c",
         "precip_mm", "rain_mm", "snowfall_cm", "wind_kmh", "radiation_wm2",
     },
+    "forecast_run_provenance": {"run_id", "weather_snapshot_sha256", "created_at"},
     "weather_snapshot_capture": {
         "capture_id", "snapshot_sha256", "fetched_at", "snapshot_at",
         "ingested_at", "source", "data_type", "provenance_status", "stale",

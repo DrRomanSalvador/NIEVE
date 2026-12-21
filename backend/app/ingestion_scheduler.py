@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -632,7 +633,7 @@ def _authorized(authorization: str | None) -> bool:
         scheme.lower() == "bearer"
         and separator
         and supplied.strip()
-        and secrets.compare_digest(supplied.strip(), token)
+        and hmac.compare_digest(supplied.strip(), token)
     )
 
 

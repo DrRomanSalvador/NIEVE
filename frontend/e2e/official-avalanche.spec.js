@@ -60,7 +60,8 @@ test("official Aragón avalanche bulletin preserves categorical levels and sourc
   );
   await expect(page.locator("#official-avalanche-title")).toContainText("Aragón");
   await expect(page.locator("#official-avalanche-list a")).toHaveAttribute("href", "https://aludes.aragon.es/");
-  await expect(page.locator(".official-avalanche")).toContainText("No es una evaluación de ladera, pista o itinerario");
+  await expect(page.locator(".official-avalanche")).toContainText("no evalúa una ladera o pista");
+  await expect(page.locator(".official-avalanche")).toContainText("La reutilización comercial requiere autorización escrita");
 });
 
 test("missing or unavailable avalanche bulletin is unknown, never danger level one", async ({ page }) => {

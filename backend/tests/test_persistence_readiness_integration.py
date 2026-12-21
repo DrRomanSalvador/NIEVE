@@ -112,7 +112,7 @@ def test_auto_init_false_empty_schema_prediction_requests_are_read_only(monkeypa
     # Exercise the prediction persistence entry point directly as well.
     assert asyncio.run(db.persist_predictions([], "demo", [])) is False
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    with psycopg.connect(readonly_url) as conn:
         missing = conn.execute(
             "SELECT name FROM unnest(%s::text[]) AS name "
             "WHERE to_regclass('public.' || name) IS NULL ORDER BY name",
@@ -144,19 +144,23 @@ def test_auto_init_true_initializes_empty_postgis_database(monkeypatch, caplog):
     if not url:
         pytest.skip("AUTO_INIT_TRUE_DATABASE_URL is configured only by the isolated PostGIS CI job")
     from pathlib import Path
-    db._SCHEMA_PATH = Path(__file__).resolve().parents[2] / "database" / "init.sql"
-    db._DATABASE_URL = url
-    db._PERSISTENCE_AUTO_INIT = True
-    db._SCHEMA_READY = False
-    db._CONNECTION = None
-    db._RETRY_AFTER = 0.0
-    db._READINESS_CACHE.clear()
-    assert asyncio.run(db._initialize_locked()) is True
-    assert "persistence_auto_init_executed" in caplog.text
-    with psycopg.connect(url) as conn:
-        tables = {row[0] for row in conn.execute(
-            "SELECT tablename FROM pg_tables WHERE schemaname='public'"
-        ).fetchall()}
-        resorts = conn.execute("SELECT COUNT(*) FROM resort").fetchone()[0]
-    assert set(db.REQUIRED_PERSISTENCE_TABLES).issubset(tables)
-    assert resorts >= 2
+    monkeypatch.setattr(db, "_SCHEMA_PATH", Path(__file__).resolve().parents[2] / "database" / "init.sql")
+    monkeypatch.setattr(db, "_DATABASE_URL", url)
+    monkeypatch.setattr(db, "_PERSISTENCE_AUTO_INIT", True)
+    monkeypatch.setattr(db, "_SCHEMA_READY", False)
+    monkeypatch.setattr(db, "_CONNECTION", None)
+    monkeypatch.setattr(db, "_RETRY_AFTER", 0.0)
+    monkeypatch.setattr(db, "_READINESS_CACHE", {})
+    try:
+        assert asyncio.run(db._initialize_locked()) is True
+        assert "persistence_auto_init_executed" in caplog.text
+        with psycopg.connect(url) as conn:
+            tables = {row[0] for row in conn.execute(
+                "SELECT tablename FROM pg_tables WHERE schemaname='public'"
+            ).fetchall()}
+            resorts = conn.execute("SELECT COUNT(*) FROM resort").fetchone()[0]
+        assert set(db.REQUIRED_PERSISTENCE_TABLES).issubset(tables)
+        assert resorts >= 2
+    finally:
+        if db._CONNECTION is not None:
+            asyncio.run(db._close_connection())

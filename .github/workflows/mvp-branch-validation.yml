@@ -107,14 +107,16 @@ jobs:
         run: |
           python -m app.migrate apply
           python -m app.migrate --verify
-      - name: Run PostGIS migration, readiness, NWP and continuous-store integration tests
+      - name: Run PostGIS migration, readiness and continuous-store integration tests
         working-directory: backend
         run: |
           python -m pytest -q \
             tests/test_migrate.py \
             tests/test_persistence_readiness_integration.py \
-            tests/test_ecmwf_persistence.py \
             tests/test_continuous_store_postgres.py
+      - name: Run ECMWF append-only persistence tests in an isolated process
+        working-directory: backend
+        run: python -m pytest -q tests/test_ecmwf_persistence.py
       - name: Run immutable weather snapshot transaction tests
         working-directory: backend
         run: python -m pytest -q tests/test_weather_snapshot_postgres.py

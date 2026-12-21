@@ -102,6 +102,11 @@ def get_weather_forecast_context() -> dict:
 
 FORMIGAL_WEATHER_FEED_URL = "https://formigal-weather.onrender.com/published.json"
 FORMIGAL_WEATHER_MAX_AGE_SECONDS = 6 * 60 * 60
+FORMIGAL_WEATHER_COLS = [
+    "Tmin_C", "Tmax_C", "precip_mm", "lluvia_mm", "nieve_cm",
+    "viento_max_kmh", "racha_max_kmh", "viento_dir_grados",
+    "isocero_min_m", "isocero_max_m",
+]
 
 
 def _parse_feed_timestamp(value: str) -> datetime:
@@ -119,7 +124,7 @@ async def load_formigal_weather_snapshot() -> dict:
         async with httpx.AsyncClient(timeout=httpx.Timeout(12.0), follow_redirects=True) as client:
             response = await client.get(
                 FORMIGAL_WEATHER_FEED_URL,
-                headers={"Accept": "application/json", "User-Agent": "NIEVE/1.0 (Formigal forecast attribution)"},
+                headers={"Accept": "application/json", "Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": "NIEVE/1.0 (Formigal forecast attribution)"},
             )
             response.raise_for_status()
             payload = response.json()
@@ -133,8 +138,17 @@ async def load_formigal_weather_snapshot() -> dict:
         if age > FORMIGAL_WEATHER_MAX_AGE_SECONDS:
             raise ValueError("feed_stale_over_6h")
         models = payload.get("models")
-        cols = payload.get("cols")
-        if not isinstance(models, dict) or not models or not isinstance(cols, list) or len(cols) != 10:
+        point = payload.get("point")
+        if payload.get("cols") != FORMIGAL_WEATHER_COLS:
+            raise ValueError("feed_columns_contract_invalid")
+        if (
+            not isinstance(point, list) or len(point) != 3
+            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in point)
+            or not -90 <= point[0] <= 90 or not -180 <= point[1] <= 180
+            or not -500 <= point[2] <= 9000
+        ):
+            raise ValueError("feed_point_contract_invalid")
+        if not isinstance(models, dict) or not models:
             raise ValueError("feed_schema_invalid")
         dates = set()
         for name, model in models.items():
@@ -142,7 +156,10 @@ async def load_formigal_weather_snapshot() -> dict:
                 raise ValueError("model_contract_invalid")
             _parse_feed_timestamp(model.get("retrieved_utc"))
             for day, values in model["days"].items():
-                if not isinstance(values, list) or len(values) != 10:
+                if not isinstance(day, str):
+                    raise ValueError("forecast_date_invalid")
+                datetime.strptime(day, "%Y-%m-%d")
+                if not isinstance(values, list) or len(values) != len(FORMIGAL_WEATHER_COLS):
                     raise ValueError("daily_row_contract_invalid")
                 dates.add(day)
                 for value in values:
@@ -151,6 +168,15 @@ async def load_formigal_weather_snapshot() -> dict:
                         or not isfinite(value)
                     ):
                         raise ValueError("non_finite_forecast_value")
+                for index in (2, 3, 4, 5, 6):
+                    if values[index] is not None and values[index] < 0:
+                        raise ValueError("negative_nonnegative_weather_value")
+                if values[7] is not None and not 0 <= values[7] <= 360:
+                    raise ValueError("wind_direction_out_of_range")
+                if values[0] is not None and values[1] is not None and values[0] > values[1]:
+                    raise ValueError("minimum_temperature_exceeds_maximum")
+                if values[8] is not None and values[9] is not None and values[8] > values[9]:
+                    raise ValueError("freezing_level_range_inverted")
         if not dates or len(dates) > 11:
             raise ValueError("feed_date_coverage_invalid")
         payload["_ingestion"] = {

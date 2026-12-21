@@ -232,6 +232,19 @@ def test_workforce_plan_excludes_same_day_and_future_history():
     assert period["expected_visitors"]["p50"] == 120
 
 
+def test_rolling_backtest_returns_predictions_globally_chronological():
+    mondays = [date(2026, 12, 7) + timedelta(days=7 * i) for i in range(5)]
+    rows = []
+    for zone in ("Anayet", "Portalet"):
+        rows.extend(
+            DemandObservation(day=day, zone=zone, activity="rental", visitors=100 + i)
+            for i, day in enumerate(mondays)
+        )
+    result = build_rolling_backtest(rows)
+    ordered = [(item["day"], item["zone"]) for item in result["predictions"]]
+    assert ordered == sorted(ordered)
+
+
 def test_rolling_backtest_rejects_duplicate_business_keys_without_deduping():
     day = date(2026, 12, 7)
     rows = [

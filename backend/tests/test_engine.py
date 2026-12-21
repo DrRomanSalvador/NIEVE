@@ -644,3 +644,18 @@ def test_verified_piste_length_status_cannot_hide_a_missing_length():
     piste = SimpleNamespace(**vars(PISTES[0]), length_status="verified")
     with pytest.raises(ValueError, match="verified piste length is missing"):
         simulate(piste, _weather(), 20)
+
+
+@pytest.mark.parametrize("field,value", [("temperature_c", True), ("precip_mm", False)])
+def test_engine_rejects_boolean_weather_forcing(field, value):
+    rows = _weather()
+    rows[0][field] = value
+    with pytest.raises(ValueError, match="not boolean"):
+        simulate(PISTES[0], rows, 20)
+
+
+@pytest.mark.parametrize("field,value", [("members", True), ("seed", False)])
+def test_engine_rejects_boolean_integer_controls(field, value):
+    kwargs = {field: value}
+    with pytest.raises(ValueError, match="not booleans"):
+        simulate(PISTES[0], _weather(), **kwargs)

@@ -17,6 +17,8 @@ _VOLUME_ATOL_CM = 1e-10
 
 def _finite(value, name):
     """Parse a finite scalar; malformed provider data must not silently become zero."""
+    if isinstance(value, bool):
+        raise ValueError(f"weather field {name!r} must be numeric, not boolean")
     try:
         result = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -188,6 +190,8 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
     These are explicit single-layer closure assumptions, not calibrated snow physics.
     """
     forcing_series = _validate_weather(weather)
+    if isinstance(members, bool) or isinstance(seed, bool):
+        raise ValueError("members and seed must be integers, not booleans")
     try:
         members = int(members)
     except (TypeError, ValueError, OverflowError) as exc:

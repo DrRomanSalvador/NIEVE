@@ -88,7 +88,7 @@ def load_weather_context() -> dict:
         raise HTTPException(status_code=503, detail="weather_context_contract_invalid")
     context["interpretation"] = (
         "External editorial forecast only. Values are forecasts, not observed snowfall or snow depth. "
-        "This context must not feed operational alerts, snowmaking, opening decisions or workforce calculations."
+        "The forecast skill has not been independently backtested. This context must not feed operational alerts, snowmaking, opening decisions or workforce calculations."
     )
     return context
 

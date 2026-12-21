@@ -211,12 +211,11 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
             raise ValueError("verified piste elevation metadata is invalid")
         altitude = (upper_m + lower_m) / 2.0
 
-    length_verified = (
-        getattr(piste, "length_status", None) == "verified"
-        and getattr(piste, "length_m", None) is not None
-    )
+    length_verified = getattr(piste, "length_status", None) == "verified"
     model_length_proxy_m = None
     if length_verified:
+        if getattr(piste, "length_m", None) is None:
+            raise ValueError("verified piste length is missing")
         model_length_proxy_m = _finite(piste.length_m, "piste.length_m")
         if model_length_proxy_m <= 0:
             raise ValueError("verified piste length must be positive")
@@ -450,10 +449,7 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
                 ) + (
                     ["unverified_piste_length_not_used"]
                     if model_length_proxy_m is None else []
-                ) + (
-                    ["resort_weather_cell_shared_across_pistes"]
-                    if getattr(piste, "geometry_status", None) != "verified" else []
-                ),
+                ) + ["resort_weather_cell_shared_across_pistes"],
                 "ensemble_members": members
             }
 
@@ -469,8 +465,12 @@ def simulate(piste, weather, members=500, seed=17, initial_snow_observation=None
         "initial_snow_observation": initial_observation_metadata,
         "model_version": MODEL_VERSION,
         "spatial_scope": (
-            "individual_piste" if getattr(piste, "geometry_status", None) == "verified"
-            and elevation_verified else "resort_weather_cell_not_individual_piste"
+            "piste_specific_initial_observation_with_resort_weather_forcing"
+            if initial_observation_metadata
+            else (
+                "piste_elevation_adjusted_resort_weather_cell"
+                if altitude is not None else "resort_weather_cell_not_individual_piste"
+            )
         ),
         "piste_elevation_used_m": altitude,
         "piste_elevation_used_status": "verified" if altitude is not None else "unavailable_not_used",

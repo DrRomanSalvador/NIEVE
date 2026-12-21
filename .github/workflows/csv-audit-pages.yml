@@ -1,8 +1,6 @@
 name: CSV Audit — tests
 on:
   push:
-    branches: [main]
-    paths: ['csv-audit/**', '.github/workflows/csv-audit-pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

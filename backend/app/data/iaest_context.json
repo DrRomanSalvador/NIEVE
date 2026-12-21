@@ -8,9 +8,13 @@
     "reference_period": "2026-03",
     "geographic_scope": "Pirineo aragonés",
     "attribution": "Fuente: IAEST, según encuestas de ocupación de alojamientos turísticos del INE. Boletín de coyuntura turística, marzo de 2026.",
-    "license_status": "LICENSE_REVIEW_REQUIRED_FOR_COMMERCIAL_REUSE"
+    "license_status": "LICENSE_REVIEW_REQUIRED_FOR_COMMERCIAL_REUSE",
+    "latest_available_reference_period": "2026-10",
+    "latest_available_publication_date": "2026-12-15",
+    "latest_available_url": "https://www.aragon.es/estadisticas-servicios-comercio-transporte-y-turismo/estadisticas-turismo/boletin-coyuntura-turistica",
+    "latest_available_data_status": "NOT_YET_IMPORTED"
   },
-  "note": "Indicadores mensuales de alojamientos del conjunto del Pirineo aragonés. No representan visitantes de Formigal o Panticosa, esquiadores, forfaits, aforo de pistas ni demanda diaria de las estaciones. Se muestran como contexto territorial histórico, no como previsión ni dato operativo.",
+  "note": "La tabla contiene el detalle cuantitativo de marzo de 2026 para el Pirineo aragonés. IAEST ya publica el boletín de octubre de 2026 (actualización del portal: 15/12/2026), pero sus cifras detalladas todavía no están incorporadas. Marzo es un snapshot histórico, no el último periodo disponible. Los indicadores regionales de alojamientos no representan visitantes, forfaits, aforo de pistas ni demanda diaria de Formigal o Panticosa; no se usan como previsión ni como dato operativo.",
   "categories": [
     {
       "type": "hoteles",

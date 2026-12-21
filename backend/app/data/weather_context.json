@@ -11,7 +11,14 @@
     "url": "https://www.nevasport.com/lameteoporjoseba/art/71874/Actualizacion-temporal-del-19-al-23-de-Diciembre/",
     "original_user_supplied_url": "https://www.nevasport.com/lameteoporjoseba/art/71867/prevision-del-18-al-23-de-diciembre-y-posible-tendencia/",
     "forecast_basis": "El artículo cita los modelos AROME y ARPEGE; incluye meteograma de Formigal de Iberiameteo.",
-    "values_are": "Predicciones publicadas por el autor, no mediciones verificadas."
+    "values_are": "Predicciones publicadas por el autor, no mediciones verificadas.",
+    "forecast_skill_validation": "NOT_BACKTESTED",
+    "content_review_status": "ARTICLE_CONTENT_REVIEWED",
+    "model_basis": [
+      "AROME",
+      "ARPEGE",
+      "Iberiameteo Formigal meteogram"
+    ]
   },
   "regional_forecast": {
     "precipitation_total_mm": {
@@ -44,7 +51,8 @@
     "Boletín de vigencia corta; expira al finalizar 2026-12-23.",
     "No es observación de estación, espesor real, estado de pistas ni confirmación de apertura de remontes.",
     "No se utiliza para alimentar datos observados, alertas operativas, cálculos de innivación o decisiones de apertura.",
-    "Requiere contraste con observaciones y avisos oficiales antes de cualquier decisión operativa."
+    "Requiere contraste con observaciones y avisos oficiales antes de cualquier decisión operativa.",
+    "La habilidad predictiva del autor/modelos no ha sido cuantificada mediante backtesting independiente en estos repositorios."
   ],
   "secondary_source": {
     "id": "formigal_weather_app",

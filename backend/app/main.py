@@ -1,6 +1,8 @@
 import os
 import re
 import asyncio
+import csv
+import io
 import contextvars
 import hashlib
 import json
@@ -22,7 +24,7 @@ from .weather import forecast_bundle
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
 from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status, load_latest_aifs_single_values,
-                 get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison)
+                 get_piste_geospatial, geospatial_integrity_status, latest_weather_capture_comparison, load_prediction_history)
 from .ingestion import build_normalized_observations
 from .ecmwf_aifs_weather import build_aifs_hourly_weather
 from .source_evidence import load_source_evidence
@@ -554,7 +556,7 @@ async def unified_prediction_fusion(
                     for item in pistes
                 ))
                 normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-                await persist_predictions(list(zip(pistes, results)), selected_mode, normalized)
+                await persist_predictions(list(zip(pistes, results)), selected_mode, normalized, weather_snapshot_sha256=weather_bundle.get("metadata", {}).get("snapshot_sha256"), provider=weather_bundle.get("metadata", {}).get("source"))
                 prediction = {
                     "mode": selected_mode,
                     "model_version": MODEL_VERSION,
@@ -1176,7 +1178,7 @@ async def prediction(
     geo = (await get_piste_geospatial([piste.id])).get(piste.id, {})
     source_evidence = await load_source_evidence(piste.resort)
     normalized = build_normalized_observations(piste.resort, weather_bundle, snow_report)
-    await persist_predictions([(piste, result)], selected_mode, normalized)
+    await persist_predictions([(piste, result)], selected_mode, normalized, weather_snapshot_sha256=weather_bundle.get("metadata", {}).get("snapshot_sha256"), provider=weather_bundle.get("metadata", {}).get("source"))
     return {
         "mode": selected_mode,
         "model": BRAND_NAME,
@@ -1250,7 +1252,7 @@ async def all_predictions(
         for p in pistes_for_resort
     ))
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
+    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized, weather_snapshot_sha256=weather_bundle.get("metadata", {}).get("snapshot_sha256"), provider=weather_bundle.get("metadata", {}).get("source"))
     source_evidence = await load_source_evidence(resort)
     snow_observations = {
         piste.id: sector_observation(snow_report, piste.resort, piste.sector)
@@ -1455,7 +1457,7 @@ async def alerts(
         for p in pistes_for_resort
     ))
     normalized = build_normalized_observations(resort, weather_bundle, snow_report)
-    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized)
+    await persist_predictions(list(zip(pistes_for_resort, results)), selected_mode, normalized, weather_snapshot_sha256=weather_bundle.get("metadata", {}).get("snapshot_sha256"), provider=weather_bundle.get("metadata", {}).get("source"))
     snow_observations = {
         piste.id: sector_observation(snow_report, piste.resort, piste.sector)
         for piste in pistes_for_resort
@@ -1492,6 +1494,159 @@ async def alerts(
         },
         "notice": "Model-derived screening alerts only; not official station alerts.",
     }
+
+
+
+
+async def _prediction_history_payload(
+    resort: str,
+    start_date: date | None,
+    end_date: date | None,
+    limit: int,
+    offset: int,
+) -> dict:
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise HTTPException(status_code=422, detail="history_date_range_inverted")
+    result = await load_prediction_history(
+        resort, start_date=start_date, end_date=end_date, limit=limit, offset=offset,
+    )
+    if result.get("status") != "OK":
+        raise HTTPException(status_code=503, detail=result.get("reason", "prediction_history_unavailable"))
+    return result
+
+
+@app.get("/api/history")
+async def prediction_history(
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
+    start_date: date | None = Query(default=None, alias="from"),
+    end_date: date | None = Query(default=None, alias="to"),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
+):
+    return await _prediction_history_payload(resort, start_date, end_date, limit, offset)
+
+
+def _history_csv_content(items: list[dict]) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow([
+        "prediction_id", "run_id", "resort", "piste_id", "piste", "sector",
+        "valid_at_utc", "horizon_hours", "swe_p10_mm", "swe_p50_mm", "swe_p90_mm",
+        "continuity_probability", "ros_risk_index", "operational_status",
+        "provider", "model_version", "mode", "weather_snapshot_sha256",
+        "weather_snapshot_id", "weather_source", "weather_fetched_at_utc",
+        "weather_provenance_status",
+    ])
+    for item in items:
+        snapshot = item.get("weather_snapshot") or {}
+        swe = item.get("swe_mm") or {}
+        writer.writerow([
+            item.get("prediction_id"), item.get("run_id"), item.get("resort"),
+            item.get("piste_id"), item.get("piste"), item.get("sector"),
+            item.get("valid_at"), item.get("horizon_hours"),
+            swe.get("p10"), swe.get("p50"), swe.get("p90"),
+            item.get("continuity_probability"), item.get("ros_risk_index"),
+            item.get("operational_status"), item.get("provider"),
+            item.get("model_version"), item.get("mode"), snapshot.get("sha256"),
+            snapshot.get("snapshot_id"), snapshot.get("source"),
+            snapshot.get("fetched_at"), snapshot.get("provenance_status"),
+        ])
+    return "\ufeff" + output.getvalue()
+
+
+@app.get("/api/history/export.csv")
+async def prediction_history_csv(
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
+    start_date: date | None = Query(default=None, alias="from"),
+    end_date: date | None = Query(default=None, alias="to"),
+    limit: int = Query(default=500, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
+):
+    result = await _prediction_history_payload(resort, start_date, end_date, limit, offset)
+    return Response(
+        content=_history_csv_content(result["items"]),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="nieve-history-{resort}.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.get("/api/history/export.pdf")
+async def prediction_history_pdf(
+    resort: str = Query(pattern="^(formigal|panticosa)$"),
+    start_date: date | None = Query(default=None, alias="from"),
+    end_date: date | None = Query(default=None, alias="to"),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
+):
+    result = await _prediction_history_payload(resort, start_date, end_date, limit, offset)
+    from xml.sax.saxutils import escape
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buffer = io.BytesIO()
+    document = SimpleDocTemplate(
+        buffer, pagesize=landscape(A4), rightMargin=10 * mm,
+        leftMargin=10 * mm, topMargin=10 * mm, bottomMargin=10 * mm,
+    )
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph(f"NIEVE · Historial de predicciones · {escape(resort.title())}", styles["Title"]),
+        Paragraph(
+            "Registros persistidos con procedencia del snapshot meteorológico cuando está disponible. "
+            "Las variables son salidas modeladas; no son observaciones de pista ni decisiones de apertura o seguridad.",
+            styles["BodyText"],
+        ),
+        Spacer(1, 5 * mm),
+    ]
+    table_data = [[
+        "Pista", "Sector", "Horizonte", "SWE P10/P50/P90 (mm)",
+        "Continuidad", "ROS", "Proveedor", "Snapshot",
+    ]]
+    for item in result["items"]:
+        swe = item.get("swe_mm") or {}
+        snapshot = item.get("weather_snapshot") or {}
+        values = [
+            item.get("piste"), item.get("sector"), f'{item.get("horizon_hours")} h',
+            "/".join("" if swe.get(key) is None else str(round(swe[key], 2)) for key in ("p10", "p50", "p90")),
+            "" if item.get("continuity_probability") is None else str(round(item["continuity_probability"], 3)),
+            "" if item.get("ros_risk_index") is None else str(round(item["ros_risk_index"], 3)),
+            item.get("provider"), snapshot.get("snapshot_id") or "N/V",
+        ]
+        table_data.append([Paragraph(escape(str(value or "")), styles["BodyText"]) for value in values])
+    if len(table_data) == 1:
+        story.append(Paragraph("No hay registros para los filtros seleccionados.", styles["BodyText"]))
+    else:
+        table = Table(table_data, repeatRows=1, colWidths=[35*mm, 30*mm, 18*mm, 43*mm, 25*mm, 18*mm, 38*mm, 30*mm])
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef2")),
+            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#9aa8b2")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(table)
+    story.append(Spacer(1, 4 * mm))
+    story.append(Paragraph(
+        f"Total de registros coincidentes: {result['pagination']['total']}. "
+        "La dispersión del ensemble no equivale a un intervalo predictivo calibrado.",
+        styles["BodyText"],
+    ))
+    document.build(story)
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="nieve-history-{resort}.pdf"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/snapshot")

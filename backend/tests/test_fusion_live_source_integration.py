@@ -20,7 +20,7 @@ def test_fusion_exposes_live_source_layers_without_promoting_unvalidated_data(mo
     async def result(*args):
         return {"horizons": {"24h": {"snow_continuity_probability": 0.8}}}
 
-    async def persist(*args):
+    async def persist(*args, **kwargs):
         return None
 
     async def aemet_observations():

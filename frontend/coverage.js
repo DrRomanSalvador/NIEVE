@@ -29,17 +29,20 @@
         const elevationMissing = selected.filter(row => row.elevation_status !== "verified").length;
         const lengthMissing = selected.filter(row => row.length_status !== "verified").length;
         const sectors = new Set(selected.map(row => row.sector).filter(Boolean));
-        status.textContent = "Inventario declarado: " + selected.length + " pistas (" +
+        const totalUnit = selected.length === 1 ? "pista" : "pistas";
+        const sectorUnit = sectors.size === 1 ? "sector" : "sectores";
+        const panticosaUnit = panticosa.length === 1 ? "pista" : "pistas";
+        status.textContent = "Inventario declarado: " + selected.length + " " + totalUnit + " (" +
           formigal.length + " Formigal; " + panticosa.length + " Panticosa) en " +
-          sectors.size + " sectores. No equivale a cobertura oficial.";
+          sectors.size + " " + sectorUnit + ". No equivale a cobertura oficial.";
         const items = [
           "Inventario oficial completo y vigente: no cotejado.",
           "Geometría GIS individual no verificada: " + geometryMissing + " de " + selected.length + " registros.",
           "Cotas individuales no verificadas: " + elevationMissing + " de " + selected.length + " registros.",
           "Longitudes de pista no verificadas: " + lengthMissing + " de " + selected.length + " registros.",
           "Estado oficial de apertura/cierre: feed no conectado.",
-          "Panticosa está incluida en el inventario declarado (" + panticosa.length +
-            " pistas); cobertura meteorológica: no configurada."
+          "Panticosa está incluida en el inventario declarado (" + panticosa.length + " " +
+            panticosaUnit + "); cobertura meteorológica: no configurada."
         ];
         gaps.replaceChildren(...items.map(value => {
           const item = document.createElement("li"); item.textContent = value; return item;

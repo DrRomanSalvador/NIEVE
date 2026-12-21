@@ -114,3 +114,16 @@ Aramón report, piste/lift status, map and webcam content remain link-only pendi
 
 ### Formigal Weather multi-model snapshot
 The expired local Formigal forecast snapshot has been removed. `GET /api/v1/operations/formigal-weather-snapshot` is protected by the existing operations API key and fetches `https://formigal-weather.onrender.com/published.json` on each request. It validates timestamps, coordinates, columns, model rows and physical ranges; it returns HTTP 503 if the feed is unavailable, malformed or older than six hours, with no stale local fallback. This is request-time retrieval, not a background scheduler. The portal declares CC BY 4.0, but its Open-Meteo API plan and authority for commercial redistribution are unknown; commercial reuse remains UNVERIFIED. Reported operational status is not independently verified.
+
+
+## Persisted prediction history and exports
+
+After the additive migration `20261221_003_forecast_run_provenance.sql` has been applied and PostgreSQL is ready:
+
+- `GET /api/history?resort=formigal|panticosa&from=YYYY-MM-DD&to=YYYY-MM-DD&limit=100&offset=0` returns persisted model outputs. Date bounds are inclusive UTC calendar dates.
+- `GET /api/history/export.csv?resort=formigal|panticosa` exports up to 500 records as UTF-8 CSV.
+- `GET /api/history/export.pdf?resort=formigal|panticosa` exports up to 200 records as PDF.
+
+The response links each forecast run to its immutable weather snapshot digest and the latest capture metadata when available. Older runs without a provenance relation return `weather_snapshot: null`; no provenance is inferred. The read endpoints use a read-only PostgreSQL transaction and fail with HTTP 503 when the required schema or database is unavailable. Empty history returns an empty result, not synthetic rows.
+
+These records are model outputs, not piste observations, official opening status, avalanche assessments, or calibrated safety decisions. P10–P90 remains ensemble spread, not a calibrated prediction interval.

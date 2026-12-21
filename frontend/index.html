@@ -30,7 +30,7 @@
     </div>
   </header>
   <nav class="primary-tabs" aria-label="Navegación principal">
-    <a href="#today">Hoy</a><a href="#map-tab">Esquema</a><a href="#pistes-tab">Pistas</a><a href="#alerts-tab">Alertas</a><a href="#data-tab">Datos</a><a href="/static/trust.html">Fiabilidad</a>
+    <a href="#today">Hoy</a><a href="#map-tab">Esquema</a><a href="#pistes-tab">Pistas</a><a href="#alerts-tab">Alertas</a><a href="#data-tab">Datos</a><a href="#history-tab">Historial</a><a href="/static/trust.html">Fiabilidad</a>
   </nav>
 
   <main>
@@ -160,6 +160,39 @@
 
 
         </section>
+
+    <section class="history panel" id="history-tab" aria-label="Historial y exportaciones">
+      <div class="section-heading">
+        <div><div class="eyebrow">TRAZABILIDAD</div><h2>Historial de predicciones</h2></div>
+        <span class="count-pill">Solo datos persistidos</span>
+      </div>
+      <p>Consulta los registros guardados en PostgreSQL y descarga informes CSV o PDF. Los filtros de fecha se interpretan en UTC. No se genera historial sintético: si la persistencia no está disponible, la API responde 503.</p>
+      <p class="model-warning">Los registros son salidas modeladas por pista y horizonte. No son observaciones de nieve, confirmaciones de apertura ni evaluaciones de seguridad. Las ejecuciones antiguas sin vínculo de procedencia muestran el snapshot como no disponible.</p>
+      <div class="public-data-grid history-export-grid">
+        <article class="public-data-archive-tool">
+          <h3>Formigal</h3>
+          <a href="/api/history?resort=formigal" target="_blank" rel="noopener noreferrer">Consultar historial JSON</a>
+          <form class="history-filter" method="get" action="/api/history/export.csv">
+            <input type="hidden" name="resort" value="formigal">
+            <label>Desde (UTC)<input type="date" name="from"></label>
+            <label>Hasta (UTC)<input type="date" name="to"></label>
+            <button type="submit">Descargar CSV</button>
+            <button type="submit" formaction="/api/history/export.pdf">Descargar PDF</button>
+          </form>
+        </article>
+        <article class="public-data-archive-tool">
+          <h3>Panticosa</h3>
+          <a href="/api/history?resort=panticosa" target="_blank" rel="noopener noreferrer">Consultar historial JSON</a>
+          <form class="history-filter" method="get" action="/api/history/export.csv">
+            <input type="hidden" name="resort" value="panticosa">
+            <label>Desde (UTC)<input type="date" name="from"></label>
+            <label>Hasta (UTC)<input type="date" name="to"></label>
+            <button type="submit">Descargar CSV</button>
+            <button type="submit" formaction="/api/history/export.pdf">Descargar PDF</button>
+          </form>
+        </article>
+      </div>
+    </section>
 
     <section class="detail panel" aria-label="Detalle de la pista seleccionada">
       <div class="detail-head">

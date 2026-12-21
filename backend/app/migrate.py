@@ -40,6 +40,7 @@ REQUIRED_COLUMNS = {
         "snapshot_sha256", "hour_index", "valid_at", "temperature_c",
         "precip_mm", "rain_mm", "snowfall_cm", "wind_kmh", "radiation_wm2",
     },
+    "forecast_run_provenance": {"run_id", "weather_snapshot_sha256", "created_at"},
     "weather_snapshot_capture": {
         "capture_id", "snapshot_sha256", "fetched_at", "snapshot_at",
         "ingested_at", "source", "data_type", "provenance_status", "stale",

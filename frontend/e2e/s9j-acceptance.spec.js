@@ -211,12 +211,17 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
   await capture(page, testInfo, "axe-audit", "after");
 });
 
-test("S9j D5: Formigal predictive coverage disclosure keeps Panticosa explicitly out of scope", async ({ page }, testInfo) => {
+test("S9j D5: Formigal inventory is explicit and Panticosa weather coverage stays unconfigured", async ({ page }, testInfo) => {
   await setupApp(page, 1);
-  await page.route("**/api/pistes*", route => route.fulfill({
+  await page.route(url => url.pathname === "/api/pistes" && url.searchParams.get("resort") === "formigal", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify([
-      { id: "for-001", resort: "formigal", sector: "Anayet", name: "Formigal fixture", difficulty: "blue", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" },
+      { id: "for-001", resort: "formigal", sector: "Anayet", name: "Formigal fixture", difficulty: "blue", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" }
+    ])
+  }));
+  await page.route(url => url.pathname === "/api/pistes" && url.searchParams.get("resort") === "panticosa", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify([
       { id: "pan-001", resort: "panticosa", sector: "Petrosos", name: "Panticosa fixture", difficulty: "red", geometry_status: "not_available", elevation_status: "unverified_proxy", length_status: "not_available" }
     ])
   }));
@@ -226,9 +231,8 @@ test("S9j D5: Formigal predictive coverage disclosure keeps Panticosa explicitly
   await expect(page.locator('#resort option[value="formigal"]')).toHaveCount(1);
   await expect(page.locator('#resort option[value="panticosa"]')).toHaveCount(1);
   await expect(page.locator("#resort")).toHaveValue("formigal");
-  await expect(page.locator("#coverage-status")).toContainText("Formigal: 1 sector y 1 registro del catálogo.");
-  await expect(page.locator("#coverage-status")).not.toContainText("Panticosa");
-  await expect(page.locator("#coverage-gaps")).toContainText("Panticosa: no incluida en esta versión");
+  await expect(page.locator("#coverage-status")).toContainText("Inventario declarado: 2 pistas (1 Formigal; 1 Panticosa) en 2 sectores.");
+  await expect(page.locator("#coverage-gaps")).toContainText("Panticosa está incluida en el inventario declarado (1 pista); cobertura meteorológica: no configurada.");
   await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: no cotejado");
   await capture(page, testInfo, "coverage-panel", "after");
 });

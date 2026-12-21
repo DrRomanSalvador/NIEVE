@@ -120,6 +120,10 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
     results = []
     total_p50_cost = 0.0
     total_p90_cost = 0.0
+    resort_costs = {
+        resort: {"p50": 0.0, "p90": 0.0}
+        for resort in ("formigal", "panticosa")
+    }
 
     for period in payload.periods:
         standard = standards.get((period.resort, period.zone, period.activity))
@@ -157,6 +161,8 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
         }
         total_p50_cost += costs["p50"]
         total_p90_cost += costs["p90"]
+        resort_costs[period.resort]["p50"] += costs["p50"]
+        resort_costs[period.resort]["p90"] += costs["p90"]
         results.append({
             "day": period.day.isoformat(), "resort": period.resort, "zone": period.zone, "activity": period.activity,
             "status": "scenario_baseline_available", "model": "historical_same_weekday_empirical_quantiles",
@@ -176,6 +182,16 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
         })
 
     valid = [x for x in results if x["status"] == "scenario_baseline_available"]
+    coverage_by_resort = {}
+    for resort in ("formigal", "panticosa"):
+        resort_periods = [x for x in results if x["resort"] == resort]
+        resort_valid = [x for x in resort_periods if x["status"] == "scenario_baseline_available"]
+        coverage_by_resort[resort] = {
+            "status": "scenario_plan_available" if resort_valid else "abstained",
+            "total_periods": len(resort_periods),
+            "periods_with_recommendations": len(resort_valid),
+            "periods_without_recommendations": len(resort_periods) - len(resort_valid),
+        }
     return {
         "status": "scenario_plan_available" if valid else "abstained",
         "product": "NieveOps workforce planning",
@@ -184,8 +200,13 @@ def build_workforce_plan(payload: WorkforcePlanRequest) -> dict:
         "automatic_assignment": False,
         "total_periods": len(results),
         "periods_with_recommendations": len(valid),
+        "coverage_by_resort": coverage_by_resort,
         "periods": results,
         "aggregate_cost_eur": {"p50": round(total_p50_cost, 2), "p90": round(total_p90_cost, 2)},
+        "aggregate_cost_by_resort_eur": {
+            resort: {quantile: round(value, 2) for quantile, value in costs.items()}
+            for resort, costs in resort_costs.items()
+        },
         "limitations": [
             "This endpoint does not ingest live weather or snow forecasts.",
             "Scenario multipliers are explicit client assumptions, not learned weather effects.",

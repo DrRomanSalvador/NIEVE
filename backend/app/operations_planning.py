@@ -162,6 +162,8 @@ async def load_formigal_weather_snapshot() -> dict:
             "freshness": "FRESH",
             "max_age_seconds": FORMIGAL_WEATHER_MAX_AGE_SECONDS,
             "automated_refresh": False,
+            "commercial_use_status": "UNVERIFIED",
+            "commercial_use_note": "Open-Meteo Free API is restricted to non-commercial use. The portal's API plan and authority to redistribute for commercial use are unknown; this feed is not commercially cleared.",
             "note": "Fetched on request; this endpoint does not run a background scheduler.",
         }
         return payload

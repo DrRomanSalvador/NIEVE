@@ -75,6 +75,47 @@ def test_formigal_weather_endpoint_fetches_live_feed_and_marks_retrieval():
     assert result["generated_utc"] == stamp
 
 
+def test_formigal_weather_endpoint_rejects_stale_model_even_when_edition_is_fresh():
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import patch
+    import app.operations_planning as module
+
+    now = datetime.now(timezone.utc)
+    payload = {
+        "generated_utc": now.isoformat(),
+        "point": [42.7771, -0.3593, 1800],
+        "cols": ["Tmin_C", "Tmax_C", "precip_mm", "lluvia_mm", "nieve_cm",
+                 "viento_max_kmh", "racha_max_kmh", "viento_dir_grados",
+                 "isocero_min_m", "isocero_max_m"],
+        "models": {"GFS": {
+            "retrieved_utc": (now - timedelta(hours=7)).isoformat(),
+            "days": {"2026-12-21": [-4, -1, 2, 0, 1, 10, 20, 180, 900, 1500]},
+        }},
+    }
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return payload
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def get(self, *args, **kwargs):
+            return Response()
+
+    with patch.object(module.httpx, "AsyncClient", Client):
+        with pytest.raises(HTTPException) as error:
+            asyncio.run(module.load_formigal_weather_snapshot())
+    assert error.value.status_code == 503
+
+
 def test_nevasport_forecast_is_reference_only_and_formigal_weather_unverified():
     context = load_weather_context()
     assert context["status"] == "REFERENCE_ONLY"

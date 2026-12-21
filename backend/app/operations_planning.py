@@ -161,7 +161,12 @@ async def load_formigal_weather_snapshot() -> dict:
         for name, model in models.items():
             if not isinstance(model, dict) or not isinstance(model.get("days"), dict):
                 raise ValueError("model_contract_invalid")
-            _parse_feed_timestamp(model.get("retrieved_utc"))
+            model_retrieved = _parse_feed_timestamp(model.get("retrieved_utc"))
+            model_age = (now - model_retrieved).total_seconds()
+            if model_age < -300:
+                raise ValueError("model_feed_timestamp_in_future")
+            if model_age > FORMIGAL_WEATHER_MAX_AGE_SECONDS:
+                raise ValueError("model_feed_stale_over_6h")
             for day, values in model["days"].items():
                 if not isinstance(day, str):
                     raise ValueError("forecast_date_invalid")

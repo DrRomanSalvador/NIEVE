@@ -376,7 +376,7 @@ function officialAemetLink(value) {
     return null;
   }
 }
-function officialAlertMarkup(item, stale = false) {
+function officialAlertMarkup(item, stale = false, lifecycle = "ACTIVO") {
   const severity = CAP_LABELS.severity[item.severity] || "No indicada";
   const urgency = CAP_LABELS.urgency[item.urgency] || "No indicada";
   const certainty = CAP_LABELS.certainty[item.certainty] || "No indicada";
@@ -385,7 +385,7 @@ function officialAlertMarkup(item, stale = false) {
   const title = item.headline || item.event || "Aviso meteorológico AEMET";
   return '<article class="official-alert-card' + (stale ? ' is-stale' : '') + '">' +
     '<div class="official-alert-card-head"><strong>' + escapeHTML(title) + '</strong>' +
-    '<span class="official-alert-severity">' + escapeHTML(severity) + (stale ? ' · NO VERIFICADO' : '') + '</span></div>' +
+    '<span class="official-alert-severity">' + escapeHTML(severity) + ' · ' + escapeHTML(lifecycle) + (stale ? ' · NO VERIFICADO' : '') + '</span></div>' +
     '<dl><div><dt>Urgencia</dt><dd>' + escapeHTML(urgency) + '</dd></div>' +
     '<div><dt>Certeza</dt><dd>' + escapeHTML(certainty) + '</dd></div>' +
     '<div><dt>Inicio efectivo</dt><dd>' + escapeHTML(formatCapInstant(item.effective || item.onset)) + '</dd></div>' +
@@ -497,29 +497,40 @@ function renderOfficialAemetAlerts(payload, stale = false, errorMessage = "") {
   const updated = $("#official-alert-updated");
   if (!status || !list || !updated) return;
   const items = Array.isArray(payload?.alerts) ? [...payload.alerts] : [];
-  items.sort((a, b) => (CAP_SEVERITY_ORDER[b.severity] || 0) - (CAP_SEVERITY_ORDER[a.severity] || 0) ||
-    String(a.expires || "").localeCompare(String(b.expires || "")));
+  const scheduled = Array.isArray(payload?.scheduled_alerts) ? [...payload.scheduled_alerts] : [];
+  const sortBySeverityAndExpiry = (a, b) =>
+    (CAP_SEVERITY_ORDER[b.severity] || 0) - (CAP_SEVERITY_ORDER[a.severity] || 0) ||
+    String(a.expires || "").localeCompare(String(b.expires || ""));
+  items.sort(sortBySeverityAndExpiry);
+  scheduled.sort(sortBySeverityAndExpiry);
+  const renderItems = (staleResponse = false) =>
+    (items.map(item => officialAlertMarkup(item, staleResponse, "ACTIVO")).join("") +
+      (scheduled.length
+        ? '<h4 class="official-alert-scheduled-heading">Avisos programados · todavía no activos</h4>' +
+          scheduled.map(item => officialAlertMarkup(item, staleResponse, "PROGRAMADO")).join("")
+        : ""));
   const fetchedAt = payload?.fetched_at ? formatCapInstant(payload.fetched_at) : "No disponible";
   if (stale) {
     status.textContent = "Consulta fallida: el estado actual de AEMET es desconocido. " +
       (items.length ? "Se conserva la última respuesta solo como referencia NO VERIFICADA; no se afirma que siga vigente. " : "") +
       (errorMessage ? "(" + errorMessage + ")" : "");
-    list.innerHTML = items.length
-      ? items.map(item => officialAlertMarkup(item, true)).join("")
+    list.innerHTML = items.length || scheduled.length
+      ? renderItems(true)
       : '<p class="muted">No hay una respuesta anterior utilizable. No interpretes este estado como ausencia de avisos.</p>';
   } else if (payload?.status === "AVAILABLE") {
     const count = Number.isInteger(payload.active_count) ? payload.active_count : items.length;
-    status.textContent = "Feed oficial consultado correctamente · " + count + " aviso(s) CAP activo(s) en el ámbito publicado." +
+    status.textContent = "Feed oficial consultado correctamente · " + count + " aviso(s) CAP activo(s) y " +
+      scheduled.length + " programado(s) en el ámbito publicado." +
       " La ausencia de avisos publicados no demuestra ausencia de riesgo." +
       (payload.served_from_cache ? " Respuesta servida desde caché del servidor." : "");
-    list.innerHTML = items.length
-      ? items.map(item => officialAlertMarkup(item)).join("")
-      : '<p class="muted">AEMET no publica avisos CAP activos para el ámbito consultado en esta respuesta.</p>';
+    list.innerHTML = items.length || scheduled.length
+      ? renderItems(false)
+      : '<p class="muted">AEMET no publica avisos CAP activos ni programados para el ámbito consultado en esta respuesta.</p>';
   } else if (payload?.status === "DEGRADED") {
     status.textContent = "Feed degradado: respuesta parcial; no se puede confirmar que el listado esté completo." +
       (payload.served_from_cache ? " Respuesta de caché." : "");
-    list.innerHTML = items.length
-      ? items.map(item => officialAlertMarkup(item)).join("")
+    list.innerHTML = items.length || scheduled.length
+      ? renderItems(false)
       : '<p class="muted">No hay avisos utilizables en la respuesta parcial; estado no confirmado.</p>';
   } else {
     status.textContent = "Feed oficial no disponible. El estado de avisos es DESCONOCIDO; no equivale a cero avisos ni a ausencia de riesgo.";

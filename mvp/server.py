@@ -1624,7 +1624,7 @@ async def health():
 @app.get("/ready")
 async def ready():
     snapshot = readiness_snapshot()
-    payload = {"status": "ready" if snapshot["data_ready"] else "not_ready", **snapshot}
+    payload = {"status": snapshot.get("publication_status", "ERROR").lower() if snapshot["data_ready"] else "not_ready", **snapshot}
     return JSONResponse(
         payload,
         status_code=200 if snapshot["data_ready"] else 503,

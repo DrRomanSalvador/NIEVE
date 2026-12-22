@@ -684,12 +684,12 @@ def test_metno_request_cooldown_honours_expires_header():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     bundle = {
         "retrieved_at": (now - timedelta(hours=1)).isoformat(),
-        "expires_at": (now + timedelta(hours=2)).isoformat(),
+        "expires_at": (now + timedelta(hours=8)).isoformat(),
     }
     assert server._metno_request_cooldown_active(bundle, now)
-    assert server._metno_request_cooldown_active(bundle, now + timedelta(hours=2))
+    assert server._metno_request_cooldown_active(bundle, now + timedelta(hours=6))
     assert not server._metno_request_cooldown_active(
-        bundle, now + timedelta(hours=5)
+        bundle, now + timedelta(hours=8)
     )
 
 

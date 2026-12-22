@@ -189,7 +189,7 @@ def parse_cap_message(xml_text: str, *, now: datetime | None = None) -> dict:
                       and _child_text(root, "msgType") in {"Alert", "Update"},
         })
     message_type = _child_text(root, "msgType")
-    if not infos and message_type in {"Update", "Cancel"}:
+    if not records and message_type in {"Update", "Cancel"}:
         records.append({
             "identifier": _child_text(root, "identifier"),
             "references": references,

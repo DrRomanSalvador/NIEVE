@@ -104,12 +104,18 @@ function renderValue(value,depth=0){
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?"<div class='data-grid'>"+entries.map(([k,v])=>"<article class='data-card'><h3>"+esc(labelKey(k))+"</h3>"+renderValue(v,1)+"</article>").join("")+"</div>":"<p class='missing'>Sin dato disponible.</p>"}
 function table(headers,data){return data.length?"<div class='table-wrap'><table class='data-table'><thead><tr>"+headers.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+data.map(row=>"<tr>"+row.map(x=>"<td>"+esc(x??"sin dato")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":"<p class='missing'>Sin registros en el periodo.</p>"}
 function areaCards(areas){const states=effectiveForecastStates();return ["Formigal","Panticosa"].map(area=>{const row=areas?.[area]||{},state=states[area]||"UNKNOWN";return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='source-detail'>Estado de previsión: "+esc(state)+" · "+(state==="LIVE"?"vigente según timestamp del proveedor":"datos retenidos o ausentes; no usar como estado actual")+"</p><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>"}).join("")}
+function effectiveAlertEvaluationStatus(a,states=effectiveForecastStates()){
+ const values=Object.values(states);
+ if(!values.length)return "UNKNOWN";
+ if(values.every(x=>x==="STALE"))return "STALE";
+ if(values.every(x=>x==="ERROR"))return "ERROR";
+ if(values.every(x=>x==="UNKNOWN"))return "UNKNOWN";
+ if(values.some(x=>x!=="LIVE"))return "PARTIAL";
+ return String(a?.status||"UNKNOWN").toUpperCase();
+}
 function renderAlerts(a){
  const states=effectiveForecastStates(),areaStates=Object.values(states),staleAreas=Object.keys(states).filter(area=>states[area]!=="LIVE");
- let status=String(a.status||"UNKNOWN").toUpperCase();
- if(staleAreas.length){
-  status=areaStates.length&&areaStates.every(x=>x==="STALE")?"STALE":areaStates.length&&areaStates.every(x=>x==="ERROR")?"ERROR":areaStates.length&&areaStates.every(x=>x==="UNKNOWN")?"UNKNOWN":"PARTIAL";
- }
+ const status=effectiveAlertEvaluationStatus(a,states);
  const items=(a.alerts||[]).filter(x=>states[x.area]==="LIVE");
  const modelTimes=Object.entries(a.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");
  const thresholdNote="<p class='muted'>Umbrales de cribado: "+esc(a.thresholds?.precipitation_24h_mm??"sin dato")+" mm/24 h y "+esc(a.thresholds?.wind_gust_24h_kmh??"sin dato")+" km/h. Estado: "+esc(a.thresholds?.status||"no declarado")+"; no son umbrales operativos aprobados. Incertidumbre: "+esc(a.uncertainty?.status||"no declarada")+"; no hay probabilidades calibradas de superación.</p><p class='source-detail'>Fuente: "+esc(a.source||"sin declarar")+" · Última actualización del modelo por estación: "+esc(modelTimes||"sin timestamps")+"</p>";
@@ -364,10 +370,10 @@ function saveDecisionEntry(){
   snapshot_generated_at:forecast.generated_at||null,
   forecast_model_updated_at:resort==="Both"?null:forecast.areas?.[resort]?.model_updated_at||null,
   forecast_retrieved_at:resort==="Both"?null:forecast.areas?.[resort]?.retrieved_at||null,
-  forecast_freshness:resort==="Both"?"UNKNOWN":String(forecast.areas?.[resort]?.freshness||"UNKNOWN").toUpperCase(),
+  forecast_freshness:resort==="Both"?effectiveForecastStatus():(effectiveForecastStates()[resort]||"UNKNOWN"),
   forecast_source:resort==="Both"?"Multiple / not selected":String(forecast.areas?.[resort]?.source||forecast.source||"Unknown"),
   alerts_snapshot_generated_at:contracts.alerts?.generated_at||null,
-  alert_evaluation_status:String(contracts.alerts?.status||"UNKNOWN").toUpperCase(),
+  alert_evaluation_status:effectiveAlertEvaluationStatus(contracts.alerts||{}),
   source:"manual_browser_entry",
   verification:"NOT_INDEPENDENTLY_VERIFIED"
  };

@@ -40,11 +40,12 @@ def _entry(timestamp, *, step=1, precipitation=1.5, wind=10.0):
 
 def _payload(times=None):
     start = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    default_hourly = times is None
     if times is None:
         times = list(range(49))
     rows = []
     for offset in times:
-        step = 1 if offset <= 1 else 6
+        step = 1 if default_hourly or offset <= 1 else 6
         rows.append(_entry(start + timedelta(hours=offset), step=step))
     return {"type": "Feature", "properties": {"timeseries": rows}}
 

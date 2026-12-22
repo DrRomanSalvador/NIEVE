@@ -49,9 +49,10 @@ def test_sources_discloses_met_norway_commercial_terms_and_role():
     response = client.get("/api/sources")
     assert response.status_code == 200
     source = response.json()["met_norway_locationforecast"]
-    assert source["status"] == "implemented_on_demand_cached"
+    assert source["status"] == "implemented_on_demand_cached_single_worker"
     assert source["commercial_use_permitted"] is True
     assert source["minimum_cache_seconds"] == 10800
+    assert source["cache_scope"] == "process_local_single_worker"
     assert source["outside_nordic_update_interval_hours"] == 6
     assert source["model_engine_input"] is False
     assert source["coverage"] == ["formigal", "panticosa"]

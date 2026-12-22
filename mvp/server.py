@@ -103,6 +103,7 @@ def build_reliability_contract(
     now: datetime | None = None,
     area_row_counts: dict[str, int] | None = None,
     area_horizons: dict[str, int] | None = None,
+    area_variable_counts: dict[str, dict[str, int]] | None = None,
 ) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     source_status = [classify_source_status(item, now) for item in active_records]
@@ -135,8 +136,24 @@ def build_reliability_contract(
         area: int((area_horizons or {}).get(area, 0) or 0)
         for area in AREAS
     }
+    required_variables = {
+        "temperature_c": 24,
+        "relative_humidity_pct": 24,
+        "wind_speed_kmh": 24,
+        "wind_gust_kmh": 24,
+        "wet_bulb_c": 24,
+        "precipitation_mm": 12,
+    }
+    per_area_variable_counts = {
+        area: {
+            key: int(((area_variable_counts or {}).get(area, {}) or {}).get(key, 0) or 0)
+            for key in required_variables
+        }
+        for area in AREAS
+    }
     area_coverage_ok = all(
         per_area_rows[area] >= 24 and per_area_days[area] >= 7
+        and all(per_area_variable_counts[area][key] >= minimum for key, minimum in required_variables.items())
         for area in AREAS
     )
     if (
@@ -149,8 +166,9 @@ def build_reliability_contract(
     ):
         forecast_status = "error"
         forecast_reason = (
-            "Forecast requires at least 100 total rows, both resort feeds, "
-            "and at least 24 rows across 7 forecast days for each resort."
+            "Forecast requires at least 100 rows, both resort feeds, 24 rows and 7 days per resort, "
+            "plus 24 usable values for temperature, humidity, wind speed, gust and wet-bulb, "
+            "and 12 precipitation intervals per resort."
         )
     elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 720:
         forecast_status = "stale"
@@ -176,6 +194,8 @@ def build_reliability_contract(
             "rows": forecast_rows,
             "area_row_counts": per_area_rows,
             "area_horizons_days": per_area_days,
+            "area_variable_counts": per_area_variable_counts,
+            "required_variable_counts": required_variables,
             "last_ok": forecast_last_ok,
             "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
             "freshness_minutes": 720,
@@ -1018,6 +1038,14 @@ async def refresh_all() -> dict[str, Any]:
         ])
         area_row_counts = {area: len(forecasts[area].get("rows", [])) for area in AREAS}
         area_horizons = {area: int(forecasts[area].get("horizon_days") or 0) for area in AREAS}
+        required_fields = ("temperature_c", "relative_humidity_pct", "wind_speed_kmh", "wind_gust_kmh", "wet_bulb_c", "precipitation_mm")
+        area_variable_counts = {
+            area: {
+                field: sum(1 for row in forecasts[area].get("rows", []) if finite(row.get(field)) is not None)
+                for field in required_fields
+            }
+            for area in AREAS
+        }
         reliability = build_reliability_contract(
             reliability_sources,
             forecast_rows,
@@ -1025,6 +1053,7 @@ async def refresh_all() -> dict[str, Any]:
             generated,
             area_row_counts=area_row_counts,
             area_horizons=area_horizons,
+            area_variable_counts=area_variable_counts,
         )
         forecast_contract["area_row_counts"] = area_row_counts
         forecast_contract["area_horizons_days"] = area_horizons
@@ -1133,6 +1162,7 @@ def readiness_snapshot() -> dict[str, Any]:
             resort_rows = {area: int(area_row_counts.get(area, resort_rows[area]) or 0) for area in AREAS}
             forecast_rows = sum(resort_rows.values())
 
+        area_variable_counts = reliability_forecast.get("area_variable_counts", {}) if isinstance(reliability_forecast.get("area_variable_counts"), dict) else {}
         stored_horizons = reliability_forecast.get("area_horizons_days", {})
         if isinstance(stored_horizons, dict) and stored_horizons:
             area_horizons = {area: int(stored_horizons.get(area, 0) or 0) for area in AREAS}
@@ -1172,6 +1202,7 @@ def readiness_snapshot() -> dict[str, Any]:
         "forecast_rows": forecast_rows,
         "resort_rows": resort_rows,
         "area_horizons_days": area_horizons,
+        "area_variable_counts": area_variable_counts,
         "daily_days_by_area": daily_days,
         "horizon_days": horizon,
     }

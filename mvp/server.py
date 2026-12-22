@@ -1246,8 +1246,19 @@ async def refresh_all() -> dict[str, Any]:
             for area in AREAS:
                 if area not in forecasts and area in previous_forecasts:
                     fallback = dict(previous_forecasts[area])
-                    fallback["freshness"] = "STALE"
+                    model_stamp = parse_aware_timestamp(fallback.get("model_updated_at"))
+                    if model_stamp is None:
+                        fallback["freshness"] = "ERROR"
+                    else:
+                        model_age = (now_dt - model_stamp).total_seconds()
+                        if model_age < 0:
+                            fallback["freshness"] = "ERROR"
+                        elif model_age >= MAX_MODEL_AGE_SECONDS:
+                            fallback["freshness"] = "STALE"
+                        else:
+                            fallback["freshness"] = "LIVE"
                     fallback["reason"] = errors.get(area) or "Latest provider request failed; retaining last valid snapshot."
+                    fallback["latest_retrieval_error"] = errors.get(area)
                     forecasts[area] = fallback
             if not forecasts:
                 raise RuntimeError("MET Norway unavailable and no previous valid snapshot exists: " + json.dumps(errors, ensure_ascii=False))

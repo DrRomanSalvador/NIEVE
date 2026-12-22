@@ -71,7 +71,9 @@ def test_fusion_exposes_live_source_layers_without_promoting_unvalidated_data(mo
 
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["prediction_status"] == "AVAILABLE"
+    assert payload["prediction_status"] == "EXPERIMENTAL"
+    assert "synthetic, unobserved initial snowpack prior" in payload["prediction_reason"]
+    assert payload["prediction"]["status"] == "EXPERIMENTAL"
     assert payload["prediction"]["piste_count"] > 0
     layers = {item["source_id"]: item for item in payload["evidence_layers"]}
     assert {

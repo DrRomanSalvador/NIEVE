@@ -103,7 +103,7 @@ function renderValue(value,depth=0){
 }
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?"<div class='data-grid'>"+entries.map(([k,v])=>"<article class='data-card'><h3>"+esc(labelKey(k))+"</h3>"+renderValue(v,1)+"</article>").join("")+"</div>":"<p class='missing'>Sin dato disponible.</p>"}
 function table(headers,data){return data.length?"<div class='table-wrap'><table class='data-table'><thead><tr>"+headers.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+data.map(row=>"<tr>"+row.map(x=>"<td>"+esc(x??"sin dato")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":"<p class='missing'>Sin registros en el periodo.</p>"}
-function areaCards(areas){const states=effectiveForecastStates();return ["Formigal","Panticosa"].map(area=>{const row=areas?.[area]||{},state=states[area]||"UNKNOWN";return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='source-detail'>Estado de previsión: "+esc(state)+" · "+(state==="LIVE"?"vigente según timestamp del proveedor":"datos retenidos o ausentes; no usar como estado actual")+"</p><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>"}).join("")}
+function areaCards(areas){const states=effectiveForecastStates();return ["Formigal","Panticosa"].map(area=>{const raw=areas?.[area]||{},state=states[area]||"UNKNOWN",row=state==="LIVE"?raw:{};return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='source-detail'>Estado de previsión: "+esc(state)+" · "+(state==="LIVE"?"vigente según timestamp del proveedor":"datos retenidos o ausentes; no usar como estado actual")+"</p><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>"}).join("")}
 function effectiveAlertEvaluationStatus(a,states=effectiveForecastStates()){
  const values=Object.values(states);
  if(!values.length)return "UNKNOWN";
@@ -207,10 +207,8 @@ function renderForecast(){
  for(const [area,bundle] of Object.entries(areas)){
   const days=f.daily?.[area]||[],hourly=bundle.rows||[];
   const requested=bundle.requested_point||{},grid=bundle.model_grid_point||{};
-  const futureHourly=hourly.filter(x=>{const ms=Date.parse(x.valid_at);return Number.isFinite(ms)&&ms>=Date.now()}).slice(0,24);
-  const gustCoverage=futureHourly.filter(x=>x.wind_gust_kmh!=null).length;
   const freshnessState=effectiveForecastState(bundle);
-  const freshnessLabel=freshnessState==="LIVE"?"Vigente":freshnessState==="STALE"?"Desactualizada":freshnessState==="ERROR"?"Error de fuente":"Sin estado";
+  const freshnessLabel=freshnessState==="LIVE"?"Vigente":freshnessState==="STALE"?"Desactualizada":freshnessState==="ERROR"?"Error de fuente":freshnessState==="PARTIAL"?"Cobertura parcial":"Sin estado";
   html+="<h3>"+esc(area)+"</h3><p class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(freshnessLabel)+" · "+fmt(bundle.horizon_days,0)+" días</p>";
   html+="<p class='source-detail'>Cadencia del proveedor: aproximadamente seis horas. Esta previsión no es telemetría en tiempo real.</p>";
   html+="<p class='source-detail'>Modelo subyacente: "+esc(bundle.model_basis||f.model_basis||"sin dato")+"</p><p class='source-detail'>Modelo actualizado UTC: "+esc(bundle.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(bundle.retrieved_at||"sin dato")+"</p>";
@@ -218,6 +216,12 @@ function renderForecast(){
   const altitudeSource=requested.altitude_source==="operator_supplied_forecast_point"?"aportada por el operador":requested.altitude_source==="MET Norway model grid elevation"?"altitud de la celda del modelo MET Norway":"origen no declarado";
   html+="<p class='source-detail'>Punto solicitado: "+fmt(requested.latitude,4)+", "+fmt(requested.longitude,4)+" ("+esc(coordinateSource)+") · altitud de referencia "+fmt(requested.altitude_m,0)+" m ("+esc(altitudeSource)+") · celda del modelo: "+fmt(grid.latitude,4)+", "+fmt(grid.longitude,4)+" · "+fmt(grid.altitude_m,0)+" m</p>";
   html+="<p class='muted'>Modelo global de aproximadamente 9 km. El ajuste de altitud de MET Norway corrige la temperatura, no el viento; el proveedor recomienda cautela con el viento en relieve complejo. No es una previsión a escala de pista.</p>";
+  if(freshnessState!=="LIVE"){
+   html+="<p class='missing'>Previsión no vigente ("+esc(freshnessLabel)+"): valores y cobertura suprimidos. Consulte el histórico; no use estos datos para decisiones actuales. El estado no equivale a ausencia de riesgo.</p>";
+   continue;
+  }
+  const futureHourly=hourly.filter(x=>{const ms=Date.parse(x.valid_at);return Number.isFinite(ms)&&ms>=Date.now()}).slice(0,24);
+  const gustCoverage=futureHourly.filter(x=>x.wind_gust_kmh!=null).length;
   html+="<p class='source-detail'>Cobertura de rachas en los próximos pasos: "+gustCoverage+"/"+futureHourly.length+". La señal de viento requiere 24 valores horarios consecutivos; si no existen, la evaluación queda parcial.</p>";
   html+=table(["Fecha UTC","T mínima (muestras)","T máxima (muestras)","Precipitación (24 h completas)","Cobertura precip.","Pasos"],days.map(d=>[d.date,unit(d.temperature_min_c,"°C"),unit(d.temperature_max_c,"°C"),unit(d.precipitation_mm_sum_of_forecast_intervals,"mm"),(d.precipitation_coverage_status||"sin dato")+" · "+fmt(d.precipitation_coverage_hours,0)+" h",fmt(d.forecast_steps,0)]));
   html+="<h4>Próximas 24 horas</h4>"+table(["Fecha y hora UTC","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo"],futureHourly.map(x=>[x.valid_at,unit(x.temperature_c,"°C"),unit(x.precipitation_mm,"mm"),unit(x.wind_speed_kmh,"km/h"),unit(x.wind_gust_kmh,"km/h"),unit(x.wet_bulb_c,"°C")]));

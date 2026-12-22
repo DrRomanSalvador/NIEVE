@@ -10,7 +10,7 @@ Endpoint: `GET /api/v1/weather/met-norway?resort=formigal|panticosa`
 
 - MET Norway's official FAQ states that the data may be used commercially under CC BY 4.0.
 - Attribution shown in the application: **Data from MET Norway (CC BY 4.0)**.
-- The API requires an identifying `User-Agent` with application/version and a valid contact. The configured default is declared in `.env.example`; it can be overridden with `MET_NORWAY_USER_AGENT`.
+- The API requires an identifying `User-Agent` with application/version and a valid contact. The configured default points to this repository's enabled issue tracker, avoiding publication of a personal email address. It is declared in `.env.example` and can be overridden with `MET_NORWAY_USER_AGENT`.
 - Data are also described under the Norwegian Licence for Open Government Data (NLOD) 2.0 unless a product states otherwise.
 
 Official references:

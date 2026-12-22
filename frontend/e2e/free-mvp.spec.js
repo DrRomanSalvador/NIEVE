@@ -166,6 +166,11 @@ test("decision log appends locally, escapes notes, exports and merges imports wi
     alert_ref: null,
     snapshot_generated_at: null,
     forecast_model_updated_at: null,
+    forecast_retrieved_at: null,
+    forecast_freshness: "UNKNOWN",
+    forecast_source: "Unknown",
+    alerts_snapshot_generated_at: null,
+    alert_evaluation_status: "UNKNOWN",
     source: "manual_browser_entry",
     verification: "NOT_INDEPENDENTLY_VERIFIED"
   };

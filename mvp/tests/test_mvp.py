@@ -370,12 +370,34 @@ def install_ready_contracts(monkeypatch, tmp_path, *, panticosa_rows=60, pantico
     for name in server.CONTRACTS:
         (tmp_path / f"{name}.json").write_text("{}", encoding="utf-8")
 
+    now = datetime.now(timezone.utc)
+    updated = now.isoformat().replace("+00:00", "Z")
+    required_fields = {
+        "temperature_c": -2.0,
+        "relative_humidity_pct": 80.0,
+        "wind_speed_kmh": 18.0,
+        "wet_bulb_c": -3.0,
+        "precipitation_mm": 1.0,
+    }
+
+    def area_bundle(count):
+        return {
+            "rows": [dict(required_fields) for _ in range(count)],
+            "horizon_days": 9,
+            "freshness": "LIVE",
+            "model_updated_at": updated,
+        }
+
+    area_counts = {
+        area: {field: 24 for field in required_fields}
+        for area in server.AREAS
+    }
     contracts = {
         "forecast": {
             "horizon_days": min(9, panticosa_days),
             "areas": {
-                "Formigal": {"rows": [{} for _ in range(60)]},
-                "Panticosa": {"rows": [{} for _ in range(panticosa_rows)]},
+                "Formigal": area_bundle(60),
+                "Panticosa": area_bundle(panticosa_rows),
             },
             "daily": {
                 "Formigal": [{} for _ in range(9)],
@@ -387,7 +409,13 @@ def install_ready_contracts(monkeypatch, tmp_path, *, panticosa_rows=60, pantico
                 "status": "available",
                 "area_row_counts": {"Formigal": 60, "Panticosa": panticosa_rows},
                 "area_horizons_days": {"Formigal": 9, "Panticosa": panticosa_days},
-            }
+                "area_variable_counts": area_counts,
+                "required_variable_counts": {field: 24 for field in required_fields},
+            },
+            "source_status": [
+                {"id": f"met_norway_{area.lower()}", "status": "available", "source_updated_at": updated}
+                for area in server.AREAS
+            ],
         },
     }
     for name in server.CONTRACTS:

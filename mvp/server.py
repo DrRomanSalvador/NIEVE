@@ -1349,6 +1349,7 @@ def readiness_snapshot() -> dict[str, Any]:
     area_horizons = {area: 0 for area in AREAS}
     daily_days = {area: 0 for area in AREAS}
     area_variable_counts: dict[str, dict[str, int]] = {}
+    optional_variable_counts: dict[str, int] = {}
     forecast_status = "error"
     horizon = 0
     reason = "Forecast readiness has not been established."

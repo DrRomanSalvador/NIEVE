@@ -1018,6 +1018,12 @@ def make_planner(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dic
         "areas": areas,
         "thresholds": {"wet_bulb_c": threshold, "status": "UNVALIDATED_DEFAULT_NOT_OPERATOR_APPROVED"},
         "classification": "forecast_screening_only_not_machine_performance",
+        "source": "MET Norway Locationforecast 2.0",
+        "source_url": METNO_URL,
+        "model_updated_at_by_area": {
+            area: bundle.get("model_updated_at")
+            for area, bundle in forecasts.items()
+        },
         "reason": "; ".join(partial) if partial else None,
     }
 

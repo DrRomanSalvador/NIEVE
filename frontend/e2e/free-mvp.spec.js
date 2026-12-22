@@ -287,3 +287,39 @@ test("corrupted local decision log fails closed without overwriting existing bro
   const raw = await page.evaluate(() => localStorage.getItem("nieve.decision-log.v1"));
   expect(JSON.parse(raw)).toEqual([{ schema: "invalid" }]);
 });
+
+
+test("screening alert opens a prefilled operator decision entry", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  const data = structuredClone(fixtures);
+  data.alerts = {
+    ...data.alerts,
+    status: "EVALUATED",
+    alerts: [{
+      id: "Formigal-WIND-24H",
+      area: "Formigal",
+      type: "WIND_GUST",
+      severity: "SCREENING",
+      value_kmh: 72,
+      horizon: "24h",
+      window_start_utc: generated,
+      window_end_utc: "2026-12-23T00:00:00Z",
+      threshold_kmh: 60,
+      source: "MET Norway"
+    }]
+  };
+  await page.addInitScript(() => { Date.now = () => Date.parse("2026-12-22T00:00:00Z"); });
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
+  });
+  await page.goto("/");
+  await page.locator('[data-tab="alerts"]').click();
+  await page.locator("[data-log-alert]").click();
+  await expect(page.locator('[data-tab="history"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#decision-alert")).toHaveValue("Formigal-WIND-24H");
+  await expect(page.locator("#decision-resort")).toHaveValue("Formigal");
+  await expect(page.locator("#decision-kind")).toHaveValue("decision");
+});

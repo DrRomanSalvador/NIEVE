@@ -285,7 +285,8 @@ function render(){
  const c=contracts.conditions||{},f=contracts.forecast||{},a=contracts.alerts||{},r=contracts.reliability||{};
  const total=Object.values(contracts).filter(Boolean).length;
  const forecastRows=Object.values(f.areas||{}).reduce((n,x)=>n+(x.rows?.length||0),0);
- $("cockpit-status").textContent="Previsión: "+show(effectiveForecastStatus())+" · Observaciones de pista: no disponibles · Fuentes bloqueadas: "+fmt((r.blocked_sources||[]).length,0);
+ const forecastStatus=effectiveForecastStatus(),forecastStatusLabel=({AVAILABLE:"Disponible",AVAILABLE_WITH_WARNINGS:"Disponible con advertencias",PARTIAL:"Parcial",STALE:"Desactualizada",ERROR:"Error",UNKNOWN:"Sin dato"})[forecastStatus]||forecastStatus;
+ $("cockpit-status").textContent="Previsión: "+forecastStatusLabel+" · Observaciones de pista: no disponibles · Fuentes bloqueadas: "+fmt((r.blocked_sources||[]).length,0);
  const states=effectiveForecastStates(),visibleAlerts=(a.alerts||[]).filter(x=>states[x.area]==="LIVE");
  const resortHorizons=["Formigal","Panticosa"].map(area=>Number(f.areas?.[area]?.horizon_days));
  const horizonLabel=resortHorizons.every(value=>Number.isFinite(value)&&value>0)?fmt(Math.min(...resortHorizons),0)+" días":"incompleto";

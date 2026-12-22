@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "mvp" / "data" / "raw"
+CURRENT = SOURCE / "current"
+SNAPSHOTS = SOURCE / "snapshots"
+SITE = ROOT / "site"
+CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
+
+
+def main() -> None:
+    if not (ROOT / "mvp" / "index.html").is_file():
+        raise FileNotFoundError("mvp/index.html is missing")
+    SITE.mkdir(parents=True, exist_ok=True)
+    (SITE / "data" / "current").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "mvp" / "index.html", SITE / "index.html")
+    for name in CONTRACTS:
+        source = CURRENT / f"{name}.json"
+        if not source.is_file():
+            raise FileNotFoundError(f"current contract missing: {name}")
+        payload = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
+            raise ValueError(f"invalid contract: {name}")
+        if not payload.get("generated_at") or not payload.get("status"):
+            raise ValueError(f"contract metadata missing: {name}")
+        (SITE / "data" / "current" / f"{name}.json").write_text(
+            json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
+    if SNAPSHOTS.is_dir():
+        shutil.copytree(SNAPSHOTS, SITE / "data" / "snapshots", dirs_exist_ok=True)
+    print(f"Built static NIEVE site with {len(CONTRACTS)} validated contracts.")
+
+
+if __name__ == "__main__":
+    main()

@@ -690,3 +690,19 @@ def test_metno_request_cooldown_honours_expires_header():
     assert not server._metno_request_cooldown_active(
         bundle, now + timedelta(hours=2)
     )
+
+
+def test_metno_not_modified_response_preserves_stale_model_state(monkeypatch):
+    now = datetime.now(timezone.utc)
+    cached = {
+        "rows": [{"valid_at": now.isoformat().replace("+00:00", "Z")}],
+        "model_updated_at": (now - timedelta(hours=13)).isoformat().replace("+00:00", "Z"),
+        "last_modified": "Mon, 21 Dec 2026 12:00:00 GMT",
+        "source": "MET Norway Locationforecast 2.0",
+    }
+    async def not_modified(*args, **kwargs):
+        return None, now.isoformat().replace("+00:00", "Z"), {"expires": "Tue, 22 Dec 2026 12:00:00 GMT"}, True
+    monkeypatch.setattr(server, "get_json", not_modified)
+    result = asyncio.run(server.fetch_metno(object(), "Formigal", cached_bundle=cached))
+    assert result["freshness"] == "STALE"
+    assert result["model_updated_at"] == cached["model_updated_at"]

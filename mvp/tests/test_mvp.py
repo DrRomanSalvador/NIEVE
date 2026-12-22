@@ -141,6 +141,9 @@ def test_mobile_interface_has_ten_panels_and_pdf_action():
     assert "function renderPrintDocument" in html
     assert "Resumen por estación" in html
     assert "Próximas 24 horas" in html
+    assert "setInterval" in html
+    assert "./data/current/" in html
+    assert "precipitation_coverage_status" in html
     assert "@page{size:A4 portrait" in html
     assert "JSON.stringify(" not in html
     assert "Ã" not in html
@@ -500,3 +503,22 @@ def test_met_norway_age_one_hundred_fifty_minutes_is_stale():
         "freshness_minutes": 120,
     }
     assert server.classify_source_status(record, now)["status"] == "stale"
+
+
+def test_static_source_cache_requires_fresh_timezone_aware_timestamp():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    assert server._cached_source_is_fresh(
+        {"status": "AVAILABLE", "retrieved_at": (now - timedelta(minutes=60)).isoformat()},
+        120,
+        now,
+    )
+    assert not server._cached_source_is_fresh(
+        {"status": "AVAILABLE", "retrieved_at": (now - timedelta(minutes=121)).isoformat()},
+        120,
+        now,
+    )
+    assert not server._cached_source_is_fresh(
+        {"status": "AVAILABLE", "retrieved_at": "2026-12-20T11:00:00"},
+        120,
+        now,
+    )

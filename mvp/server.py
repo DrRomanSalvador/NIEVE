@@ -1425,6 +1425,12 @@ async def index():
     return FileResponse(ROOT / "index.html")
 
 
+def require_publication_ready(readiness: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(readiness, dict) or readiness.get("data_ready") is not True:
+        raise RuntimeError("FREE_MVP_NOT_READY: publication requires both resort forecasts to pass the readiness gate")
+    return readiness
+
+
 def readiness_snapshot() -> dict[str, Any]:
     counts = {}
     contract_count = 0

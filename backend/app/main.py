@@ -728,12 +728,13 @@ def sources():
     return {
         "met_norway_locationforecast": {
             "kind": "independent_global_weather_forecast_context",
-            "status": "implemented_on_demand_cached",
+            "status": "implemented_on_demand_cached_single_worker",
             "source_url": "https://api.met.no/weatherapi/locationforecast/2.0/complete",
             "license": "CC BY 4.0 / NLOD 2.0",
             "commercial_use_permitted": True,
             "attribution_required": True,
             "minimum_cache_seconds": 10800,
+            "cache_scope": "process_local_single_worker",
             "outside_nordic_update_interval_hours": 6,
             "coverage": ["formigal", "panticosa"],
             "model_engine_input": False,

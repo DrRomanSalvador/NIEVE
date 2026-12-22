@@ -241,7 +241,9 @@ function render(){
  const forecastRows=Object.values(f.areas||{}).reduce((n,x)=>n+(x.rows?.length||0),0);
  $("cockpit-status").textContent="Previsión: "+show(effectiveForecastStatus())+" · Observaciones de pista: no disponibles · Fuentes bloqueadas: "+fmt((r.blocked_sources||[]).length,0);
  const states=effectiveForecastStates(),visibleAlerts=(a.alerts||[]).filter(x=>states[x.area]==="LIVE");
- $("kpi-contracts").textContent=total+"/8";$("kpi-rows").textContent=fmt(forecastRows,0);$("kpi-days").textContent=fmt(f.horizon_days,0)+" días";$("kpi-alerts").textContent=fmt(visibleAlerts.length,0);
+ const resortHorizons=["Formigal","Panticosa"].map(area=>Number(f.areas?.[area]?.horizon_days));
+ const horizonLabel=resortHorizons.every(value=>Number.isFinite(value)&&value>0)?fmt(Math.min(...resortHorizons),0)+" días":"incompleto";
+ $("kpi-contracts").textContent=total+"/8";$("kpi-rows").textContent=fmt(forecastRows,0);$("kpi-days").textContent=horizonLabel;$("kpi-alerts").textContent=fmt(visibleAlerts.length,0);
  $("cockpit-resorts").innerHTML=areaCards(Object.fromEntries(Object.entries(f.areas||{}).map(([area,b])=>[area,b.rows?.[0]||{}])));
  meta("meta-cockpit",c);
  $("actual-data").innerHTML=areaCards(c.areas||{});meta("meta-actual",c);

@@ -1463,7 +1463,7 @@ async def index():
 
 def require_publication_ready(readiness: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(readiness, dict) or readiness.get("data_ready") is not True:
-        raise RuntimeError("FREE_MVP_NOT_READY: publication requires both resort forecasts to pass the readiness gate")
+        raise RuntimeError("FREE_MVP_NOT_READY: no resort passed the independent forecast readiness gate")
     return readiness
 
 
@@ -1483,7 +1483,8 @@ def readiness_snapshot() -> dict[str, Any]:
     area_variable_counts: dict[str, dict[str, int]] = {}
     optional_variable_counts: dict[str, dict[str, int]] = {}
     forecast_status = "error"
-    horizon = 0
+    ready_areas: list[str] = []
+    blocked_areas: dict[str, list[str]] = {area: [] for area in AREAS}
     reason = "Forecast readiness has not been established."
     try:
         forecast = read_contract("forecast")
@@ -1505,49 +1506,93 @@ def readiness_snapshot() -> dict[str, Any]:
 
         area_variable_counts = reliability_forecast.get("area_variable_counts", {}) if isinstance(reliability_forecast.get("area_variable_counts"), dict) else {}
         optional_variable_counts = reliability_forecast.get("optional_variable_counts", {}) if isinstance(reliability_forecast.get("optional_variable_counts"), dict) else {}
+        required_variable_counts = reliability_forecast.get("required_variable_counts", {})
         stored_horizons = reliability_forecast.get("area_horizons_days", {})
         if isinstance(stored_horizons, dict) and stored_horizons:
             area_horizons = {area: int(stored_horizons.get(area, 0) or 0) for area in AREAS}
         else:
             common_horizon = int(forecast.get("horizon_days") or 0)
             area_horizons = {area: common_horizon for area in AREAS}
-        horizon = min(area_horizons.values(), default=0)
 
         daily_areas = forecast.get("daily", {}) if isinstance(forecast.get("daily"), dict) else {}
         daily_days = {
             area: len(daily_areas.get(area, [])) if isinstance(daily_areas.get(area), list) else 0
             for area in AREAS
         }
+        source_records = reliability.get("source_status", [])
+        if not isinstance(source_records, list) or not source_records:
+            source_records = [*(reliability.get("sources", []) or []), *(reliability.get("blocked_sources", []) or [])]
+        source_status_by_id = {
+            str(item.get("id", "")).lower(): str(item.get("status", "unknown")).lower()
+            for item in source_records if isinstance(item, dict)
+        }
+        now = datetime.now(timezone.utc)
+        for area in AREAS:
+            bundle = forecast_areas.get(area)
+            if not isinstance(bundle, dict):
+                blocked_areas[area].append("forecast_missing")
+            else:
+                source_status = source_status_by_id.get(f"met_norway_{area.lower()}", "unknown")
+                if source_status != "available":
+                    blocked_areas[area].append(f"source_{source_status}")
+                if str(bundle.get("freshness", "")).upper() != "LIVE":
+                    blocked_areas[area].append(f"model_{str(bundle.get('freshness') or 'unknown').lower()}")
+                model_updated = parse_time(bundle.get("model_updated_at"))
+                if model_updated is None:
+                    blocked_areas[area].append("model_timestamp_missing_or_invalid")
+                else:
+                    model_age = (now - model_updated).total_seconds()
+                    if model_age < 0:
+                        blocked_areas[area].append("model_timestamp_in_future")
+                    elif model_age >= MAX_MODEL_AGE_SECONDS:
+                        blocked_areas[area].append("model_stale")
+            if resort_rows[area] < 24:
+                blocked_areas[area].append("fewer_than_24_forecast_rows")
+            if area_horizons[area] < 7:
+                blocked_areas[area].append("fewer_than_7_forecast_days")
+            if daily_days[area] < 7:
+                blocked_areas[area].append("fewer_than_7_daily_aggregates")
+            counts_for_area = area_variable_counts.get(area, {}) if isinstance(area_variable_counts, dict) else {}
+            if not isinstance(required_variable_counts, dict) or not required_variable_counts or not isinstance(counts_for_area, dict):
+                blocked_areas[area].append("required_variable_coverage_missing")
+            else:
+                for field, minimum in required_variable_counts.items():
+                    if int(counts_for_area.get(field, 0) or 0) < int(minimum):
+                        blocked_areas[area].append(f"insufficient_{field}_coverage")
+            if not blocked_areas[area]:
+                ready_areas.append(area)
 
-        ready = (
-            contract_count == len(CONTRACTS)
-            and forecast_status == "available"
-            and forecast_rows >= 100
-            and all(resort_rows[area] >= 24 for area in AREAS)
-            and all(area_horizons[area] >= 7 for area in AREAS)
-            and all(daily_days[area] >= 7 for area in AREAS)
-        )
-        reason = None if ready else (
-            "Readiness requires all contracts, an available forecast, at least 100 total rows, "
-            "24 rows and 7 forecast days per resort, and 7 daily aggregates per resort."
-        )
+        if contract_count != len(CONTRACTS):
+            reason = "Publication requires all eight contracts."
+        elif len(ready_areas) == len(AREAS):
+            reason = None
+        elif ready_areas:
+            unavailable = ", ".join(area for area in AREAS if area not in ready_areas)
+            reason = "Partial publication: " + ", ".join(ready_areas) + " is ready; " + unavailable + " is suppressed with explicit freshness and coverage status."
+        else:
+            reason = "No resort passes the independent forecast readiness gate."
+        ready = contract_count == len(CONTRACTS) and bool(ready_areas)
     except Exception as exc:
         ready = False
         reason = f"Readiness could not be established: {type(exc).__name__}."
 
+    publication_status = "AVAILABLE" if len(ready_areas) == len(AREAS) else "PARTIAL" if ready_areas else "ERROR"
     return {
         "data_ready": ready,
+        "publication_status": publication_status,
         "readiness_reason": reason,
         "contract_count": contract_count,
         "contracts": counts,
         "forecast_status": forecast_status,
         "forecast_rows": forecast_rows,
         "resort_rows": resort_rows,
+        "ready_areas": ready_areas,
+        "blocked_areas": blocked_areas,
         "area_horizons_days": area_horizons,
         "area_variable_counts": area_variable_counts,
         "optional_variable_counts": optional_variable_counts,
         "daily_days_by_area": daily_days,
-        "horizon_days": horizon,
+        "horizon_days": min(area_horizons.values(), default=0),
     }
 
 

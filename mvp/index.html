@@ -148,10 +148,17 @@ function renderReliability(r){
  const states=rawStates.map(item=>{
   const id=String(item.id||"").toLowerCase();
   const area=id.endsWith("_formigal")?"Formigal":id.endsWith("_panticosa")?"Panticosa":null;
-  if(!id.startsWith("met_norway_")||!area)return item;
-  const freshness=freshnessByArea[area]||"UNKNOWN";
-  const status=freshness==="LIVE"?"available":freshness==="STALE"?"stale":"error";
-  return {...item,status,reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason};
+  if(id.startsWith("met_norway_")&&area){
+   const freshness=freshnessByArea[area]||"UNKNOWN";
+   const status=freshness==="LIVE"?"available":freshness==="STALE"?"stale":"error";
+   return {...item,status,reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason};
+  }
+  if(String(item.status||"").toLowerCase()==="available"){
+   const stamp=Date.parse(item.last_ok||""),ageMinutes=Number.isFinite(stamp)?(Date.now()-stamp)/60000:null;
+   if(ageMinutes===null||ageMinutes<0)return {...item,status:"error",reason:"Timestamp de consulta ausente o futuro."};
+   if(ageMinutes>=Number(item.freshness_minutes||0))return {...item,status:"stale",reason:"La última consulta supera el límite de frescura declarado."};
+  }
+  return item;
  });
  const externalLink=(url,label)=>{try{const parsed=new URL(url);if(parsed.protocol!=="https:")return "";return "<a href='"+esc(parsed.href)+"' target='_blank' rel='noopener noreferrer'>"+esc(label)+"</a>"}catch(_){return ""}};
  const card=s=>{

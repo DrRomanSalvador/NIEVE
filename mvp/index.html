@@ -232,9 +232,12 @@ function renderForecast(){
 function renderMap(){
  const m=contracts.map||{},features=(m.features||[]).filter(f=>f?.geometry?.type==="LineString"&&Array.isArray(f.geometry.coordinates));
  const centres=m.centres||[],all=[];
+ const mapRetrieved=Date.parse(m.retrieved_at||""),mapAgeMinutes=Number.isFinite(mapRetrieved)?(Date.now()-mapRetrieved)/60000:null;
+ const mapFreshness=mapAgeMinutes===null||mapAgeMinutes<0?"ERROR":mapAgeMinutes>=Number(m.freshness_minutes||1440)?"STALE":String(m.status||"").toUpperCase()==="PARTIAL"?"PARTIAL":"AVAILABLE";
+ const mapFreshnessLabel=mapFreshness==="AVAILABLE"?"vigente":mapFreshness==="STALE"?"desactualizada":mapFreshness==="PARTIAL"?"parcial":"sin timestamp válido";
  features.forEach(f=>f.geometry.coordinates.forEach(p=>{if(Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1])))all.push([Number(p[0]),Number(p[1])])}));
  centres.forEach(p=>{if(Number.isFinite(Number(p.longitude))&&Number.isFinite(Number(p.latitude)))all.push([Number(p.longitude),Number(p.latitude)])});
- if(!all.length){$("map").innerHTML="<p class='missing'>Sin geometrías cartográficas disponibles.</p>";$("map-result").textContent="La cobertura OSM no ha devuelto elementos utilizables.";meta("meta-map",m);return}
+ if(!all.length){$("map").innerHTML="<p class='missing'>Sin geometrías cartográficas disponibles.</p>";$("map-result").textContent="La cobertura OSM no ha devuelto elementos utilizables · estado: "+mapFreshnessLabel+".";meta("meta-map",m);return}
  let minLon=Math.min(...all.map(p=>p[0])),maxLon=Math.max(...all.map(p=>p[0])),minLat=Math.min(...all.map(p=>p[1])),maxLat=Math.max(...all.map(p=>p[1]));
  if(maxLon-minLon<0.001){maxLon+=0.001;minLon-=0.001}if(maxLat-minLat<0.001){maxLat+=0.001;minLat-=0.001}
  const W=1000,H=560,P=48,project=p=>[P+(p[0]-minLon)/(maxLon-minLon)*(W-2*P),H-P-(p[1]-minLat)/(maxLat-minLat)*(H-2*P)];
@@ -242,7 +245,7 @@ function renderMap(){
  const paths=features.map(f=>{const points=f.geometry.coordinates.map(p=>project([Number(p[0]),Number(p[1])])).map(p=>p.map(x=>x.toFixed(1)).join(",")).join(" ");if(!points)return "";const aerial=Boolean(f.properties?.aerialway);return "<polyline points='"+points+"' fill='none' stroke='"+(aerial?"#d39b4a":"#58b9aa")+"' stroke-width='"+(aerial?2.2:2.8)+"' stroke-linecap='round' stroke-linejoin='round'"+(aerial?" stroke-dasharray='7 5'":"")+"/>"}).join("");
  const markers=centres.map(p=>{const [x,y]=project([Number(p.longitude),Number(p.latitude)]);return "<circle cx='"+x+"' cy='"+y+"' r='7' fill='#f1c66d' stroke='#172638' stroke-width='2'/><text x='"+(x+11)+"' y='"+(y-10)+"' fill='#edf4fa' font-size='17' font-weight='700'>"+esc(p.name)+"</text>"}).join("");
  $("map").innerHTML="<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Geometrías vectoriales OpenStreetMap de pistas y remontes; sin mapa base ni teselas externas'>"+grid+"<g>"+paths+"</g><g>"+markers+"</g><text x='"+P+"' y='"+(H-12)+"' fill='#91a5b8' font-size='12'>"+minLon.toFixed(3)+"°</text><text x='"+(W-P-90)+"' y='"+(H-12)+"' fill='#91a5b8' font-size='12'>"+maxLon.toFixed(3)+"°</text></svg>";
- $("map-result").textContent="Centros: "+centres.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · "+show(m.status)+" · vista vectorial sin teselas";
+ $("map-result").textContent="Centros: "+centres.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · frescura cartográfica: "+mapFreshnessLabel+" · consulta UTC: "+show(m.retrieved_at)+" · DEM UTC: "+show(m.elevation_retrieved_at)+" · vista vectorial sin teselas";
  meta("meta-map",m);
 }
 function render(){

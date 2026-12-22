@@ -22,7 +22,7 @@ async function fetchWithTimeout(input, options = {}) {
     throw error;
   }
 }
-const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
+const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, metNorwayPayload: null, metNorwayBusy: false, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -488,6 +488,104 @@ async function loadOfficialAvalancheBulletin() {
     renderOfficialAvalancheBulletin(state.avalanchePayload, true, error.message);
   } finally {
     state.avalancheBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+function renderMetNorwayForecast(payload, stale = false, errorMessage = "") {
+  const status = $("#met-norway-status");
+  const list = $("#met-norway-list");
+  const updated = $("#met-norway-updated");
+  if (!status || !list || !updated) return;
+  const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+  const metadata = payload?.metadata || {};
+  const resortLabel = payload?.resort === "panticosa" ? "Panticosa" : "Formigal";
+  const sourceUpdated = metadata.source_updated_at ? formatCapInstant(metadata.source_updated_at) : "No verificable";
+  const retrieved = metadata.retrieved_at ? formatCapInstant(metadata.retrieved_at) : "No disponible";
+  const formatMetric = (value, suffix, digits = 1) =>
+    Number.isFinite(value) ? Number(value).toFixed(digits) + suffix : "No disponible";
+
+  if (stale) {
+    status.textContent = "Consulta fallida: el estado actual de MET Norway no está verificado. " +
+      (rows.length ? "La última respuesta se conserva solo como referencia NO VERIFICADA. " : "") +
+      (errorMessage ? "(" + errorMessage + ")" : "");
+  } else if (payload?.status === "AVAILABLE" && rows.length) {
+    status.textContent = "Previsión disponible para " + resortLabel +
+      " · " + rows.length + " pasos temporales originales · horizonte " +
+      formatMetric(metadata.horizon_hours, " h", 0) + ".";
+  } else if (payload?.status === "DEGRADED" && rows.length) {
+    status.textContent = "Previsión degradada para " + resortLabel +
+      ". Comprueba la antigüedad de la fuente antes de utilizarla.";
+  } else {
+    status.textContent = "Fuente no disponible. No se muestran valores sustitutos ni se interpreta la ausencia de datos como ausencia de riesgo.";
+  }
+
+  if (!rows.length) {
+    list.innerHTML = '<p class="muted">No hay pasos de previsión verificables para esta estación.</p>';
+  } else {
+    const startMs = Date.parse(rows[0].time);
+    const targets = [0, 6, 12, 24, 48, 72, 120, 168];
+    const sample = [];
+    if (Number.isFinite(startMs)) {
+      for (const target of targets) {
+        const targetMs = startMs + target * 3600000;
+        const nearest = rows.reduce((best, row) =>
+          Math.abs(Date.parse(row.time) - targetMs) < Math.abs(Date.parse(best.time) - targetMs) ? row : best
+        , rows[0]);
+        if (nearest && !sample.some(item => item.time === nearest.time)) sample.push(nearest);
+      }
+    } else {
+      sample.push(...rows.slice(0, 8));
+    }
+    list.innerHTML = sample.map(row => {
+      const wind = formatMetric(row.wind_kmh, " km/h");
+      const gust = formatMetric(row.wind_gust_kmh, " km/h");
+      const precip = Number.isFinite(row.precipitation_mm)
+        ? Number(row.precipitation_mm).toFixed(1) + " mm / " +
+          (Number.isFinite(row.precipitation_period_hours) ? row.precipitation_period_hours + " h" : "intervalo no indicado")
+        : "No disponible";
+      const probability = formatMetric(row.precipitation_probability_pct, "%", 0);
+      return '<article class="official-alert-card' + (stale ? ' is-stale' : '') + '">' +
+        '<div class="official-alert-card-head"><strong>' + escapeHTML(formatCapInstant(row.time)) + '</strong>' +
+        '<span class="official-alert-severity">' + escapeHTML(row.symbol_code || "Sin símbolo") + '</span></div>' +
+        '<dl><div><dt>Temperatura</dt><dd>' + escapeHTML(formatMetric(row.temperature_c, " °C")) + '</dd></div>' +
+        '<div><dt>Viento / racha</dt><dd>' + escapeHTML(wind + " / " + gust) + '</dd></div>' +
+        '<div><dt>Precipitación del intervalo</dt><dd>' + escapeHTML(precip) + '</dd></div>' +
+        '<div><dt>Probabilidad de precipitación</dt><dd>' + escapeHTML(probability) + '</dd></div></dl>' +
+        '</article>';
+    }).join("");
+  }
+  updated.textContent = "MET Norway · " + (metadata.attribution || "atribución pendiente") +
+    " · actualización del proveedor: " + sourceUpdated +
+    " · última consulta: " + retrieved +
+    " · edad de la fuente: " + formatMetric(metadata.source_age_seconds, " s", 0) +
+    " · caché mínima: 3 h · precipitación por intervalo, no nieve acumulada.";
+}
+async function loadMetNorwayForecast() {
+  if (state.metNorwayBusy) return;
+  const resort = $("#resort")?.value || "formigal";
+  if (state.metNorwayPayload && state.metNorwayPayload.resort !== resort) {
+    state.metNorwayPayload = null;
+  }
+  state.metNorwayBusy = true;
+  const button = $("#met-norway-refresh");
+  if (button) button.disabled = true;
+  try {
+    const response = await fetchWithTimeout(
+      "/api/v1/weather/met-norway?resort=" + encodeURIComponent(resort),
+      { cache: "no-store" },
+    );
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const payload = await response.json();
+    if (!payload || payload.resort !== resort ||
+        !["AVAILABLE", "DEGRADED", "UNAVAILABLE"].includes(payload.status)) {
+      throw new Error("respuesta MET Norway no válida");
+    }
+    state.metNorwayPayload = payload;
+    renderMetNorwayForecast(payload);
+  } catch (error) {
+    renderMetNorwayForecast(state.metNorwayPayload, true, error.message);
+  } finally {
+    state.metNorwayBusy = false;
     if (button) button.disabled = false;
   }
 }
@@ -1541,7 +1639,7 @@ async function load() {
   }
 }
 $("#refresh").addEventListener("click", load);
-$("#resort").addEventListener("change", () => { state.selected = null; load(); });
+$("#resort").addEventListener("change", () => { state.selected = null; load(); loadMetNorwayForecast(); });
 $("#source").addEventListener("change", load);
 $("#sector").addEventListener("change", renderList);
 $("#filter").addEventListener("input", renderList);
@@ -1564,7 +1662,9 @@ configurePolling();
 configureRuntimeMode().then(loadCommercialSourceStatus).then(load).catch(() => load());
 $("#official-alerts-refresh").addEventListener("click", loadOfficialAemetAlerts);
 $("#official-avalanche-refresh").addEventListener("click", loadOfficialAvalancheBulletin);
+$("#met-norway-refresh").addEventListener("click", loadMetNorwayForecast);
 loadOfficialAemetAlerts();
+loadMetNorwayForecast();
 state.officialAlertTimer = window.setInterval(loadOfficialAemetAlerts, 60000);
 loadOfficialAvalancheBulletin();
 state.avalancheTimer = window.setInterval(loadOfficialAvalancheBulletin, 1800000);

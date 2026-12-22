@@ -1570,21 +1570,29 @@ def readiness_snapshot() -> dict[str, Any]:
                 blocked_areas[area].append("forecast_missing")
             else:
                 source_status = source_status_by_id.get(f"met_norway_{area.lower()}", "unknown")
-                if source_status == "error":
-                    area_warnings[area].append("latest_retrieval_failed_using_fresh_cached_model")
-                elif source_status != "available":
+                source_error = source_status == "error"
+                if source_status not in {"available", "error"}:
                     blocked_areas[area].append(f"source_{source_status}")
-                if str(bundle.get("freshness", "")).upper() != "LIVE":
+                model_fresh = str(bundle.get("freshness", "")).upper() == "LIVE"
+                if not model_fresh:
                     blocked_areas[area].append(f"model_{str(bundle.get('freshness') or 'unknown').lower()}")
                 model_updated = parse_aware_timestamp(bundle.get("model_updated_at"))
                 if model_updated is None:
+                    model_fresh = False
                     blocked_areas[area].append("model_timestamp_missing_or_invalid")
                 else:
                     model_age = (now - model_updated).total_seconds()
                     if model_age < 0:
+                        model_fresh = False
                         blocked_areas[area].append("model_timestamp_in_future")
                     elif model_age >= MAX_MODEL_AGE_SECONDS:
+                        model_fresh = False
                         blocked_areas[area].append("model_stale")
+                if source_error:
+                    if model_fresh:
+                        area_warnings[area].append("latest_retrieval_failed_using_fresh_cached_model")
+                    else:
+                        blocked_areas[area].append("source_error_without_fresh_last_good_model")
             if resort_rows[area] < 24:
                 blocked_areas[area].append("fewer_than_24_forecast_rows")
             bundle_rows = forecast_areas.get(area, {}).get("rows", []) if isinstance(forecast_areas.get(area), dict) else []

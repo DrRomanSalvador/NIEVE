@@ -299,3 +299,22 @@ def test_not_modified_response_uses_conditional_request_and_keeps_source_timesta
     assert result["metadata"]["last_checked_at"] >= now.isoformat()
     assert len(result["rows"]) == 49
     assert _Client.seen_headers["If-Modified-Since"] == last_modified
+
+
+
+def test_fetch_degrades_sparse_payload_even_when_time_horizon_is_24_hours(monkeypatch):
+    now = datetime.now(timezone.utc)
+    _Client.calls = 0
+    _Client.error = None
+    _Client.response = _Response(
+        _payload([0, 12, 24]),
+        headers={"Last-Modified": format_datetime(now - timedelta(minutes=5), usegmt=True)},
+    )
+    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 https://github.com/aramonnieve/NIEVE")
+    monkeypatch.setattr(provider.httpx, "AsyncClient", _Client)
+
+    result = asyncio.run(provider.fetch_met_norway_forecast("formigal"))
+
+    assert result["status"] == "DEGRADED"
+    assert result["metadata"]["row_count"] == 3
+    assert result["metadata"]["horizon_hours"] == 24

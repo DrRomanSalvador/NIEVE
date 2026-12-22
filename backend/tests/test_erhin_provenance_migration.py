@@ -15,6 +15,12 @@ VERSION = "20261217_002_erhin_historical_provenance"
 TABLES = {"erhin_source_artifact", "erhin_acquisition_attempt", "erhin_observation"}
 
 
+def _apply_base_schema(con):
+    """Start isolated migration tests from the same base schema as the app."""
+    con.execute((ROOT / "database/init.sql").read_text(encoding="utf-8"), prepare=False)
+    con.commit()
+
+
 def test_migration_is_additive_and_rollback_is_separate():
     text = (ROOT / "database/migrations" / f"{VERSION}.sql").read_text()
     assert "DROP TABLE" not in text.upper() and "TRUNCATE" not in text.upper()
@@ -39,6 +45,7 @@ def test_upgrade_idempotent_constrained_and_rollback():
         con = psycopg.connect(url)
         con.execute("CREATE EXTENSION IF NOT EXISTS postgis")
         con.commit()
+        _apply_base_schema(con)
         first = migrate.apply_migrations(con)
         assert VERSION in first
         migrate.apply_migrations(con)  # re-apply must not raise (idempotent DDL)

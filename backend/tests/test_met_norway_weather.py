@@ -319,3 +319,37 @@ def test_fetch_degrades_sparse_payload_even_when_time_horizon_is_24_hours(monkey
     assert result["status"] == "DEGRADED"
     assert result["metadata"]["row_count"] == 3
     assert result["metadata"]["horizon_hours"] == 24
+
+
+
+def test_fetch_rejects_provider_last_modified_timestamp_far_in_future(monkeypatch):
+    now = datetime.now(timezone.utc)
+    _Client.calls = 0
+    _Client.error = None
+    _Client.response = _Response(
+        _payload(),
+        headers={"Last-Modified": format_datetime(now + timedelta(hours=1), usegmt=True)},
+    )
+    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 https://github.com/aramonnieve/NIEVE")
+    monkeypatch.setattr(provider.httpx, "AsyncClient", _Client)
+
+    result = asyncio.run(provider.fetch_met_norway_forecast("formigal"))
+
+    assert result["status"] == "UNAVAILABLE"
+    assert result["rows"] == []
+    assert result["metadata"]["error_code"] == "ValueError"
+
+
+def test_fetch_without_provider_update_timestamp_is_degraded(monkeypatch):
+    now = datetime.now(timezone.utc)
+    _Client.calls = 0
+    _Client.error = None
+    _Client.response = _Response(_payload(), headers={})
+    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 https://github.com/aramonnieve/NIEVE")
+    monkeypatch.setattr(provider.httpx, "AsyncClient", _Client)
+
+    result = asyncio.run(provider.fetch_met_norway_forecast("formigal"))
+
+    assert result["status"] == "DEGRADED"
+    assert result["metadata"]["source_updated_at"] is None
+    assert result["metadata"]["stale"] is True

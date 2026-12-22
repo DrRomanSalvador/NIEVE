@@ -249,14 +249,19 @@ function isDecisionEntry(x){
  return Boolean(
   x&&typeof x==="object"&&x.schema==="nieve.decision.v1"&&
   typeof x.id==="string"&&x.id.length>=8&&x.id.length<=100&&
-  typeof x.created_at==="string"&&Number.isFinite(Date.parse(x.created_at))&&
+  typeof x.created_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.created_at)&&Number.isFinite(Date.parse(x.created_at))&&
   ["decision","outcome","review"].includes(x.kind)&&
   ["Formigal","Panticosa","Both"].includes(x.resort)&&
   ["monitor","act","no_action","confirmed","not_confirmed","unknown"].includes(x.action)&&
   typeof x.note==="string"&&x.note.length<=3000&&
   (x.alert_ref===null||typeof x.alert_ref==="string"&&x.alert_ref.length<=160)&&
   (x.snapshot_generated_at===null||typeof x.snapshot_generated_at==="string")&&
-  (x.forecast_model_updated_at===null||typeof x.forecast_model_updated_at==="string")&&
+  (x.forecast_model_updated_at===null||typeof x.forecast_model_updated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_model_updated_at))&&
+  (x.forecast_retrieved_at===null||typeof x.forecast_retrieved_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_retrieved_at))&&
+  (x.alerts_snapshot_generated_at===null||typeof x.alerts_snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.alerts_snapshot_generated_at))&&
+  ["LIVE","STALE","ERROR","UNKNOWN","PARTIAL"].includes(x.forecast_freshness)&&
+  typeof x.forecast_source==="string"&&x.forecast_source.length<=120&&
+  ["AVAILABLE","PARTIAL","STALE","UNKNOWN","ERROR"].includes(x.alert_evaluation_status)&&
   x.source==="manual_browser_entry"&&x.verification==="NOT_INDEPENDENTLY_VERIFIED"
  );
 }
@@ -264,7 +269,7 @@ function renderDecisionLog(){
  let entries;
  try{entries=readDecisionLog().sort((a,b)=>b.created_at.localeCompare(a.created_at))}
  catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
- $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
+ $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Modelo: "+esc(x.forecast_model_updated_at||"sin dato")+" · Estado previsión: "+esc(x.forecast_freshness)+" · Alertas: "+esc(x.alert_evaluation_status)+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
  const status=$("decision-status");if(status)status.textContent=entries.length+" entradas guardadas en este navegador · "+(entries[0]?"última: "+entries[0].created_at:"sin actividad");
 }
 function saveDecisionEntry(){
@@ -283,6 +288,11 @@ function saveDecisionEntry(){
   alert_ref:$("decision-alert").value.trim()||null,
   snapshot_generated_at:forecast.generated_at||null,
   forecast_model_updated_at:resort==="Both"?null:forecast.areas?.[resort]?.model_updated_at||null,
+  forecast_retrieved_at:resort==="Both"?null:forecast.areas?.[resort]?.retrieved_at||null,
+  forecast_freshness:resort==="Both"?"UNKNOWN":String(forecast.areas?.[resort]?.freshness||"UNKNOWN").toUpperCase(),
+  forecast_source:resort==="Both"?"Multiple / not selected":String(forecast.areas?.[resort]?.source||forecast.source||"Unknown"),
+  alerts_snapshot_generated_at:contracts.alerts?.generated_at||null,
+  alert_evaluation_status:String(contracts.alerts?.status||"UNKNOWN").toUpperCase(),
   source:"manual_browser_entry",
   verification:"NOT_INDEPENDENTLY_VERIFIED"
  };
@@ -297,7 +307,7 @@ function exportDecisionLog(){
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="nieve-decision-log-"+new Date().toISOString().slice(0,10)+".json";
- document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function importDecisionLog(file){
  try{

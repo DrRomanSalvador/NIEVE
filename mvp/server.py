@@ -214,8 +214,7 @@ def build_reliability_contract(
         for area in AREAS
     )
     if (
-        forecast_rows < 100
-        or forecast_age is None
+        forecast_age is None
         or forecast_age < 0
         or (not resort_feeds and not legacy_aggregate)
         or (resort_feeds and len(resort_feeds) < 2)

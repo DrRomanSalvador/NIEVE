@@ -478,7 +478,7 @@ def test_alerts_do_not_emit_from_stale_fallback_forecasts():
     } for index in range(24)]
     result = server.make_alerts({"Formigal": {"rows": rows, "freshness": "STALE"}}, "2026-12-20T00:00:00Z")
     assert result["alerts"] == []
-    assert result["status"] == "PARTIAL"
+    assert result["status"] == "STALE"
     assert "forecast_stale" in result["reason"]
 
 

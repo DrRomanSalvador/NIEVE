@@ -140,13 +140,32 @@ def parse_cap_message(xml_text: str, *, now: datetime | None = None) -> dict:
         if not regional:
             continue
         expires = _child_text(info, "expires")
-        active = True
-        if expires:
+        effective = _child_text(info, "effective") or _child_text(root, "sent")
+        onset = _child_text(info, "onset")
+
+        def cap_time(value: str | None) -> datetime | None:
+            if not value:
+                return None
             try:
-                expiry = datetime.fromisoformat(expires.replace("Z", "+00:00"))
-                active = expiry.tzinfo is not None and expiry > now
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
             except ValueError:
-                active = False
+                return None
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                return None
+            return parsed.astimezone(timezone.utc)
+
+        effective_at = cap_time(effective)
+        onset_at = cap_time(onset)
+        expires_at = cap_time(expires)
+        if effective_at is None or (onset is not None and onset_at is None) or (expires is not None and expires_at is None):
+            temporal_status = "UNKNOWN"
+        elif expires_at is not None and expires_at <= now.astimezone(timezone.utc):
+            temporal_status = "EXPIRED"
+        elif effective_at > now.astimezone(timezone.utc) or (onset_at is not None and onset_at > now.astimezone(timezone.utc)):
+            temporal_status = "SCHEDULED"
+        else:
+            temporal_status = "ACTIVE"
+
         records.append({
             "identifier": _child_text(root, "identifier"),
             "references": references,
@@ -161,12 +180,26 @@ def parse_cap_message(xml_text: str, *, now: datetime | None = None) -> dict:
             "severity": _child_text(info, "severity"),
             "urgency": _child_text(info, "urgency"),
             "certainty": _child_text(info, "certainty"),
-            "effective": _child_text(info, "effective"),
-            "onset": _child_text(info, "onset"),
+            "effective": effective,
+            "onset": onset,
             "expires": expires,
+            "temporal_status": temporal_status,
             "areas": areas,
-            "active": active and _child_text(root, "status") == "Actual"
+            "active": temporal_status == "ACTIVE" and _child_text(root, "status") == "Actual"
                       and _child_text(root, "msgType") in {"Alert", "Update"},
+        })
+    message_type = _child_text(root, "msgType")
+    if not records and message_type in {"Update", "Cancel"}:
+        records.append({
+            "identifier": _child_text(root, "identifier"),
+            "references": references,
+            "sender": _child_text(root, "sender"),
+            "sent": _child_text(root, "sent"),
+            "status": _child_text(root, "status"),
+            "message_type": message_type,
+            "temporal_status": "CANCELLED" if message_type == "Cancel" else "UNKNOWN",
+            "areas": [],
+            "active": False,
         })
     return {
         "source_id": SOURCE_ID,
@@ -277,6 +310,13 @@ async def fetch_official_aemet_alerts(*, force_refresh: bool = False) -> dict:
                 item for item in alerts
                 if item.get("active") and item.get("identifier") not in cancelled_or_replaced
             ]
+            scheduled = [
+                item for item in alerts
+                if item.get("temporal_status") == "SCHEDULED"
+                and item.get("status") == "Actual"
+                and item.get("message_type") in {"Alert", "Update"}
+                and item.get("identifier") not in cancelled_or_replaced
+            ]
             payload = {
                 "source_id": SOURCE_ID,
                 "source_owner": "Agencia Estatal de Meteorología",
@@ -288,6 +328,7 @@ async def fetch_official_aemet_alerts(*, force_refresh: bool = False) -> dict:
                 "fetched_at": datetime.now(timezone.utc).isoformat(),
                 "active_count": len(active),
                 "alerts": active,
+                "scheduled_alerts": scheduled,
                 "messages_seen": len(alerts),
                 "message_errors": errors,
                 "attribution": "Fuente: AEMET. Avisos oficiales de fenómenos meteorológicos adversos.",

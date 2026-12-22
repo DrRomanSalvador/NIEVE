@@ -37,11 +37,11 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 
 ## Freshness and persistence
 
-- MET Norway Locationforecast for Spain is refreshed no more often than every six hours, matching the global product update cadence and respecting the API's minimum three-hour interval for identical requests.
+- MET Norway Locationforecast for Spain is refreshed no more often than every six hours, matching the global product update cadence and respecting the API's minimum three-hour interval for identical requests. For locations outside the Nordic region, MET Norway documents that the underlying forecast source is ECMWF's global high-resolution model, updated four times per day; NIEVE calls the MET Norway API, not a direct ECMWF endpoint.
 - Browser re-queries the latest published contracts every five minutes while the page is visible.
 - Forecast freshness limit: 720 minutes, measured from the provider's `properties.meta.updated_at` model timestamp (not the time NIEVE downloaded it). Beyond that, the source is stale and the alert/planner engines abstain.
 - OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
-- Up to 168 hourly snapshots are retained in the deployment data branch. This is a short operational history, not a scientific backtest dataset.
+- Up to 168 six-hour refresh snapshots (about 42 days) are retained in the deployment data branch. This is an operational history, not a scientific backtest dataset.
 - Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
 
 ## Run locally

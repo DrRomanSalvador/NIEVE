@@ -20,9 +20,9 @@ Eight versioned JSON contracts feed ten mobile-first panels:
 | Source | Use | Limit |
 |---|---|---|
 | MET Norway Locationforecast 2.0 | Hourly and multi-day weather forecast for each resort | Global model resolution approximately 9 km; forecast, not station observation; altitude parameter adjusts temperature only, not wind; wind requires caution in complex terrain; snow depth and snowfall remain null |
-| OpenTopoData SRTM90m | Approximate centre elevations | Not official piste or lift geometry |
-| Overpass / OpenStreetMap | Community piste and aerialway geometry | Coverage may be incomplete; not operator-certified cartography |
-| Nominatim | On-demand geocoding in server mode | Rate-limited; unavailable in the static-only deployment |
+| OpenTopoData SRTM90m | Approximate centre elevations | Service terms/licence status are not independently verified; no commercial-reuse claim; not official piste or lift geometry |
+| Overpass / OpenStreetMap | Community piste and aerialway geometry | ODbL 1.0 attribution/share-alike; coverage may be incomplete; not operator-certified cartography |
+| Nominatim | On-demand geocoding in server mode | ODbL 1.0 for OSM data; separate Nominatim usage policy; disabled in static-only deployment |
 
 AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in this free MVP. Open-Meteo's free API is excluded because its service terms do not establish commercial-use rights.
 

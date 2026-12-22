@@ -34,7 +34,7 @@ def metno_payload(hours: int = 200) -> dict:
                 "next_1_hours": {"summary": {"symbol_code": "snow"}, "details": {"precipitation_amount": 1.5}},
             },
         })
-    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-0.3928, 42.7625, 1800]}, "properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat(), "units": {"air_temperature": "celsius", "relative_humidity": "%", "wind_speed": "m/s", "wind_speed_of_gust": "m/s", "precipitation_amount": "mm", "air_pressure_at_sea_level": "hPa", "cloud_area_fraction": "%"}}, "timeseries": timeseries}}
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-0.3593, 42.7771, 1800]}, "properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat(), "units": {"air_temperature": "celsius", "relative_humidity": "%", "wind_speed": "m/s", "wind_speed_of_gust": "m/s", "precipitation_amount": "mm", "air_pressure_at_sea_level": "hPa", "cloud_area_fraction": "%"}}, "timeseries": timeseries}}
 
 
 def valid_products() -> dict:
@@ -569,7 +569,7 @@ def test_fetch_metno_rejects_forecast_with_less_than_seven_future_days(monkeypat
 def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
     async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
         payload = metno_payload(220)
-        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
+        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], 1850]
         return payload, server.now_utc(), {}, False
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
@@ -581,17 +581,19 @@ def test_fetch_metno_requests_four_decimal_coordinates_and_station_altitude(monk
     async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
         captured.update(params or {})
         payload = metno_payload(220)
-        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
+        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], 1850]
         return payload, server.now_utc(), {}, False
 
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
 
-    assert captured == {"lat": 42.7044, "lon": -0.2753, "altitude": 1850}
+    assert captured == {"lat": 42.7044, "lon": -0.2753}
     assert result["model_updated_at"]
     assert result["freshness"] == "LIVE"
     assert result["rows"][0]["pressure_at_altitude_estimated_hpa"] is not None
     assert result["rows"][0]["wet_bulb_c"] is not None
+    assert result["requested_point"]["altitude_m"] == 1850
+    assert result["requested_point"]["altitude_source"] == "MET Norway model grid elevation"
 
 
 def test_wet_bulb_requires_pressure_and_responds_to_altitude_pressure():
@@ -651,6 +653,12 @@ def test_fetch_metno_uses_if_modified_since_and_reuses_304_cache(monkeypatch):
         "model_updated_at": server.now_utc(),
         "last_modified": "Tue, 22 Dec 2026 12:00:00 GMT",
         "source": "MET Norway",
+        "requested_point": {
+            "latitude": server.AREAS["Formigal"]["latitude"],
+            "longitude": server.AREAS["Formigal"]["longitude"],
+            "altitude_m": 1800,
+            "altitude_source": "operator_supplied_forecast_point",
+        },
     }
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Formigal", cached_bundle=cached))

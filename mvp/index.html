@@ -151,9 +151,10 @@ function renderReliability(r){
   const id=String(item.id||"").toLowerCase();
   const area=id.endsWith("_formigal")?"Formigal":id.endsWith("_panticosa")?"Panticosa":null;
   if(id.startsWith("met_norway_")&&area){
-   const freshness=freshnessByArea[area]||"UNKNOWN";
-   const status=freshness==="LIVE"?"available":freshness==="STALE"?"stale":"error";
-   return {...item,status,reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason};
+   const freshness=freshnessByArea[area]||"UNKNOWN",rawStatus=String(item.status||"").toLowerCase();
+   const status=["error","blocked","disabled"].includes(rawStatus)?rawStatus:freshness==="LIVE"?"available":freshness==="STALE"?"stale":"error";
+   const reason=rawStatus==="error"||rawStatus==="blocked"?item.reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason;
+   return {...item,status,reason};
   }
   if(String(item.status||"").toLowerCase()==="available"){
    const stamp=Date.parse(item.last_ok||""),ageMinutes=Number.isFinite(stamp)?(Date.now()-stamp)/60000:null;

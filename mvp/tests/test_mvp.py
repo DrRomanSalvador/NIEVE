@@ -980,3 +980,35 @@ def test_static_builder_rejects_mixed_contract_generations():
     payloads["alerts"] = {**payloads["alerts"], "generated_at": "2026-12-22T06:00:00Z"}
     with pytest.raises(ValueError, match="atomic refresh generation"):
         builder.validate_contract_payloads(payloads)
+
+
+def test_atomic_contract_publication_recovers_backup_when_current_directory_is_missing(tmp_path, monkeypatch):
+    data_root = tmp_path / "data"
+    current = data_root / "current"
+    backup = data_root / ".previous"
+    backup.mkdir(parents=True)
+    (backup / "forecast.json").write_text('{"schema_version":"1.0"}', encoding="utf-8")
+    monkeypatch.setattr(server, "DATA_ROOT", data_root)
+    monkeypatch.setattr(server, "CURRENT_DIR", current)
+
+    server.recover_atomic_publication()
+
+    assert (current / "forecast.json").is_file()
+    assert not backup.exists()
+
+
+def test_atomic_contract_publication_keeps_current_and_discards_stale_backup(tmp_path, monkeypatch):
+    data_root = tmp_path / "data"
+    current = data_root / "current"
+    backup = data_root / ".previous"
+    current.mkdir(parents=True)
+    backup.mkdir(parents=True)
+    (current / "version.txt").write_text("new", encoding="utf-8")
+    (backup / "version.txt").write_text("old", encoding="utf-8")
+    monkeypatch.setattr(server, "DATA_ROOT", data_root)
+    monkeypatch.setattr(server, "CURRENT_DIR", current)
+
+    server.recover_atomic_publication()
+
+    assert (current / "version.txt").read_text(encoding="utf-8") == "new"
+    assert not backup.exists()

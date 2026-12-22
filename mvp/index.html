@@ -229,7 +229,7 @@ function effectiveForecastStatus(){
  if(freshness!=="AVAILABLE")return freshness;
  const declared=String(contracts.reliability?.forecast?.status||contracts.forecast?.status||"UNKNOWN").toUpperCase();
  const freshCachedSourceError=["Formigal","Panticosa"].some(area=>forecastSourceStatus(area)==="error"&&effectiveModelTimestampState(contracts.forecast?.areas?.[area],area)==="LIVE");
- if(declared==="ERROR"&&freshCachedSourceError)return "AVAILABLE_WITH_WARNINGS";
+ if(["ERROR","PARTIAL"].includes(declared)&&freshCachedSourceError)return "AVAILABLE_WITH_WARNINGS";
  if(["ERROR","STALE","PARTIAL"].includes(declared))return declared;
  return freshness;
 }

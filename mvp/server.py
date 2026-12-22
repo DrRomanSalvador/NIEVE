@@ -1463,7 +1463,8 @@ async def index():
 
 def require_publication_ready(readiness: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(readiness, dict) or readiness.get("data_ready") is not True:
-        raise RuntimeError("FREE_MVP_NOT_READY: no resort passed the independent forecast readiness gate")
+        reason = readiness.get("readiness_reason") if isinstance(readiness, dict) else None
+        raise RuntimeError("FREE_MVP_NOT_READY: " + str(reason or "publication readiness could not be established"))
     return readiness
 
 

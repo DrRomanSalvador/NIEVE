@@ -163,7 +163,7 @@ test("decision log appends locally, escapes notes, exports and merges imports wi
     resort: "Panticosa",
     action: "confirmed",
     note: "Condición observada por el operador.",
-    alert_ref: null,
+    alert_ref: "Panticosa-WIND-24H",
     snapshot_generated_at: null,
     forecast_model_updated_at: null,
     forecast_retrieved_at: null,

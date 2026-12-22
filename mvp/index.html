@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c2c">
 <title>NIEVE · Pirineo</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:dark;--bg:#0b1421;--panel:#142337;--line:#29415a;--ink:#edf5ff;--muted:#a9bbce;--accent:#70d9c6;--warn:#e9c47a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
@@ -19,7 +18,7 @@ button[aria-selected=true]{border-color:var(--accent);color:var(--accent)}
 .metric{font-size:23px;font-weight:750;overflow-wrap:anywhere}.muted,.meta{color:var(--muted);font-size:12px}.meta{border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
 .row{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.row:first-child{border-top:0}
 .table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
-#map{height:390px;border-radius:10px;background:#d7e1e9;color:#152233;z-index:1}
+#map{height:390px;border-radius:10px;background:#0b1826;color:#edf4fa;overflow:hidden}#map svg{width:100%;height:100%;display:block}
 input{min-width:0;background:#0b1421;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
 form{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.notice{border-left:3px solid var(--warn);padding:8px 11px;color:var(--muted);background:#19283a}
 .actions{display:flex;justify-content:flex-end;margin-top:12px}.status{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:2px 9px;font-size:12px;color:var(--accent)}.source-item{border-top:1px solid var(--line);padding:10px 0}.source-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.source-badge{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:2px 9px;font-size:12px;text-transform:uppercase}.source-badge.available{color:#69d6a5;border-color:#31845f}.source-badge.stale{color:#f0c36d;border-color:#9c7633}.source-badge.blocked,.source-badge.disabled{color:#aab5c2;border-color:#647184}.source-badge.error{color:#ff8585;border-color:#a94c4c}.source-detail{color:var(--muted);font-size:12px;margin-top:4px}.source-item{border-top:1px solid var(--line);padding:10px 0}.source-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -49,7 +48,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 </section>
 <section id="actual" class="view" hidden><div class="panel"><h2>Estado actual</h2><p class="notice">Los valores siguientes son el primer paso de la previsión MET Norway; no son observaciones de estación ni mediciones de nieve.</p><div id="actual-data">sin dato</div><div id="meta-actual" class="meta"></div></div></section>
 <section id="forecast" class="view" hidden><div class="panel"><h2>Previsión</h2><div id="forecast-data">sin dato</div><div id="meta-forecast" class="meta"></div></div></section>
-<section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><form id="geocode-form"><input id="geocode-query" placeholder="Buscar lugar en el mapa" aria-label="Buscar lugar"><button type="submit">Buscar</button></form><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
+<section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
 <section id="history" class="view" hidden><div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div></section>
 <section id="alerts" class="view" hidden><div class="panel"><h2>Alertas de cribado · máximo 24 h</h2><div id="alerts-data">sin dato</div><div id="meta-alerts" class="meta"></div></div></section>
 <section id="compare" class="view" hidden><div class="panel"><h2>Comparador Formigal / Panticosa</h2><div id="compare-data">sin dato</div><div id="meta-compare" class="meta"></div></div></section>
@@ -59,7 +58,6 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 </main>
 <footer>© OpenStreetMap contributors · MET Norway · OpenTopoData · Overpass API · Nominatim. Las estimaciones no representan mediciones de pista ni avisos oficiales. Los datos ausentes se muestran como «sin dato».</footer>
 <section id="print-document" aria-label="Informe ejecutivo NIEVE"></section>
-<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const names=["conditions","forecast","map","history","alerts","comparison","planner","reliability"];
 const $=id=>document.getElementById(id);
@@ -92,7 +90,7 @@ function table(headers,data){return data.length?"<div class='table-wrap'><table 
 function areaCards(areas){return Object.entries(areas||{}).map(([area,row])=>"<article class='data-card'><h3>"+esc(area)+"</h3><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>").join("")||"<p class='missing'>Sin datos de estación.</p>"}
 function renderAlerts(a){const items=a.alerts||[];const thresholdNote="<p class='muted'>Umbrales de cribado: "+esc(a.thresholds?.precipitation_24h_mm??"sin dato")+" mm/24 h y "+esc(a.thresholds?.wind_gust_24h_kmh??"sin dato")+" km/h. Estado: "+esc(a.thresholds?.status||"no declarado")+"; no son umbrales operativos aprobados.</p>";return thresholdNote+(items.length?items.map(x=>"<article class='alert-card'><div class='source-head'><b>"+esc(x.area)+" · "+esc(String(x.type||"Alerta").replaceAll("_"," "))+"</b><span class='source-badge "+(String(x.severity).toLowerCase()==="high"?"error":"stale")+"'>"+esc(x.severity||"sin severidad")+"</span></div><div>"+esc(x.value_mm!=null?fmt(x.value_mm)+" mm":x.value_kmh!=null?fmt(x.value_kmh)+" km/h":"sin valor")+" · "+esc(x.horizon||"24h")+"</div><div class='source-detail'>Ventana: "+esc(x.window_hours)+" h · Fuente: "+esc(x.source)+" · Clasificación: no oficial.</div></article>").join(""):"<p class='missing'>No hay alertas de cribado publicadas. Esto no equivale a ausencia de riesgo.</p>"}
 function renderPlanner(p){const note="<p class='muted'>Umbral de bulbo húmedo: "+esc(p.thresholds?.wet_bulb_c??"sin dato")+" °C · "+esc(p.thresholds?.status||"umbral no validado")+". Solo se cuentan intervalos horarios consecutivos con ambos extremos bajo el umbral.</p>";return note+(Object.entries(p.areas||{}).map(([area,x])=>"<article class='data-card'><h3>"+esc(area)+"</h3><div class='metric-card'><span>Horas favorables estimadas</span><strong>"+unit(x.favourable_forecast_hours_screening,"h",0)+"</strong></div><p>"+esc(x.status||"sin dato")+" · intervalos evaluados: "+fmt(x.evaluated_hourly_intervals,0)+"</p><p class='source-detail'>"+esc(x.reason||"Ventana meteorológica candidata; comprobar límites técnicos y autorización.")+"</p></article>").join("")||"<p class='missing'>Sin datos de planificador.</p>")}
-let contracts={},mapInstance=null,mapLayer=null;
+let contracts={};
 async function get(name){
  const paths=["/data/"+name+".json","./data/current/"+name+".json"];
  let lastError=null;
@@ -131,7 +129,22 @@ function renderForecast(){
  }
  $("forecast-data").innerHTML=html||"<p class='missing'>No hay previsión disponible.</p>";meta("meta-forecast",f)
 }
-function renderMap(){const m=contracts.map||{};if(!window.L){$("map-result").textContent="Leaflet no disponible. Centros: "+(m.centres||[]).map(p=>p.name+" ("+p.latitude+", "+p.longitude+")").join("; ");return}if(!mapInstance){mapInstance=L.map("map").setView([42.74,-0.34],11);L.tileLayer(m.tile_url||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:m.attribution||"© OpenStreetMap contributors"}).addTo(mapInstance);mapLayer=L.geoJSON(null,{style:()=>({color:"#2d8e86",weight:3})}).addTo(mapInstance)}mapLayer.clearLayers();(m.features||[]).forEach(f=>mapLayer.addData(f));const points=m.centres||[];points.forEach(p=>L.marker([p.latitude,p.longitude]).addTo(mapInstance).bindPopup("<b>"+esc(p.name)+"</b><br>Altitud: "+fmt(p.elevation_m,0)+" m"));if(points.length)mapInstance.fitBounds(points.map(p=>[p.latitude,p.longitude]),{padding:[25,25]});$("map-result").textContent="Centros: "+points.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · "+show(m.status);meta("meta-map",m)}
+function renderMap(){
+ const m=contracts.map||{},features=(m.features||[]).filter(f=>f?.geometry?.type==="LineString"&&Array.isArray(f.geometry.coordinates));
+ const centres=m.centres||[],all=[];
+ features.forEach(f=>f.geometry.coordinates.forEach(p=>{if(Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1])))all.push([Number(p[0]),Number(p[1])])}));
+ centres.forEach(p=>{if(Number.isFinite(Number(p.longitude))&&Number.isFinite(Number(p.latitude)))all.push([Number(p.longitude),Number(p.latitude)])});
+ if(!all.length){$("map").innerHTML="<p class='missing'>Sin geometrías cartográficas disponibles.</p>";$("map-result").textContent="La cobertura OSM no ha devuelto elementos utilizables.";meta("meta-map",m);return}
+ let minLon=Math.min(...all.map(p=>p[0])),maxLon=Math.max(...all.map(p=>p[0])),minLat=Math.min(...all.map(p=>p[1])),maxLat=Math.max(...all.map(p=>p[1]));
+ if(maxLon-minLon<0.001){maxLon+=0.001;minLon-=0.001}if(maxLat-minLat<0.001){maxLat+=0.001;minLat-=0.001}
+ const W=1000,H=560,P=48,project=p=>[P+(p[0]-minLon)/(maxLon-minLon)*(W-2*P),H-P-(p[1]-minLat)/(maxLat-minLat)*(H-2*P)];
+ const grid=Array.from({length:5},(_,i)=>{const x=P+i*(W-2*P)/4,y=P+i*(H-2*P)/4;return "<line x1='"+x+"' y1='"+P+"' x2='"+x+"' y2='"+(H-P)+"' stroke='#26394b' stroke-width='1'/><line x1='"+P+"' y1='"+y+"' x2='"+(W-P)+"' y2='"+y+"' stroke='#26394b' stroke-width='1'/>"}).join("");
+ const paths=features.map(f=>{const points=f.geometry.coordinates.map(p=>project([Number(p[0]),Number(p[1])])).map(p=>p.map(x=>x.toFixed(1)).join(",")).join(" ");if(!points)return "";const aerial=Boolean(f.properties?.aerialway);return "<polyline points='"+points+"' fill='none' stroke='"+(aerial?"#d39b4a":"#58b9aa")+"' stroke-width='"+(aerial?2.2:2.8)+"' stroke-linecap='round' stroke-linejoin='round'"+(aerial?" stroke-dasharray='7 5'":"")+"'/>"}).join("");
+ const markers=centres.map(p=>{const [x,y]=project([Number(p.longitude),Number(p.latitude)]);return "<circle cx='"+x+"' cy='"+y+"' r='7' fill='#f1c66d' stroke='#172638' stroke-width='2'/><text x='"+(x+11)+"' y='"+(y-10)+"' fill='#edf4fa' font-size='17' font-weight='700'>"+esc(p.name)+"</text>"}).join("");
+ $("map").innerHTML="<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Geometrías vectoriales OpenStreetMap de pistas y remontes; sin mapa base ni teselas externas'>"+grid+"<g>"+paths+"</g><g>"+markers+"</g><text x='"+P+"' y='"+(H-12)+"' fill='#91a5b8' font-size='12'>"+minLon.toFixed(3)+"°</text><text x='"+(W-P-90)+"' y='"+(H-12)+"' fill='#91a5b8' font-size='12'>"+maxLon.toFixed(3)+"°</text></svg>";
+ $("map-result").textContent="Centros: "+centres.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · "+show(m.status)+" · vista vectorial sin teselas";
+ meta("meta-map",m);
+}
 function render(){
  const c=contracts.conditions||{},f=contracts.forecast||{},a=contracts.alerts||{},r=contracts.reliability||{};
  const total=Object.values(contracts).filter(Boolean).length;
@@ -195,9 +208,9 @@ async function boot(){
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshContracts(false)});
  window.addEventListener("online",()=>refreshContracts(false));
 }
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab);if(b.dataset.tab==="map-panel"){renderMap();if(mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50)}}));
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab);if(b.dataset.tab==="map-panel")renderMap()}));
 window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1));const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');if(tab)tab.click()});
-$("geocode-form").addEventListener("submit",async e=>{e.preventDefault();const q=$("geocode-query").value.trim();if(q.length<2)return;$("map-result").textContent="Buscando…";try{const r=await fetch("/api/geocode?q="+encodeURIComponent(q));const d=await r.json();$("map-result").textContent=d.status==="AVAILABLE"?d.results.map(x=>x.display_name).join(" · "):"Nominatim: "+show(d.reason);if(d.results?.[0]&&mapInstance)mapInstance.setView([Number(d.results[0].lat),Number(d.results[0].lon)],13)}catch(_){$("map-result").textContent="Búsqueda no disponible; intenta más tarde."}});
+
 $("print-report").addEventListener("click",()=>{renderPrintDocument();document.body.classList.add("printing-report");window.print()});window.addEventListener("afterprint",()=>document.body.classList.remove("printing-report"));
 boot();
 </script>

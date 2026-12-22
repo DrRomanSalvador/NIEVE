@@ -4,7 +4,7 @@ This is a public-source decision-support dashboard for Formigal and Panticosa, b
 
 ## What it publishes
 
-Eight versioned JSON contracts feed ten mobile-first panels:
+Eight versioned JSON contracts feed eleven mobile-first panels:
 
 - Conditions and forecast
 - OpenStreetMap piste/lift geometry and resort centres

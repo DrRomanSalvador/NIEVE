@@ -62,6 +62,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <label for="decision-note">Nota y evidencia observada</label><textarea id="decision-note" rows="3" maxlength="3000" placeholder="Describe qué se decidió o qué ocurrió; distingue observación de interpretación."></textarea>
 <div class="actions"><button id="decision-save" type="button">Añadir entrada</button><button id="decision-export" type="button">Exportar JSON</button><label class="action" for="decision-import">Importar y combinar JSON</label><input id="decision-import" type="file" accept="application/json,.json" hidden></div>
 <p id="decision-status" class="muted" aria-live="polite">Registro local vacío.</p>
+<div id="decision-evaluation"></div>
 <div id="decision-data"></div>
 </div>
 </section>
@@ -314,6 +315,17 @@ function renderDecisionLog(){
  try{entries=readDecisionLog().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
  catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
  $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Modelo: "+esc(x.forecast_model_updated_at||"sin dato")+" · Estado previsión: "+esc(x.forecast_freshness)+" · Alertas: "+esc(x.alert_evaluation_status)+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
+ const groups=new Map();
+ for(const entry of entries){
+  if(entry.kind==="review")continue;
+  const key=entry.resort+"::"+(entry.alert_ref||"SIN_REFERENCIA");
+  if(!groups.has(key))groups.set(key,{resort:entry.resort,alert_ref:entry.alert_ref||"Sin referencia",decisions:0,confirmed:0,not_confirmed:0,unknown:0});
+  const group=groups.get(key);
+  if(entry.kind==="decision")group.decisions+=1;
+  if(entry.kind==="outcome"&&["confirmed","not_confirmed","unknown"].includes(entry.action))group[entry.action==="confirmed"?"confirmed":entry.action==="not_confirmed"?"not_confirmed":"unknown"]+=1;
+ }
+ const evaluations=[...groups.values()].map(x=>[x.resort,x.alert_ref,x.decisions,x.confirmed,x.not_confirmed,x.unknown,Math.max(0,x.decisions-x.confirmed-x.not_confirmed-x.unknown)]);
+ $("decision-evaluation").innerHTML="<h3>Revisión de resultados anotados</h3><p class='muted'>Conteos manuales por referencia; no son métricas de precisión ni un backtest. Las observaciones no están verificadas de forma independiente.</p>"+table(["Estación","Referencia","Decisiones","Confirmada","No confirmada","No verificable","Pendiente"],evaluations);
  const status=$("decision-status");if(status)status.textContent=entries.length+" entradas guardadas en este navegador · "+(entries[0]?"última: "+entries[0].created_at:"sin actividad");
 }
 function saveDecisionEntry(){

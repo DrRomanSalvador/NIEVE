@@ -434,6 +434,8 @@ def test_daily_precipitation_is_null_when_calendar_day_coverage_is_incomplete():
     result = server.daily_summary(rows)[0]
     assert result["precipitation_mm_sum_of_forecast_intervals"] is None
     assert result["precipitation_coverage_status"] == "PARTIAL"
+    assert result["temperature_sample_count"] == 2
+    assert result["temperature_coverage_status"] == "SAMPLED_NOT_COMPLETE_DAILY_EXTREMA"
     assert result["precipitation_coverage_hours"] == 23.0
 
 

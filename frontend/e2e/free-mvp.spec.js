@@ -231,3 +231,59 @@ test("browser-local journal persists a decision and its manually observed outcom
   expect(entries[0].verification).toBe("NOT_INDEPENDENTLY_VERIFIED");
   expect(entries[0].snapshot_generated_at).toBe(generated);
 });
+
+
+test("published forecast expires in the browser and stale-area alerts and planner windows are suppressed", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  const data = structuredClone(fixtures);
+  data.alerts = {
+    ...data.alerts,
+    status: "AVAILABLE",
+    alerts: [
+      { area: "Formigal", type: "WIND_GUST", value_kmh: 72, horizon: "24h", source: "MET Norway" },
+      { area: "Panticosa", type: "PRECIPITATION", value_mm: 25, horizon: "24h", source: "MET Norway" }
+    ]
+  };
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
+  });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const originalNow = Date.now;
+    Date.now = () => originalNow() + 13 * 60 * 60 * 1000;
+  });
+  await page.locator("#refresh-data").click();
+  await expect(page.locator("#cockpit-status")).toContainText("STALE");
+  await page.locator('[data-tab="forecast"]').click();
+  await expect(page.locator("#forecast-data")).toContainText("Desactualizada");
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data")).toContainText("Previsión desactualizada");
+  await expect(page.locator("#alerts-data")).not.toContainText("WIND_GUST");
+  await expect(page.locator("#alerts-data")).not.toContainText("PRECIPITATION");
+  await page.locator('[data-tab="planner"]').click();
+  await expect(page.locator("#planner-data")).toContainText("Cálculo suspendido");
+  await expect(page.locator("#planner-data")).not.toContainText("Horas favorables estimadas");
+});
+
+
+test("corrupted local decision log fails closed without overwriting existing browser data", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  await page.addInitScript(() => localStorage.setItem("nieve.decision-log.v1", JSON.stringify([{ schema: "invalid" }])));
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixtures[name]) });
+  });
+  await page.goto("/");
+  await page.locator('[data-tab="history"]').click();
+  await expect(page.locator("#decision-data")).toContainText("dañado");
+  await page.locator("#decision-note").fill("No debe sobrescribir el registro corrupto.");
+  await page.locator("#decision-save").click();
+  await expect(page.locator("#decision-status")).toContainText("no se modificará");
+  const raw = await page.evaluate(() => localStorage.getItem("nieve.decision-log.v1"));
+  expect(JSON.parse(raw)).toEqual([{ schema: "invalid" }]);
+});

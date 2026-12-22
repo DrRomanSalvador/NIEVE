@@ -135,7 +135,16 @@ async function get(name){
 function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Actualización UTC: "+show(obj?.generated_at)}
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
- const states=Array.isArray(r.source_status)?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
+ const rawStates=Array.isArray(r.source_status)?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
+ const freshnessByArea=effectiveForecastStates();
+ const states=rawStates.map(item=>{
+  const id=String(item.id||"").toLowerCase();
+  const area=id.endsWith("_formigal")?"Formigal":id.endsWith("_panticosa")?"Panticosa":null;
+  if(!id.startsWith("met_norway_")||!area)return item;
+  const freshness=freshnessByArea[area]||"UNKNOWN";
+  const status=freshness==="LIVE"?"available":freshness==="STALE"?"stale":"error";
+  return {...item,status,reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason};
+ });
  const externalLink=(url,label)=>{try{const parsed=new URL(url);if(parsed.protocol!=="https:")return "";return "<a href='"+esc(parsed.href)+"' target='_blank' rel='noopener noreferrer'>"+esc(label)+"</a>"}catch(_){return ""}};
  const card=s=>{
   const status=["available","stale","blocked","error","disabled"].includes(s.status)?s.status:"error";

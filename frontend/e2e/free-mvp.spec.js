@@ -61,6 +61,10 @@ const fixtures = {
     blocked_sources: [{ id: "aemet", name: "AEMET", status: "blocked", reason: "No adapter configured." }] }
 };
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { Date.now = () => Date.parse("2026-12-22T00:00:00Z"); });
+});
+
 test("free MVP renders its eight contracts, resort forecast, map and stale-alert abstention", async ({ page }) => {
   const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
   await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));

@@ -22,7 +22,7 @@ async function fetchWithTimeout(input, options = {}) {
     throw error;
   }
 }
-const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, metNorwayPayload: null, metNorwayBusy: false, metNorwayPendingResort: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
+const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, metNorwayPayload: null, metNorwayBusy: false, metNorwayPendingResort: null, metNorwayTimer: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -558,7 +558,7 @@ function renderMetNorwayForecast(payload, stale = false, errorMessage = "") {
     " · actualización del proveedor: " + sourceUpdated +
     " · última consulta: " + retrieved +
     " · edad de la fuente: " + formatMetric(metadata.source_age_seconds, " s", 0) +
-    " · caché mínima: 3 h · precipitación por intervalo, no nieve acumulada.";
+    " · consulta automática y caché mínima: 3 h · precipitación por intervalo, no nieve acumulada.";
 }
 async function loadMetNorwayForecast() {
   const resort = $("#resort")?.value || "formigal";
@@ -1657,7 +1657,7 @@ $("#play-timeline").addEventListener("click", toggleTimeline);
 $("#poll-interval").addEventListener("change", configurePolling);
 $("#catalog-difficulty").addEventListener("change", renderList);
 $("#catalog-alert-state").addEventListener("change", renderList);
-window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); if (state.officialAlertTimer) window.clearInterval(state.officialAlertTimer); if (state.avalancheTimer) window.clearInterval(state.avalancheTimer); });
+window.addEventListener("beforeunload", () => { if (state.pollTimer) window.clearInterval(state.pollTimer); if (state.playTimer) window.clearInterval(state.playTimer); if (state.officialAlertTimer) window.clearInterval(state.officialAlertTimer); if (state.avalancheTimer) window.clearInterval(state.avalancheTimer); if (state.metNorwayTimer) window.clearInterval(state.metNorwayTimer); });
 loadBrand();
 loadBuildInfo();
 restorePreferences();
@@ -1673,6 +1673,7 @@ $("#official-avalanche-refresh").addEventListener("click", loadOfficialAvalanche
 $("#met-norway-refresh").addEventListener("click", loadMetNorwayForecast);
 loadOfficialAemetAlerts();
 loadMetNorwayForecast();
+state.metNorwayTimer = window.setInterval(loadMetNorwayForecast, 3 * 60 * 60 * 1000);
 state.officialAlertTimer = window.setInterval(loadOfficialAemetAlerts, 60000);
 loadOfficialAvalancheBulletin();
 state.avalancheTimer = window.setInterval(loadOfficialAvalancheBulletin, 1800000);

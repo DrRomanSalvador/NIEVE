@@ -707,15 +707,27 @@ def _read_previous_forecast() -> dict[str, Any] | None:
     return None
 
 
-def _cached_source_is_fresh(record: Any, max_age_minutes: int, now: datetime | None = None) -> bool:
-    if not isinstance(record, dict) or str(record.get("status", "")).upper() != "AVAILABLE":
+def _cached_source_is_fresh(
+    record: Any,
+    max_age_minutes: int,
+    now: datetime | None = None,
+    partial_max_age_minutes: int = 0,
+) -> bool:
+    if not isinstance(record, dict):
+        return False
+    status = str(record.get("status", "")).upper()
+    if status == "AVAILABLE":
+        ttl = max_age_minutes
+    elif status == "PARTIAL" and partial_max_age_minutes > 0:
+        ttl = partial_max_age_minutes
+    else:
         return False
     try:
         retrieved = datetime.fromisoformat(str(record["retrieved_at"]).replace("Z", "+00:00"))
         if retrieved.tzinfo is None or retrieved.utcoffset() is None:
             return False
         age = ((now or datetime.now(timezone.utc)).astimezone(timezone.utc) - retrieved.astimezone(timezone.utc)).total_seconds() / 60
-        return 0 <= age < max_age_minutes
+        return 0 <= age < ttl
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -805,12 +817,12 @@ async def refresh_all() -> dict[str, Any]:
             cached_map = previous.get("map") if isinstance(previous, dict) else None
 
             async def elevation_source():
-                if _cached_source_is_fresh(cached_elevation, 10080):
+                if _cached_source_is_fresh(cached_elevation, 10080, partial_max_age_minutes=1440):
                     return cached_elevation, None
                 return await fetch_elevations(client)
 
             async def map_source():
-                if _cached_source_is_fresh(cached_map, 1440):
+                if _cached_source_is_fresh(cached_map, 1440, partial_max_age_minutes=360):
                     return cached_map, None
                 return await fetch_overpass(client)
 

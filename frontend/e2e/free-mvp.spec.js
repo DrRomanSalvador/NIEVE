@@ -143,6 +143,13 @@ test("decision log appends locally, escapes notes, exports and merges imports wi
   await page.locator("#decision-export").click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^nieve-decision-log-.*\.json$/);
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const exported = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  expect(exported.schema).toBe("nieve.decision-log.export.v1");
+  expect(exported.entries).toHaveLength(1);
+  expect(exported.entries[0].verification).toBe("NOT_INDEPENDENTLY_VERIFIED");
 
   await page.reload();
   await page.locator('[data-tab="decisions"]').click();

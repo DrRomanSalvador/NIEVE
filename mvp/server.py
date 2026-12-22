@@ -189,7 +189,7 @@ def build_reliability_contract(
             "plus 24 usable values for temperature, humidity, wind speed and wet-bulb, "
             "and 12 precipitation intervals per resort. Wind gust is optional and its absence disables wind screening alerts."
         )
-    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > MAX_MODEL_AGE_MINUTES:
+    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age >= MAX_MODEL_AGE_MINUTES:
         forecast_status = "stale"
         forecast_reason = "At least one resort feed is stale or its model run is older than 8 hours."
     elif any(item["status"] != "available" for item in required_feeds):

@@ -199,7 +199,7 @@ def finite(value: Any) -> float | None:
 
 def wet_bulb_c(temperature: float | None, humidity: float | None) -> float | None:
     t, rh = finite(temperature), finite(humidity)
-    if t is None or rh is None or not (-20 <= t <= 50 and 5 <= rh <= 100):
+    if t is None or rh is None or not (-20 <= t <= 50 and 5 <= rh <= 99):
         return None
     return (
         t * math.atan(0.151977 * math.sqrt(rh + 8.313659))

@@ -1028,8 +1028,10 @@ def test_static_publication_readiness_guard_fails_closed():
         server.require_publication_ready({"data_ready": False})
     with pytest.raises(RuntimeError, match="FREE_MVP_NOT_READY"):
         server.require_publication_ready({})
-    ready = {"data_ready": True, "contract_count": 8}
+    ready = {"data_ready": True, "publication_status": "AVAILABLE", "contract_count": 8}
+    partial = {"data_ready": True, "publication_status": "PARTIAL", "ready_areas": ["Formigal"]}
     assert server.require_publication_ready(ready) is ready
+    assert server.require_publication_ready(partial) is partial
 
 
 def test_static_builder_rejects_mixed_contract_generations():

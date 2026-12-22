@@ -415,6 +415,11 @@ test("one stale resort is isolated while the other resort keeps valid screening"
   });
   await page.goto("/");
   await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await page.locator('[data-tab="actual"]').click();
+  await expect(page.locator("#actual-data article").first()).toContainText("sin dato");
+  await page.locator('[data-tab="forecast"]').click();
+  await expect(page.locator("#forecast-data")).toContainText("Previsión no vigente");
+  await expect(page.locator("#forecast-data")).toContainText("Panticosa");
   await page.locator('[data-tab="alerts"]').click();
   await expect(page.locator("#alerts-data")).toContainText("Panticosa");
   await expect(page.locator("#alerts-data")).not.toContainText("Formigal-WIND-24H");

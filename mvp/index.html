@@ -171,7 +171,7 @@ function effectiveForecastState(bundle,now=Date.now()){
  const modelTime=Date.parse(bundle?.model_updated_at||"");
  if(!Number.isFinite(modelTime))return "ERROR";
  const age=now-modelTime;
- if(age < -5*60*1000)return "ERROR";
+ if(age < 0)return "ERROR";
  if(age >= 480*60*1000)return "STALE";
  return "LIVE";
 }

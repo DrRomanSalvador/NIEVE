@@ -516,3 +516,31 @@ def test_static_source_cache_requires_fresh_timezone_aware_timestamp():
         120,
         now,
     )
+    assert server._cached_source_is_fresh(
+        {"status": "PARTIAL", "retrieved_at": (now - timedelta(hours=5)).isoformat()},
+        1440,
+        now,
+        partial_max_age_minutes=360,
+    )
+    assert not server._cached_source_is_fresh(
+        {"status": "PARTIAL", "retrieved_at": (now - timedelta(hours=7)).isoformat()},
+        1440,
+        now,
+        partial_max_age_minutes=360,
+    )
+
+
+def test_fetch_metno_rejects_forecast_with_less_than_seven_future_days(monkeypatch):
+    async def fake_get_json(_client, _url, *, params=None):
+        return metno_payload(120), server.now_utc()
+    monkeypatch.setattr(server, "get_json", fake_get_json)
+    with pytest.raises(ValueError, match="minimum is 168"):
+        asyncio.run(server.fetch_metno(object(), "Formigal"))
+
+
+def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
+    async def fake_get_json(_client, _url, *, params=None):
+        return metno_payload(220), server.now_utc()
+    monkeypatch.setattr(server, "get_json", fake_get_json)
+    result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
+    assert result["horizon_days"] >= 7

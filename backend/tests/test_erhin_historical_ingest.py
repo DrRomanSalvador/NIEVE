@@ -22,6 +22,8 @@ def _apply_base_schema(con):
     """Start isolated migration tests from the same base schema as the app."""
     con.execute((ROOT / "database/init.sql").read_text(encoding="utf-8"), prepare=False)
     con.commit()
+
+
 payload = json.loads(FIELD.read_text())
 
 

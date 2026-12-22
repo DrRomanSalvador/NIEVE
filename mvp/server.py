@@ -344,6 +344,8 @@ async def get_json(
                 raise RuntimeError("HTTP_203_PRODUCT_DEPRECATED")
             if response.status_code == 304:
                 return None, now_utc(), response_headers, True
+            if 400 <= response.status_code < 500:
+                raise RuntimeError(f"HTTP_{response.status_code}; client errors are not retried")
             if response.status_code >= 500:
                 last_error = f"HTTP_{response.status_code}"
                 if attempt < 2:

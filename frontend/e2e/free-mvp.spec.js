@@ -223,6 +223,8 @@ test("browser-local journal persists a decision and its manually observed outcom
   await page.locator("#decision-note").fill("La condición se observó en la revisión manual posterior.");
   await page.locator("#decision-save").click();
   await expect(page.locator("#decision-data")).toContainText("Resultado observado · Formigal");
+  await expect(page.locator("#decision-evaluation")).toContainText("Confirmada");
+  await expect(page.locator("#decision-evaluation")).toContainText("Pendiente");
 
   const entries = await page.evaluate(() => JSON.parse(localStorage.getItem("nieve.decision-log.v1")));
   expect(entries).toHaveLength(2);

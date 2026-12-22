@@ -24,9 +24,9 @@ ROOT = Path(__file__).resolve().parent
 DATA_ROOT = Path(os.getenv("SNAPSHOT_DIR", "/app/data/raw"))
 CURRENT_DIR = DATA_ROOT / "current"
 HISTORY_DIR = DATA_ROOT / "snapshots"
-USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (https://github.com/aramonnieve/NIEVE)")
+USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)")
 REFRESH_TOKEN = os.getenv("NIEVE_REFRESH_TOKEN", "").strip()
-REFRESH_INTERVAL_SECONDS = 60 * 60
+REFRESH_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_SNAPSHOT_COUNT = 168
 METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
 OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
@@ -34,11 +34,10 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OSM_MAP_URL = "https://api.openstreetmap.org/api/0.6/map"
 OSM_MAP_BBOXES = {"Formigal": "-0.410,42.750,-0.375,42.780", "Panticosa": "-0.295,42.690,-0.255,42.720"}
-OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
 AREAS = {
-    "Formigal": {"latitude": 42.7625, "longitude": -0.3927778},
-    "Panticosa": {"latitude": 42.7044444, "longitude": -0.2752778},
+    "Formigal": {"latitude": 42.7625, "longitude": -0.3928, "elevation_m": 1800},
+    "Panticosa": {"latitude": 42.7044, "longitude": -0.2753, "elevation_m": 1850},
 }
 BLOCKED_SOURCES = [
     {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
@@ -61,8 +60,8 @@ def now_utc() -> str:
 def classify_source_status(record: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     raw = str(record.get("state") or record.get("status") or "").upper()
-    freshness = int(record.get("freshness_minutes") or 120)
-    last_ok = record.get("retrieved_at") or record.get("last_ok")
+    freshness = int(record.get("freshness_minutes") or 720)
+    last_ok = record.get("source_updated_at") or record.get("model_updated_at") or record.get("retrieved_at") or record.get("last_ok")
     reason = record.get("reason")
     if raw == "BLOCKED":
         status = "blocked"
@@ -153,9 +152,9 @@ def build_reliability_contract(
             "Forecast requires at least 100 total rows, both resort feeds, "
             "and at least 24 rows across 7 forecast days for each resort."
         )
-    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 120:
+    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 720:
         forecast_status = "stale"
-        forecast_reason = "At least one resort feed is stale or older than 120 minutes."
+        forecast_reason = "At least one resort feed is stale or its model run is older than 12 hours."
     elif any(item["status"] != "available" for item in required_feeds):
         forecast_status = "error"
         forecast_reason = "Both resort feeds must have successful, fresh provider responses."
@@ -179,7 +178,7 @@ def build_reliability_contract(
             "area_horizons_days": per_area_days,
             "last_ok": forecast_last_ok,
             "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
-            "freshness_minutes": 120,
+            "freshness_minutes": 720,
             "reason": forecast_reason,
         },
         "reason": "Blocked sources are separated from connected sources and are not calculation inputs.",
@@ -262,9 +261,14 @@ async def get_json(client: httpx.AsyncClient, url: str, *, params: dict | None =
     for attempt in range(3):
         try:
             response = await client.get(url, params=params, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-            if response.status_code == 429 or response.status_code >= 500:
+            if response.status_code == 429:
+                raise RuntimeError("HTTP_429_RATE_LIMITED; stop requests and respect provider throttling")
+            if response.status_code == 203:
+                raise RuntimeError("HTTP_203_PRODUCT_DEPRECATED")
+            if response.status_code >= 500:
                 last_error = f"HTTP_{response.status_code}"
-                await asyncio.sleep(0.5 * (attempt + 1))
+                if attempt < 2:
+                    await asyncio.sleep(1.0 * (attempt + 1))
                 continue
             response.raise_for_status()
             value = response.json()
@@ -280,7 +284,31 @@ async def get_json(client: httpx.AsyncClient, url: str, *, params: dict | None =
 
 async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     coords = AREAS[area]
-    payload, retrieved_at = await get_json(client, METNO_URL, params={"lat": coords["latitude"], "lon": coords["longitude"]})
+    payload, retrieved_at = await get_json(
+        client, METNO_URL,
+        params={
+            "lat": round(coords["latitude"], 4),
+            "lon": round(coords["longitude"], 4),
+            "altitude": int(coords["elevation_m"]),
+        },
+    )
+    meta = payload.get("properties", {}).get("meta", {})
+    updated_raw = meta.get("updated_at") if isinstance(meta, dict) else None
+    if not isinstance(updated_raw, str) or not updated_raw.strip():
+        raise ValueError(f"{area}: MET Norway model updated_at is missing")
+    try:
+        model_updated = datetime.fromisoformat(updated_raw.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{area}: MET Norway model updated_at is invalid") from exc
+    if model_updated.tzinfo is None or model_updated.utcoffset() is None:
+        raise ValueError(f"{area}: MET Norway model updated_at has no timezone")
+    model_updated = model_updated.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    model_age_seconds = (now - model_updated).total_seconds()
+    if model_age_seconds < -300:
+        raise ValueError(f"{area}: MET Norway model updated_at is in the future")
+    if model_age_seconds > 12 * 60 * 60:
+        raise ValueError(f"{area}: MET Norway model run is older than 12 hours")
     rows = parse_metno(payload)
     valid_times = [datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) for row in rows]
     now = datetime.now(timezone.utc)
@@ -291,7 +319,7 @@ async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     if future_hours < 168:
         raise ValueError(f"{area}: MET Norway future forecast coverage is only {future_hours:.1f} hours; minimum is 168")
     days = int(future_hours // 24)
-    return {"rows": rows, "retrieved_at": retrieved_at, "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL, "horizon_days": days}
+    return {"rows": rows, "retrieved_at": retrieved_at, "model_updated_at": model_updated.isoformat().replace("+00:00", "Z"), "source": "MET Norway Locationforecast 2.0 (global HRES)", "source_url": METNO_URL, "horizon_days": days, "freshness": "LIVE"}
 
 
 async def fetch_elevations(client: httpx.AsyncClient) -> tuple[dict[str, Any], str | None]:
@@ -869,7 +897,7 @@ async def refresh_all() -> dict[str, Any]:
         map_contract = {
             "schema_version": "1.0", "generated_at": generated, "status": overpass.get("status", "PARTIAL"),
             "source": overpass.get("source", "OpenStreetMap + Overpass API"), "source_url": overpass.get("source_url", OVERPASS_URL),
-            "tile_url": OSM_TILES, "attribution": "© OpenStreetMap contributors",
+            "attribution": "© OpenStreetMap contributors",
             "centres": [{"name": area, **coords, "elevation_m": elevation.get("elevation_m", {}).get(area)} for area, coords in AREAS.items()],
             "features": overpass.get("features", []), "feature_count": overpass.get("feature_count", 0),
             "feature_counts_by_area": overpass.get("feature_counts_by_area", {}),
@@ -894,7 +922,7 @@ async def refresh_all() -> dict[str, Any]:
             comparison_areas[area] = {"temperature_c": first.get("temperature_c"), "precipitation_mm_next_interval": first.get("precipitation_mm"), "wind_gust_kmh": first.get("wind_gust_kmh"), "horizon_days": bundle.get("horizon_days"), "freshness": bundle.get("freshness", "LIVE")}
         comparison = {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL", "source": "MET Norway Locationforecast 2.0", "areas": comparison_areas, "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast."}
         planner = make_planner(forecasts, generated)
-        metno_timestamps = [bundle.get("retrieved_at") for bundle in forecasts.values() if bundle.get("retrieved_at")]
+        metno_timestamps = [bundle.get("model_updated_at") or bundle.get("retrieved_at") for bundle in forecasts.values() if bundle.get("model_updated_at") or bundle.get("retrieved_at")]
         metno_last_ok = min(metno_timestamps) if metno_timestamps else None
         reliability_sources = []
         for area, bundle in forecasts.items():
@@ -904,7 +932,8 @@ async def refresh_all() -> dict[str, Any]:
                 "name": "MET Norway Locationforecast 2.0 · " + area,
                 "state": feed_state,
                 "retrieved_at": bundle.get("retrieved_at"),
-                "freshness_minutes": 120,
+                "source_updated_at": bundle.get("model_updated_at"),
+                "freshness_minutes": 720,
                 "source_url": METNO_URL,
                 "reason": errors.get(area) or bundle.get("reason"),
             })
@@ -913,7 +942,6 @@ async def refresh_all() -> dict[str, Any]:
             {"id": "OVERPASS", "name": "Overpass API", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OVERPASS_URL, "reason": overpass.get("overpass_reason", overpass.get("reason"))},
             {"id": "OPENSTREETMAP_API", "name": "OpenStreetMap bounded map API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "DISABLED", "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OSM_MAP_URL, "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Fallback was not used in this refresh."},
             {"id": "NOMINATIM", "name": "Nominatim geocoding", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 60, "source_url": NOMINATIM_URL, "reason": "On-demand geocoding has not been called in this refresh."},
-            {"id": "OPENSTREETMAP_TILES", "name": "OpenStreetMap tiles", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 1440, "source_url": "https://www.openstreetmap.org", "reason": "Browser tile requests are not measured by the backend refresh."},
         ])
         area_row_counts = {area: len(forecasts[area].get("rows", [])) for area in AREAS}
         area_horizons = {area: int(forecasts[area].get("horizon_days") or 0) for area in AREAS}

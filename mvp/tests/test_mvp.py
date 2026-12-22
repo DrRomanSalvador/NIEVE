@@ -978,7 +978,7 @@ def test_static_builder_rejects_mixed_contract_generations():
     }
     assert builder.validate_contract_payloads(payloads) is payloads
     payloads["alerts"] = {**payloads["alerts"], "generated_at": "2026-12-22T06:00:00Z"}
-    with pytest.raises(ValueError, match="atomic_refresh_generation"):
+    with pytest.raises(ValueError, match="atomic refresh generation"):
         builder.validate_contract_payloads(payloads)
 
 

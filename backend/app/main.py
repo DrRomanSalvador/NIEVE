@@ -539,6 +539,16 @@ async def unified_prediction_fusion(
             # Preserve evidence when an approved forecast provider is unavailable.
             prediction_status = "UNAVAILABLE"
             prediction_reason = str(exc.detail)
+        except Exception as exc:
+            # A provider adapter can fail outside the HTTPException contract
+            # (for example, during parsing or client initialization). Keep the
+            # evidence response available and abstain from producing a forecast.
+            logger.exception("Unexpected weather acquisition failure for resort=%s", resort)
+            prediction_status = "UNAVAILABLE"
+            prediction_reason = (
+                "Weather acquisition failed unexpectedly; no prediction was produced "
+                + f"({type(exc).__name__})."
+            )
         else:
             if weather_bundle.get("metadata", {}).get("source") == "ecmwf_aifs_single":
                 prediction_status = "UNAVAILABLE"

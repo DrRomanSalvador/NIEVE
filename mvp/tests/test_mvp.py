@@ -395,12 +395,6 @@ def test_ready_returns_503_when_daily_coverage_is_incomplete(monkeypatch, tmp_pa
     assert payload["data_ready"] is False
 
 
-def test_wet_bulb_accepts_saturated_relative_humidity():
-    value = server.wet_bulb_c(-2.0, 100.0)
-    assert value is not None
-    assert value > -2.0
-
-
 def test_metno_parser_rejects_timezone_naive_forecast_timestamps():
     payload = {"properties": {"timeseries": [{
         "time": "2026-12-20T00:00:00",

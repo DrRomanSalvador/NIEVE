@@ -137,6 +137,21 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
                     },
                 },
             }
+        elif source == "aemet_mountain_bulletin":
+            payload = {
+                "status": "AVAILABLE",
+                "observation_age_seconds": 3600,
+                "observations": [
+                    {"station_id": "formigal_sarrios", "station_name": "Formigal Sarrios", "resort": "formigal",
+                     "value_cm": 67.0, "variable": "snow_depth", "value_semantics": "TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION",
+                     "valid_at": "2026-12-21T08:00:00+00:00", "measurement_support": "AEMET_NAMED_STATION",
+                     "source_url": "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"},
+                    {"station_id": "panticosa_petrosos", "station_name": "Panticosa Petrosos", "resort": "panticosa",
+                     "value_cm": 25.0, "variable": "snow_depth", "value_semantics": "TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION",
+                     "valid_at": "2026-12-21T08:00:00+00:00", "measurement_support": "AEMET_NAMED_STATION",
+                     "source_url": "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"},
+                ],
+            }
         elif source == "aemet_station_observations":
             payload = {"stations": {
                 "formigal": {
@@ -178,6 +193,11 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert board["resorts"]["formigal"]["weather_current"]["status"] == "STALE"
     assert board["resorts"]["formigal"]["weather_current"]["observation_age_seconds"] > 2 * 60 * 60
     assert board["resorts"]["panticosa"]["weather_current"]["status"] == "STALE"
+    assert board["resorts"]["formigal"]["snow_depth"]["status"] == "AVAILABLE"
+    assert board["resorts"]["formigal"]["snow_depth"]["value_cm"] == 67.0
+    assert board["resorts"]["formigal"]["snow_depth"]["value_semantics"] == "TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION"
+    assert board["resorts"]["panticosa"]["snow_depth"]["value_cm"] == 25.0
+    assert board["resorts"]["formigal"]["snowfall_24h"]["status"] == "NOT_REPORTED_BY_AEMET_BULLETIN"
     assert board["resorts"]["formigal"]["daily_mountain_forecast"]["shared_regional_payload"]["days"]
     assert board["resorts"]["formigal"]["history_7d"]["status"] == "AVAILABLE"
     assert board["resorts"]["formigal"]["history_7d"]["observations"][0]["date"] == "2026-12-19"

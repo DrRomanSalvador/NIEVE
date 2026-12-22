@@ -15,6 +15,8 @@ CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison",
 def main() -> None:
     if not (ROOT / "mvp" / "index.html").is_file():
         raise FileNotFoundError("mvp/index.html is missing")
+    if SITE.exists():
+        shutil.rmtree(SITE)
     SITE.mkdir(parents=True, exist_ok=True)
     (SITE / "data" / "current").mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "mvp" / "index.html", SITE / "index.html")

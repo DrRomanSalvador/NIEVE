@@ -233,9 +233,9 @@ def test_met_norway_age_ten_minutes_is_available():
     assert server.classify_source_status(record, now)["status"] == "available"
 
 
-def test_met_norway_age_four_hundred_minutes_is_stale():
+def test_met_norway_age_thirteen_hours_is_stale():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
-    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=400)).isoformat(), "freshness_minutes": 180}
+    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=750)).isoformat(), "freshness_minutes": 720}
     assert server.classify_source_status(record, now)["status"] == "stale"
 
 

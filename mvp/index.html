@@ -131,7 +131,7 @@ function renderForecast(){
   const days=f.daily?.[area]||[],hourly=bundle.rows||[];
   const requested=bundle.requested_point||{},grid=bundle.model_grid_point||{};
   html+="<h3>"+esc(area)+"</h3><p class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(bundle.freshness||"LIVE")+" · "+fmt(bundle.horizon_days,0)+" días</p>";
-  html+="<p class='source-detail'>Modelo actualizado UTC: "+esc(bundle.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(bundle.retrieved_at||"sin dato")+"</p>";
+  html+="<p class='source-detail'>Modelo subyacente: "+esc(bundle.source||f.model_basis||"sin dato")+"</p><p class='source-detail'>Modelo actualizado UTC: "+esc(bundle.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(bundle.retrieved_at||"sin dato")+"</p>";
   html+="<p class='source-detail'>Punto solicitado: "+fmt(requested.latitude,4)+", "+fmt(requested.longitude,4)+" · altitud "+fmt(requested.altitude_m,0)+" m · celda del modelo: "+fmt(grid.latitude,4)+", "+fmt(grid.longitude,4)+" · "+fmt(grid.altitude_m,0)+" m</p>";
   html+=table(["Fecha UTC","T mínima","T máxima","Precipitación (24 h completas)","Cobertura precip.","Pasos"],days.map(d=>[d.date,unit(d.temperature_min_c,"°C"),unit(d.temperature_max_c,"°C"),unit(d.precipitation_mm_sum_of_forecast_intervals,"mm"),(d.precipitation_coverage_status||"sin dato")+" · "+fmt(d.precipitation_coverage_hours,0)+" h",fmt(d.forecast_steps,0)]));
   html+="<h4>Próximas 24 horas</h4>"+table(["Fecha y hora UTC","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo"],hourly.slice(0,24).map(x=>[x.valid_at,unit(x.temperature_c,"°C"),unit(x.precipitation_mm,"mm"),unit(x.wind_speed_kmh,"km/h"),unit(x.wind_gust_kmh,"km/h"),unit(x.wet_bulb_c,"°C")]));

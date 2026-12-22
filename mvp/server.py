@@ -1500,19 +1500,37 @@ def readiness_snapshot() -> dict[str, Any]:
         reliability_forecast = reliability.get("forecast", {}) if isinstance(reliability.get("forecast"), dict) else {}
         forecast_status = str(reliability_forecast.get("status", "error")).lower()
         area_row_counts = reliability_forecast.get("area_row_counts", {})
-        if isinstance(area_row_counts, dict) and area_row_counts:
-            resort_rows = {area: int(area_row_counts.get(area, resort_rows[area]) or 0) for area in AREAS}
-            forecast_rows = sum(resort_rows.values())
+        resort_rows = {
+            area: min(
+                len(forecast_areas.get(area, {}).get("rows", [])) if isinstance(forecast_areas.get(area), dict) else 0,
+                int(area_row_counts.get(area, 0) or 0) if isinstance(area_row_counts, dict) else 0,
+            )
+            for area in AREAS
+        }
+        forecast_rows = sum(resort_rows.values())
 
-        area_variable_counts = reliability_forecast.get("area_variable_counts", {}) if isinstance(reliability_forecast.get("area_variable_counts"), dict) else {}
+        declared_variable_counts = reliability_forecast.get("area_variable_counts", {}) if isinstance(reliability_forecast.get("area_variable_counts"), dict) else {}
         optional_variable_counts = reliability_forecast.get("optional_variable_counts", {}) if isinstance(reliability_forecast.get("optional_variable_counts"), dict) else {}
         required_variable_counts = reliability_forecast.get("required_variable_counts", {})
+        area_variable_counts = {}
+        for area in AREAS:
+            rows = forecast_areas.get(area, {}).get("rows", []) if isinstance(forecast_areas.get(area), dict) else []
+            declared = declared_variable_counts.get(area, {}) if isinstance(declared_variable_counts.get(area, {}), dict) else {}
+            area_variable_counts[area] = {
+                field: min(
+                    sum(1 for row in rows if isinstance(row, dict) and finite(row.get(field)) is not None),
+                    int(declared.get(field, 0) or 0),
+                )
+                for field in required_variable_counts
+            } if isinstance(required_variable_counts, dict) else {}
         stored_horizons = reliability_forecast.get("area_horizons_days", {})
-        if isinstance(stored_horizons, dict) and stored_horizons:
-            area_horizons = {area: int(stored_horizons.get(area, 0) or 0) for area in AREAS}
-        else:
-            common_horizon = int(forecast.get("horizon_days") or 0)
-            area_horizons = {area: common_horizon for area in AREAS}
+        area_horizons = {
+            area: min(
+                int(stored_horizons.get(area, 0) or 0) if isinstance(stored_horizons, dict) else 0,
+                int(forecast_areas.get(area, {}).get("horizon_days", 0) or 0) if isinstance(forecast_areas.get(area), dict) else 0,
+            )
+            for area in AREAS
+        }
 
         daily_areas = forecast.get("daily", {}) if isinstance(forecast.get("daily"), dict) else {}
         daily_days = {

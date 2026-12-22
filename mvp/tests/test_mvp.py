@@ -488,3 +488,15 @@ def test_manual_refresh_rejects_wrong_token(monkeypatch):
         asyncio.run(server.manual_refresh("wrong-token"))
     assert exc.value.status_code == 403
     assert exc.value.detail == "refresh_forbidden"
+
+
+def test_met_norway_age_one_hundred_fifty_minutes_is_stale():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record = {
+        "id": "MET_NORWAY",
+        "name": "MET Norway",
+        "state": "LIVE",
+        "retrieved_at": (now - timedelta(minutes=150)).isoformat(),
+        "freshness_minutes": 120,
+    }
+    assert server.classify_source_status(record, now)["status"] == "stale"

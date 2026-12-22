@@ -93,7 +93,9 @@ test("free MVP renders its eight contracts, resort forecast, map and stale-alert
   await expect(page.locator("#map-result")).toContainText("geometrías OSM: 1");
 
   await page.locator('[data-tab="alerts"]').click();
-  await expect(page.locator("#alerts-data")).toContainText("Previsión desactualizada");
+  await expect(page.locator("#alerts-data")).toContainText("Contrato de evaluación de alertas desactualizado");
+  await expect(page.locator("#alerts-data")).not.toContainText("WIND_GUST");
+  await expect(page.locator("#alerts-data")).not.toContainText("Registrar decisión");
   await expect(page.locator("#alerts-data")).toContainText("No se interpreta como ausencia de riesgo");
 });
 

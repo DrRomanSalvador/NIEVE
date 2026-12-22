@@ -558,7 +558,7 @@ function renderMetNorwayForecast(payload, stale = false, errorMessage = "") {
     " · actualización del proveedor: " + sourceUpdated +
     " · última consulta: " + retrieved +
     " · edad de la fuente: " + formatMetric(metadata.source_age_seconds, " s", 0) +
-    " · consulta automática y caché mínima: 3 h · precipitación por intervalo, no nieve acumulada.";
+    " · consulta automática y caché mínima: 3 h (proceso único) · precipitación por intervalo, no nieve acumulada.";
 }
 async function loadMetNorwayForecast() {
   const resort = $("#resort")?.value || "formigal";

@@ -609,6 +609,7 @@ def test_fetch_metno_requests_four_decimal_coordinates_and_uses_provider_grid_al
     assert result["rows"][0]["wet_bulb_c"] is not None
     assert result["requested_point"]["altitude_m"] == 1850
     assert result["requested_point"]["altitude_source"] == "MET Norway model grid elevation"
+    assert result["requested_point"]["coordinate_source"] == "existing_repo_configuration_not_independently_verified"
 
 
 def test_wet_bulb_requires_pressure_and_responds_to_altitude_pressure():
@@ -884,4 +885,5 @@ def test_formigal_forecast_uses_configured_operator_point_and_altitude(monkeypat
     assert result["requested_point"]["longitude"] == -0.3593
     assert result["requested_point"]["altitude_m"] == 1800
     assert result["requested_point"]["altitude_source"] == "operator_supplied_forecast_point"
+    assert result["requested_point"]["coordinate_source"] == "user_supplied"
     assert result["model_grid_point"]["altitude_m"] == 1720

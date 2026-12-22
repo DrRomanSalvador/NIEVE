@@ -125,3 +125,33 @@ def test_ingest_ecmwf_reports_missing_database_values_as_unavailable(monkeypatch
         "age_seconds": None,
     }
     assert captured[0][2]["status"] == "UNAVAILABLE"
+
+
+
+def test_ingest_ecmwf_rejects_a_run_timestamp_far_in_the_future(monkeypatch):
+    from app import db
+
+    captured = []
+
+    async def fake_status():
+        return {
+            "status": "ready",
+            "runs_count": 1,
+            "values_count": 12,
+            "latest_run_issued_at": (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+            "latest_valid_at": None,
+        }
+
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setattr(db, "nwp_persistence_status", fake_status)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+
+    result = asyncio.run(continuous_ingestion.ingest_ecmwf())
+
+    assert result["status"] == "UNAVAILABLE"
+    assert result["age_seconds"] is None
+    assert captured[0][2]["status"] == "UNAVAILABLE"
+    assert captured[0][1]["age_seconds"] is None

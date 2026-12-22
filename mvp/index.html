@@ -253,7 +253,8 @@ function render(){
  $("alerts-data").innerHTML=renderAlerts(a);meta("meta-alerts",a);
  const comparisonAreas=contracts.comparison?.areas||{};
  const comparisonRows=Object.fromEntries(["Formigal","Panticosa"].map(area=>{const state=states[area]||"UNKNOWN";const values=["STALE","ERROR","UNKNOWN"].includes(state)?{temperature_c:null,precipitation_mm_next_interval:null,wind_gust_kmh:null,horizon_days:null}:(comparisonAreas[area]||{});return [area,{...values,current_forecast_state:state}]}));
- $("compare-data").innerHTML=rows(comparisonRows);meta("meta-compare",contracts.comparison);
+ const comparisonTimes=Object.entries(contracts.comparison?.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");
+ $("compare-data").innerHTML=rows(comparisonRows)+"<p class='source-detail'>Fuente: "+esc(contracts.comparison?.source||"sin declarar")+" · Modelo actualizado UTC: "+esc(comparisonTimes||"sin timestamps")+"</p>";meta("meta-compare",contracts.comparison);
  $("planner-data").innerHTML=renderPlanner(contracts.planner||{});meta("meta-planner",contracts.planner);
  $("trust-data").innerHTML=renderReliability(r);meta("meta-trust",r);meta("meta-report",c);renderMap()
 }

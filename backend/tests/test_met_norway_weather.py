@@ -240,3 +240,62 @@ def test_fetch_does_not_reuse_cache_older_than_stale_limit(monkeypatch):
 
     assert result["status"] == "UNAVAILABLE"
     assert result["rows"] == []
+
+
+
+def test_cache_hit_recomputes_age_and_degrades_when_provider_timestamp_is_old():
+    now = datetime.now(timezone.utc)
+    parsed = provider.parse_locationforecast(_payload())
+    old = now - timedelta(hours=13)
+    provider._cache[(42.7625, -0.3928)] = {
+        "payload": {"status": "AVAILABLE", "resort": "formigal", **parsed},
+        "status": "AVAILABLE",
+        "source_updated_at": old.isoformat(),
+        "source_age_seconds": 0,
+        "last_modified": format_datetime(old, usegmt=True),
+        "cache_expires_at": (now + timedelta(hours=2)).isoformat(),
+        "retrieved_at": now.isoformat(),
+        "fetched_monotonic": time.monotonic(),
+        "expires_monotonic": time.monotonic() + 7200,
+    }
+
+    result = asyncio.run(provider.fetch_met_norway_forecast("formigal"))
+
+    assert result["status"] == "DEGRADED"
+    assert result["metadata"]["stale"] is True
+    assert result["metadata"]["source_age_seconds"] >= 12 * 3600
+
+
+def test_not_modified_response_uses_conditional_request_and_keeps_source_timestamp(monkeypatch):
+    now = datetime.now(timezone.utc)
+    parsed = provider.parse_locationforecast(_payload())
+    source_updated = now - timedelta(hours=1)
+    last_modified = format_datetime(source_updated, usegmt=True)
+    provider._cache[(42.7625, -0.3928)] = {
+        "payload": {"status": "AVAILABLE", "resort": "formigal", **parsed},
+        "status": "AVAILABLE",
+        "source_updated_at": source_updated.isoformat(),
+        "source_age_seconds": 3600,
+        "last_modified": last_modified,
+        "cache_expires_at": (now - timedelta(minutes=1)).isoformat(),
+        "retrieved_at": (now - timedelta(hours=3)).isoformat(),
+        "fetched_monotonic": time.monotonic() - 3 * 3600,
+        "expires_monotonic": 0,
+    }
+    _Client.calls = 0
+    _Client.error = None
+    _Client.response = _Response(
+        _payload(), headers={"Expires": format_datetime(now + timedelta(hours=1), usegmt=True)},
+        status_code=304,
+    )
+    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 https://github.com/aramonnieve/NIEVE")
+    monkeypatch.setattr(provider.httpx, "AsyncClient", _Client)
+
+    result = asyncio.run(provider.fetch_met_norway_forecast("formigal"))
+
+    assert result["status"] == "AVAILABLE"
+    assert result["metadata"]["served_from_cache"] is True
+    assert result["metadata"]["source_updated_at"] == source_updated.isoformat()
+    assert result["metadata"]["last_checked_at"] >= now.isoformat()
+    assert len(result["rows"]) == 49
+    assert _Client.seen_headers["If-Modified-Since"] == last_modified

@@ -737,7 +737,7 @@ def test_metno_not_modified_response_preserves_stale_model_state(monkeypatch):
     now = datetime.now(timezone.utc)
     cached = {
         "rows": [{"valid_at": now.isoformat().replace("+00:00", "Z")}],
-        "model_updated_at": (now - timedelta(hours=13)).isoformat().replace("+00:00", "Z"),
+        "model_updated_at": (now - timedelta(hours=9)).isoformat().replace("+00:00", "Z"),
         "last_modified": "Mon, 21 Dec 2026 12:00:00 GMT",
         "source": "MET Norway Locationforecast 2.0",
         "requested_point": {

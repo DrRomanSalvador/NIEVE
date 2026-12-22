@@ -661,3 +661,20 @@ def test_metno_request_cooldown_enforces_three_hour_minimum():
 
 def test_provider_refresh_interval_matches_six_hour_global_cadence():
     assert server.REFRESH_INTERVAL_SECONDS == 6 * 60 * 60
+
+
+def test_planner_excludes_intervals_that_started_before_refresh_time():
+    start = datetime(2026, 12, 20, 0, 0, tzinfo=timezone.utc)
+    rows = [
+        {"valid_at": (start + timedelta(hours=hour)).isoformat().replace("+00:00", "Z"), "wet_bulb_c": -4.0}
+        for hour in range(3)
+    ]
+
+    result = server.make_planner(
+        {"Formigal": {"rows": rows, "source": "MET Norway", "freshness": "LIVE"}},
+        "2026-12-20T00:30:00Z",
+    )
+
+    area = result["areas"]["Formigal"]
+    assert area["evaluated_hourly_intervals"] == 1
+    assert area["favourable_forecast_hours_screening"] == 1

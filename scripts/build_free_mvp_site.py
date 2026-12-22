@@ -20,6 +20,7 @@ def main() -> None:
     SITE.mkdir(parents=True, exist_ok=True)
     (SITE / "data" / "current").mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "mvp" / "index.html", SITE / "index.html")
+    payloads = {}
     for name in CONTRACTS:
         source = CURRENT / f"{name}.json"
         if not source.is_file():
@@ -29,6 +30,11 @@ def main() -> None:
             raise ValueError(f"invalid contract: {name}")
         if not payload.get("generated_at") or not payload.get("status"):
             raise ValueError(f"contract metadata missing: {name}")
+        payloads[name] = payload
+    generations = {payload["generated_at"] for payload in payloads.values()}
+    if len(generations) != 1:
+        raise ValueError("contracts_do_not_share_one_atomic_refresh_generation")
+    for name, payload in payloads.items():
         (SITE / "data" / "current" / f"{name}.json").write_text(
             json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n",
             encoding="utf-8",

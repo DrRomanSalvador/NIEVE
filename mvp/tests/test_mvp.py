@@ -573,7 +573,7 @@ def test_wet_bulb_requires_pressure_and_responds_to_altitude_pressure():
 
     assert at_lower_pressure is not None
     assert at_higher_pressure is not None
-    assert at_lower_pressure > at_higher_pressure
+    assert at_lower_pressure < at_higher_pressure
     assert server.wet_bulb_c(-3.0, 80.0, None) is None
 
 

@@ -26,17 +26,15 @@ If the terms variable is missing or not exactly true, refresh fails closed. Do n
 | Geocoding | Nominatim | Disabled in the static MVP; on-demand only in server mode |
 | Browser contract check | Static JSON bundle | Every five minutes while the page is visible; this does not create a new provider forecast |
 
-The page recomputes model age from each resort's provider timestamp. At eight hours, the affected resort is marked stale and its alerts and planning windows are suppressed. If one resort is stale or missing, the other resort remains independently evaluable; the aggregate status is partial.
+The page recomputes model age and required-variable coverage independently for each resort. At eight hours, or when required coverage fails, the affected resort is marked stale/partial and its alerts and planning windows are suppressed. The other resort remains independently evaluable; the aggregate status is partial.
 
 A failed refresh does not update the deploy branch; the static site continues to show the last successful publication. The dashboard does not display the latest failed workflow attempt. Check the GitHub Actions run history and the last successful retrieval timestamp. The cached forecast remains within the freshness window only while its provider model timestamp is under eight hours old and every coverage gate passes; it is not a successful new refresh. A successful browser fetch is not proof of a fresh provider model. Check the provider model timestamp, retrieval timestamp, freshness state, source status, and resort-specific coverage.
 
 ## Readiness and publication
 
-The scheduled publication gate requires all eight JSON contracts to be present and from one refresh generation. It also requires both resort feeds to be fresh, at least 24 forecast rows and seven forecast days per resort, sufficient required-variable coverage, and seven daily aggregates per resort.
+The scheduled publication gate requires all eight JSON contracts to be present and from one refresh generation. It evaluates each resort independently: at least 24 forecast rows, seven forecast days, sufficient required-variable coverage, seven daily aggregates, a fresh provider model, and an available source. If both resorts pass, publication status is AVAILABLE. If only one passes, publication status is PARTIAL and only that resort's alerts/planning outputs remain active. If neither passes, publication is rejected and the previous bundle remains; the browser freshness guard suppresses stale outputs when model age exceeds eight hours.
 
-An incomplete refresh is not published to the deploy branch. The previous publication remains in place; the browser freshness guard then suppresses stale alerts and planning outputs when model age exceeds eight hours.
-
-The optional API-server mode exposes /health as a liveness check and /ready as its readiness check; a 503 means the API is not ready. The static Render deployment does not expose those API routes: its publication gate runs in GitHub Actions, and the cockpit must show 8/8 contracts with both resort forecasts fresh. A failed gate or a partial cockpit state is not an absence of risk.
+The optional API-server mode exposes /health as a liveness check and /ready as its readiness check; a 503 means the API is not ready. The static Render deployment does not expose those API routes: its publication gate runs in GitHub Actions. A complete cockpit shows 8/8 contracts; publication status may be AVAILABLE or PARTIAL. A partial state means the affected resort is suppressed, not that it is safe.
 
 ## Alert interpretation
 
@@ -73,4 +71,4 @@ Record the issue and the decision taken in the local journal if appropriate. Do 
 
 ## Release and valuation
 
-The MVP is not accepted until CI, browser E2E, source-term configuration, a successful fresh two-resort publication, and a live static deployment have all been verified. No independent operational backtest, reliability audit, or market comparison has established a value above €10,000 or superiority over commercial products; no such valuation is claimed.
+The MVP is not accepted until CI, browser E2E, source-term configuration, a successful fresh publication with at least one independently ready resort, and a live static deployment have all been verified. No independent operational backtest, reliability audit, or market comparison has established a value above €10,000 or superiority over commercial products; no such valuation is claimed.

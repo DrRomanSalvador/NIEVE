@@ -253,7 +253,7 @@ test("published forecast expires in the browser and stale-area alerts and planne
   await page.goto("/");
   await page.evaluate(() => {
     const originalNow = Date.now;
-    Date.now = () => originalNow() + 13 * 60 * 60 * 1000;
+    Date.now = () => originalNow() + 9 * 60 * 60 * 1000;
   });
   await page.locator("#refresh-data").click();
   await expect(page.locator("#cockpit-status")).toContainText("STALE");

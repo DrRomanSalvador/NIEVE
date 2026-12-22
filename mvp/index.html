@@ -146,14 +146,14 @@ function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Public
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
  const rawStates=Array.isArray(r.source_status)&&r.source_status.length?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
- const freshnessByArea=effectiveForecastStates();
+ const forecastAreas=contracts.forecast?.areas||{},modelStates=Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,forecastAreas[area]?effectiveModelTimestampState(forecastAreas[area],area):"UNKNOWN"]));
  const states=rawStates.map(item=>{
   const id=String(item.id||"").toLowerCase();
   const area=id.endsWith("_formigal")?"Formigal":id.endsWith("_panticosa")?"Panticosa":null;
   if(id.startsWith("met_norway_")&&area){
-   const freshness=freshnessByArea[area]||"UNKNOWN",rawStatus=String(item.status||"").toLowerCase();
-   const status=["error","blocked","disabled","stale"].includes(rawStatus)?rawStatus:freshness==="LIVE"?"available":freshness==="STALE"?"stale":"error";
-   const reason=rawStatus==="error"||rawStatus==="blocked"?item.reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason;
+   const freshness=modelStates[area]||"UNKNOWN",rawStatus=String(item.status||"").toLowerCase();
+   const status=["error","blocked","disabled","stale"].includes(rawStatus)?rawStatus:freshness==="STALE"?"stale":freshness==="ERROR"?"error":rawStatus||"error";
+   const reason=["error","blocked"].includes(rawStatus)?item.reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason;
    return {...item,status,reason};
   }
   if(String(item.status||"").toLowerCase()==="available"){
@@ -182,19 +182,24 @@ function renderReliability(r){
  const forecastSummary="<h3>Integridad del pronóstico · "+esc(currentForecastStatus)+"</h3><p class='source-detail'>"+esc(currentForecastReason)+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
  return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
-function effectiveForecastState(bundle,area,now=Date.now()){
+function effectiveModelTimestampState(bundle,area,now=Date.now()){
  const reliability=contracts.reliability||{},sourceStates=Array.isArray(reliability.source_status)&&reliability.source_status.length?reliability.source_status:[...(reliability.sources||[]),...(reliability.blocked_sources||[])];
  const source=sourceStates.find(item=>String(item.id||"").toLowerCase()==="met_norway_"+String(area||"").toLowerCase());
  const sourceStatus=String(source?.status||"").toLowerCase();
-  if(sourceStatus==="blocked"||sourceStatus==="disabled")return "ERROR";
+ if(["error","blocked","disabled"].includes(sourceStatus))return "ERROR";
  if(sourceStatus==="stale")return "STALE";
  const declared=String(bundle?.freshness||"UNKNOWN").toUpperCase();
  if(declared!=="LIVE")return declared;
  const modelTime=Date.parse(bundle?.model_updated_at||"");
  if(!Number.isFinite(modelTime))return "ERROR";
  const age=now-modelTime;
- if(age < 0)return "ERROR";
- if(age >= 480*60*1000)return "STALE";
+ if(age<0)return "ERROR";
+ if(age>=480*60*1000)return "STALE";
+ return "LIVE";
+}
+function effectiveForecastState(bundle,area,now=Date.now()){
+ const modelState=effectiveModelTimestampState(bundle,area,now);
+ if(modelState!=="LIVE")return modelState;
  const forecastQuality=contracts.reliability?.forecast||{},counts=forecastQuality.area_variable_counts?.[area],required=forecastQuality.required_variable_counts||{};
  if(!counts||!Object.keys(required).length)return "PARTIAL";
  if(Number(forecastQuality.area_row_counts?.[area]||0)<24||Number(forecastQuality.area_horizons_days?.[area]||0)<7)return "PARTIAL";

@@ -1,0 +1,67 @@
+# NIEVE Free-source MVP
+
+This is a read-only decision-support dashboard for Formigal and Panticosa, built around public data sources and an hourly refresh pipeline. It is not the calibrated snowpack predictor in the main backend.
+
+## What it publishes
+
+Eight versioned JSON contracts feed ten mobile-first panels:
+
+- Conditions and forecast
+- OpenStreetMap piste/lift geometry and resort centres
+- Snapshot history
+- Modelled screening alerts
+- Resort comparison
+- Weather-window planner
+- PDF-ready executive report
+- Source reliability and blocked-source register
+
+## Sources and limits
+
+| Source | Use | Limit |
+|---|---|---|
+| MET Norway Locationforecast 2.0 | Hourly and multi-day weather forecast for each resort | Forecast, not station observation; one provider/model; snow depth and snowfall remain null |
+| OpenTopoData SRTM90m | Approximate centre elevations | Not official piste or lift geometry |
+| Overpass / OpenStreetMap | Community piste and aerialway geometry | Coverage may be incomplete; not operator-certified cartography |
+| Nominatim | On-demand geocoding in server mode | Rate-limited; unavailable in the static-only deployment |
+
+AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in this free MVP. Open-Meteo's free API is excluded because its service terms do not establish commercial-use rights.
+
+## Alert and planner semantics
+
+- Precipitation screening alert: 20 mm over a complete, contiguous 24-hour forecast interval. Incomplete intervals do not produce a precipitation total.
+- Wind screening alert: maximum gust at or above 60 km/h, only when 24 consecutive hourly gust values are present. Wind coverage is evaluated independently from precipitation coverage.
+- Stale fallback forecasts do not generate alerts or favourable planning windows.
+- The planner counts only consecutive hourly intervals whose wet-bulb values at both endpoints are at or below -2 °C.
+- These three thresholds are unvalidated prototype defaults, not operator-approved limits. Alerts are not official warnings. Planner output is not machine-performance or snowmaking-production advice.
+- No alert does not mean no risk. Missing or incomplete data remain explicit.
+
+## Freshness and persistence
+
+- MET Norway refresh target: hourly.
+- Browser re-queries the latest published contracts every five minutes while the page is visible.
+- Forecast freshness limit: 120 minutes. Beyond that, the source is stale and the alert/planner engines abstain.
+- OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
+- Up to 168 hourly snapshots are retained in the deployment data branch. This is a short operational history, not a scientific backtest dataset.
+- Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
+
+## Run locally
+
+From the repository root:
+
+```bash
+python -m pip install -r mvp/requirements.txt
+cd mvp
+SNAPSHOT_DIR=./data/raw NIEVE_USER_AGENT="NIEVE-MVP/1.0 (https://github.com/aramonnieve/NIEVE)" uvicorn server:app --host 127.0.0.1 --port 8000
+```
+
+The service performs an initial refresh and then refreshes hourly. Manual `POST /api/refresh` is disabled unless `NIEVE_REFRESH_TOKEN` is configured; requests must send that value in the `X-Nieve-Refresh-Token` header.
+
+## Static deployment
+
+`scripts/refresh_free_mvp.py` fetches and validates the sources. `scripts/build_free_mvp_site.py` creates a static bundle. The scheduled GitHub Actions workflow publishes that bundle to the `deploy` branch; `render.yaml` describes a static site serving that branch. No always-on backend, database or persistent disk is required for the static dashboard.
+
+The dashboard is near-real-time on an hourly source-refresh cadence, not a real-time telemetry system. The public GitHub-hosted runner allowance is required for the free hourly schedule; changing the repository to private while included Actions compute is exhausted will stop that schedule until free quota is available again or another scheduler is configured.
+
+## Acceptance boundary
+
+This free MVP is a public-source weather and map dashboard with conservative screening logic. It does not measure snow on pistes, infer piste opening, assess avalanche danger, optimise machine output, provide operator-authenticated decision workflows, or claim calibrated predictive accuracy. No market valuation or superiority claim is made without independent comparison and validation.

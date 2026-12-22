@@ -759,3 +759,9 @@ def test_fetch_metno_requires_human_terms_acceptance(monkeypatch):
     monkeypatch.setattr(server, "get_json", should_not_call_provider)
     with pytest.raises(RuntimeError, match="METNO_TERMS_ACCEPTANCE_REQUIRED"):
         asyncio.run(server.fetch_metno(object(), "Formigal"))
+
+
+def test_refresh_all_does_not_reuse_cached_provider_data_before_human_acceptance(monkeypatch):
+    monkeypatch.delenv("METNO_TERMS_ACCEPTED", raising=False)
+    with pytest.raises(RuntimeError, match="METNO_TERMS_ACCEPTANCE_REQUIRED"):
+        asyncio.run(server.refresh_all())

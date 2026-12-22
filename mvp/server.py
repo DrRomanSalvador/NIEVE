@@ -41,7 +41,7 @@ AREAS = {
     "Panticosa": {"latitude": 42.7044444, "longitude": -0.2752778},
 }
 BLOCKED_SOURCES = [
-    {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No API key or authorised feed configured."},
+    {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
     {"id": "saih", "name": "SAIH", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No authorised feed or credentials configured."},
     {"id": "sentinel", "name": "Sentinel", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No imagery ingestion credentials/product gate configured."},
     {"id": "ecmwf", "name": "ECMWF", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No direct Open Data ingestion adapter configured in this MVP."},

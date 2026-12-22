@@ -364,6 +364,7 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   coverageFixtures.forecast.reason = "Required forecast variable coverage is incomplete.";
   coverageFixtures.reliability.forecast.status = "error";
   coverageFixtures.reliability.forecast.reason = "Required forecast variable coverage is incomplete.";
+  coverageFixtures.reliability.forecast.area_variable_counts.Formigal.temperature_c = 0;
   await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
   await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
   await page.route("**/data/*.json", route => {
@@ -372,9 +373,9 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   });
 
   await page.goto("/");
-  await expect(page.locator("#cockpit-status")).toContainText("ERROR");
+  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
   await page.locator('[data-tab="trust"]').click();
-  await expect(page.locator("#trust-data")).toContainText("ERROR");
+  await expect(page.locator("#trust-data")).toContainText("PARTIAL");
   await expect(page.locator("#trust-data")).toContainText("Required forecast variable coverage is incomplete.");
 });
 

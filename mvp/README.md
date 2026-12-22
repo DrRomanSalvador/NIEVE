@@ -44,6 +44,10 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 - Up to 168 six-hour refresh snapshots (about 42 days) are retained in the deployment data branch. Each snapshot stores forecast and alert-evaluation status/count; it does not record operator decisions or observed outcomes and is not a scientific backtest dataset.
 - Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
 
+## Operations runbook
+
+See [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) for deployment prerequisites, data freshness rules, alert interpretation, stop-use conditions, and the operator journal boundary.
+
 ## Operator decision log
 
 The browser dashboard includes a manual decision/outcome journal. Entries capture the resort, entry type, action/result, optional alert reference, operator note, forecast snapshot/model/retrieval timestamps, model freshness and alert-evaluation status visible when the entry is created. Each screening alert can prefill a linked decision entry. The journal groups manual outcomes by resort and alert reference and counts confirmed, not confirmed, unknown and pending entries; it does not calculate accuracy or predictive skill. The interface does not edit or delete entries; imports merge by entry ID and reject malformed or duplicate IDs.

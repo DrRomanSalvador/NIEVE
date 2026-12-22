@@ -19,6 +19,8 @@ import httpx
 AEMET_MOUNTAIN_URL = "https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
 TIMEOUT = httpx.Timeout(8.0, connect=4.0)
 CACHE_TTL_SECONDS = 600
+MAX_OBSERVATION_AGE_SECONDS = 36 * 60 * 60
+FUTURE_TOLERANCE_SECONDS = 5 * 60
 MADRID = ZoneInfo("Europe/Madrid")
 MONTHS = {
     "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5,
@@ -103,26 +105,35 @@ def parse_aemet_mountain_bulletin(html: str, *, fetched_at: datetime | None = No
                 "station_name": station["name"],
                 "resort": station["resort"],
                 "elevation_m": station["elevation_m"],
-                "variable": "snowfall",
-                "accumulation_period_hours": 24,
+                "variable": "snow_depth",
                 "value_cm": float(value.replace(",", ".")),
-                "value_semantics": "SNOWFALL_ACCUMULATED_OVER_PREVIOUS_24_HOURS",
+                "value_semantics": "TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION",
                 "valid_at": bulletin_at.isoformat(),
                 "measurement_support": "AEMET_NAMED_STATION",
                 "source_owner": "AEMET",
                 "source_url": AEMET_MOUNTAIN_URL,
                 "quality": "SOURCE_REPORTED_NOT_INDEPENDENTLY_FIELD_VERIFIED",
             })
+    age_seconds = None if bulletin_at is None else (fetched_at.astimezone(timezone.utc) - bulletin_at).total_seconds()
+    if age_seconds is not None and age_seconds < -FUTURE_TOLERANCE_SECONDS:
+        observations = []
+        status = "INVALID_FUTURE_TIMESTAMP"
+    elif observations and age_seconds is not None and age_seconds > MAX_OBSERVATION_AGE_SECONDS:
+        status = "STALE"
+    else:
+        status = "AVAILABLE" if observations else "NO_USABLE_STATION_OBSERVATIONS"
     return {
         "source": "AEMET_MOUNTAIN_BULLETIN",
         "source_url": AEMET_MOUNTAIN_URL,
         "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
         "valid_at": None if bulletin_at is None else bulletin_at.isoformat(),
-        "status": "AVAILABLE" if observations else "NO_USABLE_STATION_OBSERVATIONS",
+        "observation_age_seconds": None if age_seconds is None else max(0, int(age_seconds)),
+        "freshness_limit_seconds": MAX_OBSERVATION_AGE_SECONDS,
+        "status": status,
         "observations": observations,
         "measurement_semantics": "AEMET-reported fresh-snow accumulation over the previous 24 hours at named mountain stations; not total snowpack depth and not piste-level",
         "limitations": [
-            "reported accumulation over the previous 24 hours is snowfall, not total snowpack depth",
+            "the bulletin's total snow depth is distinct from fresh snowfall over a 24-hour period",
             "station point measurements are not representative of every piste",
             "bulletin cadence and station inclusion vary",
             "absence of a station row is unavailable, not zero",

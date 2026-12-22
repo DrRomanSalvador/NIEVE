@@ -1569,6 +1569,11 @@ def readiness_snapshot() -> dict[str, Any]:
                         blocked_areas[area].append("model_stale")
             if resort_rows[area] < 24:
                 blocked_areas[area].append("fewer_than_24_forecast_rows")
+            bundle_rows = forecast_areas.get(area, {}).get("rows", []) if isinstance(forecast_areas.get(area), dict) else []
+            valid_times = [parse_time(row.get("valid_at")) for row in bundle_rows if isinstance(row, dict)]
+            valid_times = [stamp for stamp in valid_times if stamp is not None]
+            actual_horizon_days = int((max(valid_times) - now).total_seconds() // 86400) if valid_times else 0
+            area_horizons[area] = min(area_horizons[area], actual_horizon_days)
             if area_horizons[area] < 7:
                 blocked_areas[area].append("fewer_than_7_forecast_days")
             if daily_days[area] < 7:

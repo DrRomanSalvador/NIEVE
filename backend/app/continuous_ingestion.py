@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from . import continuous_store
@@ -237,9 +237,13 @@ async def ingest_ecmwf() -> dict[str, Any]:
             issued = datetime.fromisoformat(str(latest_run).replace("Z", "+00:00"))
             if issued.tzinfo is None:
                 issued = issued.replace(tzinfo=timezone.utc)
-            age_seconds = max(0, int((datetime.now(timezone.utc) - issued.astimezone(timezone.utc)).total_seconds()))
+            now = datetime.now(timezone.utc)
+            issued = issued.astimezone(timezone.utc)
+            if issued <= now + timedelta(minutes=5):
+                age_seconds = max(0, int((now - issued).total_seconds()))
         if persistence.get("status") in {"ready", "schema_ready_no_data"} and runs > 0 and values > 0:
-            status = "ONLINE" if age_seconds is not None and age_seconds <= 36 * 60 * 60 else "DEGRADED"
+            if age_seconds is not None:
+                status = "ONLINE" if age_seconds <= 36 * 60 * 60 else "DEGRADED"
 
         payload = {
             "status": persistence.get("status"),

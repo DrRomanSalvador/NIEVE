@@ -36,7 +36,7 @@ The scheduled publication gate requires all eight JSON contracts to be present a
 
 An incomplete refresh is not published to the deploy branch. The previous publication remains in place; the browser freshness guard then suppresses stale alerts and planning outputs when model age exceeds eight hours.
 
-The /health endpoint is a liveness check only. The /ready endpoint is the readiness check and must return HTTP 200 before the API deployment is considered ready. A 503 means the system is not ready; do not treat it as an absence of risk.
+The optional API-server mode exposes /health as a liveness check and /ready as its readiness check; a 503 means the API is not ready. The static Render deployment does not expose those API routes: its publication gate runs in GitHub Actions, and the cockpit must show 8/8 contracts with both resort forecasts fresh. A failed gate or a partial cockpit state is not an absence of risk.
 
 ## Alert interpretation
 

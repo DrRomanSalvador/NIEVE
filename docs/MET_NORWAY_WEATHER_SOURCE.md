@@ -35,6 +35,7 @@ Official references:
 
 - Coordinates are rounded to four decimals as required by the provider.
 - No resort altitude is supplied because a verified elevation for the exact forecast point is not configured. MET Norway's default global topography adjustment is retained.
+- The returned provider grid point is checked against the requested resort coordinate and exposed with its model-cell altitude, if supplied. That altitude is not a piste elevation. Formigal and Panticosa may map to the same grid cell; separate resort requests do not imply independent spatial resolution.
 - The global forecast is based on ECMWF data with an approximately 9 km grid. The provider warns that complex terrain can be poorly resolved outside its Nordic priority area.
 - The feed contains irregular forecast intervals. NIEVE preserves the original 1 h / 6 h / 12 h intervals and does not interpolate missing hours.
 - Precipitation is an amount over the stated interval. NIEVE does not relabel it as hourly precipitation or snowfall depth.

@@ -365,6 +365,11 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   coverageFixtures.reliability.forecast.status = "error";
   coverageFixtures.reliability.forecast.reason = "Required forecast variable coverage is incomplete.";
   coverageFixtures.reliability.forecast.area_variable_counts.Formigal.temperature_c = 0;
+  coverageFixtures.alerts.status = "EVALUATED";
+  coverageFixtures.alerts.alerts = [
+    { id: "Formigal-WIND-24H", area: "Formigal", type: "WIND_GUST", value_kmh: 72, horizon: "24h", source: "MET Norway" },
+    { id: "Panticosa-PRECIP-24H", area: "Panticosa", type: "PRECIPITATION", value_mm: 25, horizon: "24h", source: "MET Norway" }
+  ];
   await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
   await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
   await page.route("**/data/*.json", route => {
@@ -377,6 +382,9 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   await page.locator('[data-tab="trust"]').click();
   await expect(page.locator("#trust-data")).toContainText("PARTIAL");
   await expect(page.locator("#trust-data")).toContainText("Required forecast variable coverage is incomplete.");
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data")).toContainText("Panticosa");
+  await expect(page.locator("#alerts-data")).not.toContainText("Formigal-WIND-24H");
 });
 
 

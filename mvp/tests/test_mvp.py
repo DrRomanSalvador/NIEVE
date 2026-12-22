@@ -1025,6 +1025,20 @@ def test_free_mvp_refresh_workflow_requires_human_metno_terms_acceptance():
     assert "exit 1" in content
 
 
+def test_cached_model_freshness_uses_provider_timestamp_and_eight_hour_limit():
+    now = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+    assert server.cached_model_freshness({
+        "model_updated_at": (now - timedelta(hours=7, minutes=59)).isoformat()
+    }, now) == "LIVE"
+    assert server.cached_model_freshness({
+        "model_updated_at": (now - timedelta(hours=8)).isoformat()
+    }, now) == "STALE"
+    assert server.cached_model_freshness({
+        "model_updated_at": (now + timedelta(minutes=1)).isoformat()
+    }, now) == "ERROR"
+    assert server.cached_model_freshness({}, now) == "ERROR"
+
+
 def test_met_norway_exact_eight_hour_boundary_is_stale():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     record = {

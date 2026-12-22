@@ -19,7 +19,7 @@ Eight versioned JSON contracts feed ten mobile-first panels:
 
 | Source | Use | Limit |
 |---|---|---|
-| MET Norway Locationforecast 2.0 | Hourly and multi-day weather forecast for each resort | Forecast, not station observation; one provider/model; snow depth and snowfall remain null |
+| MET Norway Locationforecast 2.0 | Hourly and multi-day weather forecast for each resort | Global model resolution approximately 9 km; forecast, not station observation; altitude parameter adjusts temperature only, not wind; wind requires caution in complex terrain; snow depth and snowfall remain null |
 | OpenTopoData SRTM90m | Approximate centre elevations | Not official piste or lift geometry |
 | Overpass / OpenStreetMap | Community piste and aerialway geometry | Coverage may be incomplete; not operator-certified cartography |
 | Nominatim | On-demand geocoding in server mode | Rate-limited; unavailable in the static-only deployment |

@@ -1184,19 +1184,7 @@ async def refresh_all() -> dict[str, Any]:
             if isinstance(cached, dict) and _forecast_cache_matches_request(cached, area) and _metno_request_cooldown_active(cached, now_dt):
                 reused = dict(cached)
                 reused["cooldown_reused"] = True
-                try:
-                    model_stamp = datetime.fromisoformat(str(reused["model_updated_at"]).replace("Z", "+00:00"))
-                    if model_stamp.tzinfo is None or model_stamp.utcoffset() is None:
-                        raise ValueError("model_timestamp_without_timezone")
-                    model_age = (now_dt - model_stamp.astimezone(timezone.utc)).total_seconds() / 60
-                    if model_age < 0:
-                        reused["freshness"] = "ERROR"
-                    elif model_age >= MAX_MODEL_AGE_MINUTES or str(reused.get("freshness", "LIVE")).upper() == "STALE":
-                        reused["freshness"] = "STALE"
-                    else:
-                        reused["freshness"] = "LIVE"
-                except (KeyError, TypeError, ValueError):
-                    reused["freshness"] = "STALE"
+                reused["freshness"] = cached_model_freshness(reused, now_dt)
                 forecasts[area] = reused
             else:
                 areas_to_fetch.append(area)
@@ -1246,17 +1234,7 @@ async def refresh_all() -> dict[str, Any]:
             for area in AREAS:
                 if area not in forecasts and area in previous_forecasts:
                     fallback = dict(previous_forecasts[area])
-                    model_stamp = parse_aware_timestamp(fallback.get("model_updated_at"))
-                    if model_stamp is None:
-                        fallback["freshness"] = "ERROR"
-                    else:
-                        model_age = (now_dt - model_stamp).total_seconds()
-                        if model_age < 0:
-                            fallback["freshness"] = "ERROR"
-                        elif model_age >= MAX_MODEL_AGE_SECONDS:
-                            fallback["freshness"] = "STALE"
-                        else:
-                            fallback["freshness"] = "LIVE"
+                    fallback["freshness"] = cached_model_freshness(fallback, now_dt)
                     fallback["reason"] = errors.get(area) or "Latest provider request failed; retaining last valid snapshot."
                     fallback["latest_retrieval_error"] = errors.get(area)
                     forecasts[area] = fallback
@@ -1494,6 +1472,19 @@ def parse_aware_timestamp(value: Any) -> datetime | None:
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         return None
     return parsed.astimezone(timezone.utc)
+
+
+def cached_model_freshness(bundle: dict[str, Any], now: datetime | None = None) -> str:
+    model_stamp = parse_aware_timestamp(bundle.get("model_updated_at"))
+    if model_stamp is None:
+        return "ERROR"
+    current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    age_seconds = (current - model_stamp).total_seconds()
+    if age_seconds < 0:
+        return "ERROR"
+    if age_seconds >= MAX_MODEL_AGE_SECONDS:
+        return "STALE"
+    return "LIVE"
 
 
 def readiness_snapshot() -> dict[str, Any]:

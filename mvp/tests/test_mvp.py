@@ -155,7 +155,7 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     monkeypatch.setattr(server, "CURRENT_DIR", tmp_path / "current")
     monkeypatch.setattr(server, "HISTORY_DIR", tmp_path / "snapshots")
 
-    async def metno(_client, _area):
+    async def metno(_client, _area, *, cached_bundle=None):
         rows = server.parse_metno(metno_payload(200), altitude_m=server.AREAS[_area]["elevation_m"])
         stamp = server.now_utc()
         return {"rows": rows, "retrieved_at": stamp, "model_updated_at": stamp, "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}

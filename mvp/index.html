@@ -183,11 +183,10 @@ function effectiveForecastStates(){
 function effectiveForecastFreshnessStatus(){
  const states=Object.values(effectiveForecastStates());
  if(!states.length)return "UNKNOWN";
- if(states.includes("ERROR"))return "ERROR";
- if(states.includes("STALE"))return "STALE";
- if(states.includes("PARTIAL"))return "PARTIAL";
- if(states.every(x=>x==="LIVE"))return "AVAILABLE";
+ if(states.every(x=>x==="ERROR"))return "ERROR";
+ if(states.every(x=>x==="STALE"))return "STALE";
  if(states.every(x=>x==="UNKNOWN"))return "UNKNOWN";
+ if(states.every(x=>x==="LIVE"))return "AVAILABLE";
  return "PARTIAL";
 }
 function effectiveForecastStatus(){

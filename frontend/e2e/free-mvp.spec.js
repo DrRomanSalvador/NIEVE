@@ -21,7 +21,7 @@ const forecasts = Object.fromEntries(["Formigal", "Panticosa"].map((area, i) => 
   retrieved_at: generated,
   freshness: "LIVE",
   horizon_days: 9,
-  requested_point: { latitude: 42.7 + i * 0.05, longitude: -0.39 + i * 0.1, altitude_m: 1800, altitude_source: i === 0 ? "operator_supplied_forecast_point" : "MET Norway model grid elevation" },
+  requested_point: { latitude: 42.7 + i * 0.05, longitude: -0.39 + i * 0.1, altitude_m: 1800, altitude_source: i === 0 ? "operator_supplied_forecast_point" : "MET Norway model grid elevation", coordinate_source: i === 0 ? "user_supplied" : "existing_repo_configuration_not_independently_verified" },
   model_grid_point: { latitude: 42.7 + i * 0.05, longitude: -0.39 + i * 0.1, altitude_m: 1800 },
   rows,
   daily: [{ date: "2026-12-22", temperature_min_c: -4, temperature_max_c: 1,
@@ -80,6 +80,7 @@ test("free MVP renders its eight contracts, resort forecast, map and stale-alert
   await expect(page.locator("#forecast-data")).toContainText("Modelo subyacente");
   await expect(page.locator("#forecast-data")).toContainText("altitud de referencia");
   await expect(page.locator("#forecast-data")).toContainText("operator_supplied_forecast_point");
+  await expect(page.locator("#forecast-data")).toContainText("coordenadas aportadas por el operador");
   await expect(page.locator("#forecast-data")).toContainText("Formigal");
   await expect(page.locator("#forecast-data")).toContainText("Panticosa");
 

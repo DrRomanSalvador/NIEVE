@@ -463,7 +463,7 @@ async def fetch_metno(
         "cache_control": response_headers.get("cache-control"),
         "model_grid_point": {"longitude": grid_lon, "latitude": grid_lat, "altitude_m": grid_alt},
         "requested_point": {"longitude": coords["longitude"], "latitude": coords["latitude"], "altitude_m": coords["elevation_m"]},
-        "source": "MET Norway Locationforecast 2.0 (global HRES)",
+        "source": "MET Norway Locationforecast 2.0 · global high-resolution ECMWF model for non-Nordic locations",
         "source_url": METNO_URL,
         "horizon_days": days,
         "freshness": "LIVE",
@@ -1149,6 +1149,8 @@ async def refresh_all() -> dict[str, Any]:
         forecast_contract = {
             "schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL",
             "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL,
+            "model_basis": "For Spain and other locations outside the Nordic region, MET Norway documents use of its global high-resolution ECMWF forecast model.",
+            "provider_update_interval_hours": 6,
             "areas": forecasts, "daily": daily, "horizon_days": horizon,
             "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "A resort forecast is unavailable; last valid snapshot retained where present.",
         }

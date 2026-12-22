@@ -73,13 +73,31 @@ def _number(value, field: str, *, minimum: float, maximum: float) -> float | Non
     return result
 
 
-def parse_locationforecast(payload: dict, *, retrieved_at: datetime | None = None) -> dict:
+def parse_locationforecast(payload: dict, *, retrieved_at: datetime | None = None, requested_lat: float | None = None, requested_lon: float | None = None) -> dict:
     if not isinstance(payload, dict):
         raise ValueError("met_norway_payload_not_object")
     properties = payload.get("properties")
     timeseries = properties.get("timeseries") if isinstance(properties, dict) else None
     if not isinstance(timeseries, list) or len(timeseries) < 2:
         raise ValueError("met_norway_timeseries_missing_or_too_short")
+
+    provider_grid_point = None
+    geometry = payload.get("geometry")
+    coordinates = geometry.get("coordinates") if isinstance(geometry, dict) else None
+    if coordinates is not None:
+        if not isinstance(coordinates, list) or len(coordinates) < 2:
+            raise ValueError("met_norway_grid_point_invalid")
+        grid_lon = _number(coordinates[0], "grid_longitude", minimum=-180, maximum=180)
+        grid_lat = _number(coordinates[1], "grid_latitude", minimum=-90, maximum=90)
+        grid_altitude = _number(coordinates[2], "grid_altitude_m", minimum=-500, maximum=9000) if len(coordinates) > 2 else None
+        if requested_lat is not None and requested_lon is not None:
+            if abs(grid_lat - float(requested_lat)) > 0.15 or abs(grid_lon - float(requested_lon)) > 0.20:
+                raise ValueError("met_norway_grid_point_mismatch")
+        provider_grid_point = {
+            "latitude": grid_lat,
+            "longitude": grid_lon,
+            "altitude_m": grid_altitude,
+        }
 
     rows = []
     previous_time = None
@@ -168,6 +186,9 @@ def parse_locationforecast(payload: dict, *, retrieved_at: datetime | None = Non
             "commercial_use_permitted": True,
             "source_model": "ECMWF global forecast distributed by MET Norway",
             "source_grid_resolution_km_approx": 9,
+            "provider_grid_point": provider_grid_point,
+            "grid_point_status": "available" if provider_grid_point is not None else "unavailable",
+            "requested_coordinates": {"latitude": requested_lat, "longitude": requested_lon},
             "requested_altitude_m": None,
             "altitude_adjustment": "MET Norway global topography default; no unverified resort altitude supplied",
             "retrieved_at": retrieved.isoformat(),
@@ -195,9 +216,9 @@ def _age_seconds(timestamp: datetime | None, now: datetime) -> int | None:
     return None if timestamp is None else int((now - timestamp).total_seconds())
 
 
-def _status_for(source_updated_at: datetime | None, now: datetime, horizon_hours: int, row_count: int) -> str:
+def _status_for(source_updated_at: datetime | None, now: datetime, horizon_hours: int, row_count: int, grid_point_status: str) -> str:
     age = _age_seconds(source_updated_at, now)
-    if horizon_hours < 24 or row_count < 12:
+    if horizon_hours < 24 or row_count < 12 or grid_point_status != "available":
         return "DEGRADED"
     if age is None or age < -300 or age > MAX_SOURCE_AGE_SECONDS:
         return "DEGRADED"
@@ -279,6 +300,7 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                         now,
                         int(cached["payload"]["metadata"].get("horizon_hours") or 0),
                         int(cached["payload"]["metadata"].get("row_count") or 0),
+                        str(cached["payload"]["metadata"].get("grid_point_status") or "unavailable"),
                     )
                     return _public_payload(cached, served_from_cache=True)
                 response.raise_for_status()
@@ -289,9 +311,9 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                 if source_updated_at is not None and source_updated_at > now + timedelta(minutes=5):
                     raise ValueError("met_norway_source_timestamp_in_future")
                 payload = json.loads(response.content.decode("utf-8"))
-                parsed = parse_locationforecast(payload, retrieved_at=now)
+                parsed = parse_locationforecast(payload, retrieved_at=now, requested_lat=lat, requested_lon=lon)
                 horizon = parsed["metadata"]["horizon_hours"]
-                status = _status_for(source_updated_at, now, horizon, len(parsed["rows"]))
+                status = _status_for(source_updated_at, now, horizon, len(parsed["rows"]), parsed["metadata"].get("grid_point_status", "unavailable"))
                 ttl = MIN_CACHE_SECONDS
                 if expires_header is not None:
                     ttl = max(ttl, int((expires_header - now).total_seconds()))

@@ -2,7 +2,7 @@ name: NIEVE free MVP hourly source refresh
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 12
     env:
       SNAPSHOT_DIR: ${{ github.workspace }}/mvp/data/raw
-      NIEVE_USER_AGENT: "NIEVE-MVP/1.0 (https://github.com/aramonnieve/NIEVE)"
+      NIEVE_USER_AGENT: "NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)"
     steps:
       - uses: actions/checkout@v4
         with:

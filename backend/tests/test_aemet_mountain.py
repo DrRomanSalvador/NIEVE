@@ -78,3 +78,15 @@ def test_aemet_bulletin_rejects_observation_timestamp_far_in_future():
     result = parse_aemet_mountain_bulletin(html, fetched_at=datetime(2026, 12, 14, 10, tzinfo=timezone.utc))
     assert result["status"] == "INVALID_FUTURE_TIMESTAMP"
     assert result["observations"] == []
+
+def test_aemet_ingestion_does_not_mark_stale_http_200_as_online(monkeypatch):
+    import asyncio
+    from app import continuous_ingestion
+    captured = []
+    async def fake_fetch(*, force_refresh=False):
+        return {"http_status": 200, "status": "STALE", "observations": [{"variable": "snow_depth", "value_cm": 14}]}
+    monkeypatch.setattr("app.aemet_mountain.fetch_aemet_mountain_bulletin", fake_fetch)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "put", lambda source, payload, **kwargs: captured.append((source, payload, kwargs)))
+    result = asyncio.run(continuous_ingestion.ingest_aemet_mountain())
+    assert result["status"] == "STALE"
+    assert captured[0][2]["status"] == "STALE"

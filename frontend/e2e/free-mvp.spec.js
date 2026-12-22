@@ -335,3 +335,24 @@ test("screening alert opens a prefilled operator decision entry", async ({ page 
   await expect(page.locator("#decision-resort")).toHaveValue("Formigal");
   await expect(page.locator("#decision-kind")).toHaveValue("decision");
 });
+
+
+test("fresh timestamps do not mask incomplete required-variable coverage", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  fixtures.forecast.status = "ERROR";
+  fixtures.forecast.reason = "Required forecast variable coverage is incomplete.";
+  fixtures.reliability.forecast.status = "error";
+  fixtures.reliability.forecast.reason = "Required forecast variable coverage is incomplete.";
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixtures[name]) });
+  });
+
+  await page.goto("/");
+  await expect(page.locator("#cockpit-status")).toContainText("ERROR");
+  await page.locator('[data-tab="trust"]').click();
+  await expect(page.locator("#trust-data")).toContainText("ERROR");
+  await expect(page.locator("#trust-data")).toContainText("Required forecast variable coverage is incomplete.");
+});

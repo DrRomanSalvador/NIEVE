@@ -707,6 +707,19 @@ def _read_previous_forecast() -> dict[str, Any] | None:
     return None
 
 
+def _cached_source_is_fresh(record: Any, max_age_minutes: int, now: datetime | None = None) -> bool:
+    if not isinstance(record, dict) or str(record.get("status", "")).upper() != "AVAILABLE":
+        return False
+    try:
+        retrieved = datetime.fromisoformat(str(record["retrieved_at"]).replace("Z", "+00:00"))
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            return False
+        age = ((now or datetime.now(timezone.utc)).astimezone(timezone.utc) - retrieved.astimezone(timezone.utc)).total_seconds() / 60
+        return 0 <= age < max_age_minutes
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def validate_contracts(products: dict[str, dict[str, Any]]) -> None:
     if tuple(products) != CONTRACTS:
         raise ValueError("contract_names_mismatch")
@@ -788,9 +801,22 @@ async def refresh_all() -> dict[str, Any]:
             missing = [area for area in AREAS if area not in forecasts or not forecasts[area].get("rows")]
             if missing:
                 raise RuntimeError("No current or cached forecast for required resorts: " + ", ".join(missing) + "; " + json.dumps(errors, ensure_ascii=False))
-            elevation_task = fetch_elevations(client)
-            map_task = fetch_overpass(client)
-            (elevation, elevation_error), (overpass, overpass_error) = await asyncio.gather(elevation_task, map_task)
+            cached_elevation = previous.get("elevation") if isinstance(previous, dict) else None
+            cached_map = previous.get("map") if isinstance(previous, dict) else None
+
+            async def elevation_source():
+                if _cached_source_is_fresh(cached_elevation, 10080):
+                    return cached_elevation, None
+                return await fetch_elevations(client)
+
+            async def map_source():
+                if _cached_source_is_fresh(cached_map, 1440):
+                    return cached_map, None
+                return await fetch_overpass(client)
+
+            (elevation, elevation_error), (overpass, overpass_error) = await asyncio.gather(
+                elevation_source(), map_source()
+            )
         generated = now_utc()
         for area, bundle in forecasts.items():
             bundle.setdefault("freshness", "LIVE")

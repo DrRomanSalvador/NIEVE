@@ -79,7 +79,7 @@ test("free MVP renders its eight contracts, resort forecast, map and stale-alert
   await expect(page.locator("#forecast-data")).toContainText("MET Norway Locationforecast 2.0");
   await expect(page.locator("#forecast-data")).toContainText("Modelo subyacente");
   await expect(page.locator("#forecast-data")).toContainText("altitud de referencia");
-  await expect(page.locator("#forecast-data")).toContainText("operator_supplied_forecast_point");
+  await expect(page.locator("#forecast-data")).toContainText("aportada por el operador");
   await expect(page.locator("#forecast-data")).toContainText("coordenadas aportadas por el operador");
   await expect(page.locator("#forecast-data")).toContainText("Formigal");
   await expect(page.locator("#forecast-data")).toContainText("Panticosa");

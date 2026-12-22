@@ -72,16 +72,19 @@ class ObservationAdapter(Protocol):
 
 def build_normalized_observations(resort: ResortId, weather_bundle: dict, snow_report: dict) -> list[dict]:
     """Normalize real provider forecasts and fresh Aramon sector observations only."""
+    weather_bundle = weather_bundle if isinstance(weather_bundle, dict) else {}
+    snow_report = snow_report if isinstance(snow_report, dict) else {}
     metadata = weather_bundle.get("metadata") or {}
-    now_text = metadata.get("fetched_at")
-    if not now_text:
-        return []
-    ingested_at = datetime.fromisoformat(now_text)
-    if ingested_at.tzinfo is None:
-        ingested_at = ingested_at.replace(tzinfo=timezone.utc)
+    fetched_at = metadata.get("fetched_at")
+    weather_ingested_at = None
+    if fetched_at:
+        weather_ingested_at = datetime.fromisoformat(fetched_at)
+        if weather_ingested_at.tzinfo is None:
+            weather_ingested_at = weather_ingested_at.replace(tzinfo=timezone.utc)
+    ingested_at = datetime.now(timezone.utc)
     records = []
 
-    if metadata.get("source") == "open_meteo" and not metadata.get("synthetic"):
+    if weather_ingested_at is not None and metadata.get("source") == "open_meteo" and not metadata.get("synthetic"):
         fields = (
             ("air_temperature", "temperature_c", "degC"),
             ("precipitation", "precip_mm", "mm"),
@@ -111,8 +114,8 @@ def build_normalized_observations(resort: ResortId, weather_bundle: dict, snow_r
                         "is_live": bool(metadata.get("is_live")),
                         "stale": bool(metadata.get("stale")),
                     },
-                    unit=unit, observed_at=ingested_at, valid_at=valid_at,
-                    ingested_at=datetime.now(timezone.utc),
+                    unit=unit, observed_at=weather_ingested_at, valid_at=valid_at,
+                    ingested_at=ingested_at,
                     quality_flag="unchecked",
                     license_or_terms="Open-Meteo API; attribution and current reuse terms must be respected.",
                     payload_sha256=hashlib.sha256(payload).hexdigest(),
@@ -139,7 +142,7 @@ def build_normalized_observations(resort: ResortId, weather_bundle: dict, snow_r
                     "stale": False,
                 },
                 unit="cm", observed_at=observed_at, valid_at=None,
-                ingested_at=datetime.now(timezone.utc),
+                ingested_at=ingested_at,
                 quality_flag="unchecked",
                 license_or_terms="Public Aramon report; reuse terms not independently verified; source attribution retained.",
                 payload_sha256=snow_report["payload_sha256"],

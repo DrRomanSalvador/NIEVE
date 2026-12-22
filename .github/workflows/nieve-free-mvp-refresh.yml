@@ -29,10 +29,17 @@ jobs:
     env:
       SNAPSHOT_DIR: ${{ github.workspace }}/mvp/data/raw
       NIEVE_USER_AGENT: "NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)"
+      METNO_TERMS_ACCEPTED: ${{ vars.METNO_TERMS_ACCEPTED }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Require human acceptance of MET Norway Terms of Service
+        run: |
+          if [ "${METNO_TERMS_ACCEPTED:-}" != "true" ]; then
+            echo "::error::Set repository variable METNO_TERMS_ACCEPTED=true only after an authorized human has read and accepted the MET Norway Terms of Service."
+            exit 1
+          fi
       - name: Spread provider traffic with random schedule jitter
         run: |
           python - <<'PY'

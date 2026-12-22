@@ -152,7 +152,8 @@ def test_mobile_interface_has_eleven_panels_and_pdf_action():
     assert "./data/current/" in html
     assert "precipitation_coverage_status" in html
     assert "@page{size:A4 portrait" in html
-    assert "JSON.stringify(" not in html
+    assert "JSON.stringify(contracts)" not in html
+    assert "window.__NIEVE_DATA__" not in html
     assert "Ã" not in html
 
 

@@ -181,6 +181,13 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     assert result["contracts"] == list(server.CONTRACTS)
     assert result["forecast_rows"] == 400
     assert len(list((tmp_path / "current").glob("*.json"))) == 8
+    snapshot_files = list((tmp_path / "snapshots").glob("*.json"))
+    assert len(snapshot_files) == 1
+    snapshot = json.loads(snapshot_files[0].read_text(encoding="utf-8"))
+    assert snapshot["alerts"]["uncertainty"]["status"] == "NOT_QUANTIFIED"
+    history = server.read_contract("history")
+    assert history["items"][0]["alert_status"] in {"EVALUATED", "PARTIAL", "STALE"}
+    assert history["items"][0]["alert_count"] == len(snapshot["alerts"]["alerts"])
     assert server.readiness_snapshot()["data_ready"] is True
 
 

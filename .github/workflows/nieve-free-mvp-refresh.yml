@@ -53,12 +53,10 @@ jobs:
         run: |
           if git ls-remote --exit-code --heads origin deploy >/dev/null 2>&1; then
             git fetch origin deploy
-            mkdir -p mvp/data/raw
-            git archive origin/deploy site/data/snapshots site/data/current | tar -x
-            mkdir -p mvp/data/raw/snapshots mvp/data/raw/current
-            if [ -d site/data/snapshots ]; then cp -R site/data/snapshots/. mvp/data/raw/snapshots/; fi
-            if [ -d site/data/current ]; then cp -R site/data/current/. mvp/data/raw/current/; fi
-            rm -rf site
+            mkdir -p /tmp/nieve-deploy-data mvp/data/raw/snapshots mvp/data/raw/current
+            git archive origin/deploy data/snapshots data/current | tar -x -C /tmp/nieve-deploy-data
+            if [ -d /tmp/nieve-deploy-data/data/snapshots ]; then cp -R /tmp/nieve-deploy-data/data/snapshots/. mvp/data/raw/snapshots/; fi
+            if [ -d /tmp/nieve-deploy-data/data/current ]; then cp -R /tmp/nieve-deploy-data/data/current/. mvp/data/raw/current/; fi
           fi
       - uses: actions/setup-python@v5
         with:

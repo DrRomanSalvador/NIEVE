@@ -346,7 +346,7 @@ function isDecisionEntry(x){
   (x.alerts_snapshot_generated_at===null||typeof x.alerts_snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.alerts_snapshot_generated_at))&&
   ["LIVE","STALE","ERROR","UNKNOWN","PARTIAL"].includes(x.forecast_freshness)&&
   typeof x.forecast_source==="string"&&x.forecast_source.length<=120&&
-  ["AVAILABLE","PARTIAL","STALE","UNKNOWN","ERROR","EVALUATED"].includes(x.alert_evaluation_status)&&
+  ["AVAILABLE","PARTIAL","STALE","UNKNOWN","ERROR","EVALUATED","NO_DATA"].includes(x.alert_evaluation_status)&&
   x.source==="manual_browser_entry"&&x.verification==="NOT_INDEPENDENTLY_VERIFIED"
  );
 }

@@ -1165,7 +1165,10 @@ async def refresh_all() -> dict[str, Any]:
         horizon = min((int(forecasts[area].get("horizon_days") or 0) for area in AREAS), default=0)
         if forecast_rows <= 0 or horizon < 7:
             raise RuntimeError(f"forecast validation failed: rows={forecast_rows}, horizon_days={horizon}")
-        snapshot = {"generated_at": generated, "forecasts": forecasts, "elevation": elevation, "map": overpass}
+        alerts = make_alerts(forecasts, generated)
+        if alerts["status"] == "PARTIAL" and not alerts["reason"]:
+            alerts["reason"] = "At least one 24-hour window is incomplete."
+        snapshot = {"generated_at": generated, "forecasts": forecasts, "elevation": elevation, "map": overpass, "alerts": alerts}
         snap_path = HISTORY_DIR / (generated.replace(":", "").replace("-", "") + ".json")
         tmp_path = snap_path.with_suffix(".tmp")
         tmp_path.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8")
@@ -1177,7 +1180,9 @@ async def refresh_all() -> dict[str, Any]:
         for path in _snapshot_files():
             try:
                 item = json.loads(path.read_text(encoding="utf-8"))
-                history_items.append({"snapshot": path.name, "generated_at": item.get("generated_at"), "forecast_rows": sum(len(x.get("rows", [])) for x in item.get("forecasts", {}).values()), "status": "PERSISTED"})
+                snapshot_alerts = item.get("alerts", {}) if isinstance(item.get("alerts"), dict) else {}
+                snapshot_alert_list = snapshot_alerts.get("alerts", []) if isinstance(snapshot_alerts.get("alerts"), list) else []
+                history_items.append({"snapshot": path.name, "generated_at": item.get("generated_at"), "forecast_rows": sum(len(x.get("rows", [])) for x in item.get("forecasts", {}).values()), "alert_count": len(snapshot_alert_list), "alert_status": snapshot_alerts.get("status"), "status": "PERSISTED"})
             except (OSError, ValueError):
                 continue
         conditions = {
@@ -1215,9 +1220,6 @@ async def refresh_all() -> dict[str, Any]:
             "source": "NIEVE persistent forecast snapshots", "items": history_items,
             "reason": None if len(history_items) > 1 else "Only the first valid snapshot exists; historical comparisons will populate after later refresh cycles.",
         }
-        alerts = make_alerts(forecasts, generated)
-        if alerts["status"] == "PARTIAL" and not alerts["reason"]:
-            alerts["reason"] = "At least one 24-hour window is incomplete."
         comparison_areas = {}
         for area, bundle in forecasts.items():
             first = bundle.get("rows", [{}])[0] if bundle.get("rows") else {}

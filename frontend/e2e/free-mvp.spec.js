@@ -339,15 +339,16 @@ test("screening alert opens a prefilled operator decision entry", async ({ page 
 
 test("fresh timestamps do not mask incomplete required-variable coverage", async ({ page }) => {
   const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
-  fixtures.forecast.status = "ERROR";
-  fixtures.forecast.reason = "Required forecast variable coverage is incomplete.";
-  fixtures.reliability.forecast.status = "error";
-  fixtures.reliability.forecast.reason = "Required forecast variable coverage is incomplete.";
+  const coverageFixtures = JSON.parse(JSON.stringify(fixtures));
+  coverageFixtures.forecast.status = "ERROR";
+  coverageFixtures.forecast.reason = "Required forecast variable coverage is incomplete.";
+  coverageFixtures.reliability.forecast.status = "error";
+  coverageFixtures.reliability.forecast.reason = "Required forecast variable coverage is incomplete.";
   await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
   await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
   await page.route("**/data/*.json", route => {
     const name = path.basename(new URL(route.request().url()).pathname, ".json");
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixtures[name]) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(coverageFixtures[name]) });
   });
 
   await page.goto("/");

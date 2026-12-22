@@ -195,6 +195,10 @@ function effectiveForecastState(bundle,area,now=Date.now()){
  const age=now-modelTime;
  if(age < 0)return "ERROR";
  if(age >= 480*60*1000)return "STALE";
+ const forecastQuality=contracts.reliability?.forecast||{},counts=forecastQuality.area_variable_counts?.[area],required=forecastQuality.required_variable_counts||{};
+ if(!counts||!Object.keys(required).length)return "PARTIAL";
+ if(Number(forecastQuality.area_row_counts?.[area]||0)<24||Number(forecastQuality.area_horizons_days?.[area]||0)<7)return "PARTIAL";
+ if(Object.entries(required).some(([field,minimum])=>Number(counts[field]||0)<Number(minimum)))return "PARTIAL";
  return "LIVE";
 }
 function effectiveForecastStates(){

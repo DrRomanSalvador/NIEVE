@@ -233,8 +233,9 @@ function renderMap(){
  const m=contracts.map||{},features=(m.features||[]).filter(f=>f?.geometry?.type==="LineString"&&Array.isArray(f.geometry.coordinates));
  const centres=m.centres||[],all=[];
  const mapRetrieved=Date.parse(m.retrieved_at||""),mapAgeMinutes=Number.isFinite(mapRetrieved)?(Date.now()-mapRetrieved)/60000:null;
- const mapFreshness=mapAgeMinutes===null||mapAgeMinutes<0?"ERROR":mapAgeMinutes>=Number(m.freshness_minutes||1440)?"STALE":String(m.status||"").toUpperCase()==="PARTIAL"?"PARTIAL":"AVAILABLE";
- const mapFreshnessLabel=mapFreshness==="AVAILABLE"?"vigente":mapFreshness==="STALE"?"desactualizada":mapFreshness==="PARTIAL"?"parcial":"sin timestamp válido";
+ const mapSourceStatus=String(m.status||"UNKNOWN").toUpperCase();
+ const mapFreshness=mapAgeMinutes===null||mapAgeMinutes<0||mapSourceStatus==="ERROR"?"ERROR":mapAgeMinutes>=Number(m.freshness_minutes||1440)?"STALE":mapSourceStatus==="PARTIAL"?"PARTIAL":"AVAILABLE";
+ const mapFreshnessLabel=mapFreshness==="AVAILABLE"?"vigente":mapFreshness==="STALE"?"desactualizada":mapFreshness==="PARTIAL"?"parcial":"error de fuente o timestamp no válido";
  features.forEach(f=>f.geometry.coordinates.forEach(p=>{if(Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1])))all.push([Number(p[0]),Number(p[1])])}));
  centres.forEach(p=>{if(Number.isFinite(Number(p.longitude))&&Number.isFinite(Number(p.latitude)))all.push([Number(p.longitude),Number(p.latitude)])});
  if(!all.length){$("map").innerHTML="<p class='missing'>Sin geometrías cartográficas disponibles.</p>";$("map-result").textContent="La cobertura OSM no ha devuelto elementos utilizables · estado: "+mapFreshnessLabel+".";meta("meta-map",m);return}

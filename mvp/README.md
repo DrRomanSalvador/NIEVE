@@ -60,7 +60,7 @@ The service performs an initial refresh and then refreshes every six hours. Manu
 
 `scripts/refresh_free_mvp.py` fetches and validates the sources. `scripts/build_free_mvp_site.py` creates a static bundle. The scheduled GitHub Actions workflow runs every six hours and publishes that bundle to the `deploy` branch; `render.yaml` describes a static site serving that branch. No always-on backend, database or persistent disk is required for the static dashboard.
 
-MET Norway data are attributed under CC BY 4.0; the application links to the provider and licence. Requests use a project contact URL, four-decimal coordinates, the requested station elevation, the provider's `updated_at` model timestamp, and HTTP `Expires` / `Last-Modified` caching. HTTP 429 responses stop the request cycle without retry.
+MET Norway data are attributed under CC BY 4.0; the application links to the provider and licence and identifies NIEVE's transformations (unit conversions and derived wet-bulb estimates). Requests use a project contact URL, four-decimal coordinates, the requested station elevation, the provider's `updated_at` model timestamp, and HTTP `Expires` / `Last-Modified` caching. HTTP 429 responses stop the request cycle without retry.
 
 MET Norway's Terms of Service require acceptance by a human with authority before API use. No agent or workflow accepts those terms. Before live refresh, an authorized human must read and accept [the MET Norway Terms of Service](https://docs.api.met.no/doc/TermsOfService), then set the GitHub Actions repository variable `METNO_TERMS_ACCEPTED=true`. The workflow fails closed if that variable is absent. The contact URL in the User-Agent is the repository's public issue tracker.
 

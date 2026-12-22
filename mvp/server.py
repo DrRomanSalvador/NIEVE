@@ -28,6 +28,8 @@ HISTORY_DIR = DATA_ROOT / "snapshots"
 USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)")
 REFRESH_TOKEN = os.getenv("NIEVE_REFRESH_TOKEN", "").strip()
 REFRESH_INTERVAL_SECONDS = 6 * 60 * 60
+MAX_MODEL_AGE_SECONDS = 8 * 60 * 60
+MAX_MODEL_AGE_MINUTES = MAX_MODEL_AGE_SECONDS // 60
 MAX_SNAPSHOT_COUNT = 168
 METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
@@ -61,7 +63,7 @@ def now_utc() -> str:
 def classify_source_status(record: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     raw = str(record.get("state") or record.get("status") or "").upper()
-    freshness = int(record.get("freshness_minutes") or 720)
+    freshness = int(record.get("freshness_minutes") or MAX_MODEL_AGE_MINUTES)
     last_ok = record.get("source_updated_at") or record.get("model_updated_at") or record.get("retrieved_at") or record.get("last_ok")
     reason = record.get("reason")
     if raw == "BLOCKED":
@@ -187,9 +189,9 @@ def build_reliability_contract(
             "plus 24 usable values for temperature, humidity, wind speed and wet-bulb, "
             "and 12 precipitation intervals per resort. Wind gust is optional and its absence disables wind screening alerts."
         )
-    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 720:
+    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > MAX_MODEL_AGE_MINUTES:
         forecast_status = "stale"
-        forecast_reason = "At least one resort feed is stale or its model run is older than 12 hours."
+        forecast_reason = "At least one resort feed is stale or its model run is older than 8 hours."
     elif any(item["status"] != "available" for item in required_feeds):
         forecast_status = "error"
         forecast_reason = "Both resort feeds must have successful, fresh provider responses."
@@ -217,7 +219,7 @@ def build_reliability_contract(
             "optional_variables": optional_variables,
             "last_ok": forecast_last_ok,
             "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
-            "freshness_minutes": 720,
+            "freshness_minutes": MAX_MODEL_AGE_MINUTES,
             "reason": forecast_reason,
         },
         "reason": "Blocked sources are separated from connected sources and are not calculation inputs.",
@@ -494,7 +496,7 @@ async def fetch_metno(
     model_age_seconds = (now - model_updated).total_seconds()
     if model_age_seconds < 0:
         raise ValueError(f"{area}: MET Norway model updated_at is in the future")
-    if model_age_seconds > 12 * 60 * 60:
+    if model_age_seconds > MAX_MODEL_AGE_SECONDS:
         raise ValueError(f"{area}: MET Norway model run is older than 12 hours")
     effective_altitude = requested_altitude if requested_altitude is not None else grid_alt
     rows = parse_metno(payload, altitude_m=effective_altitude)
@@ -1122,7 +1124,7 @@ async def refresh_all() -> dict[str, Any]:
                     model_age = (now_dt - model_stamp.astimezone(timezone.utc)).total_seconds() / 60
                     if model_age < 0:
                         reused["freshness"] = "ERROR"
-                    elif model_age >= 720 or str(reused.get("freshness", "LIVE")).upper() == "STALE":
+                    elif model_age >= MAX_MODEL_AGE_MINUTES or str(reused.get("freshness", "LIVE")).upper() == "STALE":
                         reused["freshness"] = "STALE"
                     else:
                         reused["freshness"] = "LIVE"

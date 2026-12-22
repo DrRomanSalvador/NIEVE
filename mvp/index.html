@@ -145,7 +145,7 @@ async function get(name){
 function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Publicado UTC: "+show(obj?.generated_at)+(obj?.retrieved_at?" · Consultado UTC: "+show(obj.retrieved_at):"")}
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
- const rawStates=Array.isArray(r.source_status)?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
+ const rawStates=Array.isArray(r.source_status)&&r.source_status.length?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
  const freshnessByArea=effectiveForecastStates();
  const states=rawStates.map(item=>{
   const id=String(item.id||"").toLowerCase();

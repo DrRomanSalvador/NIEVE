@@ -687,8 +687,9 @@ def test_metno_request_cooldown_honours_expires_header():
         "expires_at": (now + timedelta(hours=2)).isoformat(),
     }
     assert server._metno_request_cooldown_active(bundle, now)
+    assert server._metno_request_cooldown_active(bundle, now + timedelta(hours=2))
     assert not server._metno_request_cooldown_active(
-        bundle, now + timedelta(hours=2)
+        bundle, now + timedelta(hours=5)
     )
 
 

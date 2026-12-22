@@ -952,3 +952,12 @@ def test_met_norway_exact_eight_hour_boundary_is_stale():
         "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
     }
     assert server.classify_source_status(record, now)["status"] == "stale"
+
+
+def test_static_publication_readiness_guard_fails_closed():
+    with pytest.raises(RuntimeError, match="FREE_MVP_NOT_READY"):
+        server.require_publication_ready({"data_ready": False})
+    with pytest.raises(RuntimeError, match="FREE_MVP_NOT_READY"):
+        server.require_publication_ready({})
+    ready = {"data_ready": True, "contract_count": 8}
+    assert server.require_publication_ready(ready) is ready

@@ -545,7 +545,7 @@ def test_static_source_cache_requires_fresh_timezone_aware_timestamp():
 
 def test_fetch_metno_rejects_forecast_with_less_than_seven_future_days(monkeypatch):
     async def fake_get_json(_client, _url, *, params=None):
-        return metno_payload(120), server.now_utc()
+        return metno_payload(120), server.now_utc(), {}, False
     monkeypatch.setattr(server, "get_json", fake_get_json)
     with pytest.raises(ValueError, match="minimum is 168"):
         asyncio.run(server.fetch_metno(object(), "Formigal"))
@@ -555,7 +555,7 @@ def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
     async def fake_get_json(_client, _url, *, params=None):
         payload = metno_payload(220)
         payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
-        return payload, server.now_utc()
+        return payload, server.now_utc(), {}, False
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
     assert result["horizon_days"] >= 7
@@ -567,7 +567,7 @@ def test_fetch_metno_requests_four_decimal_coordinates_and_station_altitude(monk
         captured.update(params or {})
         payload = metno_payload(220)
         payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
-        return payload, server.now_utc()
+        return payload, server.now_utc(), {}, False
 
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
@@ -596,8 +596,51 @@ def test_fetch_metno_rejects_stale_model_run(monkeypatch):
     ).isoformat()
 
     async def fake_get_json(_client, _url, *, params=None):
-        return payload, server.now_utc()
+        return payload, server.now_utc(), {}, False
 
     monkeypatch.setattr(server, "get_json", fake_get_json)
     with pytest.raises(ValueError, match="older than 12 hours"):
         asyncio.run(server.fetch_metno(object(), "Formigal"))
+
+
+def test_get_json_stops_after_http_429_without_retry():
+    class Response:
+        status_code = 429
+        headers = {}
+
+    class Client:
+        calls = 0
+        async def get(self, *args, **kwargs):
+            self.calls += 1
+            return Response()
+
+    client = Client()
+    with pytest.raises(RuntimeError, match="HTTP_429_RATE_LIMITED"):
+        asyncio.run(server.get_json(client, "https://api.met.no/test"))
+    assert client.calls == 1
+
+
+def test_fetch_metno_uses_if_modified_since_and_reuses_304_cache(monkeypatch):
+    captured = {}
+
+    async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
+        captured["if_modified_since"] = if_modified_since
+        return None, server.now_utc(), {
+            "expires": "Tue, 22 Dec 2026 18:00:00 GMT",
+            "last-modified": "Tue, 22 Dec 2026 12:00:00 GMT",
+        }, True
+
+    cached = {
+        "rows": [{"valid_at": "2026-12-22T12:00:00Z"}],
+        "retrieved_at": server.now_utc(),
+        "model_updated_at": server.now_utc(),
+        "last_modified": "Tue, 22 Dec 2026 12:00:00 GMT",
+        "source": "MET Norway",
+    }
+    monkeypatch.setattr(server, "get_json", fake_get_json)
+    result = asyncio.run(server.fetch_metno(object(), "Formigal", cached_bundle=cached))
+
+    assert captured["if_modified_since"] == cached["last_modified"]
+    assert result["rows"] == cached["rows"]
+    assert result["freshness"] == "LIVE"
+    assert result["expires_at"] == "2026-12-22T18:00:00Z"

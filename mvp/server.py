@@ -214,7 +214,8 @@ def build_reliability_contract(
         for area in AREAS
     )
     if (
-        forecast_age is None
+        forecast_rows <= 0
+        or forecast_age is None
         or forecast_age < 0
         or forecast_rows < 48
         or forecast_rows != sum(per_area_rows.values())

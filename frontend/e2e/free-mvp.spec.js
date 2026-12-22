@@ -523,7 +523,7 @@ test("fresh last-good forecast remains evaluable after a retrieval error while t
   await page.locator('[data-tab="trust"]').click();
   await expect(page.locator("#trust-data")).toContainText("HTTP 503 during latest retrieval");
   await page.locator('[data-tab="forecast"]').click();
-  await expect(page.locator("#forecast-data")).toContainText("Vigente");
+  await expect(page.locator("#forecast-data")).toContainText("Caché vigente");
   await page.locator('[data-tab="alerts"]').click();
   await expect(page.locator("#alerts-data")).toContainText("Formigal");
   await expect(page.locator("#alerts-data")).toContainText("Registrar decisión");

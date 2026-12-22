@@ -95,6 +95,7 @@ test("untrusted CAP message text is escaped and non-AEMET links are not rendered
   await openAppWithApiFailure(page);
   const hostile = {
     ...officialPayload,
+    scheduled_alerts: [],
     alerts: [{
       ...officialPayload.alerts[0],
       headline: "<img src=x onerror=alert(1)>",

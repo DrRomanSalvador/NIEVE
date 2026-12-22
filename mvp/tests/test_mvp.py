@@ -724,3 +724,21 @@ def test_get_json_does_not_retry_nonrecoverable_client_errors():
     with pytest.raises(RuntimeError, match="HTTP_403"):
         asyncio.run(server.get_json(client, "https://api.met.no/test"))
     assert client.calls == 1
+
+
+def test_forecast_contract_status_is_stale_if_any_resort_snapshot_is_stale():
+    status, reason = server.aggregate_forecast_status({
+        "Formigal": {"freshness": "LIVE"},
+        "Panticosa": {"freshness": "STALE"},
+    })
+    assert status == "STALE"
+    assert "stale" in reason.lower()
+
+
+def test_forecast_contract_status_is_partial_if_any_resort_state_is_invalid():
+    status, reason = server.aggregate_forecast_status({
+        "Formigal": {"freshness": "LIVE"},
+        "Panticosa": {"freshness": "ERROR"},
+    })
+    assert status == "PARTIAL"
+    assert reason

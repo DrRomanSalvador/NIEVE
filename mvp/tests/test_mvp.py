@@ -544,7 +544,7 @@ def test_static_source_cache_requires_fresh_timezone_aware_timestamp():
 
 
 def test_fetch_metno_rejects_forecast_with_less_than_seven_future_days(monkeypatch):
-    async def fake_get_json(_client, _url, *, params=None):
+    async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
         return metno_payload(120), server.now_utc(), {}, False
     monkeypatch.setattr(server, "get_json", fake_get_json)
     with pytest.raises(ValueError, match="minimum is 168"):
@@ -552,7 +552,7 @@ def test_fetch_metno_rejects_forecast_with_less_than_seven_future_days(monkeypat
 
 
 def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
-    async def fake_get_json(_client, _url, *, params=None):
+    async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
         payload = metno_payload(220)
         payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
         return payload, server.now_utc(), {}, False
@@ -563,7 +563,7 @@ def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
 def test_fetch_metno_requests_four_decimal_coordinates_and_station_altitude(monkeypatch):
     captured = {}
 
-    async def fake_get_json(_client, _url, *, params=None):
+    async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
         captured.update(params or {})
         payload = metno_payload(220)
         payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
@@ -595,7 +595,7 @@ def test_fetch_metno_rejects_stale_model_run(monkeypatch):
         datetime.now(timezone.utc) - timedelta(hours=13)
     ).isoformat()
 
-    async def fake_get_json(_client, _url, *, params=None):
+    async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
         return payload, server.now_utc(), {}, False
 
     monkeypatch.setattr(server, "get_json", fake_get_json)

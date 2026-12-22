@@ -155,7 +155,7 @@ def build_reliability_contract(
         )
     elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 120:
         forecast_status = "stale"
-        forecast_reason = "At least one resort feed is stale or older than 180 minutes."
+        forecast_reason = "At least one resort feed is stale or older than 120 minutes."
     elif any(item["status"] != "available" for item in required_feeds):
         forecast_status = "error"
         forecast_reason = "Both resort feeds must have successful, fresh provider responses."
@@ -866,7 +866,7 @@ async def refresh_all() -> dict[str, Any]:
                 "name": "MET Norway Locationforecast 2.0 · " + area,
                 "state": feed_state,
                 "retrieved_at": bundle.get("retrieved_at"),
-                "freshness_minutes": 180,
+                "freshness_minutes": 120,
                 "source_url": METNO_URL,
                 "reason": errors.get(area) or bundle.get("reason"),
             })

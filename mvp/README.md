@@ -1,6 +1,6 @@
 # NIEVE Free-source MVP
 
-This is a read-only decision-support dashboard for Formigal and Panticosa, built around public data sources and an hourly refresh pipeline. It is not the calibrated snowpack predictor in the main backend.
+This is a read-only decision-support dashboard for Formigal and Panticosa, built around public data sources and a six-hour forecast refresh pipeline. It is not the calibrated snowpack predictor in the main backend.
 
 ## What it publishes
 
@@ -37,9 +37,9 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 
 ## Freshness and persistence
 
-- MET Norway refresh target: hourly.
+- MET Norway Locationforecast for Spain is refreshed no more often than every six hours, matching the global product update cadence and respecting the API's minimum three-hour interval for identical requests.
 - Browser re-queries the latest published contracts every five minutes while the page is visible.
-- Forecast freshness limit: 120 minutes. Beyond that, the source is stale and the alert/planner engines abstain.
+- Forecast freshness limit: 720 minutes, measured from the provider's `properties.meta.updated_at` model timestamp (not the time NIEVE downloaded it). Beyond that, the source is stale and the alert/planner engines abstain.
 - OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
 - Up to 168 hourly snapshots are retained in the deployment data branch. This is a short operational history, not a scientific backtest dataset.
 - Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
@@ -60,7 +60,7 @@ The service performs an initial refresh and then refreshes hourly. Manual `POST 
 
 `scripts/refresh_free_mvp.py` fetches and validates the sources. `scripts/build_free_mvp_site.py` creates a static bundle. The scheduled GitHub Actions workflow publishes that bundle to the `deploy` branch; `render.yaml` describes a static site serving that branch. No always-on backend, database or persistent disk is required for the static dashboard.
 
-The dashboard is near-real-time on an hourly source-refresh cadence, not a real-time telemetry system. The public GitHub-hosted runner allowance is required for the free hourly schedule; changing the repository to private while included Actions compute is exhausted will stop that schedule until free quota is available again or another scheduler is configured.
+The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. The public GitHub-hosted runner allowance is required for the free hourly schedule; changing the repository to private while included Actions compute is exhausted will stop that schedule until free quota is available again or another scheduler is configured.
 
 ## Acceptance boundary
 

@@ -322,6 +322,6 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
             if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
                 metadata["http_status"] = exc.response.status_code
             return {
-                "status": "UNAVAILABLE", "resort": resort, "rows: [],
+                "status": "UNAVAILABLE", "resort": resort, "rows": [],
                 "metadata": metadata,
             }

@@ -158,7 +158,7 @@ def test_fetch_identifies_application_and_obeys_three_hour_minimum_cache(monkeyp
             "Expires": format_datetime(now + timedelta(hours=1), usegmt=True),
         },
     )
-    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 https://github.com/aramonnieve/NIEVE test@example.org")
+    monkeypatch.delenv("MET_NORWAY_USER_AGENT", raising=False)
     monkeypatch.setattr(provider.httpx, "AsyncClient", _Client)
 
     first = asyncio.run(provider.fetch_met_norway_forecast("formigal"))
@@ -171,7 +171,8 @@ def test_fetch_identifies_application_and_obeys_three_hour_minimum_cache(monkeyp
     assert first["metadata"]["source_age_seconds"] is not None
     assert second["metadata"]["served_from_cache"] is True
     assert _Client.calls == 1
-    assert "test@example.org" in _Client.seen_headers["User-Agent"]
+    assert "https://github.com/aramonnieve/NIEVE" in _Client.seen_headers["User-Agent"]
+    assert "@" not in _Client.seen_headers["User-Agent"]
     cache = next(iter(provider._cache.values()))
     assert cache["expires_monotonic"] - cache["fetched_monotonic"] >= provider.MIN_CACHE_SECONDS - 2
 
@@ -204,7 +205,7 @@ def test_fetch_retains_stale_cache_as_degraded_not_live(monkeypatch):
     }
     _Client.calls = 0
     _Client.error = httpx.ConnectError("offline")
-    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 test@example.org")
+    monkeypatch.setenv("MET_NORWAY_USER_AGENT", "NIEVE/0.1 https://github.com/aramonnieve/NIEVE")
     monkeypatch.setattr(provider.httpx, "AsyncClient", _Client)
 
     result = asyncio.run(provider.fetch_met_norway_forecast("formigal"))

@@ -1033,7 +1033,9 @@ async def refresh_all() -> dict[str, Any]:
                     if model_stamp.tzinfo is None or model_stamp.utcoffset() is None:
                         raise ValueError("model_timestamp_without_timezone")
                     model_age = (now_dt - model_stamp.astimezone(timezone.utc)).total_seconds() / 60
-                    if model_age >= 720 or str(reused.get("freshness", "LIVE")).upper() == "STALE":
+                    if model_age < -5:
+                        reused["freshness"] = "ERROR"
+                    elif model_age >= 720 or str(reused.get("freshness", "LIVE")).upper() == "STALE":
                         reused["freshness"] = "STALE"
                     else:
                         reused["freshness"] = "LIVE"
@@ -1043,7 +1045,19 @@ async def refresh_all() -> dict[str, Any]:
             else:
                 areas_to_fetch.append(area)
         current_contracts_exist = all((CURRENT_DIR / f"{name}.json").is_file() for name in CONTRACTS)
-        if not areas_to_fetch and current_contracts_exist:
+        freshness_changed = True
+        if current_contracts_exist:
+            try:
+                current_forecast = read_contract("forecast")
+                current_areas = current_forecast.get("areas", {}) if isinstance(current_forecast.get("areas"), dict) else {}
+                freshness_changed = any(
+                    str(current_areas.get(area, {}).get("freshness", "UNKNOWN")).upper()
+                    != str(forecasts.get(area, {}).get("freshness", "UNKNOWN")).upper()
+                    for area in AREAS
+                )
+            except (OSError, ValueError, KeyError, TypeError):
+                freshness_changed = True
+        if not areas_to_fetch and current_contracts_exist and not freshness_changed:
             return {
                 "status": "SKIPPED_PROVIDER_COOLDOWN",
                 "reason": "MET Norway Locationforecast requests for locations outside the Nordic region must not be repeated more often than every three hours.",

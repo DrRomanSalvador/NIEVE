@@ -644,3 +644,20 @@ def test_fetch_metno_uses_if_modified_since_and_reuses_304_cache(monkeypatch):
     assert result["rows"] == cached["rows"]
     assert result["freshness"] == "LIVE"
     assert result["expires_at"] == "2026-12-22T18:00:00Z"
+
+
+def test_metno_request_cooldown_enforces_three_hour_minimum():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    assert server._metno_request_cooldown_active(
+        {"retrieved_at": (now - timedelta(minutes=179)).isoformat()}, now
+    )
+    assert not server._metno_request_cooldown_active(
+        {"retrieved_at": (now - timedelta(minutes=180)).isoformat()}, now
+    )
+    assert not server._metno_request_cooldown_active(
+        {"retrieved_at": "2026-12-20T11:00:00"}, now
+    )
+
+
+def test_provider_refresh_interval_matches_six_hour_global_cadence():
+    assert server.REFRESH_INTERVAL_SECONDS == 6 * 60 * 60

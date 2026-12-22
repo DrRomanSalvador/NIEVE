@@ -205,7 +205,7 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     history = server.read_contract("history")
     assert history["items"][0]["alert_status"] in {"EVALUATED", "PARTIAL", "STALE"}
     assert history["items"][0]["alert_count"] == len(snapshot["alerts"]["alerts"])
-    assert server.readiness_snapshot()["data_ready"] is True, server.readiness_snapshot()
+    assert server.readiness_snapshot()["data_ready"] is True, json.dumps(server.readiness_snapshot(), sort_keys=True)
 
 
 def test_osm_map_xml_parser_reconstructs_piste_and_aerialway_lines():

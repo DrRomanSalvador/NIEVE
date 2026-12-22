@@ -62,7 +62,7 @@ def test_static_builder_publishes_all_contracts_and_snapshot_history(tmp_path, m
 def test_static_builder_rejects_mixed_refresh_generations(tmp_path, monkeypatch):
     site, _ = prepare_builder(tmp_path, monkeypatch, mixed_generation=True)
 
-    with pytest.raises(ValueError, match="contracts_do_not_share_one_atomic_refresh_generation"):
+    with pytest.raises(ValueError, match="contracts do not share one atomic refresh generation"):
         builder.main()
 
     assert list((site / "data" / "current").glob("*.json")) == []

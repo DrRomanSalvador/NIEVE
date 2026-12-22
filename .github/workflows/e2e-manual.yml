@@ -6,6 +6,7 @@ on:
       - "backend/**"
       - "database/**"
       - "frontend/**"
+      - "mvp/**"
       - "scripts/**"
       - ".github/workflows/e2e-manual.yml"
   workflow_dispatch:
@@ -16,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser-e2e:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

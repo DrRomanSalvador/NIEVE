@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c2c">
 <title>NIEVE · Pirineo</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:dark;--bg:#0b1421;--panel:#142337;--line:#29415a;--ink:#edf5ff;--muted:#a9bbce;--accent:#70d9c6;--warn:#e9c47a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
@@ -19,7 +18,7 @@ button[aria-selected=true]{border-color:var(--accent);color:var(--accent)}
 .metric{font-size:23px;font-weight:750;overflow-wrap:anywhere}.muted,.meta{color:var(--muted);font-size:12px}.meta{border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
 .row{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.row:first-child{border-top:0}
 .table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
-#map{height:390px;border-radius:10px;background:#d7e1e9;color:#152233;z-index:1}
+#map{height:390px;border-radius:10px;background:#0b1826;color:#edf4fa;overflow:hidden}#map svg{width:100%;height:100%;display:block}
 input{min-width:0;background:#0b1421;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
 form{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.notice{border-left:3px solid var(--warn);padding:8px 11px;color:var(--muted);background:#19283a}
 .actions{display:flex;justify-content:flex-end;margin-top:12px}.status{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:2px 9px;font-size:12px;color:var(--accent)}.source-item{border-top:1px solid var(--line);padding:10px 0}.source-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.source-badge{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:2px 9px;font-size:12px;text-transform:uppercase}.source-badge.available{color:#69d6a5;border-color:#31845f}.source-badge.stale{color:#f0c36d;border-color:#9c7633}.source-badge.blocked,.source-badge.disabled{color:#aab5c2;border-color:#647184}.source-badge.error{color:#ff8585;border-color:#a94c4c}.source-detail{color:var(--muted);font-size:12px;margin-top:4px}.source-item{border-top:1px solid var(--line);padding:10px 0}.source-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -37,7 +36,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <button data-tab="actual">Estado actual</button>
 <button data-tab="forecast">Previsión</button>
 <button data-tab="map-panel">Mapa</button>
-<button data-tab="history">Histórico</button>
+<button data-tab="history">Histórico y decisiones</button>
 <button data-tab="alerts">Alertas</button>
 <button data-tab="compare">Comparador</button>
 <button data-tab="planner">Planificador</button>
@@ -45,21 +44,36 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <button data-tab="trust">Fiabilidad</button>
 </nav>
 <section id="cockpit" class="view">
-<div class="panel"><h1>Cockpit</h1><p id="cockpit-status">Sin dato</p><div class="grid"><div><div class="muted">Contratos válidos</div><div class="metric" id="kpi-contracts">sin dato</div></div><div><div class="muted">Pasos de previsión</div><div class="metric" id="kpi-rows">sin dato</div></div><div><div class="muted">Horizonte</div><div class="metric" id="kpi-days">sin dato</div></div><div><div class="muted">Alertas 24 h</div><div class="metric" id="kpi-alerts">sin dato</div></div></div><h3>Resumen por estación</h3><div id="cockpit-resorts" class="grid"></div><div id="meta-cockpit" class="meta">Fuente y actualización: sin dato</div></div>
+<div class="panel"><h1>Cockpit</h1><p class="notice">Actualización de pantalla: cada 5 min mientras está visible. MET Norway publica nuevos ciclos de previsión aproximadamente cada 6 h; el modelo se invalida a las 8 h. No es telemetría meteorológica ni observación de pista en tiempo real.</p><p id="cockpit-status">Sin dato</p><div class="actions"><button id="refresh-data" type="button">Consultar última captura</button></div><p id="data-status" class="muted" aria-live="polite">Esperando la primera consulta de datos.</p><div class="grid"><div><div class="muted">Contratos válidos</div><div class="metric" id="kpi-contracts">sin dato</div></div><div><div class="muted">Pasos de previsión</div><div class="metric" id="kpi-rows">sin dato</div></div><div><div class="muted">Horizonte</div><div class="metric" id="kpi-days">sin dato</div></div><div><div class="muted">Alertas 24 h</div><div class="metric" id="kpi-alerts">sin dato</div></div></div><h3>Resumen por estación</h3><div id="cockpit-resorts" class="grid"></div><div id="meta-cockpit" class="meta">Fuente y actualización: sin dato</div></div>
 </section>
 <section id="actual" class="view" hidden><div class="panel"><h2>Estado actual</h2><p class="notice">Los valores siguientes son el primer paso de la previsión MET Norway; no son observaciones de estación ni mediciones de nieve.</p><div id="actual-data">sin dato</div><div id="meta-actual" class="meta"></div></div></section>
 <section id="forecast" class="view" hidden><div class="panel"><h2>Previsión</h2><div id="forecast-data">sin dato</div><div id="meta-forecast" class="meta"></div></div></section>
-<section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><form id="geocode-form"><input id="geocode-query" placeholder="Buscar lugar en el mapa" aria-label="Buscar lugar"><button type="submit">Buscar</button></form><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
-<section id="history" class="view" hidden><div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div></section>
+<section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
+<section id="history" class="view" hidden>
+<div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div>
+<div class="panel"><h2>Registro local de decisiones y resultados</h2>
+<p class="notice">Este registro se guarda únicamente en este navegador y dispositivo. No es un registro compartido, no se sincroniza y puede perderse al borrar los datos del navegador. Exporta copias JSON periódicas. No constituye auditoría central ni historial oficial del operador.</p>
+<div class="grid">
+<label>Tipo de anotación<select id="decision-kind"><option value="decision">Decisión operativa</option><option value="outcome">Resultado observado</option><option value="review">Revisión / corrección</option></select></label>
+<label>Estación<select id="decision-resort"><option value="Formigal">Formigal</option><option value="Panticosa">Panticosa</option><option value="Both">Ambas</option></select></label>
+<label>Referencia de alerta<input id="decision-alert" maxlength="160" placeholder="ID o tipo de señal; opcional"></label>
+<label>Acción / resultado<select id="decision-action"><option value="monitor">Vigilar / reevaluar</option><option value="act">Actuar</option><option value="no_action">No actuar</option><option value="confirmed">Condición observada</option><option value="not_confirmed">No observada</option><option value="unknown">No se pudo verificar</option></select></label>
+</div>
+<label for="decision-note">Nota y evidencia observada</label><textarea id="decision-note" rows="3" maxlength="3000" placeholder="Describe qué se decidió o qué ocurrió; distingue observación de interpretación."></textarea>
+<div class="actions"><button id="decision-save" type="button">Añadir entrada</button><button id="decision-export" type="button">Exportar JSON</button><label class="action" for="decision-import">Importar y combinar JSON</label><input id="decision-import" type="file" accept="application/json,.json" hidden></div>
+<p id="decision-status" class="muted" aria-live="polite">Registro local vacío.</p>
+<div id="decision-evaluation"></div>
+<div id="decision-data"></div>
+</div>
+</section>
 <section id="alerts" class="view" hidden><div class="panel"><h2>Alertas de cribado · máximo 24 h</h2><div id="alerts-data">sin dato</div><div id="meta-alerts" class="meta"></div></div></section>
 <section id="compare" class="view" hidden><div class="panel"><h2>Comparador Formigal / Panticosa</h2><div id="compare-data">sin dato</div><div id="meta-compare" class="meta"></div></div></section>
 <section id="planner" class="view" hidden><div class="panel"><h2>Planificador meteorológico</h2><p class="notice">Cribado de temperatura de bulbo húmedo estimada. No sustituye límites de fabricante ni un plan de producción.</p><div id="planner-data">sin dato</div><div id="meta-planner" class="meta"></div></div></section>
 <section id="report" class="view" hidden><div class="panel"><h2>Informe PDF</h2><p>El informe se genera en el dispositivo mediante la función de impresión del navegador. Selecciona «Guardar como PDF».</p><button id="print-report">Generar / imprimir informe PDF</button><div id="meta-report" class="meta">Fuente: contratos NIEVE publicados · Actualización: la última captura válida</div></div></section>
 <section id="trust" class="view" hidden><div class="panel"><h2>Fiabilidad y procedencia</h2><div id="trust-data">sin dato</div><div id="meta-trust" class="meta"></div></div></section>
 </main>
-<footer>© OpenStreetMap contributors · MET Norway · OpenTopoData · Overpass API · Nominatim. Las estimaciones no representan mediciones de pista ni avisos oficiales. Los datos ausentes se muestran como «sin dato».</footer>
+<footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL 1.0) · <a href="https://api.met.no/weatherapi/locationforecast/2.0/documentation" target="_blank" rel="noopener noreferrer">MET Norway Locationforecast 2.0</a> · Datos MET Norway procesados por NIEVE (conversión de unidades y métricas derivadas), bajo <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="https://www.opentopodata.org/" target="_blank" rel="noopener noreferrer">OpenTopoData / SRTM v3 (USGS)</a> · <a href="https://overpass-api.de/" target="_blank" rel="noopener noreferrer">Overpass API</a> · <a href="https://nominatim.org/" target="_blank" rel="noopener noreferrer">Nominatim</a>. Las estimaciones no representan mediciones de pista ni avisos oficiales. Los datos ausentes se muestran como «sin dato».</footer>
 <section id="print-document" aria-label="Informe ejecutivo NIEVE"></section>
-<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const names=["conditions","forecast","map","history","alerts","comparison","planner","reliability"];
 const $=id=>document.getElementById(id);
@@ -67,7 +81,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const show=v=>v===null||v===undefined||v===""?"sin dato":typeof v==="object"?"Datos estructurados":String(v);
 const fmt=(v,d=1)=>v===null||v===undefined?"sin dato":Number.isFinite(Number(v))?Number(v).toLocaleString("es-ES",{maximumFractionDigits:d}):"sin dato";
 const unit=(v,u,d=1)=>v===null||v===undefined?"sin dato":fmt(v,d)+" "+u;
-const labels={temperature_c:"Temperatura (°C)",relative_humidity_pct:"Humedad relativa (%)",wet_bulb_c:"Bulbo húmedo (°C)",wind_speed_kmh:"Viento (km/h)",wind_gust_kmh:"Racha (km/h)",precipitation_mm:"Precipitación (mm)",precipitation_period_hours:"Intervalo (h)",cloud_area_fraction_pct:"Nubosidad (%)",horizon_days:"Horizonte (días)",forecast_steps:"Pasos horarios",favourable_forecast_hours_screening:"Horas favorables (cribado)",threshold_wet_bulb_c:"Umbral de bulbo húmedo (°C)",feature_count:"Elementos cartográficos",freshness:"Frescura de los datos",last_ok:"Último éxito",retrieved_at:"Recibido del proveedor",generated_at:"Generado",status:"Estado",reason:"Motivo",source:"Fuente",source_url:"URL de fuente",observed:"Observación real",data_type:"Tipo de dato",elevation_m:"Altitud (m)",temperature_min_c:"Temperatura mínima (°C)",temperature_max_c:"Temperatura máxima (°C)",precipitation_mm_sum_of_forecast_intervals:"Precipitación acumulada prevista (mm)"};
+const labels={temperature_c:"Temperatura (°C)",relative_humidity_pct:"Humedad relativa (%)",wet_bulb_c:"Bulbo húmedo (°C)",wind_speed_kmh:"Viento (km/h)",wind_gust_kmh:"Racha (km/h)",precipitation_mm:"Precipitación (mm)",precipitation_period_hours:"Intervalo (h)",cloud_area_fraction_pct:"Nubosidad (%)",horizon_days:"Horizonte (días)",forecast_steps:"Pasos horarios",favourable_forecast_hours_screening:"Horas favorables (cribado)",threshold_wet_bulb_c:"Umbral de bulbo húmedo (°C)",feature_count:"Elementos cartográficos",freshness:"Frescura de los datos",last_ok:"Último éxito",retrieved_at:"Recibido del proveedor",generated_at:"Generado",status:"Estado",reason:"Motivo",source:"Fuente",source_url:"URL de fuente",observed:"Observación real",data_type:"Tipo de dato",elevation_m:"Altitud (m)",temperature_min_c:"Temperatura mínima (°C)",temperature_max_c:"Temperatura máxima (°C)",precipitation_mm_sum_of_forecast_intervals:"Precipitación acumulada prevista (mm)",precipitation_coverage_status:"Cobertura de precipitación",precipitation_coverage_hours:"Horas cubiertas de precipitación"};
 const labelKey=k=>labels[k]||String(k).replace(/_/g," ");
 const scalar=(v,key="")=>{if(v===null||v===undefined||v==="")return "<span class='missing'>Sin dato</span>";if(typeof v==="boolean")return v?"Sí":"No";if(typeof v==="number"){const suffix=key.endsWith("_c")?" °C":key.endsWith("_mm")?" mm":key.endsWith("_kmh")?" km/h":key.endsWith("_m")?" m":key.endsWith("_hours")?" h":key.endsWith("_pct")?" %":"";return esc(fmt(v,1)+suffix)}return esc(v)};
 function renderValue(value,depth=0){
@@ -89,71 +103,386 @@ function renderValue(value,depth=0){
 }
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?"<div class='data-grid'>"+entries.map(([k,v])=>"<article class='data-card'><h3>"+esc(labelKey(k))+"</h3>"+renderValue(v,1)+"</article>").join("")+"</div>":"<p class='missing'>Sin dato disponible.</p>"}
 function table(headers,data){return data.length?"<div class='table-wrap'><table class='data-table'><thead><tr>"+headers.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+data.map(row=>"<tr>"+row.map(x=>"<td>"+esc(x??"sin dato")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":"<p class='missing'>Sin registros en el periodo.</p>"}
-function areaCards(areas){return Object.entries(areas||{}).map(([area,row])=>"<article class='data-card'><h3>"+esc(area)+"</h3><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>").join("")||"<p class='missing'>Sin datos de estación.</p>"}
-function renderAlerts(a){const items=a.alerts||[];return items.length?items.map(x=>"<article class='alert-card'><div class='source-head'><b>"+esc(x.area)+" · "+esc(String(x.type||"Alerta").replaceAll("_"," "))+"</b><span class='source-badge "+(String(x.severity).toLowerCase()==="high"?"error":"stale")+"'>"+esc(x.severity||"sin severidad")+"</span></div><div>"+esc(x.value_mm!=null?fmt(x.value_mm)+" mm":x.value_kmh!=null?fmt(x.value_kmh)+" km/h":"sin valor")+" · "+esc(x.horizon||"24h")+"</div><div class='source-detail'>Ventana: "+esc(x.window_hours)+" h · Fuente: "+esc(x.source)+" · Clasificación: no oficial.</div></article>").join(""):"<p class='missing'>No hay alertas de cribado publicadas. Esto no equivale a ausencia de riesgo.</p>"}
-function renderPlanner(p){return Object.entries(p.areas||{}).map(([area,x])=>"<article class='data-card'><h3>"+esc(area)+"</h3><div class='metric-card'><span>Horas favorables estimadas</span><strong>"+unit(x.favourable_forecast_hours_screening,"h",0)+"</strong></div><p>"+esc(x.status||"sin dato")+"</p><p class='source-detail'>"+esc(x.reason||"Ventana meteorológica candidata; comprobar límites técnicos y autorización.")+"</p></article>").join("")||"<p class='missing'>Sin datos de planificador.</p>"}
-let contracts={},mapInstance=null,mapLayer=null;
-async function get(name){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);try{const r=await fetch("/data/"+name+".json",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(timer)}}
-function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Actualización UTC: "+show(obj?.generated_at)}
+function areaCards(areas){const states=effectiveForecastStates();return ["Formigal","Panticosa"].map(area=>{const raw=areas?.[area]||{},state=states[area]||"UNKNOWN",row=state==="LIVE"?raw:{};return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='source-detail'>Estado de previsión: "+esc(state)+" · "+(state==="LIVE"?"vigente según timestamp del proveedor":"datos retenidos o ausentes; no usar como estado actual")+"</p><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>"}).join("")}
+function effectiveAlertEvaluationStatus(a,states=effectiveForecastStates()){
+ const contractStatus=String(a?.status||"UNKNOWN").toUpperCase();
+ if(["ERROR","STALE","UNKNOWN","NO_DATA"].includes(contractStatus))return contractStatus;
+ const values=Object.values(states);
+ if(!values.length)return "UNKNOWN";
+ if(values.every(x=>x==="STALE"))return "STALE";
+ if(values.every(x=>x==="ERROR"))return "ERROR";
+ if(values.every(x=>x==="UNKNOWN"))return "UNKNOWN";
+ if(values.some(x=>x!=="LIVE"))return "PARTIAL";
+ return contractStatus;
+}
+function renderAlerts(a){
+ const states=effectiveForecastStates(),staleAreas=Object.keys(states).filter(area=>states[area]!=="LIVE");
+ const status=effectiveAlertEvaluationStatus(a,states);
+ const items=["AVAILABLE","EVALUATED","PARTIAL"].includes(status)?(a.alerts||[]).filter(x=>states[x.area]==="LIVE"):[];
+ const modelTimes=Object.entries(a.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");
+ const cachedErrorAreas=["Formigal","Panticosa"].filter(area=>forecastSourceStatus(area)==="error"&&effectiveModelTimestampState(contracts.forecast?.areas?.[area],area)==="LIVE");
+ const cachedErrorNote=cachedErrorAreas.length?"Última consulta fallida; se conserva el último modelo aún vigente para: "+cachedErrorAreas.join(", ")+".":"";
+ const thresholdNote="<p class='muted'>Umbrales de cribado: "+esc(a.thresholds?.precipitation_24h_mm??"sin dato")+" mm/24 h y "+esc(a.thresholds?.wind_gust_24h_kmh??"sin dato")+" km/h. Estado: "+esc(a.thresholds?.status||"no declarado")+"; no son umbrales operativos aprobados. Incertidumbre: "+esc(a.uncertainty?.status||"no declarada")+"; no hay probabilidades calibradas de superación.</p><p class='source-detail'>Fuente: "+esc(a.source||"sin declarar")+" · Última actualización del modelo por estación: "+esc(modelTimes||"sin timestamps")+"</p>"+(cachedErrorNote?"<p class='missing'>"+esc(cachedErrorNote)+"</p>":"");
+ const evaluationNote=status==="STALE"?(staleAreas.length?"<p class='missing'>Previsión desactualizada: evaluación suspendida para las áreas afectadas. No se interpreta como ausencia de riesgo.</p>":"<p class='missing'>Contrato de evaluación de alertas desactualizado: señales suprimidas aunque la previsión meteorológica siga vigente. No se interpreta como ausencia de riesgo.</p>"):status==="ERROR"?"<p class='missing'>Error de fuente o timestamp inválido: evaluación suspendida. No se interpreta como ausencia de riesgo.</p>":status==="UNKNOWN"?"<p class='missing'>No hay previsión válida para evaluar. No se interpreta como ausencia de riesgo.</p>":status==="NO_DATA"?"<p class='missing'>No hay variables suficientes para evaluar. No se interpreta como ausencia de riesgo.</p>":status==="PARTIAL"?"<p class='missing'>Evaluación parcial: cobertura incompleta o estado de fuente no válido en una o más áreas. No se interpreta como ausencia de riesgo.</p>":"<p class='muted'>Estado de evaluación: "+esc(status)+" · señales de cribado modeladas, no avisos oficiales.</p>";
+ const reason=[a.reason,staleAreas.length?"No hay previsión vigente para: "+staleAreas.map(area=>area+" ("+states[area]+")").join(", ")+". Las señales de esas áreas se han retirado.":null].filter(Boolean).join(" · ");
+ const reasonHtml=reason?"<p class='source-detail'>Detalle de cobertura: "+esc(reason)+"</p>":"";
+ const cards=items.length?items.map(x=>{const severity=String(x.severity||"").toUpperCase()==="SCREENING"?"Cribado":(x.severity||"sin clasificación");return "<article class='alert-card'><div class='source-head'><b>"+esc(x.area)+" · "+esc(String(x.type||"Alerta").replaceAll("_"," "))+"</b><span class='source-badge stale'>"+esc(severity)+"</span></div><div>"+esc(x.value_mm!=null?fmt(x.value_mm)+" mm":x.value_kmh!=null?fmt(x.value_kmh)+" km/h":"sin valor")+" · "+esc(x.horizon||"24h")+"</div><div class='source-detail'>Ventana UTC: "+esc(x.window_start_utc||"sin inicio")+" → "+esc(x.window_end_utc||"sin fin")+" · Umbral: "+esc(x.threshold_mm!=null?x.threshold_mm+" mm":x.threshold_kmh!=null?x.threshold_kmh+" km/h":"no declarado")+" · Fuente: "+esc(x.source)+" · Clasificación: no oficial.</div><button type='button' data-log-alert='1' data-alert-id='"+esc(x.id||x.type||"")+"' data-area='"+esc(x.area||"Both")+"'>Registrar decisión</button></article>" }).join(""):"<p class='missing'>No se han publicado señales de cribado. Esto no equivale a ausencia de riesgo.</p>";
+ return thresholdNote+evaluationNote+reasonHtml+cards;
+}
+function renderPlanner(p){const modelTimes=Object.entries(p.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");const cachedErrorAreas=["Formigal","Panticosa"].filter(area=>forecastSourceStatus(area)==="error"&&effectiveModelTimestampState(contracts.forecast?.areas?.[area],area)==="LIVE");const note="<p class='muted'>Umbral de bulbo húmedo: "+esc(p.thresholds?.wet_bulb_c??"sin dato")+" °C · "+esc(p.thresholds?.status||"umbral no validado")+". Solo se cuentan intervalos horarios consecutivos con ambos extremos bajo el umbral.</p><p class='source-detail'>Fuente: "+esc(p.source||"sin declarar")+" · Modelo actualizado UTC: "+esc(modelTimes||"sin timestamps")+"</p>"+(cachedErrorAreas.length?"<p class='missing'>Última consulta fallida; se conserva el último modelo aún vigente para: "+esc(cachedErrorAreas.join(", "))+".</p>":"");const states=effectiveForecastStates(),plannerStatus=String(p.status||"UNKNOWN").toUpperCase(),plannerUsable=["AVAILABLE","PARTIAL","EVALUATED"].includes(plannerStatus);const cards=["Formigal","Panticosa"].map(area=>{const state=states[area]||"UNKNOWN",x=p.areas?.[area];if(!plannerUsable)return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='missing'>Cálculo suspendido: estado del planificador "+esc(plannerStatus)+".</p></article>";if(state!=="LIVE")return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='missing'>Cálculo suspendido: previsión "+esc(state.toLowerCase())+". No se muestra una ventana favorable basada en datos caducados o ausentes.</p></article>";if(!x)return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='missing'>No existe cálculo de planificación para esta estación.</p></article>";return "<article class='data-card'><h3>"+esc(area)+"</h3><div class='metric-card'><span>Horas favorables estimadas (cribado)</span><strong>"+unit(x.favourable_forecast_hours_screening,"h",0)+"</strong></div><p>"+esc(x.status||"sin dato")+" · intervalos evaluados: "+fmt(x.evaluated_hourly_intervals,0)+"</p><p class='source-detail'>"+esc(x.reason||"Ventana meteorológica candidata; comprobar límites técnicos y autorización.")+"</p></article>"}).join("");return note+cards}
+let contracts={};
+async function get(name){
+ const paths=["/data/"+name+".json","./data/current/"+name+".json"];
+ let lastError=null;
+ for(const path of paths){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
+  try{
+   const r=await fetch(path,{cache:"no-store",signal:controller.signal});
+   if(!r.ok)throw Error("HTTP "+r.status+" · "+path);
+   return await r.json();
+  }catch(error){lastError=error}finally{clearTimeout(timer)}
+ }
+ throw lastError||Error("contract_unavailable:"+name);
+}
+function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Publicado UTC: "+show(obj?.generated_at)+(obj?.retrieved_at?" · Consultado UTC: "+show(obj.retrieved_at):"")}
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
- const states=Array.isArray(r.source_status)?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
+ const rawStates=Array.isArray(r.source_status)&&r.source_status.length?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
+ const forecastAreas=contracts.forecast?.areas||{},modelStates=Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,forecastAreas[area]?effectiveModelTimestampState(forecastAreas[area],area):"UNKNOWN"])),freshnessByArea=effectiveForecastStates();
+ const states=rawStates.map(item=>{
+  const id=String(item.id||"").toLowerCase();
+  const area=id.endsWith("_formigal")?"Formigal":id.endsWith("_panticosa")?"Panticosa":null;
+  if(id.startsWith("met_norway_")&&area){
+   const freshness=modelStates[area]||"UNKNOWN",rawStatus=String(item.status||"").toLowerCase();
+   const status=["error","blocked","disabled","stale"].includes(rawStatus)?rawStatus:freshness==="STALE"?"stale":freshness==="ERROR"?"error":rawStatus||"error";
+   const reason=["error","blocked"].includes(rawStatus)?item.reason:freshness==="STALE"?"El timestamp del modelo supera el límite de ocho horas.":freshness==="ERROR"?"Timestamp de modelo ausente, futuro o inválido.":item.reason;
+   return {...item,status,reason};
+  }
+  if(String(item.status||"").toLowerCase()==="available"){
+   const stamp=Date.parse(item.last_ok||""),ageMinutes=Number.isFinite(stamp)?(Date.now()-stamp)/60000:null;
+   if(ageMinutes===null||ageMinutes<0)return {...item,status:"error",reason:"Timestamp de consulta ausente o futuro."};
+   if(ageMinutes>=Number(item.freshness_minutes||0))return {...item,status:"stale",reason:"La última consulta supera el límite de frescura declarado."};
+  }
+  return item;
+ });
+ const externalLink=(url,label)=>{try{const parsed=new URL(url);if(parsed.protocol!=="https:")return "";return "<a href='"+esc(parsed.href)+"' target='_blank' rel='noopener noreferrer'>"+esc(label)+"</a>"}catch(_){return ""}};
  const card=s=>{
   const status=["available","stale","blocked","error","disabled"].includes(s.status)?s.status:"error";
-  const detail=[s.last_ok?"Último éxito: "+s.last_ok:null,s.reason||null].filter(Boolean).join(" · ");
-  return "<div class='source-item'><div class='source-head'><b>"+esc(s.name||s.id)+"</b><span class='source-badge "+status+"'>"+esc(status)+"</span></div><div class='source-detail'>"+esc(detail||"Sin incidencias registradas.")+"</div></div>";
+  const detail=[s.last_ok?"Último dato/modelo: "+s.last_ok:null,s.reason||null,s.license_status?"Licencia: "+s.license_status:null,s.attribution?"Atribución: "+s.attribution:null,s.terms_acceptance_required?"Aceptación de términos: "+(s.terms_accepted?"confirmada en configuración":"pendiente/no confirmada"):null].filter(Boolean).map(esc).join(" · ");
+  const links=[externalLink(s.source_url,"Fuente"),externalLink(s.license_url,"Licencia"),externalLink(s.terms_url,"Términos"),externalLink(s.usage_policy_url,"Política de uso")].filter(Boolean).join(" · ");
+  return "<div class='source-item'><div class='source-head'><b>"+esc(s.name||s.id)+"</b><span class='source-badge "+status+"'>"+esc(status)+"</span></div><div class='source-detail'>"+(detail||"Sin incidencias registradas.")+"</div>"+(links?"<div class='source-detail'>"+links+"</div>":"")+"</div>";
  };
  const group=(title,items)=>"<h3>"+title+"</h3>"+(items.length?items.map(card).join(""):"<p class='muted'>Sin fuentes en esta categoría.</p>");
  const blocked=states.filter(s=>s.status==="blocked");
  const disabled=states.filter(s=>s.status==="disabled");
  const connected=states.filter(s=>s.status!=="blocked"&&s.status!=="disabled");
- return group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
+ const fc=r.forecast||{},counts=fc.area_variable_counts||{},optional=fc.optional_variable_counts||{};
+ const coverage=Object.entries(counts).map(([area,values])=>{const state=freshnessByArea[area]||"UNKNOWN",usable=state==="LIVE",shown=usable?values:{};return "<article class='data-card'><h4>"+esc(area)+" · cobertura mínima · estado actual "+esc(state)+"</h4>"+rows(shown)+(usable?"":"<p class='missing'>Cobertura no vigente: métricas suprimidas.</p>")+"<p class='source-detail'>Rachas de viento (opcional): "+(usable?esc(optional[area]?.wind_gust_kmh??0):"sin dato")+" valores. Si faltan 24 valores horarios consecutivos, no se emite señal de rachas.</p></article>"}).join("");
+ const freshnessStatus=effectiveForecastFreshnessStatus();
+ const currentForecastStatus=effectiveForecastStatus();
+ const currentForecastReason=freshnessStatus==="STALE"?"Los modelos de ambas estaciones han superado el límite de ocho horas; alertas y ventanas de planificación se suprimen.":freshnessStatus==="ERROR"?"No hay timestamps de modelo válidos para evaluar la frescura.":freshnessStatus==="PARTIAL"?[Object.entries(freshnessByArea).filter(([,state])=>state!=="LIVE").map(([area,state])=>area+": "+state).join(" · ")||"Una o más áreas tienen estado de modelo no válido o faltante.",fc.reason].filter(Boolean).join(" · ") :currentForecastStatus==="ERROR"||currentForecastStatus==="STALE"||currentForecastStatus==="PARTIAL"?fc.reason||"La cobertura requerida del pronóstico no está completa.":fc.reason||"Cobertura mínima declarada.";
+ const forecastSummary="<h3>Integridad del pronóstico · "+esc(currentForecastStatus)+"</h3><p class='source-detail'>"+esc(currentForecastReason)+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
+ return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
+}
+function forecastSourceStatus(area){
+ const reliability=contracts.reliability||{},sourceStates=Array.isArray(reliability.source_status)&&reliability.source_status.length?reliability.source_status:[...(reliability.sources||[]),...(reliability.blocked_sources||[])];
+ const source=sourceStates.find(item=>String(item.id||"").toLowerCase()==="met_norway_"+String(area||"").toLowerCase());
+ return String(source?.status||"").toLowerCase();
+}
+function effectiveModelTimestampState(bundle,area,now=Date.now()){
+ const sourceStatus=forecastSourceStatus(area);
+ if(["blocked","disabled"].includes(sourceStatus))return "ERROR";
+ if(sourceStatus==="stale")return "STALE";
+ const declared=String(bundle?.freshness||"UNKNOWN").toUpperCase();
+ if(declared!=="LIVE")return declared;
+ const modelTime=Date.parse(bundle?.model_updated_at||"");
+ if(!Number.isFinite(modelTime))return "ERROR";
+ const age=now-modelTime;
+ if(age<0)return "ERROR";
+ if(age>=480*60*1000)return "STALE";
+ return "LIVE";
+}
+function effectiveForecastState(bundle,area,now=Date.now()){
+ const modelState=effectiveModelTimestampState(bundle,area,now);
+ if(modelState!=="LIVE")return modelState;
+ const forecastQuality=contracts.reliability?.forecast||{},counts=forecastQuality.area_variable_counts?.[area],required=forecastQuality.required_variable_counts||{};
+ if(!counts||!Object.keys(required).length)return "PARTIAL";
+ if(Number(forecastQuality.area_row_counts?.[area]||0)<24||Number(forecastQuality.area_horizons_days?.[area]||0)<7)return "PARTIAL";
+ if(Object.entries(required).some(([field,minimum])=>Number(counts[field]||0)<Number(minimum)))return "PARTIAL";
+ return "LIVE";
+}
+function effectiveForecastStates(){
+ const areas=contracts.forecast?.areas||{};
+ return Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,areas[area]?effectiveForecastState(areas[area],area):"UNKNOWN"]));
+}
+function effectiveForecastFreshnessStatus(){
+ const states=Object.values(effectiveForecastStates());
+ if(!states.length)return "UNKNOWN";
+ if(states.every(x=>x==="ERROR"))return "ERROR";
+ if(states.every(x=>x==="STALE"))return "STALE";
+ if(states.every(x=>x==="UNKNOWN"))return "UNKNOWN";
+ if(states.every(x=>x==="LIVE"))return "AVAILABLE";
+ return "PARTIAL";
+}
+function effectiveForecastStatus(){
+ const freshness=effectiveForecastFreshnessStatus();
+ if(freshness!=="AVAILABLE")return freshness;
+ const declared=String(contracts.reliability?.forecast?.status||contracts.forecast?.status||"UNKNOWN").toUpperCase();
+ const freshCachedSourceError=["Formigal","Panticosa"].some(area=>forecastSourceStatus(area)==="error"&&effectiveModelTimestampState(contracts.forecast?.areas?.[area],area)==="LIVE");
+ if(["ERROR","PARTIAL"].includes(declared)&&freshCachedSourceError)return "AVAILABLE_WITH_WARNINGS";
+ if(["ERROR","STALE","PARTIAL"].includes(declared))return declared;
+ return freshness;
 }
 function renderForecast(){
  const f=contracts.forecast||{},areas=f.areas||{};let html="";
  for(const [area,bundle] of Object.entries(areas)){
   const days=f.daily?.[area]||[],hourly=bundle.rows||[];
-  html+="<h3>"+esc(area)+"</h3><p class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(bundle.freshness||"LIVE")+" · "+fmt(bundle.horizon_days,0)+" días</p>";
-  html+=table(["Fecha","T mínima","T máxima","Precipitación","Pasos"],days.map(d=>[d.date,unit(d.temperature_min_c,"°C"),unit(d.temperature_max_c,"°C"),unit(d.precipitation_mm_sum_of_forecast_intervals,"mm"),fmt(d.forecast_steps,0)]));
-  html+="<h4>Próximas 24 horas</h4>"+table(["Fecha y hora UTC","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo"],hourly.slice(0,24).map(x=>[x.valid_at,unit(x.temperature_c,"°C"),unit(x.precipitation_mm,"mm"),unit(x.wind_speed_kmh,"km/h"),unit(x.wind_gust_kmh,"km/h"),unit(x.wet_bulb_c,"°C")]));
+  const requested=bundle.requested_point||{},grid=bundle.model_grid_point||{};
+  const freshnessState=effectiveForecastState(bundle,area);
+  const providerStatus=forecastSourceStatus(area);
+  const freshnessLabel=freshnessState==="LIVE"&&providerStatus==="error"?"Caché vigente · última consulta fallida":freshnessState==="LIVE"?"Vigente":freshnessState==="STALE"?"Desactualizada":freshnessState==="ERROR"?"Error de fuente":freshnessState==="PARTIAL"?"Cobertura parcial":"Sin estado";
+  html+="<h3>"+esc(area)+"</h3><p class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(freshnessLabel)+" · "+fmt(bundle.horizon_days,0)+" días</p>";
+  html+="<p class='source-detail'>Cadencia del proveedor: aproximadamente seis horas. Esta previsión no es telemetría en tiempo real.</p>";
+  html+="<p class='source-detail'>Modelo subyacente: "+esc(bundle.model_basis||f.model_basis||"sin dato")+"</p><p class='source-detail'>Modelo actualizado UTC: "+esc(bundle.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(bundle.retrieved_at||"sin dato")+"</p>";
+  const coordinateSource=requested.coordinate_source==="user_supplied"?"coordenadas aportadas por el operador":"coordenadas heredadas de la configuración; no verificadas independientemente";
+  const altitudeSource=requested.altitude_source==="operator_supplied_forecast_point"?"aportada por el operador":requested.altitude_source==="MET Norway model grid elevation"?"altitud de la celda del modelo MET Norway":"origen no declarado";
+  html+="<p class='source-detail'>Punto solicitado: "+fmt(requested.latitude,4)+", "+fmt(requested.longitude,4)+" ("+esc(coordinateSource)+") · altitud de referencia "+fmt(requested.altitude_m,0)+" m ("+esc(altitudeSource)+") · celda del modelo: "+fmt(grid.latitude,4)+", "+fmt(grid.longitude,4)+" · "+fmt(grid.altitude_m,0)+" m</p>";
+  html+="<p class='muted'>Modelo global de aproximadamente 9 km. El ajuste de altitud de MET Norway corrige la temperatura, no el viento; el proveedor recomienda cautela con el viento en relieve complejo. No es una previsión a escala de pista.</p>";
+  if(freshnessState!=="LIVE"){
+   html+="<p class='missing'>Previsión no vigente ("+esc(freshnessLabel)+"): valores y cobertura suprimidos. Consulte el histórico; no use estos datos para decisiones actuales. El estado no equivale a ausencia de riesgo.</p>";
+   continue;
+  }
+  const futureHourly=hourly.filter(x=>{const ms=Date.parse(x.valid_at);return Number.isFinite(ms)&&ms>=Date.now()}).slice(0,24);
+  const gustCoverage=futureHourly.filter(x=>x.wind_gust_kmh!=null).length;
+  html+="<p class='source-detail'>Cobertura de rachas en los próximos pasos: "+gustCoverage+"/"+futureHourly.length+". La señal de viento requiere 24 valores horarios consecutivos; si no existen, la evaluación queda parcial.</p>";
+  html+=table(["Fecha UTC","T mínima (muestras)","T máxima (muestras)","Precipitación (24 h completas)","Cobertura precip.","Pasos"],days.map(d=>[d.date,unit(d.temperature_min_c,"°C"),unit(d.temperature_max_c,"°C"),unit(d.precipitation_mm_sum_of_forecast_intervals,"mm"),(d.precipitation_coverage_status||"sin dato")+" · "+fmt(d.precipitation_coverage_hours,0)+" h",fmt(d.forecast_steps,0)]));
+  html+="<h4>Próximas 24 horas</h4>"+table(["Fecha y hora UTC","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo"],futureHourly.map(x=>[x.valid_at,unit(x.temperature_c,"°C"),unit(x.precipitation_mm,"mm"),unit(x.wind_speed_kmh,"km/h"),unit(x.wind_gust_kmh,"km/h"),unit(x.wet_bulb_c,"°C")]));
  }
+ for(const area of ["Formigal","Panticosa"]){if(!areas[area])html+="<article class='data-card'><h3>"+esc(area)+"</h3><p class='missing'>No existe contrato de previsión para esta estación. No se infieren datos de la otra estación.</p></article>"}
  $("forecast-data").innerHTML=html||"<p class='missing'>No hay previsión disponible.</p>";meta("meta-forecast",f)
 }
-function renderMap(){const m=contracts.map||{};if(!window.L){$("map-result").textContent="Leaflet no disponible. Centros: "+(m.centres||[]).map(p=>p.name+" ("+p.latitude+", "+p.longitude+")").join("; ");return}if(!mapInstance){mapInstance=L.map("map").setView([42.74,-0.34],11);L.tileLayer(m.tile_url||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:m.attribution||"© OpenStreetMap contributors"}).addTo(mapInstance);mapLayer=L.geoJSON(null,{style:()=>({color:"#2d8e86",weight:3})}).addTo(mapInstance)}mapLayer.clearLayers();(m.features||[]).forEach(f=>mapLayer.addData(f));const points=m.centres||[];points.forEach(p=>L.marker([p.latitude,p.longitude]).addTo(mapInstance).bindPopup("<b>"+esc(p.name)+"</b><br>Altitud: "+fmt(p.elevation_m,0)+" m"));if(points.length)mapInstance.fitBounds(points.map(p=>[p.latitude,p.longitude]),{padding:[25,25]});$("map-result").textContent="Centros: "+points.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · "+show(m.status);meta("meta-map",m)}
+function renderMap(){
+ const m=contracts.map||{},features=(m.features||[]).filter(f=>f?.geometry?.type==="LineString"&&Array.isArray(f.geometry.coordinates));
+ const centres=m.centres||[],all=[];
+ const mapRetrieved=Date.parse(m.retrieved_at||""),mapAgeMinutes=Number.isFinite(mapRetrieved)?(Date.now()-mapRetrieved)/60000:null;
+ const mapSourceStatus=String(m.status||"UNKNOWN").toUpperCase();
+ const mapFreshness=mapAgeMinutes===null||mapAgeMinutes<0||mapSourceStatus==="ERROR"?"ERROR":mapAgeMinutes>=Number(m.freshness_minutes||1440)?"STALE":mapSourceStatus==="PARTIAL"?"PARTIAL":"AVAILABLE";
+ const mapFreshnessLabel=mapFreshness==="AVAILABLE"?"vigente":mapFreshness==="STALE"?"desactualizada":mapFreshness==="PARTIAL"?"parcial":"error de fuente o timestamp no válido";
+ features.forEach(f=>f.geometry.coordinates.forEach(p=>{if(Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1])))all.push([Number(p[0]),Number(p[1])])}));
+ centres.forEach(p=>{if(Number.isFinite(Number(p.longitude))&&Number.isFinite(Number(p.latitude)))all.push([Number(p.longitude),Number(p.latitude)])});
+ if(!all.length){$("map").innerHTML="<p class='missing'>Sin geometrías cartográficas disponibles.</p>";$("map-result").textContent="La cobertura OSM no ha devuelto elementos utilizables · estado: "+mapFreshnessLabel+".";meta("meta-map",m);return}
+ let minLon=Math.min(...all.map(p=>p[0])),maxLon=Math.max(...all.map(p=>p[0])),minLat=Math.min(...all.map(p=>p[1])),maxLat=Math.max(...all.map(p=>p[1]));
+ if(maxLon-minLon<0.001){maxLon+=0.001;minLon-=0.001}if(maxLat-minLat<0.001){maxLat+=0.001;minLat-=0.001}
+ const W=1000,H=560,P=48,project=p=>[P+(p[0]-minLon)/(maxLon-minLon)*(W-2*P),H-P-(p[1]-minLat)/(maxLat-minLat)*(H-2*P)];
+ const grid=Array.from({length:5},(_,i)=>{const x=P+i*(W-2*P)/4,y=P+i*(H-2*P)/4;return "<line x1='"+x+"' y1='"+P+"' x2='"+x+"' y2='"+(H-P)+"' stroke='#26394b' stroke-width='1'/><line x1='"+P+"' y1='"+y+"' x2='"+(W-P)+"' y2='"+y+"' stroke='#26394b' stroke-width='1'/>"}).join("");
+ const paths=features.map(f=>{const points=f.geometry.coordinates.map(p=>project([Number(p[0]),Number(p[1])])).map(p=>p.map(x=>x.toFixed(1)).join(",")).join(" ");if(!points)return "";const aerial=Boolean(f.properties?.aerialway);return "<polyline points='"+points+"' fill='none' stroke='"+(aerial?"#d39b4a":"#58b9aa")+"' stroke-width='"+(aerial?2.2:2.8)+"' stroke-linecap='round' stroke-linejoin='round'"+(aerial?" stroke-dasharray='7 5'":"")+"/>"}).join("");
+ const markers=centres.map(p=>{const [x,y]=project([Number(p.longitude),Number(p.latitude)]);return "<circle cx='"+x+"' cy='"+y+"' r='7' fill='#f1c66d' stroke='#172638' stroke-width='2'/><text x='"+(x+11)+"' y='"+(y-10)+"' fill='#edf4fa' font-size='17' font-weight='700'>"+esc(p.name)+"</text>"}).join("");
+ $("map").innerHTML="<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Geometrías vectoriales OpenStreetMap de pistas y remontes; sin mapa base ni teselas externas'>"+grid+"<g>"+paths+"</g><g>"+markers+"</g><text x='"+P+"' y='"+(H-12)+"' fill='#91a5b8' font-size='12'>"+minLon.toFixed(3)+"°</text><text x='"+(W-P-90)+"' y='"+(H-12)+"' fill='#91a5b8' font-size='12'>"+maxLon.toFixed(3)+"°</text></svg>";
+ $("map-result").textContent="Centros: "+centres.length+" · geometrías OSM: "+fmt(m.feature_count,0)+" · frescura cartográfica: "+mapFreshnessLabel+" · consulta UTC: "+show(m.retrieved_at)+" · DEM UTC: "+show(m.elevation_retrieved_at)+" · vista vectorial sin teselas";
+ meta("meta-map",m);
+}
 function render(){
  const c=contracts.conditions||{},f=contracts.forecast||{},a=contracts.alerts||{},r=contracts.reliability||{};
  const total=Object.values(contracts).filter(Boolean).length;
  const forecastRows=Object.values(f.areas||{}).reduce((n,x)=>n+(x.rows?.length||0),0);
- $("cockpit-status").textContent="Previsión: "+show(r.forecast?.status||f.status)+" · Observaciones de pista: no disponibles · Fuentes bloqueadas: "+fmt((r.blocked_sources||[]).length,0);
- $("kpi-contracts").textContent=total+"/8";$("kpi-rows").textContent=fmt(forecastRows,0);$("kpi-days").textContent=fmt(f.horizon_days,0)+" días";$("kpi-alerts").textContent=fmt(a.alerts?.length,0);
+ const forecastStatus=effectiveForecastStatus(),forecastStatusLabel=({AVAILABLE:"Disponible",AVAILABLE_WITH_WARNINGS:"Disponible con advertencias",PARTIAL:"Parcial",STALE:"Desactualizada",ERROR:"Error",UNKNOWN:"Sin dato"})[forecastStatus]||forecastStatus;
+ $("cockpit-status").textContent="Previsión: "+forecastStatusLabel+" · Observaciones de pista: no disponibles · Fuentes bloqueadas: "+fmt((r.blocked_sources||[]).length,0);
+ const states=effectiveForecastStates(),visibleAlerts=(a.alerts||[]).filter(x=>states[x.area]==="LIVE");
+ const resortHorizons=["Formigal","Panticosa"].map(area=>Number(f.areas?.[area]?.horizon_days));
+ const horizonLabel=resortHorizons.every(value=>Number.isFinite(value)&&value>0)?fmt(Math.min(...resortHorizons),0)+" días":"incompleto";
+ $("kpi-contracts").textContent=total+"/8";$("kpi-rows").textContent=fmt(forecastRows,0);$("kpi-days").textContent=horizonLabel;$("kpi-alerts").textContent=fmt(visibleAlerts.length,0);
  $("cockpit-resorts").innerHTML=areaCards(Object.fromEntries(Object.entries(f.areas||{}).map(([area,b])=>[area,b.rows?.[0]||{}])));
  meta("meta-cockpit",c);
  $("actual-data").innerHTML=areaCards(c.areas||{});meta("meta-actual",c);
  renderForecast();
  $("history-data").innerHTML=rows({capturas:contracts.history?.items?.length,última:contracts.history?.items?.[0]?.generated_at,registros:contracts.history?.items});meta("meta-history",contracts.history);
  $("alerts-data").innerHTML=renderAlerts(a);meta("meta-alerts",a);
- $("compare-data").innerHTML=rows(contracts.comparison?.areas||{});meta("meta-compare",contracts.comparison);
+ const comparisonAreas=contracts.comparison?.areas||{};
+ const comparisonRows={};
+ for(const area of ["Formigal","Panticosa"]){
+  const state=states[area]||"UNKNOWN";
+  const values=["STALE","ERROR","UNKNOWN","PARTIAL"].includes(state)?{}:(comparisonAreas[area]||{});
+  comparisonRows[area+" · estado de previsión"]=state;
+  comparisonRows[area+" · temperatura (°C)"]=values.temperature_c??null;
+  comparisonRows[area+" · precipitación (mm)"]=values.precipitation_mm_next_interval??null;
+  comparisonRows[area+" · racha (km/h)"]=values.wind_gust_kmh??null;
+  comparisonRows[area+" · horizonte (días)"]=values.horizon_days??null;
+ }
+ const comparisonTimes=Object.entries(contracts.comparison?.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");
+ $("compare-data").innerHTML=rows(comparisonRows)+"<p class='source-detail'>Fuente: "+esc(contracts.comparison?.source||"sin declarar")+" · Modelo actualizado UTC: "+esc(comparisonTimes||"sin timestamps")+"</p>";meta("meta-compare",contracts.comparison);
  $("planner-data").innerHTML=renderPlanner(contracts.planner||{});meta("meta-planner",contracts.planner);
  $("trust-data").innerHTML=renderReliability(r);meta("meta-trust",r);meta("meta-report",c);renderMap()
 }
 function renderPrintDocument(){
  const c=contracts.conditions||{},f=contracts.forecast||{},a=contracts.alerts||{},r=contracts.reliability||{};
- const resortRows=Object.entries(f.areas||{}).map(([area,b])=>{const x=b.rows?.[0]||{};return [area,fmt(x.temperature_c)+" °C",fmt(x.precipitation_mm)+" mm",fmt(x.wind_speed_kmh)+" km/h",fmt(x.wind_gust_kmh)+" km/h",fmt(x.wet_bulb_c)+" °C",b.freshness||"sin dato"]});
- const forecastTables=Object.entries(f.areas||{}).map(([area,b])=>"<h3>"+esc(area)+"</h3>"+table(["Fecha","T mín.","T máx.","Precipitación","Pasos"],(f.daily?.[area]||[]).map(d=>[d.date,fmt(d.temperature_min_c)+" °C",fmt(d.temperature_max_c)+" °C",fmt(d.precipitation_mm_sum_of_forecast_intervals)+" mm",fmt(d.forecast_steps,0)]))).join("");
+ const resortRows=["Formigal","Panticosa"].map(area=>{const b=f.areas?.[area],state=b?effectiveForecastState(b,area):"UNKNOWN",x=state==="LIVE"?b.rows?.[0]||{}:{};return [area,fmt(x.temperature_c)+" °C",fmt(x.precipitation_mm)+" mm",fmt(x.wind_speed_kmh)+" km/h",fmt(x.wind_gust_kmh)+" km/h",fmt(x.wet_bulb_c)+" °C",state]});
+ const forecastTables=["Formigal","Panticosa"].map(area=>{const b=f.areas?.[area];if(!b)return "<h3>"+esc(area)+"</h3><p class='missing'>No existe contrato de previsión para esta estación.</p>";const state=effectiveForecastState(b,area),days=state==="LIVE"?(f.daily?.[area]||[]):[];const freshnessNote=state==="LIVE"?"":"<p class='missing'>Previsión "+esc(state.toLowerCase())+": valores diarios suprimidos en este informe.</p>";const modelMeta="<p class='source-detail'>Fuente: MET Norway Locationforecast 2.0 · Modelo actualizado UTC: "+esc(b.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(b.retrieved_at||"sin dato")+" · Estado: "+esc(state)+"</p>";return "<h3>"+esc(area)+"</h3>"+modelMeta+freshnessNote+table(["Fecha UTC","T mín. (muestras)","T máx. (muestras)","Precipitación (24 h completas)","Cobertura precip.","Pasos"],days.map(d=>[d.date,fmt(d.temperature_min_c)+" °C",fmt(d.temperature_max_c)+" °C",fmt(d.precipitation_mm_sum_of_forecast_intervals)+" mm",(d.precipitation_coverage_status||"sin dato")+" · "+fmt(d.precipitation_coverage_hours,0)+" h",fmt(d.forecast_steps,0)]));}).join("");
  const active=(r.sources||[]).map(s=>[s.name,s.status,s.last_ok||"sin dato",s.reason||""]);
  const blocked=(r.blocked_sources||[]).map(s=>[s.name,"BLOQUEADA",s.reason||"Sin acceso configurado"]);
  $("print-document").innerHTML="<div class='report-cover'><div class='report-kicker'>Informe ejecutivo · Pirineo aragonés</div><div class='report-brand'>NIEVE</div><h1>Parte de previsión y condiciones meteorológicas</h1><p>Formigal · Panticosa</p><p>Generado: "+esc(new Date().toLocaleString("es-ES"))+" · Datos: "+esc(c.generated_at||"sin dato")+"</p></div>"+
- "<section class='report-section'><h2>1. Resumen ejecutivo</h2><p>Estado de previsión: <b>"+esc(r.forecast?.status||f.status||"sin dato")+"</b> · Observaciones de pista: <b>no disponibles</b>.</p>"+table(["Estación","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo","Frescura"],resortRows)+"<div class='report-note'>La información es previsión meteorológica y cribado modelado. No representa nieve medida, apertura de pistas ni avisos oficiales.</div></section>"+
+ "<section class='report-section'><h2>1. Resumen ejecutivo</h2><p>Estado de previsión: <b>"+esc(effectiveForecastStatus())+"</b> · Observaciones de pista: <b>no disponibles</b>.</p>"+table(["Estación","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo","Frescura"],resortRows)+"<div class='report-note'>La información es previsión meteorológica y cribado modelado. No representa nieve medida, apertura de pistas ni avisos oficiales.</div></section>"+
  "<section class='report-section'><h2>2. Previsión diaria y próximas horas</h2>"+forecastTables+"</section>"+
  "<section class='report-section'><h2>3. Alertas de cribado</h2>"+renderAlerts(a)+"<div class='report-note'>Alertas calculadas sobre previsión. No son avisos oficiales.</div></section>"+
  "<section class='report-section'><h2>4. Planificador meteorológico</h2>"+renderPlanner(contracts.planner||{})+"</section>"+
  "<section class='report-section'><h2>5. Fiabilidad de fuentes</h2><h3>Fuentes consultadas</h3>"+table(["Fuente","Estado","Último éxito","Motivo"],active)+"<h3>Fuentes bloqueadas</h3>"+table(["Fuente","Estado","Motivo"],blocked)+"</section>"+
- "<div class='report-footer'>NIEVE · MET Norway Locationforecast 2.0 · OpenTopoData · OpenStreetMap. Los datos ausentes se muestran como sin dato. No sustituye mediciones ni procedimientos operativos.</div>"
+ "<div class='report-footer'>NIEVE · Datos MET Norway procesados por NIEVE · Locationforecast 2.0 (CC BY 4.0) · OpenTopoData · <a href='https://www.openstreetmap.org/copyright'>© OpenStreetMap contributors</a> (ODbL 1.0). Los datos ausentes se muestran como sin dato. No sustituye mediciones ni procedimientos operativos.</div>"
 }
-async function boot(){try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);try{const r=await fetch("/api/contracts",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);contracts=await r.json()}finally{clearTimeout(timer)}}catch(e){await Promise.all(names.map(async n=>{try{contracts[n]=await get(n)}catch(err){contracts[n]=null}}))}render();const id=decodeURIComponent(location.hash.slice(1));const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');if(tab)tab.click()}
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab);if(b.dataset.tab==="map-panel"){renderMap();if(mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50)}}));
+async function loadContracts(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+ try{
+  const response=await fetch("/api/contracts",{cache:"no-store",signal:controller.signal});
+  if(response.ok)return await response.json();
+ }catch(_){/* Static hosting has no API route; use the published JSON contracts below. */}
+ finally{clearTimeout(timer)}
+ const entries=await Promise.all(names.map(async name=>[name,await get(name)]));
+ return Object.fromEntries(entries);
+}
+async function refreshContracts(initial=false){
+ const status=$("data-status");
+ if(status)status.textContent="Consultando la última captura publicada…";
+ try{
+  const next=await loadContracts();
+  contracts=next;
+  render();
+  const areas=contracts.forecast?.areas||{};
+  const providerInfo=Object.entries(areas).map(([name,bundle])=>name+": modelo "+(bundle.model_updated_at||"sin dato")+"; consultado "+(bundle.retrieved_at||"sin dato")+(bundle.cooldown_reused?" (reutilizado por intervalo mínimo)":"")).join(" · ");
+  if(status)status.textContent="Consulta del panel completada "+new Date().toLocaleTimeString("es-ES")+" · "+(providerInfo||"sin metadatos de proveedor")+" · consulta de pantalla cada 5 min; consulta de fuente cada 6 h, sujeta al proveedor.";
+ }catch(error){
+  render();
+  if(status)status.textContent=(initial?"Primera carga":"Nueva consulta")+" no disponible; se conserva la última captura visible, pero su frescura se recalcula y las alertas caducadas se retiran. "+String(error?.message||"");
+ }
+}
+const DECISION_LOG_KEY="nieve.decision-log.v1";
+function readDecisionLog(){
+ const raw=localStorage.getItem(DECISION_LOG_KEY);
+ if(!raw)return [];
+ const parsed=JSON.parse(raw);
+ if(!Array.isArray(parsed)||parsed.length>10000||!parsed.every(isDecisionEntry))throw Error("El registro local está dañado o contiene entradas no válidas; no se modificará.");
+ const ids=parsed.map(x=>x.id);
+ if(new Set(ids).size!==ids.length)throw Error("El registro local contiene identificadores duplicados; no se modificará.");
+ return parsed;
+}
+function isDecisionEntry(x){
+ return Boolean(
+  x&&typeof x==="object"&&x.schema==="nieve.decision.v1"&&
+  typeof x.id==="string"&&x.id.length>=8&&x.id.length<=100&&
+  typeof x.created_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.created_at)&&Number.isFinite(Date.parse(x.created_at))&&
+  ["decision","outcome","review"].includes(x.kind)&&
+  ["Formigal","Panticosa","Both"].includes(x.resort)&&
+  ["monitor","act","no_action","confirmed","not_confirmed","unknown"].includes(x.action)&&
+  typeof x.note==="string"&&x.note.length<=3000&&
+  (x.alert_ref===null||typeof x.alert_ref==="string"&&x.alert_ref.length<=160)&&
+  (x.kind!=="outcome"||typeof x.alert_ref==="string"&&x.alert_ref.length>0)&&
+  (x.snapshot_generated_at===null||typeof x.snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.snapshot_generated_at))&&
+  (x.forecast_model_updated_at===null||typeof x.forecast_model_updated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_model_updated_at))&&
+  (x.forecast_retrieved_at===null||typeof x.forecast_retrieved_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_retrieved_at))&&
+  (x.alerts_snapshot_generated_at===null||typeof x.alerts_snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.alerts_snapshot_generated_at))&&
+  ["LIVE","STALE","ERROR","UNKNOWN","PARTIAL"].includes(x.forecast_freshness)&&
+  typeof x.forecast_source==="string"&&x.forecast_source.length<=120&&
+  ["AVAILABLE","PARTIAL","STALE","UNKNOWN","ERROR","EVALUATED","NO_DATA"].includes(x.alert_evaluation_status)&&
+  x.source==="manual_browser_entry"&&x.verification==="NOT_INDEPENDENTLY_VERIFIED"
+ );
+}
+function renderDecisionLog(){
+ let entries;
+ try{entries=readDecisionLog().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
+ catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-evaluation").innerHTML="<p class='missing'>Resumen de resultados no disponible: registro local no válido.</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
+ $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Modelo: "+esc(x.forecast_model_updated_at||"sin dato")+" · Estado previsión: "+esc(x.forecast_freshness)+" · Alertas: "+esc(x.alert_evaluation_status)+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
+ const groups=new Map();
+ for(const entry of entries){
+  if(entry.kind==="review")continue;
+  const key=entry.resort+"::"+(entry.alert_ref||"SIN_REFERENCIA");
+  if(!groups.has(key))groups.set(key,{resort:entry.resort,alert_ref:entry.alert_ref||"Sin referencia",decisions:0,confirmed:0,not_confirmed:0,unknown:0});
+  const group=groups.get(key);
+  if(entry.kind==="decision")group.decisions+=1;
+  if(entry.kind==="outcome"&&["confirmed","not_confirmed","unknown"].includes(entry.action))group[entry.action==="confirmed"?"confirmed":entry.action==="not_confirmed"?"not_confirmed":"unknown"]+=1;
+ }
+ const evaluations=[...groups.values()].map(x=>[x.resort,x.alert_ref,x.decisions,x.confirmed,x.not_confirmed,x.unknown,Math.max(0,x.decisions-x.confirmed-x.not_confirmed-x.unknown)]);
+ $("decision-evaluation").innerHTML="<h3>Revisión de resultados anotados</h3><p class='muted'>Conteos manuales por referencia; no son métricas de precisión ni un backtest. Las observaciones no están verificadas de forma independiente.</p>"+table(["Estación","Referencia","Decisiones","Confirmada","No confirmada","No verificable","Pendiente"],evaluations);
+ const status=$("decision-status");if(status)status.textContent=entries.length+" entradas guardadas en este navegador · "+(entries[0]?"última: "+entries[0].created_at:"sin actividad");
+}
+function saveDecisionEntry(){
+ const note=$("decision-note").value.trim();
+ const kind=$("decision-kind").value,action=$("decision-action").value,resort=$("decision-resort").value;
+ const alertRef=$("decision-alert").value.trim();
+ if(!note){$("decision-status").textContent="Añade una nota que describa la decisión o el resultado.";return}
+ if(kind==="outcome"&&!alertRef){$("decision-status").textContent="Para evaluar un aviso, indica su referencia de alerta.";return}
+ if((kind==="decision"&&!["monitor","act","no_action"].includes(action))||(kind==="outcome"&&!["confirmed","not_confirmed","unknown"].includes(action))){$("decision-status").textContent="El tipo de anotación y la acción/resultado no son coherentes.";return}
+ let entries;try{entries=readDecisionLog()}catch(error){$("decision-status").textContent=String(error.message||error);return}
+ if(entries.length>=10000){$("decision-status").textContent="Límite local de 10.000 entradas alcanzado. Exporta el registro antes de continuar.";return}
+ const forecast=contracts.forecast||{};
+ const entry={
+  schema:"nieve.decision.v1",
+  id:crypto.randomUUID?crypto.randomUUID():"nieve-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(x=>x.toString(16).padStart(2,"0")).join(""),
+  created_at:new Date().toISOString(),
+  kind,resort,action,note,
+  alert_ref:alertRef||null,
+  snapshot_generated_at:forecast.generated_at||null,
+  forecast_model_updated_at:resort==="Both"?null:forecast.areas?.[resort]?.model_updated_at||null,
+  forecast_retrieved_at:resort==="Both"?null:forecast.areas?.[resort]?.retrieved_at||null,
+  forecast_freshness:resort==="Both"?effectiveForecastStatus():(effectiveForecastStates()[resort]||"UNKNOWN"),
+  forecast_source:resort==="Both"?"Multiple / not selected":String(forecast.areas?.[resort]?.source||forecast.source||"Unknown"),
+  alerts_snapshot_generated_at:contracts.alerts?.generated_at||null,
+  alert_evaluation_status:effectiveAlertEvaluationStatus(contracts.alerts||{}),
+  source:"manual_browser_entry",
+  verification:"NOT_INDEPENDENTLY_VERIFIED"
+ };
+ try{
+  entries.push(entry);localStorage.setItem(DECISION_LOG_KEY,JSON.stringify(entries));
+  $("decision-note").value="";renderDecisionLog();
+ }catch(error){$("decision-status").textContent="No se pudo guardar: "+String(error.message||error)+" · Exporta o libera espacio del navegador."}
+}
+function exportDecisionLog(){
+ let entries;try{entries=readDecisionLog()}catch(error){$("decision-status").textContent=String(error.message||error);return}
+ const payload={schema:"nieve.decision-log.export.v1",exported_at:new Date().toISOString(),storage:"browser_local_only",entries};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="nieve-decision-log-"+new Date().toISOString().slice(0,10)+".json";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+async function importDecisionLog(file){
+ try{
+  if(file.size>5*1024*1024)throw Error("El archivo supera el límite de importación de 5 MB.");
+  const payload=JSON.parse(await file.text());
+  if(payload?.schema!=="nieve.decision-log.export.v1"||!Array.isArray(payload.entries)||payload.entries.length>10000)throw Error("Formato de exportación NIEVE no válido.");
+  if(!payload.entries.every(isDecisionEntry)||new Set(payload.entries.map(x=>x.id)).size!==payload.entries.length)throw Error("El archivo contiene entradas inválidas o identificadores duplicados.");
+  const current=readDecisionLog(),ids=new Set(current.map(x=>x.id));
+  const additions=payload.entries.filter(x=>!ids.has(x.id));
+  if(current.length+additions.length>10000)throw Error("La combinación superaría el límite de 10.000 entradas.");
+  const merged=[...current,...additions];
+  localStorage.setItem(DECISION_LOG_KEY,JSON.stringify(merged));
+  renderDecisionLog();
+  $("decision-status").textContent="Importación completada: "+additions.length+" entradas nuevas; "+(payload.entries.length-additions.length)+" duplicadas omitidas. No se sobrescribió el registro existente.";
+ }catch(error){$("decision-status").textContent="Importación rechazada: "+String(error.message||error)}
+ finally{$("decision-import").value=""}
+}
+async function boot(){
+ await refreshContracts(true);
+ renderDecisionLog();
+ $("decision-save").addEventListener("click",saveDecisionEntry);
+ $("decision-export").addEventListener("click",exportDecisionLog);
+ $("decision-import").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)importDecisionLog(file)});
+ $("alerts-data").addEventListener("click",event=>{
+  const button=event.target.closest("[data-log-alert]");
+  if(!button)return;
+  $("decision-kind").value="decision";
+  $("decision-resort").value=["Formigal","Panticosa"].includes(button.dataset.area)?button.dataset.area:"Both";
+  $("decision-alert").value=button.dataset.alertId||"";
+  $("decision-action").value="monitor";
+  document.querySelector('[data-tab="history"]').click();
+  $("decision-note").focus();
+ });
+ const id=decodeURIComponent(location.hash.slice(1));
+ const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');
+ if(tab)tab.click();
+ $("refresh-data").addEventListener("click",()=>refreshContracts(false));
+ window.setInterval(()=>{if(document.visibilityState==="visible")refreshContracts(false)},5*60*1000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshContracts(false)});
+ window.addEventListener("online",()=>refreshContracts(false));
+}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab);if(b.dataset.tab==="map-panel")renderMap()}));
 window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1));const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');if(tab)tab.click()});
-$("geocode-form").addEventListener("submit",async e=>{e.preventDefault();const q=$("geocode-query").value.trim();if(q.length<2)return;$("map-result").textContent="Buscando…";try{const r=await fetch("/api/geocode?q="+encodeURIComponent(q));const d=await r.json();$("map-result").textContent=d.status==="AVAILABLE"?d.results.map(x=>x.display_name).join(" · "):"Nominatim: "+show(d.reason);if(d.results?.[0]&&mapInstance)mapInstance.setView([Number(d.results[0].lat),Number(d.results[0].lon)],13)}catch(_){$("map-result").textContent="Búsqueda no disponible; intenta más tarde."}});
+
 $("print-report").addEventListener("click",()=>{renderPrintDocument();document.body.classList.add("printing-report");window.print()});window.addEventListener("afterprint",()=>document.body.classList.remove("printing-report"));
 boot();
 </script>

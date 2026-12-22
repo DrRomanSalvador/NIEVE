@@ -1,0 +1,98 @@
+name: NIEVE free MVP six-hour source refresh
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mvp/server.py"
+      - "mvp/index.html"
+      - "mvp/requirements.txt"
+      - "scripts/refresh_free_mvp.py"
+      - "scripts/build_free_mvp_site.py"
+      - ".github/workflows/nieve-free-mvp-refresh.yml"
+      - "render.yaml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nieve-free-mvp-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SNAPSHOT_DIR: ${{ github.workspace }}/mvp/data/raw
+      NIEVE_USER_AGENT: "NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)"
+      METNO_TERMS_ACCEPTED: ${{ vars.METNO_TERMS_ACCEPTED }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require human acceptance of MET Norway Terms of Service
+        run: |
+          if [ "${METNO_TERMS_ACCEPTED:-}" != "true" ]; then
+            echo "::error::Set repository variable METNO_TERMS_ACCEPTED=true only after an authorized human has read and accepted the MET Norway Terms of Service."
+            exit 1
+          fi
+      - name: Spread provider traffic with stable repository-specific jitter
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          import time
+          repository = os.environ.get("GITHUB_REPOSITORY", "aramonnieve/NIEVE")
+          delay = int.from_bytes(hashlib.sha256(repository.encode("utf-8")).digest()[:2], "big") % 1200
+          print(f"Waiting {delay} seconds before provider requests; the offset stays constant across six-hour runs.")
+          time.sleep(delay)
+          PY
+      - name: Restore persisted contracts and history from deployment branch
+        run: |
+          if git ls-remote --exit-code --heads origin deploy >/dev/null 2>&1; then
+            git fetch origin deploy
+            mkdir -p /tmp/nieve-deploy-data mvp/data/raw/snapshots mvp/data/raw/current
+            git archive origin/deploy data/snapshots data/current | tar -x -C /tmp/nieve-deploy-data
+            if [ -d /tmp/nieve-deploy-data/data/snapshots ]; then cp -R /tmp/nieve-deploy-data/data/snapshots/. mvp/data/raw/snapshots/; fi
+            if [ -d /tmp/nieve-deploy-data/data/current ]; then cp -R /tmp/nieve-deploy-data/data/current/. mvp/data/raw/current/; fi
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: mvp/requirements.txt
+      - name: Install free-source ingestion dependencies
+        run: python -m pip install -r mvp/requirements.txt
+      - name: Run offline regression suite
+        working-directory: mvp
+        run: python -m pytest -q tests
+      - name: Fetch and validate public sources
+        run: python scripts/refresh_free_mvp.py
+      - name: Build static deployment bundle
+        run: python scripts/build_free_mvp_site.py
+      - name: Prepare static deployment branch
+        run: |
+          mkdir -p /tmp/nieve-site
+          cp -R site/. /tmp/nieve-site/
+          if git ls-remote --exit-code --heads origin deploy >/dev/null 2>&1; then
+            git fetch origin deploy
+            git checkout -B deploy origin/deploy
+          else
+            git checkout --orphan deploy
+          fi
+          git rm -rf . >/dev/null 2>&1 || true
+          git clean -fdx
+          cp -R /tmp/nieve-site/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No published data changes."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "deploy: refresh NIEVE free MVP"
+            git push origin HEAD:deploy
+          fi

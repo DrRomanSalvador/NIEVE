@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const generated = "2026-12-22T00:00:00Z";
-const start = new Date("2026-12-22T01:00:00Z");
+const start = new Date("2026-12-22T00:00:00Z");
 const rows = Array.from({ length: 56 }, (_, i) => ({
   valid_at: new Date(start.getTime() + (i < 24 ? i : 24 + (i - 24) * 6) * 3600000).toISOString(),
   temperature_c: -3 + i * 0.1,
@@ -24,9 +24,13 @@ const forecasts = Object.fromEntries(["Formigal", "Panticosa"].map((area, i) => 
   requested_point: { latitude: i === 0 ? 42.7771 : 42.7044, longitude: i === 0 ? -0.3593 : -0.2753, altitude_m: 1800, altitude_source: i === 0 ? "operator_supplied_forecast_point" : "MET Norway model grid elevation", coordinate_source: i === 0 ? "user_supplied" : "existing_repo_configuration_not_independently_verified" },
   model_grid_point: { latitude: i === 0 ? 42.7771 : 42.7044, longitude: i === 0 ? -0.3593 : -0.2753, altitude_m: 1800 },
   rows,
-  daily: [{ date: "2026-12-22", temperature_min_c: -4, temperature_max_c: 1,
-    precipitation_mm_sum_of_forecast_intervals: null, precipitation_coverage_status: "PARTIAL",
-    precipitation_coverage_hours: 24, forecast_steps: 24 }]
+  daily: Array.from({ length: 9 }, (_, day) => ({
+    date: new Date(Date.parse("2026-12-22T00:00:00Z") + day * 86400000).toISOString().slice(0, 10),
+    temperature_min_c: -4, temperature_max_c: 1,
+    precipitation_mm_sum_of_forecast_intervals: day === 0 ? 4.8 : 0.8,
+    precipitation_coverage_status: "COMPLETE", precipitation_coverage_hours: 24,
+    forecast_steps: day === 0 ? 24 : 4
+  }))
 }]));
 const fixtures = {
   conditions: { schema_version: "1.0", generated_at: generated, status: "AVAILABLE",
@@ -41,7 +45,7 @@ const fixtures = {
       coordinates: [[-0.40, 42.75], [-0.39, 42.76]] }, properties: { name: "Pista fixture" } }],
     feature_count: 1 },
   history: { schema_version: "1.0", generated_at: generated, status: "PARTIAL",
-    source: "NIEVE snapshots", items: [{ snapshot: "fixture.json", generated_at: generated, forecast_rows: 48, status: "PERSISTED" }],
+    source: "NIEVE snapshots", items: [{ snapshot: "fixture.json", generated_at: generated, forecast_rows: 112, status: "PERSISTED" }],
     reason: "Fixture history only." },
   alerts: { schema_version: "1.0", generated_at: generated, status: "STALE",
     reason: "Formigal:forecast_stale", alerts: [], maximum_window_hours: 24,

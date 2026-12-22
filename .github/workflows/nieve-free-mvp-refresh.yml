@@ -40,14 +40,16 @@ jobs:
             echo "::error::Set repository variable METNO_TERMS_ACCEPTED=true only after an authorized human has read and accepted the MET Norway Terms of Service."
             exit 1
           fi
-      - name: Spread provider traffic with random schedule jitter
+      - name: Spread provider traffic with stable repository-specific jitter
         run: |
           python - <<'PY'
-          import random
+          import hashlib
+          import os
           import time
-          delay = random.randint(0, 20)
-          print(f"Waiting {delay} minutes before provider requests.")
-          time.sleep(delay * 60)
+          repository = os.environ.get("GITHUB_REPOSITORY", "aramonnieve/NIEVE")
+          delay = int.from_bytes(hashlib.sha256(repository.encode("utf-8")).digest()[:2], "big") % 1200
+          print(f"Waiting {delay} seconds before provider requests; the offset stays constant across six-hour runs.")
+          time.sleep(delay)
           PY
       - name: Restore persisted contracts and history from deployment branch
         run: |

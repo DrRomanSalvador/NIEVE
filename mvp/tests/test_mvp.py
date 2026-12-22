@@ -774,3 +774,30 @@ def test_refresh_all_does_not_reuse_cached_provider_data_before_human_acceptance
     monkeypatch.delenv("METNO_TERMS_ACCEPTED", raising=False)
     with pytest.raises(RuntimeError, match="METNO_TERMS_ACCEPTANCE_REQUIRED"):
         asyncio.run(server.refresh_all())
+
+
+def test_source_status_preserves_licence_attribution_and_terms_provenance():
+    stamp = server.now_utc()
+    result = server.classify_source_status({
+        "id": "met_norway_formigal",
+        "name": "MET Norway Formigal",
+        "state": "LIVE",
+        "retrieved_at": stamp,
+        "source_updated_at": stamp,
+        "freshness_minutes": 720,
+        "source_url": server.METNO_URL,
+        "license": "CC BY 4.0",
+        "license_status": "CC_BY_4_0; MET_NO_TERMS_ACCEPTANCE_REQUIRED",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "attribution": "MET Norway; meteorological fields processed by NIEVE",
+        "terms_url": "https://docs.api.met.no/doc/TermsOfService",
+        "terms_acceptance_required": True,
+        "terms_accepted": True,
+    })
+
+    assert result["license"] == "CC BY 4.0"
+    assert result["license_status"].startswith("CC_BY_4_0")
+    assert result["license_url"].endswith("/by/4.0/")
+    assert result["attribution"].endswith("processed by NIEVE")
+    assert result["terms_acceptance_required"] is True
+    assert result["terms_accepted"] is True

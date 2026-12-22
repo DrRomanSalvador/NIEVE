@@ -23,7 +23,7 @@ def metno_payload(hours: int = 200) -> dict:
                     "relative_humidity": 80.0,
                     "wind_speed": 5.0,
                     "wind_speed_of_gust": 12.0,
-                    "air_pressure_at_sea_level": 820.0,
+                    "air_pressure_at_sea_level": 1015.0,
                     "cloud_area_fraction": 60.0,
                 }},
                 "next_1_hours": {"summary": {"symbol_code": "snow"}, "details": {"precipitation_amount": 1.5}},
@@ -545,3 +545,43 @@ def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
     assert result["horizon_days"] >= 7
+
+def test_fetch_metno_requests_four_decimal_coordinates_and_station_altitude(monkeypatch):
+    captured = {}
+
+    async def fake_get_json(_client, _url, *, params=None):
+        captured.update(params or {})
+        return metno_payload(220), server.now_utc()
+
+    monkeypatch.setattr(server, "get_json", fake_get_json)
+    result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
+
+    assert captured == {"lat": 42.7044, "lon": -0.2753, "altitude": 1850}
+    assert result["model_updated_at"]
+    assert result["freshness"] == "LIVE"
+    assert result["rows"][0]["pressure_at_altitude_estimated_hpa"] is not None
+    assert result["rows"][0]["wet_bulb_c"] is not None
+
+
+def test_wet_bulb_requires_pressure_and_responds_to_altitude_pressure():
+    at_lower_pressure = server.wet_bulb_c(-3.0, 80.0, 810.0)
+    at_higher_pressure = server.wet_bulb_c(-3.0, 80.0, 1000.0)
+
+    assert at_lower_pressure is not None
+    assert at_higher_pressure is not None
+    assert at_lower_pressure > at_higher_pressure
+    assert server.wet_bulb_c(-3.0, 80.0, None) is None
+
+
+def test_fetch_metno_rejects_stale_model_run(monkeypatch):
+    payload = metno_payload(220)
+    payload["properties"]["meta"]["updated_at"] = (
+        datetime.now(timezone.utc) - timedelta(hours=13)
+    ).isoformat()
+
+    async def fake_get_json(_client, _url, *, params=None):
+        return payload, server.now_utc()
+
+    monkeypatch.setattr(server, "get_json", fake_get_json)
+    with pytest.raises(ValueError, match="older than 12 hours"):
+        asyncio.run(server.fetch_metno(object(), "Formigal"))

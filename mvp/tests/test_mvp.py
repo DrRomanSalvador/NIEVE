@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -963,3 +964,19 @@ def test_static_publication_readiness_guard_fails_closed():
         server.require_publication_ready({})
     ready = {"data_ready": True, "contract_count": 8}
     assert server.require_publication_ready(ready) is ready
+
+
+def test_static_builder_rejects_mixed_contract_generations():
+    builder_path = Path(__file__).resolve().parents[2] / "scripts" / "build_free_mvp_site.py"
+    spec = importlib.util.spec_from_file_location("nieve_static_builder", builder_path)
+    assert spec and spec.loader
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    payloads = {
+        name: {"schema_version": "1.0", "generated_at": "2026-12-22T00:00:00Z", "status": "AVAILABLE"}
+        for name in builder.CONTRACTS
+    }
+    assert builder.validate_contract_payloads(payloads) is payloads
+    payloads["alerts"] = {**payloads["alerts"], "generated_at": "2026-12-22T06:00:00Z"}
+    with pytest.raises(ValueError, match="atomic refresh generation"):
+        builder.validate_contract_payloads(payloads)

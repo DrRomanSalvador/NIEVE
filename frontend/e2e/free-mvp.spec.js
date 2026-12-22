@@ -418,6 +418,14 @@ test("one stale resort is isolated while the other resort keeps valid screening"
   await page.locator('[data-tab="alerts"]').click();
   await expect(page.locator("#alerts-data")).toContainText("Panticosa");
   await expect(page.locator("#alerts-data")).not.toContainText("Formigal-WIND-24H");
+  await page.locator("#alerts-data [data-log-alert]").click();
+  await expect(page.locator("#decision-alert")).toHaveValue("Panticosa-PRECIP-24H");
+  await page.locator("#decision-note").fill("Revisar la señal vigente de Panticosa.");
+  await page.locator("#decision-save").click();
+  const decision = await page.evaluate(() => JSON.parse(localStorage.getItem("nieve.decision-log.v1"))[0]);
+  expect(decision.resort).toBe("Panticosa");
+  expect(decision.forecast_freshness).toBe("LIVE");
+  expect(decision.alert_evaluation_status).toBe("PARTIAL");
   await page.locator('[data-tab="planner"]').click();
   await expect(page.locator("#planner-data")).toContainText("Formigal");
   await expect(page.locator("#planner-data")).toContainText("Panticosa");

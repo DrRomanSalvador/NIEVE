@@ -1033,7 +1033,7 @@ async def refresh_all() -> dict[str, Any]:
                     if model_stamp.tzinfo is None or model_stamp.utcoffset() is None:
                         raise ValueError("model_timestamp_without_timezone")
                     model_age = (now_dt - model_stamp.astimezone(timezone.utc)).total_seconds() / 60
-                    if model_age < -5:
+                    if model_age < 0:
                         reused["freshness"] = "ERROR"
                     elif model_age >= 720 or str(reused.get("freshness", "LIVE")).upper() == "STALE":
                         reused["freshness"] = "STALE"

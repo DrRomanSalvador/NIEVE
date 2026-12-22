@@ -79,3 +79,28 @@ def test_static_builder_rejects_invalid_contract_schema(tmp_path, monkeypatch):
         builder.main()
 
     assert list((site / "data" / "current").glob("*.json")) == []
+
+
+def test_static_builder_restores_previous_site_when_publish_swap_fails(tmp_path, monkeypatch):
+    site = tmp_path / "site"
+    staging = tmp_path / ".site-staging"
+    site.mkdir()
+    staging.mkdir()
+    (site / "previous-release.txt").write_text("last-good", encoding="utf-8")
+    (staging / "new-release.txt").write_text("candidate", encoding="utf-8")
+
+    original_replace = Path.replace
+
+    def fail_staging_swap(self, target):
+        if self == staging:
+            raise OSError("simulated directory swap failure")
+        return original_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", fail_staging_swap)
+
+    with pytest.raises(OSError, match="simulated directory swap failure"):
+        builder.publish_staging_directory(staging, site)
+
+    assert (site / "previous-release.txt").read_text(encoding="utf-8") == "last-good"
+    assert not (site / "new-release.txt").exists()
+    assert not list(tmp_path.glob(".site.previous-*"))

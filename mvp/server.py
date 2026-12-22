@@ -167,7 +167,7 @@ def build_reliability_contract(
     ):
         forecast_status = "error"
         forecast_reason = (
-            "Forecast requires at least 100 rows, both resort feeds, 24 rows and 7 days per resort, "
+            "Forecast requires at least 100 rows, both resort feeds, 24 rows and 7 forecast days per resort, "
             "plus 24 usable values for temperature, humidity, wind speed, gust and wet-bulb, "
             "and 12 precipitation intervals per resort."
         )

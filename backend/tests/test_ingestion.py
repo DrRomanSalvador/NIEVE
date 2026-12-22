@@ -165,3 +165,55 @@ def test_aramon_parser_ignores_script_embedded_depth_values():
     """
     report = parse_aramon_report(html, now=datetime(2026, 12, 13, 10, tzinfo=timezone.utc))
     assert report["observations"] == {}
+
+
+
+def test_fresh_aramon_observations_are_normalized_without_weather_metadata():
+    from app.ingestion import build_normalized_observations
+
+    report = {
+        "freshness": "fresh",
+        "stale": False,
+        "payload_sha256": "b" * 64,
+        "observations": {
+            "anayet": {
+                "resort": "formigal",
+                "source_id": "aramon_public_daily_snow_report",
+                "source_record_id": "2026-12-22T08:00:00+00:00:anayet",
+                "observed_at": "2026-12-22T08:00:00+00:00",
+                "depth_min_cm": 20,
+                "depth_max_cm": 40,
+            }
+        },
+    }
+
+    records = build_normalized_observations("formigal", {}, report)
+
+    assert len(records) == 1
+    assert records[0]["source_family"] == "aramon"
+    assert records[0]["variable"] == "snow_depth"
+    assert records[0]["value"]["spatial_scope"] == "sector_report_not_individual_piste"
+    assert records[0]["observed_at"] == datetime(2026, 12, 22, 8, tzinfo=timezone.utc)
+    assert records[0]["ingested_at"].tzinfo is not None
+
+
+def test_stale_aramon_observations_are_not_normalized_without_weather_metadata():
+    from app.ingestion import build_normalized_observations
+
+    report = {
+        "freshness": "stale",
+        "stale": True,
+        "payload_sha256": "b" * 64,
+        "observations": {
+            "anayet": {
+                "resort": "formigal",
+                "source_id": "aramon_public_daily_snow_report",
+                "source_record_id": "stale:anayet",
+                "observed_at": "2026-12-01T08:00:00+00:00",
+                "depth_min_cm": 20,
+                "depth_max_cm": 40,
+            }
+        },
+    }
+
+    assert build_normalized_observations("formigal", {}, report) == []

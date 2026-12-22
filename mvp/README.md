@@ -41,7 +41,7 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 - Browser re-queries the latest published contracts every five minutes while the page is visible.
 - Forecast freshness limit: 720 minutes, measured from the provider's `properties.meta.updated_at` model timestamp (not the time NIEVE downloaded it). Beyond that, the source is stale and the alert/planner engines abstain.
 - OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
-- Up to 168 six-hour refresh snapshots (about 42 days) are retained in the deployment data branch. This is an operational history, not a scientific backtest dataset.
+- Up to 168 six-hour refresh snapshots (about 42 days) are retained in the deployment data branch. Each snapshot stores forecast and alert-evaluation status/count; it does not record operator decisions or observed outcomes and is not a scientific backtest dataset.
 - Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
 
 ## Run locally

@@ -52,7 +52,7 @@ def main() -> None:
     shutil.copy2(ROOT / "mvp" / "index.html", staging / "index.html")
     for name, payload in payloads.items():
         (staging / "data" / "current" / f"{name}.json").write_text(
-            json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n",
+            json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + chr(10),
             encoding="utf-8",
         )
     if SNAPSHOTS.is_dir():

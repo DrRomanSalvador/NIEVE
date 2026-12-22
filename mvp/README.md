@@ -51,7 +51,7 @@ From the repository root:
 ```bash
 python -m pip install -r mvp/requirements.txt
 cd mvp
-SNAPSHOT_DIR=./data/raw NIEVE_USER_AGENT="NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)" uvicorn server:app --host 127.0.0.1 --port 8000
+SNAPSHOT_DIR=./data/raw NIEVE_USER_AGENT="NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)" METNO_TERMS_ACCEPTED=true uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
 The service performs an initial refresh and then refreshes every six hours. Manual `POST /api/refresh` is disabled unless `NIEVE_REFRESH_TOKEN` is configured; requests must send that value in the `X-Nieve-Refresh-Token` header.
@@ -62,7 +62,9 @@ The service performs an initial refresh and then refreshes every six hours. Manu
 
 MET Norway data are attributed under CC BY 4.0; the application links to the provider and licence. Requests use a project contact URL, four-decimal coordinates, the requested station elevation, the provider's `updated_at` model timestamp, and HTTP `Expires` / `Last-Modified` caching. HTTP 429 responses stop the request cycle without retry.
 
-The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. The six-hour refresh uses standard GitHub-hosted runners for a public repository. GitHub documents these standard public-repository runners as free; changing this repository to private while its included Actions compute is exhausted stops the schedule. Render static hosting is free within its workspace bandwidth/build allowances; Render Cron Jobs are not used.
+MET Norway's Terms of Service require acceptance by a human with authority before API use. No agent or workflow accepts those terms. Before live refresh, an authorized human must read and accept [the MET Norway Terms of Service](https://docs.api.met.no/doc/TermsOfService), then set the GitHub Actions repository variable `METNO_TERMS_ACCEPTED=true`. The workflow fails closed if that variable is absent. The contact URL in the User-Agent is the repository's public issue tracker.
+
+The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. After the first successful refresh creates the `deploy` branch, connect the Render Static Site described in `render.yaml` to that branch. The six-hour refresh uses standard GitHub-hosted runners for a public repository. GitHub documents these standard public-repository runners as free; changing this repository to private while its included Actions compute is exhausted stops the schedule. Render static hosting is free within its workspace bandwidth/build allowances; Render Cron Jobs are not used.
 
 ## Acceptance boundary
 

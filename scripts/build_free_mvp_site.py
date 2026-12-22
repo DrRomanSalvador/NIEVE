@@ -12,6 +12,22 @@ SITE = ROOT / "site"
 CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
 
 
+def validate_contract_payloads(payloads: dict[str, dict]) -> dict[str, dict]:
+    missing = set(CONTRACTS) - set(payloads)
+    if missing:
+        raise ValueError("missing_contracts: " + ", ".join(sorted(missing)))
+    for name in CONTRACTS:
+        payload = payloads[name]
+        if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
+            raise ValueError(f"invalid contract: {name}")
+        if not payload.get("generated_at") or not payload.get("status"):
+            raise ValueError(f"contract metadata missing: {name}")
+    generations = {payloads[name]["generated_at"] for name in CONTRACTS}
+    if len(generations) != 1:
+        raise ValueError("contracts_do_not_share_one_atomic_refresh_generation")
+    return payloads
+
+
 def main() -> None:
     if not (ROOT / "mvp" / "index.html").is_file():
         raise FileNotFoundError("mvp/index.html is missing")
@@ -31,9 +47,7 @@ def main() -> None:
         if not payload.get("generated_at") or not payload.get("status"):
             raise ValueError(f"contract metadata missing: {name}")
         payloads[name] = payload
-    generations = {payload["generated_at"] for payload in payloads.values()}
-    if len(generations) != 1:
-        raise ValueError("contracts_do_not_share_one_atomic_refresh_generation")
+    validate_contract_payloads(payloads)
     for name, payload in payloads.items():
         (SITE / "data" / "current" / f"{name}.json").write_text(
             json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n",

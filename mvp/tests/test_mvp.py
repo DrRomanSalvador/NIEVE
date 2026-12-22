@@ -678,3 +678,15 @@ def test_planner_excludes_intervals_that_started_before_refresh_time():
     area = result["areas"]["Formigal"]
     assert area["evaluated_hourly_intervals"] == 1
     assert area["favourable_forecast_hours_screening"] == 1
+
+
+def test_metno_request_cooldown_honours_expires_header():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    bundle = {
+        "retrieved_at": (now - timedelta(hours=1)).isoformat(),
+        "expires_at": (now + timedelta(hours=2)).isoformat(),
+    }
+    assert server._metno_request_cooldown_active(bundle, now)
+    assert not server._metno_request_cooldown_active(
+        bundle, now + timedelta(hours=2)
+    )

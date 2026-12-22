@@ -39,14 +39,14 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 
 - MET Norway Locationforecast for Spain is refreshed no more often than every six hours, matching the global product update cadence. This is stricter than the API's minimum three-hour interval for identical requests; the pipeline also honours HTTP Expires and sends conditional If-Modified-Since requests. For locations outside the Nordic region, MET Norway documents a six-hour update interval; NIEVE calls the MET Norway API, not a direct ECMWF endpoint.
 - Browser re-queries the latest published contracts every five minutes while the page is visible.
-- Forecast freshness limit: 720 minutes, measured from the provider's `properties.meta.updated_at` model timestamp (not the time NIEVE downloaded it). Beyond that, the source is stale and the alert/planner engines abstain.
+- Forecast freshness limit: 480 minutes, measured from the provider's `properties.meta.updated_at` model timestamp (not the time NIEVE downloaded it). Beyond that, the source is stale and the alert/planner engines abstain.
 - OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
 - Up to 168 six-hour refresh snapshots (about 42 days) are retained in the deployment data branch. Each snapshot stores forecast and alert-evaluation status/count; it does not record operator decisions or observed outcomes and is not a scientific backtest dataset.
 - Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
 
 ## Operator decision log
 
-The browser dashboard includes a manual decision/outcome journal. Entries capture the resort, entry type, action/result, optional alert reference, operator note, and the forecast snapshot/model timestamps visible when the entry is created. The interface does not edit or delete entries; imports merge by entry ID and reject malformed or duplicate IDs.
+The browser dashboard includes a manual decision/outcome journal. Entries capture the resort, entry type, action/result, optional alert reference, operator note, forecast snapshot/model/retrieval timestamps, model freshness and alert-evaluation status visible when the entry is created. The interface does not edit or delete entries; imports merge by entry ID and reject malformed or duplicate IDs.
 
 **Storage boundary:** this journal is stored in the current browser's localStorage only. It is not sent to NIEVE, shared with another operator, synchronized between devices, backed up by the service, or tamper-evident. Browser data clearing, private browsing, storage eviction, or device loss can remove it. Export JSON backups and store them under the operator's own records policy. Imported notes are human-entered evidence and are not independently verified by NIEVE. This is not a central audit trail or an operational incident-management system.
 

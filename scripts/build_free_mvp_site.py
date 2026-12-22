@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,22 @@ def validate_contract_payloads(payloads: dict[str, dict]) -> dict[str, dict]:
     if len(generations) != 1:
         raise ValueError("contracts do not share one atomic refresh generation")
     return payloads
+
+
+def publish_staging_directory(staging: Path, site: Path) -> None:
+    """Replace the published directory and restore the previous one on failure."""
+    backup = site.with_name(f".{site.name}.previous-{uuid.uuid4().hex}")
+    had_previous = site.exists()
+    if had_previous:
+        site.replace(backup)
+    try:
+        staging.replace(site)
+    except BaseException:
+        if had_previous and backup.exists():
+            backup.replace(site)
+        raise
+    if had_previous:
+        shutil.rmtree(backup)
 
 
 def main() -> None:
@@ -58,9 +75,7 @@ def main() -> None:
     if SNAPSHOTS.is_dir():
         shutil.copytree(SNAPSHOTS, staging / "data" / "snapshots", dirs_exist_ok=True)
 
-    if SITE.exists():
-        shutil.rmtree(SITE)
-    staging.replace(SITE)
+    publish_staging_directory(staging, SITE)
     print(f"Built static NIEVE site with {len(CONTRACTS)} validated contracts.")
 
 

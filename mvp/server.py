@@ -12,6 +12,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -310,15 +311,39 @@ def parse_metno(payload: dict[str, Any], *, altitude_m: float | None = None) -> 
     return rows
 
 
-async def get_json(client: httpx.AsyncClient, url: str, *, params: dict | None = None) -> tuple[dict, str]:
+def _http_date_iso(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        parsed = parsedate_to_datetime(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+async def get_json(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    params: dict | None = None,
+    if_modified_since: str | None = None,
+) -> tuple[dict | None, str, dict[str, str], bool]:
     last_error = "request_failed"
+    request_headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    if if_modified_since:
+        request_headers["If-Modified-Since"] = if_modified_since
     for attempt in range(3):
         try:
-            response = await client.get(url, params=params, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+            response = await client.get(url, params=params, headers=request_headers)
+            response_headers = {str(key).lower(): str(value) for key, value in response.headers.items()}
             if response.status_code == 429:
                 raise RuntimeError("HTTP_429_RATE_LIMITED; stop requests and respect provider throttling")
             if response.status_code == 203:
                 raise RuntimeError("HTTP_203_PRODUCT_DEPRECATED")
+            if response.status_code == 304:
+                return None, now_utc(), response_headers, True
             if response.status_code >= 500:
                 last_error = f"HTTP_{response.status_code}"
                 if attempt < 2:
@@ -328,7 +353,7 @@ async def get_json(client: httpx.AsyncClient, url: str, *, params: dict | None =
             value = response.json()
             if not isinstance(value, dict):
                 raise ValueError("JSON root is not an object")
-            return value, now_utc()
+            return value, now_utc(), response_headers, False
         except (httpx.HTTPError, ValueError, json.JSONDecodeError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             if attempt < 2:

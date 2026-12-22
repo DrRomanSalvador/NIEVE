@@ -182,10 +182,13 @@ function renderReliability(r){
  const forecastSummary="<h3>Integridad del pronóstico · "+esc(currentForecastStatus)+"</h3><p class='source-detail'>"+esc(currentForecastReason)+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
  return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
-function effectiveModelTimestampState(bundle,area,now=Date.now()){
+function forecastSourceStatus(area){
  const reliability=contracts.reliability||{},sourceStates=Array.isArray(reliability.source_status)&&reliability.source_status.length?reliability.source_status:[...(reliability.sources||[]),...(reliability.blocked_sources||[])];
  const source=sourceStates.find(item=>String(item.id||"").toLowerCase()==="met_norway_"+String(area||"").toLowerCase());
- const sourceStatus=String(source?.status||"").toLowerCase();
+ return String(source?.status||"").toLowerCase();
+}
+function effectiveModelTimestampState(bundle,area,now=Date.now()){
+ const sourceStatus=forecastSourceStatus(area);
  if(["blocked","disabled"].includes(sourceStatus))return "ERROR";
  if(sourceStatus==="stale")return "STALE";
  const declared=String(bundle?.freshness||"UNKNOWN").toUpperCase();
@@ -232,7 +235,8 @@ function renderForecast(){
   const days=f.daily?.[area]||[],hourly=bundle.rows||[];
   const requested=bundle.requested_point||{},grid=bundle.model_grid_point||{};
   const freshnessState=effectiveForecastState(bundle,area);
-  const freshnessLabel=freshnessState==="LIVE"?"Vigente":freshnessState==="STALE"?"Desactualizada":freshnessState==="ERROR"?"Error de fuente":freshnessState==="PARTIAL"?"Cobertura parcial":"Sin estado";
+  const providerStatus=forecastSourceStatus(area);
+  const freshnessLabel=freshnessState==="LIVE"&&providerStatus==="error"?"Caché vigente · última consulta fallida":freshnessState==="LIVE"?"Vigente":freshnessState==="STALE"?"Desactualizada":freshnessState==="ERROR"?"Error de fuente":freshnessState==="PARTIAL"?"Cobertura parcial":"Sin estado";
   html+="<h3>"+esc(area)+"</h3><p class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(freshnessLabel)+" · "+fmt(bundle.horizon_days,0)+" días</p>";
   html+="<p class='source-detail'>Cadencia del proveedor: aproximadamente seis horas. Esta previsión no es telemetría en tiempo real.</p>";
   html+="<p class='source-detail'>Modelo subyacente: "+esc(bundle.model_basis||f.model_basis||"sin dato")+"</p><p class='source-detail'>Modelo actualizado UTC: "+esc(bundle.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(bundle.retrieved_at||"sin dato")+"</p>";

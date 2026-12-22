@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "source": "AEMET CAP 1.2 RSS",
+  "source_url": "https://www.aemet.es/es/rss_info/avisos/arn",
+  "feed_url": "https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/rss/CAP_AFAE_wah_RSS.xml",
+  "zone": "Pirineo oscense",
+  "zone_code": "622201",
+  "status": "PENDING",
+  "retrieved_at": null,
+  "refresh_interval_seconds": 300,
+  "freshness_limit_seconds": 900,
+  "active_alert_count": null,
+  "alerts": [],
+  "reason": "Waiting for the first successful automated AEMET feed retrieval.",
+  "attribution": "AEMET (Agencia Estatal de Meteorología)",
+  "licence_status": "AEMET permits reuse with attribution; verify current legal notice before commercial redistribution."
+}

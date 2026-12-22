@@ -54,13 +54,13 @@ cd mvp
 SNAPSHOT_DIR=./data/raw NIEVE_USER_AGENT="NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)" uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
-The service performs an initial refresh and then refreshes hourly. Manual `POST /api/refresh` is disabled unless `NIEVE_REFRESH_TOKEN` is configured; requests must send that value in the `X-Nieve-Refresh-Token` header.
+The service performs an initial refresh and then refreshes every six hours. Manual `POST /api/refresh` is disabled unless `NIEVE_REFRESH_TOKEN` is configured; requests must send that value in the `X-Nieve-Refresh-Token` header.
 
 ## Static deployment
 
-`scripts/refresh_free_mvp.py` fetches and validates the sources. `scripts/build_free_mvp_site.py` creates a static bundle. The scheduled GitHub Actions workflow publishes that bundle to the `deploy` branch; `render.yaml` describes a static site serving that branch. No always-on backend, database or persistent disk is required for the static dashboard.
+`scripts/refresh_free_mvp.py` fetches and validates the sources. `scripts/build_free_mvp_site.py` creates a static bundle. The scheduled GitHub Actions workflow runs every six hours and publishes that bundle to the `deploy` branch; `render.yaml` describes a static site serving that branch. No always-on backend, database or persistent disk is required for the static dashboard.
 
-The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. The public GitHub-hosted runner allowance is required for the free hourly schedule; changing the repository to private while included Actions compute is exhausted will stop that schedule until free quota is available again or another scheduler is configured.
+The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. The public GitHub-hosted runner allowance is required for the free six-hour schedule; changing the repository to private while included Actions compute is exhausted will stop that schedule until free quota is available again or another scheduler is configured.
 
 ## Acceptance boundary
 

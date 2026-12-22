@@ -1199,7 +1199,8 @@ async def refresh_all() -> dict[str, Any]:
         metno_last_ok = min(metno_timestamps) if metno_timestamps else None
         reliability_sources = []
         for area, bundle in forecasts.items():
-            feed_state = "STALE" if str(bundle.get("freshness", "LIVE")).upper() == "STALE" else ("ERROR" if area in errors else "LIVE")
+            freshness_state = str(bundle.get("freshness", "LIVE")).upper()
+            feed_state = "STALE" if freshness_state == "STALE" else ("ERROR" if freshness_state != "LIVE" or area in errors else "LIVE")
             reliability_sources.append({
                 "id": "met_norway_" + area.lower(),
                 "name": "MET Norway Locationforecast 2.0 · " + area,

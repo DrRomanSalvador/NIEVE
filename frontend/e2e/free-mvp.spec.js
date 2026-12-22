@@ -387,4 +387,5 @@ test("missing Panticosa data remains missing and never inherits Formigal values"
   await page.locator('[data-tab="compare"]').click();
   await expect(page.locator("#compare-data")).toContainText("Panticosa");
   await expect(page.locator("#compare-data")).toContainText("UNKNOWN");
+  await expect(page.locator("#compare-data")).toContainText("sin dato");
 });

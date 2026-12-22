@@ -28,7 +28,7 @@ def metno_payload(hours: int = 200) -> dict:
                 "next_1_hours": {"summary": {"symbol_code": "snow"}, "details": {"precipitation_amount": 1.5}},
             },
         })
-    return {"properties": {"timeseries": timeseries}}
+    return {"properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat()}, "timeseries": timeseries}}
 
 
 def valid_products() -> dict:

@@ -824,3 +824,37 @@ def test_source_status_preserves_licence_attribution_and_terms_provenance():
     assert result["attribution"].endswith("processed by NIEVE")
     assert result["terms_acceptance_required"] is True
     assert result["terms_accepted"] is True
+
+
+def test_forecast_cache_is_invalidated_when_requested_point_changes():
+    cached = {
+        "requested_point": {
+            "latitude": 42.7625,
+            "longitude": -0.3928,
+            "altitude_m": 1800,
+            "altitude_source": "operator_supplied_forecast_point",
+        }
+    }
+    assert server._forecast_cache_matches_request(cached, "Formigal") is False
+
+    cached["requested_point"] = {
+        "latitude": 42.7771,
+        "longitude": -0.3593,
+        "altitude_m": 1800,
+        "altitude_source": "operator_supplied_forecast_point",
+    }
+    assert server._forecast_cache_matches_request(cached, "Formigal") is True
+
+
+def test_panticosa_cache_requires_provider_grid_altitude():
+    cached = {
+        "requested_point": {
+            "latitude": 42.7044,
+            "longitude": -0.2753,
+            "altitude_m": 1850,
+            "altitude_source": "MET Norway model grid elevation",
+        }
+    }
+    assert server._forecast_cache_matches_request(cached, "Panticosa") is True
+    cached["requested_point"]["altitude_source"] = "unverified_hardcoded_altitude"
+    assert server._forecast_cache_matches_request(cached, "Panticosa") is False

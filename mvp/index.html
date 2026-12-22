@@ -105,13 +105,15 @@ function rows(obj){const entries=Object.entries(obj||{});return entries.length?"
 function table(headers,data){return data.length?"<div class='table-wrap'><table class='data-table'><thead><tr>"+headers.map(x=>"<th>"+esc(x)+"</th>").join("")+"</tr></thead><tbody>"+data.map(row=>"<tr>"+row.map(x=>"<td>"+esc(x??"sin dato")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":"<p class='missing'>Sin registros en el periodo.</p>"}
 function areaCards(areas){const states=effectiveForecastStates();return ["Formigal","Panticosa"].map(area=>{const raw=areas?.[area]||{},state=states[area]||"UNKNOWN",row=state==="LIVE"?raw:{};return "<article class='data-card'><h3>"+esc(area)+"</h3><p class='source-detail'>Estado de previsión: "+esc(state)+" · "+(state==="LIVE"?"vigente según timestamp del proveedor":"datos retenidos o ausentes; no usar como estado actual")+"</p><div class='grid'>"+[["Temperatura",row.temperature_c,"°C"],["Precipitación",row.precipitation_mm,"mm"],["Viento",row.wind_speed_kmh,"km/h"],["Racha",row.wind_gust_kmh,"km/h"],["Bulbo húmedo",row.wet_bulb_c,"°C"],["Humedad",row.relative_humidity_pct,"%"]].map(([label,v,u])=>"<div class='metric-card'><span>"+label+"</span><strong>"+(v==null?"sin dato":fmt(v,1)+" "+u)+"</strong></div>").join("")+"</div><p class='muted'>Previsión meteorológica; no observación de pista.</p></article>"}).join("")}
 function effectiveAlertEvaluationStatus(a,states=effectiveForecastStates()){
+ const contractStatus=String(a?.status||"UNKNOWN").toUpperCase();
+ if(["ERROR","STALE","UNKNOWN","NO_DATA"].includes(contractStatus))return contractStatus;
  const values=Object.values(states);
  if(!values.length)return "UNKNOWN";
  if(values.every(x=>x==="STALE"))return "STALE";
  if(values.every(x=>x==="ERROR"))return "ERROR";
  if(values.every(x=>x==="UNKNOWN"))return "UNKNOWN";
  if(values.some(x=>x!=="LIVE"))return "PARTIAL";
- return String(a?.status||"UNKNOWN").toUpperCase();
+ return contractStatus;
 }
 function renderAlerts(a){
  const states=effectiveForecastStates(),staleAreas=Object.keys(states).filter(area=>states[area]!=="LIVE");

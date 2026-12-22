@@ -1,4 +1,4 @@
-name: NIEVE free MVP hourly source refresh
+name: NIEVE free MVP six-hour source refresh
 
 on:
   schedule:

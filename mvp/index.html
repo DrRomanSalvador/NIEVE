@@ -114,7 +114,7 @@ function effectiveAlertEvaluationStatus(a,states=effectiveForecastStates()){
  return String(a?.status||"UNKNOWN").toUpperCase();
 }
 function renderAlerts(a){
- const states=effectiveForecastStates(),areaStates=Object.values(states),staleAreas=Object.keys(states).filter(area=>states[area]!=="LIVE");
+ const states=effectiveForecastStates(),staleAreas=Object.keys(states).filter(area=>states[area]!=="LIVE");
  const status=effectiveAlertEvaluationStatus(a,states);
  const items=(a.alerts||[]).filter(x=>states[x.area]==="LIVE");
  const modelTimes=Object.entries(a.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");

@@ -298,6 +298,8 @@ test("published forecast expires in the browser and stale-area alerts and planne
   await expect(page.locator("#planner-data")).toContainText("Cálculo suspendido");
   await expect(page.locator("#planner-data")).not.toContainText("Horas favorables estimadas");
   await page.locator('[data-tab="report"]').click();
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator("#print-report").click();
   await expect(page.locator("#print-document")).toContainText("Previsión stale: valores diarios suprimidos en este informe.");
   await page.locator('[data-tab="trust"]').click();
   await expect(page.locator("#trust-data")).toContainText("stale");

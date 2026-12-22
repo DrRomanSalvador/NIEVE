@@ -793,7 +793,7 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
     return {
         "schema_version": "1.0",
         "generated_at": generated_at,
-        "status": "PARTIAL" if partial else "EVALUATED",
+        "status": "STALE" if any("forecast_stale" in item for item in partial) else ("PARTIAL" if partial else "EVALUATED"),
         "reason": "; ".join(partial) if partial else None,
         "alerts": alerts,
         "maximum_window_hours": 24,

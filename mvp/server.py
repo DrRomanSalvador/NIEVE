@@ -363,12 +363,18 @@ async def get_json(
     raise RuntimeError(last_error)
 
 
+def metno_terms_accepted() -> bool:
+    return os.getenv("METNO_TERMS_ACCEPTED", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 async def fetch_metno(
     client: httpx.AsyncClient,
     area: str,
     *,
     cached_bundle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    if not metno_terms_accepted():
+        raise RuntimeError("METNO_TERMS_ACCEPTANCE_REQUIRED: an authorized human must accept MET Norway Terms of Service before API use")
     coords = AREAS[area]
     payload, retrieved_at, response_headers, not_modified = await get_json(
         client, METNO_URL,

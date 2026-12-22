@@ -1029,7 +1029,7 @@ async def refresh_all() -> dict[str, Any]:
         errors = {}
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
             results = await asyncio.gather(
-                *(fetch_metno(client, area) for area in areas_to_fetch),
+                *(fetch_metno(client, area, cached_bundle=previous_forecasts.get(area)) for area in areas_to_fetch),
                 return_exceptions=True,
             )
             for area, result in zip(areas_to_fetch, results):

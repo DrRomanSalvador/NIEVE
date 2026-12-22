@@ -41,6 +41,9 @@ def test_six_hour_forecast_intervals_cover_a_full_24h_alert_window():
 
     precipitation = next(alert for alert in result["alerts"] if alert["type"] == "PRECIPITATION")
     assert result["status"] == "PARTIAL"
+    assert result["source"] == "MET Norway Locationforecast 2.0"
+    assert result["source_url"] == server.METNO_URL
+    assert "Formigal" in result["model_updated_at_by_area"]
     assert precipitation["value_mm"] == 20.0
     assert precipitation["window_hours"] == 24
     assert precipitation["severity"] == "SCREENING"

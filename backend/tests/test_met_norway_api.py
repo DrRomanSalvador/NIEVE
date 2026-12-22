@@ -10,7 +10,8 @@ import app.main as main_module
 client = TestClient(main_module.app)
 
 
-def test_met_norway_context_endpoint_is_resort_specific_and_read_only(monkeypatch):
+def test_met_norway_context_endpoint_is_resort_specific_and_read_only_in_commercial_mode(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "true")
     calls = []
 
     async def fake_forecast(resort):

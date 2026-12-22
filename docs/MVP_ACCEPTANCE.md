@@ -17,6 +17,7 @@ Actualización: 22 de diciembre de 2026.
 - [x] Contexto turístico IAEST separado de observaciones de estación y demanda diaria.
 - [x] Contexto editorial Nevasport expuesto como referencia, sin promoverlo a dato observado.
 - [x] Endpoint bajo demanda para Formigal Weather con validación de coordenadas, timestamps, frescura por modelo y rangos físicos; falla cerrado si el feed no es válido.
+- [x] El campo AEMET «espesor de nieve acumulado» se interpreta como espesor total del manto en el punto nivométrico (Formigal Sarrios / Panticosa Petrosos), nunca como nieve nueva de 24 h; se aplica caducidad de 36 h y se conserva la fecha de observación. Nieve reciente 24 h queda no disponible si el boletín no la publica explícitamente.
 - [x] Panel separado de avisos meteorológicos oficiales AEMET CAP: severidad, urgencia, certeza, validez, ámbito, instrucciones, fuente y estado desconocido ante fallo; consulta de interfaz cada 60 s y caché de servidor de 120 s.
 - [x] Panel separado del boletín regional de aludes CAAML de Aragón: niveles categóricos, validez y referencias originales de altitud/orientación; sin proyección a pista ni conversión a índice lineal.
 - [x] Bloqueo de reutilización del boletín de Aragón en modo comercial si no existe autorización previa y expresa por escrito; la interfaz enlaza solo a la página de inicio oficial.

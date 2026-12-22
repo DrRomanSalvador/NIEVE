@@ -1085,7 +1085,7 @@ async def refresh_all() -> dict[str, Any]:
                 if isinstance(result, Exception):
                     errors[area] = f"{type(result).__name__}: {result}"
                 else:
-                    result["freshness"] = "LIVE"
+                    result.setdefault("freshness", "LIVE")
                     result["cooldown_reused"] = False
                     forecasts[area] = result
             for area in AREAS:

@@ -159,8 +159,9 @@ function renderReliability(r){
  const connected=states.filter(s=>s.status!=="blocked"&&s.status!=="disabled");
  const fc=r.forecast||{},counts=fc.area_variable_counts||{},optional=fc.optional_variable_counts||{};
  const coverage=Object.entries(counts).map(([area,values])=>"<article class='data-card'><h4>"+esc(area)+" · cobertura mínima · estado actual "+esc(freshnessByArea[area]||"UNKNOWN")+"</h4>"+rows(values)+"<p class='source-detail'>Rachas de viento (opcional): "+esc(optional[area]?.wind_gust_kmh??0)+" valores. Si faltan 24 valores horarios consecutivos, no se emite señal de rachas.</p></article>").join("");
+ const freshnessStatus=effectiveForecastFreshnessStatus();
  const currentForecastStatus=effectiveForecastStatus();
- const currentForecastReason=currentForecastStatus==="STALE"?"Al menos un modelo ha superado el límite de ocho horas; alertas y ventanas de planificación caducadas se suprimen.":currentForecastStatus==="ERROR"?"No hay timestamps de modelo válidos para evaluar la frescura.":currentForecastStatus==="PARTIAL"?"Una o más áreas tienen estado de modelo no válido o faltante.":fc.reason||"Cobertura mínima declarada.";
+ const currentForecastReason=freshnessStatus==="STALE"?"Al menos un modelo ha superado el límite de ocho horas; alertas y ventanas de planificación caducadas se suprimen.":freshnessStatus==="ERROR"?"No hay timestamps de modelo válidos para evaluar la frescura.":freshnessStatus==="PARTIAL"?"Una o más áreas tienen estado de modelo no válido o faltante.":currentForecastStatus==="ERROR"||currentForecastStatus==="STALE"||currentForecastStatus==="PARTIAL"?fc.reason||"La cobertura requerida del pronóstico no está completa.":fc.reason||"Cobertura mínima declarada.";
  const forecastSummary="<h3>Integridad del pronóstico · "+esc(currentForecastStatus)+"</h3><p class='source-detail'>"+esc(currentForecastReason)+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
  return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
@@ -178,14 +179,22 @@ function effectiveForecastStates(){
  const areas=contracts.forecast?.areas||{};
  return Object.fromEntries(Object.entries(areas).map(([area,bundle])=>[area,effectiveForecastState(bundle)]));
 }
-function effectiveForecastStatus(){
+function effectiveForecastFreshnessStatus(){
  const states=Object.values(effectiveForecastStates());
  if(!states.length)return "UNKNOWN";
+ if(states.includes("ERROR"))return "ERROR";
+ if(states.includes("STALE"))return "STALE";
+ if(states.includes("PARTIAL"))return "PARTIAL";
  if(states.every(x=>x==="LIVE"))return "AVAILABLE";
- if(states.every(x=>x==="STALE"))return "STALE";
- if(states.every(x=>x==="ERROR"))return "ERROR";
  if(states.every(x=>x==="UNKNOWN"))return "UNKNOWN";
  return "PARTIAL";
+}
+function effectiveForecastStatus(){
+ const freshness=effectiveForecastFreshnessStatus();
+ if(freshness!=="AVAILABLE")return freshness;
+ const declared=String(contracts.reliability?.forecast?.status||contracts.forecast?.status||"UNKNOWN").toUpperCase();
+ if(["ERROR","STALE","PARTIAL"].includes(declared))return declared;
+ return freshness;
 }
 function renderForecast(){
  const f=contracts.forecast||{},areas=f.areas||{};let html="";

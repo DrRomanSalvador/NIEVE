@@ -698,6 +698,8 @@ def daily_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "date": day,
             "temperature_min_c": min(temps) if temps else None,
             "temperature_max_c": max(temps) if temps else None,
+            "temperature_sample_count": len(temps),
+            "temperature_coverage_status": "SAMPLED_NOT_COMPLETE_DAILY_EXTREMA" if temps else "NO_DATA",
             "precipitation_mm_sum_of_forecast_intervals": round(precipitation_total, 1) if complete else None,
             "precipitation_coverage_status": "COMPLETE" if complete else "PARTIAL",
             "precipitation_coverage_hours": round(coverage_hours, 1),

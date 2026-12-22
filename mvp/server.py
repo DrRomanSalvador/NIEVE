@@ -440,7 +440,7 @@ async def fetch_metno(
         cached["retrieved_at"] = retrieved_at
         cached["expires_at"] = _http_date_iso(response_headers.get("expires")) or cached.get("expires_at")
         cached["last_modified"] = response_headers.get("last-modified") or cached.get("last_modified")
-        cached["freshness"] = "ERROR" if age_seconds < 0 else ("STALE" if age_seconds > 12 * 60 * 60 else "LIVE")
+        cached["freshness"] = "ERROR" if age_seconds < 0 else ("STALE" if age_seconds >= 8 * 60 * 60 else "LIVE")
         return cached
     if not isinstance(payload, dict):
         raise ValueError(f"{area}: MET Norway response body is missing")

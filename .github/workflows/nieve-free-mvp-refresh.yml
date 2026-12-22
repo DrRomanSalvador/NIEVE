@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   refresh-and-publish:
+    if: vars.METNO_TERMS_ACCEPTED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:

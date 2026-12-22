@@ -361,16 +361,40 @@ async def get_json(
     raise RuntimeError(last_error)
 
 
-async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
+async def fetch_metno(
+    client: httpx.AsyncClient,
+    area: str,
+    *,
+    cached_bundle: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     coords = AREAS[area]
-    payload, retrieved_at = await get_json(
+    payload, retrieved_at, response_headers, not_modified = await get_json(
         client, METNO_URL,
         params={
             "lat": round(coords["latitude"], 4),
             "lon": round(coords["longitude"], 4),
             "altitude": int(coords["elevation_m"]),
         },
+        if_modified_since=(cached_bundle or {}).get("last_modified"),
     )
+    if not_modified:
+        if not isinstance(cached_bundle, dict):
+            raise ValueError(f"{area}: provider returned 304 without a cached forecast")
+        cached = dict(cached_bundle)
+        raw_model_updated = cached.get("model_updated_at")
+        if not isinstance(raw_model_updated, str):
+            raise ValueError(f"{area}: cached MET Norway model timestamp is missing")
+        model_updated = datetime.fromisoformat(raw_model_updated.replace("Z", "+00:00"))
+        if model_updated.tzinfo is None or model_updated.utcoffset() is None:
+            raise ValueError(f"{area}: cached MET Norway model timestamp has no timezone")
+        age_seconds = (datetime.now(timezone.utc) - model_updated.astimezone(timezone.utc)).total_seconds()
+        cached["retrieved_at"] = retrieved_at
+        cached["expires_at"] = _http_date_iso(response_headers.get("expires")) or cached.get("expires_at")
+        cached["last_modified"] = response_headers.get("last-modified") or cached.get("last_modified")
+        cached["freshness"] = "STALE" if age_seconds > 12 * 60 * 60 else "LIVE"
+        return cached
+    if not isinstance(payload, dict):
+        raise ValueError(f"{area}: MET Norway response body is missing")
     meta = payload.get("properties", {}).get("meta", {})
     updated_raw = meta.get("updated_at") if isinstance(meta, dict) else None
     if not isinstance(updated_raw, str) or not updated_raw.strip():
@@ -430,13 +454,28 @@ async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     if future_hours < 168:
         raise ValueError(f"{area}: MET Norway future forecast coverage is only {future_hours:.1f} hours; minimum is 168")
     days = int(future_hours // 24)
-    return {"rows": rows, "retrieved_at": retrieved_at, "model_updated_at": model_updated.isoformat().replace("+00:00", "Z"), "model_grid_point": {"longitude": grid_lon, "latitude": grid_lat, "altitude_m": grid_alt}, "requested_point": {"longitude": coords["longitude"], "latitude": coords["latitude"], "altitude_m": coords["elevation_m"]}, "source": "MET Norway Locationforecast 2.0 (global HRES)", "source_url": METNO_URL, "horizon_days": days, "freshness": "LIVE"}
+    return {
+        "rows": rows,
+        "retrieved_at": retrieved_at,
+        "model_updated_at": model_updated.isoformat().replace("+00:00", "Z"),
+        "expires_at": _http_date_iso(response_headers.get("expires")),
+        "last_modified": response_headers.get("last-modified"),
+        "cache_control": response_headers.get("cache-control"),
+        "model_grid_point": {"longitude": grid_lon, "latitude": grid_lat, "altitude_m": grid_alt},
+        "requested_point": {"longitude": coords["longitude"], "latitude": coords["latitude"], "altitude_m": coords["elevation_m"]},
+        "source": "MET Norway Locationforecast 2.0 (global HRES)",
+        "source_url": METNO_URL,
+        "horizon_days": days,
+        "freshness": "LIVE",
+    }
 
 
 async def fetch_elevations(client: httpx.AsyncClient) -> tuple[dict[str, Any], str | None]:
     locations = "|".join(f'{v["latitude"]},{v["longitude"]}' for v in AREAS.values())
     try:
-        payload, retrieved = await get_json(client, OPENTOPO_URL, params={"locations": locations})
+        payload, retrieved, _headers, not_modified = await get_json(client, OPENTOPO_URL, params={"locations": locations})
+        if not_modified or not isinstance(payload, dict):
+            raise ValueError("OpenTopoData returned an unexpected conditional response")
         results = payload.get("results", [])
         values = {}
         for area, item in zip(AREAS, results):
@@ -938,8 +977,33 @@ async def refresh_all() -> dict[str, Any]:
         DATA_ROOT.mkdir(parents=True, exist_ok=True)
         HISTORY_DIR.mkdir(parents=True, exist_ok=True)
         timeout = httpx.Timeout(12.0, connect=5.0)
+        previous = _read_previous_forecast()
+        cached_forecasts = previous.get("forecasts", {}) if isinstance(previous, dict) else {}
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            results = await asyncio.gather(*(fetch_metno(client, area) for area in AREAS), return_exceptions=True)
+            async def forecast_source(area: str):
+                cached = cached_forecasts.get(area) if isinstance(cached_forecasts, dict) else None
+                if isinstance(cached, dict):
+                    model_raw = cached.get("model_updated_at")
+                    fetched_raw = cached.get("retrieved_at")
+                    try:
+                        model_at = datetime.fromisoformat(str(model_raw).replace("Z", "+00:00"))
+                        fetched_at = datetime.fromisoformat(str(fetched_raw).replace("Z", "+00:00"))
+                        if model_at.tzinfo is None or fetched_at.tzinfo is None:
+                            raise ValueError("cached forecast timestamps are timezone-naive")
+                        now = datetime.now(timezone.utc)
+                        expires_raw = cached.get("expires_at")
+                        expires_at = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00")) if expires_raw else None
+                        minimum_next_fetch = expires_at or (fetched_at.astimezone(timezone.utc) + timedelta(hours=6))
+                        if now < minimum_next_fetch.astimezone(timezone.utc):
+                            copy = dict(cached)
+                            model_age = (now - model_at.astimezone(timezone.utc)).total_seconds()
+                            copy["freshness"] = "STALE" if model_age > 12 * 60 * 60 else "LIVE"
+                            return copy
+                    except (TypeError, ValueError):
+                        pass
+                return await fetch_metno(client, area, cached_bundle=cached if isinstance(cached, dict) else None)
+
+            results = await asyncio.gather(*(forecast_source(area) for area in AREAS), return_exceptions=True)
             forecasts: dict[str, dict[str, Any]] = {}
             errors = {}
             for area, result in zip(AREAS, results):
@@ -947,7 +1011,6 @@ async def refresh_all() -> dict[str, Any]:
                     errors[area] = f"{type(result).__name__}: {result}"
                 else:
                     forecasts[area] = result
-            previous = _read_previous_forecast()
             if previous:
                 for area in AREAS:
                     if area not in forecasts and area in previous.get("forecasts", {}):

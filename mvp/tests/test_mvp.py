@@ -940,3 +940,15 @@ def test_free_mvp_refresh_workflow_requires_human_metno_terms_acceptance():
     assert 'METNO_TERMS_ACCEPTED: ${{ vars.METNO_TERMS_ACCEPTED }}' in content
     assert 'if [ "${METNO_TERMS_ACCEPTED:-}" != "true" ]; then' in content
     assert "exit 1" in content
+
+
+def test_met_norway_exact_eight_hour_boundary_is_stale():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record = {
+        "id": "MET_NORWAY",
+        "name": "MET Norway",
+        "state": "LIVE",
+        "retrieved_at": (now - timedelta(minutes=server.MAX_MODEL_AGE_MINUTES)).isoformat(),
+        "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
+    }
+    assert server.classify_source_status(record, now)["status"] == "stale"

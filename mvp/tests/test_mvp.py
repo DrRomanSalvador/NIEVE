@@ -162,9 +162,24 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     monkeypatch.setattr(server, "HISTORY_DIR", tmp_path / "snapshots")
 
     async def metno(_client, _area, *, cached_bundle=None):
-        rows = server.parse_metno(metno_payload(200), altitude_m=server.AREAS[_area]["elevation_m"])
+        altitude = server.AREAS[_area].get("elevation_m") or 1850
+        rows = server.parse_metno(metno_payload(200), altitude_m=altitude)
         stamp = server.now_utc()
-        return {"rows": rows, "retrieved_at": stamp, "model_updated_at": stamp, "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}
+        return {
+            "rows": rows,
+            "retrieved_at": stamp,
+            "model_updated_at": stamp,
+            "requested_point": {
+                "latitude": server.AREAS[_area]["latitude"],
+                "longitude": server.AREAS[_area]["longitude"],
+                "altitude_m": altitude,
+                "altitude_source": server.AREAS[_area].get("elevation_source") or "MET Norway model grid elevation",
+            },
+            "source": "MET Norway",
+            "source_url": server.METNO_URL,
+            "horizon_days": 9,
+            "freshness": "LIVE",
+        }
 
     async def elevation(_client):
         return ({"status": "AVAILABLE", "source": "OpenTopoData", "source_url": server.OPENTOPO_URL, "retrieved_at": "2026-12-20T00:00:00Z", "elevation_m": {"Formigal": 1500, "Panticosa": 1200}}, None)
@@ -575,7 +590,7 @@ def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
     assert result["horizon_days"] >= 7
 
-def test_fetch_metno_requests_four_decimal_coordinates_and_station_altitude(monkeypatch):
+def test_fetch_metno_requests_four_decimal_coordinates_and_uses_provider_grid_altitude(monkeypatch):
     captured = {}
 
     async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):

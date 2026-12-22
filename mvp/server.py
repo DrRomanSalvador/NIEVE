@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import time
+import secrets
 import uuid
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 
 LOG = logging.getLogger("nieve.free_mvp")
@@ -23,7 +24,10 @@ ROOT = Path(__file__).resolve().parent
 DATA_ROOT = Path(os.getenv("SNAPSHOT_DIR", "/app/data/raw"))
 CURRENT_DIR = DATA_ROOT / "current"
 HISTORY_DIR = DATA_ROOT / "snapshots"
-USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (public mountain-weather dashboard)")
+USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (https://github.com/aramonnieve/NIEVE)")
+REFRESH_TOKEN = os.getenv("NIEVE_REFRESH_TOKEN", "").strip()
+REFRESH_INTERVAL_SECONDS = 60 * 60
+MAX_SNAPSHOT_COUNT = 168
 METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
 OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
@@ -57,7 +61,7 @@ def now_utc() -> str:
 def classify_source_status(record: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     raw = str(record.get("state") or record.get("status") or "").upper()
-    freshness = int(record.get("freshness_minutes") or 180)
+    freshness = int(record.get("freshness_minutes") or 120)
     last_ok = record.get("retrieved_at") or record.get("last_ok")
     reason = record.get("reason")
     if raw == "BLOCKED":
@@ -149,7 +153,7 @@ def build_reliability_contract(
             "Forecast requires at least 100 total rows, both resort feeds, "
             "and at least 24 rows across 7 forecast days for each resort."
         )
-    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 180:
+    elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 120:
         forecast_status = "stale"
         forecast_reason = "At least one resort feed is stale or older than 180 minutes."
     elif any(item["status"] != "available" for item in required_feeds):
@@ -175,7 +179,7 @@ def build_reliability_contract(
             "area_horizons_days": per_area_days,
             "last_ok": forecast_last_ok,
             "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
-            "freshness_minutes": 180,
+            "freshness_minutes": 120,
             "reason": forecast_reason,
         },
         "reason": "Blocked sources are separated from connected sources and are not calculation inputs.",
@@ -195,7 +199,7 @@ def finite(value: Any) -> float | None:
 
 def wet_bulb_c(temperature: float | None, humidity: float | None) -> float | None:
     t, rh = finite(temperature), finite(humidity)
-    if t is None or rh is None or not (-20 <= t <= 50 and 5 <= rh <= 99):
+    if t is None or rh is None or not (-20 <= t <= 50 and 5 <= rh <= 100):
         return None
     return (
         t * math.atan(0.151977 * math.sqrt(rh + 8.313659))
@@ -226,7 +230,10 @@ def parse_metno(payload: dict[str, Any]) -> list[dict[str, Any]]:
         gust_ms = finite(details.get("wind_speed_of_gust"))
         precip = finite(period_details.get("precipitation_amount"))
         try:
-            valid_at = datetime.fromisoformat(str(item["time"]).replace("Z", "+00:00")).astimezone(timezone.utc)
+            valid_at = datetime.fromisoformat(str(item["time"]).replace("Z", "+00:00"))
+            if valid_at.tzinfo is None or valid_at.utcoffset() is None:
+                continue
+            valid_at = valid_at.astimezone(timezone.utc)
         except (KeyError, TypeError, ValueError):
             continue
         rows.append({
@@ -275,9 +282,15 @@ async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     coords = AREAS[area]
     payload, retrieved_at = await get_json(client, METNO_URL, params={"lat": coords["latitude"], "lon": coords["longitude"]})
     rows = parse_metno(payload)
-    days = len({row["valid_at"][:10] for row in rows})
-    if days < 7:
-        raise ValueError(f"{area}: MET Norway horizon is only {days} days; minimum is 7")
+    valid_times = [datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) for row in rows]
+    now = datetime.now(timezone.utc)
+    first_valid, last_valid = min(valid_times), max(valid_times)
+    if first_valid < now - timedelta(hours=2):
+        raise ValueError(f"{area}: first forecast timestamp is more than two hours old")
+    future_hours = (last_valid - now).total_seconds() / 3600
+    if future_hours < 168:
+        raise ValueError(f"{area}: MET Norway future forecast coverage is only {future_hours:.1f} hours; minimum is 168")
+    days = int(future_hours // 24)
     return {"rows": rows, "retrieved_at": retrieved_at, "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL, "horizon_days": days}
 
 
@@ -427,36 +440,90 @@ async def fetch_overpass(client: httpx.AsyncClient) -> tuple[dict[str, Any], str
 def daily_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
-        grouped[row["valid_at"][:10]].append(row)
+        try:
+            stamp = datetime.fromisoformat(str(row["valid_at"]).replace("Z", "+00:00"))
+            if stamp.tzinfo is None or stamp.utcoffset() is None:
+                continue
+            grouped[stamp.astimezone(timezone.utc).date().isoformat()].append(row)
+        except (KeyError, TypeError, ValueError):
+            continue
     result = []
     for day, items in sorted(grouped.items()):
         temps = [finite(x.get("temperature_c")) for x in items]
         temps = [x for x in temps if x is not None]
-        precips = [finite(x.get("precipitation_mm")) for x in items]
+        day_start = datetime.fromisoformat(day + "T00:00:00+00:00")
+        day_end = day_start + timedelta(days=1)
+        intervals = []
+        invalid_interval = False
+        for row in rows:
+            try:
+                interval_start = datetime.fromisoformat(str(row["valid_at"]).replace("Z", "+00:00"))
+                if interval_start.tzinfo is None or interval_start.utcoffset() is None:
+                    continue
+                interval_start = interval_start.astimezone(timezone.utc)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not day_start <= interval_start < day_end:
+                continue
+            period_hours = finite(row.get("precipitation_period_hours"))
+            precipitation = finite(row.get("precipitation_mm"))
+            if period_hours is None or not 0 < period_hours <= 12 or precipitation is None or precipitation < 0:
+                invalid_interval = True
+                continue
+            interval_end = interval_start + timedelta(hours=period_hours)
+            if interval_end > day_end:
+                invalid_interval = True
+                continue
+            intervals.append((interval_start, interval_end, precipitation))
+        intervals.sort(key=lambda item: item[0])
+        covered_until = day_start
+        precipitation_total = 0.0
+        for interval_start, interval_end, precipitation in intervals:
+            if interval_start != covered_until:
+                break
+            precipitation_total += precipitation
+            covered_until = interval_end
+        coverage_hours = (covered_until - day_start).total_seconds() / 3600
+        complete = covered_until == day_end and not invalid_interval
         result.append({
             "date": day,
             "temperature_min_c": min(temps) if temps else None,
             "temperature_max_c": max(temps) if temps else None,
-            "precipitation_mm_sum_of_forecast_intervals": sum(x for x in precips if x is not None) if any(x is not None for x in precips) else None,
+            "precipitation_mm_sum_of_forecast_intervals": round(precipitation_total, 1) if complete else None,
+            "precipitation_coverage_status": "COMPLETE" if complete else "PARTIAL",
+            "precipitation_coverage_hours": round(coverage_hours, 1),
             "forecast_steps": len(items),
         })
     return result
-
 
 def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict[str, Any]:
     alerts = []
     partial = []
     for area, bundle in forecasts.items():
+        freshness = str(bundle.get("freshness", "LIVE")).upper()
+        if freshness != "LIVE":
+            partial.append(f"{area}:forecast_{freshness.lower()}")
+            continue
         rows = bundle.get("rows", [])
         if not rows:
             partial.append(f"{area}:forecast_missing")
             continue
-        start = datetime.fromisoformat(rows[0]["valid_at"].replace("Z", "+00:00"))
+        try:
+            start = datetime.fromisoformat(str(rows[0]["valid_at"]).replace("Z", "+00:00"))
+            if start.tzinfo is None or start.utcoffset() is None:
+                raise ValueError("timestamp_without_timezone")
+            start = start.astimezone(timezone.utc)
+        except (KeyError, TypeError, ValueError):
+            partial.append(f"{area}:forecast_start_invalid")
+            continue
         end = start + timedelta(hours=24)
         intervals = []
         for row in rows:
             try:
-                valid_at = datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00"))
+                valid_at = datetime.fromisoformat(str(row["valid_at"]).replace("Z", "+00:00"))
+                if valid_at.tzinfo is None or valid_at.utcoffset() is None:
+                    continue
+                valid_at = valid_at.astimezone(timezone.utc)
             except (KeyError, TypeError, ValueError):
                 continue
             period_hours = finite(row.get("precipitation_period_hours"))
@@ -467,8 +534,7 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
                 intervals.append((valid_at, interval_end, row))
         intervals.sort(key=lambda item: item[0])
 
-        # MET Norway precipitation is attached to a 1h/6h/12h forecast interval.
-        # Require contiguous, complete 24h coverage; never extrapolate missing steps.
+        # Precipitation is evaluated only when the full 24-hour interval chain is contiguous.
         window = []
         covered_until = start
         for interval_start, interval_end, row in intervals:
@@ -479,38 +545,150 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             if covered_until == end:
                 break
         if covered_until != end:
-            partial.append(f"{area}:24h_window_incomplete")
-            continue
+            partial.append(f"{area}:24h_precipitation_window_incomplete")
+        else:
+            precip = [finite(row.get("precipitation_mm")) for row in window]
+            precip_total = sum(precip) if precip and all(value is not None and value >= 0 for value in precip) else None
+            if precip_total is None:
+                partial.append(f"{area}:24h_precipitation_incomplete")
+            elif precip_total >= 20:
+                alerts.append({
+                    "id": f"{area}-PRECIP-24H", "area": area, "type": "PRECIPITATION",
+                    "severity": "MODERATE", "value_mm": round(precip_total, 1),
+                    "horizon": "24h", "window_hours": 24, "source": bundle.get("source"),
+                    "classification": "forecast_screening_not_official_warning",
+                })
 
-        precip = [finite(row.get("precipitation_mm")) for row in window]
-        precip_total = sum(precip) if precip and all(value is not None for value in precip) else None
-        if precip_total is None:
-            partial.append(f"{area}:24h_precipitation_incomplete")
-        gusts = [finite(row.get("wind_gust_kmh")) for row in window]
-        gust_max = max((x for x in gusts if x is not None), default=None)
-        if precip_total is not None and precip_total >= 20:
-            alerts.append({"id": f"{area}-PRECIP-24H", "area": area, "type": "PRECIPITATION", "severity": "MODERATE", "value_mm": round(precip_total, 1), "horizon": "24h", "window_hours": 24, "source": bundle.get("source"), "classification": "forecast_screening_not_official_warning"})
-        if gust_max is not None and gust_max >= 60:
-            alerts.append({"id": f"{area}-WIND-24H", "area": area, "type": "WIND_GUST", "severity": "MODERATE", "value_kmh": round(gust_max, 1), "horizon": "24h", "window_hours": 24, "source": bundle.get("source"), "classification": "forecast_screening_not_official_warning"})
-    return {"schema_version": "1.0", "generated_at": generated_at, "status": "PARTIAL" if partial else "EVALUATED", "reason": "; ".join(partial) if partial else None, "alerts": alerts, "maximum_window_hours": 24, "classification": "screening_modelled_not_official"}
-
+        # Wind is independent of precipitation interval availability. Require 24 consecutive hourly gusts.
+        wind_samples = []
+        for row in rows:
+            try:
+                valid_at = datetime.fromisoformat(str(row["valid_at"]).replace("Z", "+00:00"))
+                if valid_at.tzinfo is None or valid_at.utcoffset() is None:
+                    continue
+                valid_at = valid_at.astimezone(timezone.utc)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not start <= valid_at < end:
+                continue
+            gust = finite(row.get("wind_gust_kmh"))
+            if gust is not None and gust >= 0:
+                wind_samples.append((valid_at, gust))
+        wind_samples.sort(key=lambda item: item[0])
+        expected_times = [start + timedelta(hours=offset) for offset in range(24)]
+        if [stamp for stamp, _ in wind_samples] != expected_times:
+            partial.append(f"{area}:24h_wind_window_incomplete")
+        else:
+            gust_max = max(value for _, value in wind_samples)
+            if gust_max >= 60:
+                alerts.append({
+                    "id": f"{area}-WIND-24H", "area": area, "type": "WIND_GUST",
+                    "severity": "MODERATE", "value_kmh": round(gust_max, 1),
+                    "horizon": "24h", "window_hours": 24, "source": bundle.get("source"),
+                    "classification": "forecast_screening_not_official_warning",
+                })
+    return {
+        "schema_version": "1.0",
+        "generated_at": generated_at,
+        "status": "PARTIAL" if partial else "EVALUATED",
+        "reason": "; ".join(partial) if partial else None,
+        "alerts": alerts,
+        "maximum_window_hours": 24,
+        "thresholds": {
+            "precipitation_24h_mm": 20,
+            "wind_gust_24h_kmh": 60,
+            "status": "UNVALIDATED_DEFAULTS_NOT_OPERATOR_APPROVED",
+        },
+        "classification": "screening_modelled_not_official",
+    }
 
 def make_planner(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict[str, Any]:
+    threshold = -2.0
     areas = {}
-    for area, bundle in forecasts.items():
+    partial = []
+    for area in AREAS:
+        bundle = forecasts.get(area, {})
         rows = bundle.get("rows", [])
-        favourable = [row for row in rows if finite(row.get("wet_bulb_c")) is not None and row["wet_bulb_c"] <= -2.0]
-        hours = sum(int(row.get("precipitation_period_hours") or 1) for row in favourable)
+        freshness = str(bundle.get("freshness", "LIVE")).upper()
+        if freshness != "LIVE":
+            areas[area] = {
+                "favourable_forecast_hours_screening": None,
+                "evaluated_hourly_intervals": 0,
+                "threshold_wet_bulb_c": threshold,
+                "threshold_status": "UNVALIDATED_DEFAULT",
+                "status": "STALE",
+                "reason": "The last valid forecast snapshot is stale; no planning window is calculated.",
+                "source": bundle.get("source"),
+                "observed": False,
+            }
+            partial.append(f"{area}:forecast_stale")
+            continue
+        if not rows:
+            areas[area] = {
+                "favourable_forecast_hours_screening": None,
+                "evaluated_hourly_intervals": 0,
+                "threshold_wet_bulb_c": threshold,
+                "threshold_status": "UNVALIDATED_DEFAULT",
+                "status": "NO_DATA",
+                "reason": "No forecast rows are available for this resort.",
+                "source": bundle.get("source"),
+                "observed": False,
+            }
+            partial.append(f"{area}:forecast_missing")
+            continue
+        parsed_rows = []
+        for row in rows:
+            try:
+                stamp = datetime.fromisoformat(str(row["valid_at"]).replace("Z", "+00:00"))
+                if stamp.tzinfo is None or stamp.utcoffset() is None:
+                    continue
+                parsed_rows.append((stamp.astimezone(timezone.utc), finite(row.get("wet_bulb_c"))))
+            except (KeyError, TypeError, ValueError):
+                continue
+        parsed_rows.sort(key=lambda item: item[0])
+        evaluated = 0
+        favourable = 0
+        for index in range(len(parsed_rows) - 1):
+            start_at, start_wet_bulb = parsed_rows[index]
+            end_at, end_wet_bulb = parsed_rows[index + 1]
+            duration = (end_at - start_at).total_seconds()
+            if duration != 3600 or start_wet_bulb is None or end_wet_bulb is None:
+                continue
+            evaluated += 1
+            if start_wet_bulb <= threshold and end_wet_bulb <= threshold:
+                favourable += 1
+        if evaluated == 0:
+            status = "INSUFFICIENT_HOURLY_COVERAGE"
+            favourable_value = None
+            reason = "No complete consecutive hourly wet-bulb intervals are available; no planning window is inferred."
+            partial.append(f"{area}:hourly_coverage_insufficient")
+        elif favourable:
+            status = "FAVOURABLE_SCREENING_WINDOW"
+            favourable_value = favourable
+            reason = None
+        else:
+            status = "NO_FAVOURABLE_WINDOW"
+            favourable_value = 0
+            reason = "No complete hourly interval has wet-bulb temperature at or below -2 °C at both endpoints."
         areas[area] = {
-            "favourable_forecast_hours_screening": hours,
-            "threshold_wet_bulb_c": -2.0,
-            "status": "FAVOURABLE_SCREENING_WINDOW" if hours else "NO_FAVOURABLE_WINDOW",
-            "reason": None if hours else "No forecast time step at or below -2 °C wet-bulb temperature; no operational window inferred.",
+            "favourable_forecast_hours_screening": favourable_value,
+            "evaluated_hourly_intervals": evaluated,
+            "threshold_wet_bulb_c": threshold,
+            "threshold_status": "UNVALIDATED_DEFAULT",
+            "status": status,
+            "reason": reason,
             "source": bundle.get("source"),
             "observed": False,
         }
-    return {"schema_version": "1.0", "generated_at": generated_at, "status": "AVAILABLE", "areas": areas, "classification": "forecast_screening_only_not_machine_performance", "reason": None}
-
+    return {
+        "schema_version": "1.0",
+        "generated_at": generated_at,
+        "status": "PARTIAL" if partial else "AVAILABLE",
+        "areas": areas,
+        "thresholds": {"wet_bulb_c": threshold, "status": "UNVALIDATED_DEFAULT_NOT_OPERATOR_APPROVED"},
+        "classification": "forecast_screening_only_not_machine_performance",
+        "reason": "; ".join(partial) if partial else None,
+    }
 
 def _snapshot_files() -> list[Path]:
     if not HISTORY_DIR.exists():
@@ -627,7 +805,7 @@ async def refresh_all() -> dict[str, Any]:
         tmp_path.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8")
         tmp_path.replace(snap_path)
         snapshots = _snapshot_files()
-        for stale in snapshots[30:]:
+        for stale in snapshots[MAX_SNAPSHOT_COUNT:]:
             stale.unlink(missing_ok=True)
         history_items = []
         for path in _snapshot_files():
@@ -770,7 +948,7 @@ async def shutdown() -> None:
 
 async def refresh_loop() -> None:
     while True:
-        await asyncio.sleep(6 * 60 * 60)
+        await asyncio.sleep(REFRESH_INTERVAL_SECONDS)
         try:
             await refresh_all()
         except Exception:
@@ -801,7 +979,6 @@ def readiness_snapshot() -> dict[str, Any]:
     try:
         forecast = read_contract("forecast")
         reliability = read_contract("reliability")
-        daily = read_contract("daily")
         forecast_areas = forecast.get("areas", {}) if isinstance(forecast.get("areas"), dict) else {}
         resort_rows = {
             area: len(forecast_areas.get(area, {}).get("rows", []))
@@ -825,7 +1002,7 @@ def readiness_snapshot() -> dict[str, Any]:
             area_horizons = {area: common_horizon for area in AREAS}
         horizon = min(area_horizons.values(), default=0)
 
-        daily_areas = daily.get("areas", {}) if isinstance(daily.get("areas"), dict) else {}
+        daily_areas = forecast.get("daily", {}) if isinstance(forecast.get("daily"), dict) else {}
         daily_days = {
             area: len(daily_areas.get(area, [])) if isinstance(daily_areas.get(area), list) else 0
             for area in AREAS
@@ -933,7 +1110,11 @@ async def geocode(q: str = Query(min_length=2, max_length=120)):
 
 
 @app.post("/api/refresh")
-async def manual_refresh():
+async def manual_refresh(x_nieve_refresh_token: str | None = Header(default=None)):
+    if not REFRESH_TOKEN:
+        raise HTTPException(404, "manual_refresh_disabled")
+    if not x_nieve_refresh_token or not secrets.compare_digest(x_nieve_refresh_token, REFRESH_TOKEN):
+        raise HTTPException(403, "refresh_forbidden")
     try:
         return await refresh_all()
     except Exception as exc:

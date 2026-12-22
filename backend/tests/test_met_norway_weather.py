@@ -73,6 +73,8 @@ def test_parser_preserves_irregular_intervals_and_interval_precipitation():
     assert rows[0]["wind_gust_kmh"] == 54.0
     assert "snowfall_cm" not in rows[0]
     assert parsed["metadata"]["model_engine_input"] is False
+    assert parsed["metadata"]["grid_point_status"] == "available"
+    assert parsed["metadata"]["provider_grid_point"]["altitude_m"] == 1800.0
 
 
 def test_parser_does_not_interpolate_or_fill_missing_forecast_values():
@@ -170,6 +172,8 @@ def test_fetch_identifies_application_and_obeys_three_hour_minimum_cache(monkeyp
     assert first["metadata"]["commercial_use_permitted"] is True
     assert first["metadata"]["attribution"] == provider.ATTRIBUTION
     assert first["metadata"]["source_age_seconds"] is not None
+    assert first["metadata"]["provider_grid_point"]["latitude"] == 42.7625
+    assert first["metadata"]["provider_grid_point"]["longitude"] == -0.3928
     assert second["metadata"]["served_from_cache"] is True
     assert _Client.calls == 1
     assert "https://github.com/aramonnieve/NIEVE" in _Client.seen_headers["User-Agent"]

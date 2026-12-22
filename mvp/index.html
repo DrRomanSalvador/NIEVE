@@ -237,22 +237,33 @@ async function refreshContracts(initial=false){
 }
 const DECISION_LOG_KEY="nieve.decision-log.v1";
 function readDecisionLog(){
- try{
-  const raw=localStorage.getItem(DECISION_LOG_KEY);
-  if(!raw)return [];
-  const parsed=JSON.parse(raw);
-  if(!Array.isArray(parsed)||parsed.length>10000)throw Error("local_log_invalid");
-  return parsed.filter(isDecisionEntry);
- }catch(error){
-  const status=$("decision-status");if(status)status.textContent="No se pudo leer el registro local: "+String(error.message||error);
-  return [];
- }
+ const raw=localStorage.getItem(DECISION_LOG_KEY);
+ if(!raw)return [];
+ const parsed=JSON.parse(raw);
+ if(!Array.isArray(parsed)||parsed.length>10000||!parsed.every(isDecisionEntry))throw Error("El registro local está dañado o contiene entradas no válidas; no se modificará.");
+ const ids=parsed.map(x=>x.id);
+ if(new Set(ids).size!==ids.length)throw Error("El registro local contiene identificadores duplicados; no se modificará.");
+ return parsed;
 }
 function isDecisionEntry(x){
- return Boolean(x&&typeof x==="object"&&x.schema==="nieve.decision.v1"&&typeof x.id==="string"&&typeof x.created_at==="string"&&["decision","outcome","review"].includes(x.kind)&&["Formigal","Panticosa","Both"].includes(x.resort)&&typeof x.action==="string"&&typeof x.note==="string");
+ return Boolean(
+  x&&typeof x==="object"&&x.schema==="nieve.decision.v1"&&
+  typeof x.id==="string"&&x.id.length>=8&&x.id.length<=100&&
+  typeof x.created_at==="string"&&Number.isFinite(Date.parse(x.created_at))&&
+  ["decision","outcome","review"].includes(x.kind)&&
+  ["Formigal","Panticosa","Both"].includes(x.resort)&&
+  ["monitor","act","no_action","confirmed","not_confirmed","unknown"].includes(x.action)&&
+  typeof x.note==="string"&&x.note.length<=3000&&
+  (x.alert_ref===null||typeof x.alert_ref==="string"&&x.alert_ref.length<=160)&&
+  (x.snapshot_generated_at===null||typeof x.snapshot_generated_at==="string")&&
+  (x.forecast_model_updated_at===null||typeof x.forecast_model_updated_at==="string")&&
+  x.source==="manual_browser_entry"&&x.verification==="NOT_INDEPENDENTLY_VERIFIED"
+ );
 }
 function renderDecisionLog(){
- const entries=readDecisionLog().sort((a,b)=>b.created_at.localeCompare(a.created_at));
+ let entries;
+ try{entries=readDecisionLog().sort((a,b)=>b.created_at.localeCompare(a.created_at))}
+ catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
  $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
  const status=$("decision-status");if(status)status.textContent=entries.length+" entradas guardadas en este navegador · "+(entries[0]?"última: "+entries[0].created_at:"sin actividad");
 }
@@ -260,12 +271,13 @@ function saveDecisionEntry(){
  const note=$("decision-note").value.trim();
  const kind=$("decision-kind").value,action=$("decision-action").value,resort=$("decision-resort").value;
  if(!note){$("decision-status").textContent="Añade una nota que describa la decisión o el resultado.";return}
- const entries=readDecisionLog();
+ if((kind==="decision"&&!["monitor","act","no_action"].includes(action))||(kind==="outcome"&&!["confirmed","not_confirmed","unknown"].includes(action))){$("decision-status").textContent="El tipo de anotación y la acción/resultado no son coherentes.";return}
+ let entries;try{entries=readDecisionLog()}catch(error){$("decision-status").textContent=String(error.message||error);return}
  if(entries.length>=10000){$("decision-status").textContent="Límite local de 10.000 entradas alcanzado. Exporta el registro antes de continuar.";return}
  const forecast=contracts.forecast||{};
  const entry={
   schema:"nieve.decision.v1",
-  id:crypto.randomUUID?crypto.randomUUID():"nieve-"+Date.now()+"-"+Math.random().toString(16).slice(2),
+  id:crypto.randomUUID?crypto.randomUUID():"nieve-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(x=>x.toString(16).padStart(2,"0")).join(""),
   created_at:new Date().toISOString(),
   kind,resort,action,note,
   alert_ref:$("decision-alert").value.trim()||null,
@@ -280,7 +292,7 @@ function saveDecisionEntry(){
  }catch(error){$("decision-status").textContent="No se pudo guardar: "+String(error.message||error)+" · Exporta o libera espacio del navegador."}
 }
 function exportDecisionLog(){
- const entries=readDecisionLog();
+ let entries;try{entries=readDecisionLog()}catch(error){$("decision-status").textContent=String(error.message||error);return}
  const payload={schema:"nieve.decision-log.export.v1",exported_at:new Date().toISOString(),storage:"browser_local_only",entries};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -291,7 +303,7 @@ async function importDecisionLog(file){
  try{
   const payload=JSON.parse(await file.text());
   if(payload?.schema!=="nieve.decision-log.export.v1"||!Array.isArray(payload.entries)||payload.entries.length>10000)throw Error("Formato de exportación NIEVE no válido.");
-  if(!payload.entries.every(isDecisionEntry))throw Error("El archivo contiene entradas con esquema inválido.");
+  if(!payload.entries.every(isDecisionEntry)||new Set(payload.entries.map(x=>x.id)).size!==payload.entries.length)throw Error("El archivo contiene entradas inválidas o identificadores duplicados.");
   const current=readDecisionLog(),ids=new Set(current.map(x=>x.id));
   const additions=payload.entries.filter(x=>!ids.has(x.id));
   if(current.length+additions.length>10000)throw Error("La combinación superaría el límite de 10.000 entradas.");

@@ -488,6 +488,8 @@ def test_planner_counts_only_contiguous_hourly_favourable_intervals():
     assert item["favourable_forecast_hours_screening"] == 4
     assert item["evaluated_hourly_intervals"] == 4
     assert item["threshold_status"] == "UNVALIDATED_DEFAULT"
+    assert result["source"] == "MET Norway Locationforecast 2.0"
+    assert result["source_url"] == server.METNO_URL
 
 
 def test_planner_abstains_when_forecast_is_stale():

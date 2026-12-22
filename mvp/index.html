@@ -298,7 +298,16 @@ function render(){
  $("history-data").innerHTML=rows({capturas:contracts.history?.items?.length,última:contracts.history?.items?.[0]?.generated_at,registros:contracts.history?.items});meta("meta-history",contracts.history);
  $("alerts-data").innerHTML=renderAlerts(a);meta("meta-alerts",a);
  const comparisonAreas=contracts.comparison?.areas||{};
- const comparisonRows=Object.fromEntries(["Formigal","Panticosa"].map(area=>{const state=states[area]||"UNKNOWN";const values=["STALE","ERROR","UNKNOWN","PARTIAL"].includes(state)?{temperature_c:null,precipitation_mm_next_interval:null,wind_gust_kmh:null,horizon_days:null}:(comparisonAreas[area]||{});return [area,{...values,current_forecast_state:state}]}));
+ const comparisonRows={};
+ for(const area of ["Formigal","Panticosa"]){
+  const state=states[area]||"UNKNOWN";
+  const values=["STALE","ERROR","UNKNOWN","PARTIAL"].includes(state)?{}:(comparisonAreas[area]||{});
+  comparisonRows[area+" · estado de previsión"]=state;
+  comparisonRows[area+" · temperatura (°C)"]=values.temperature_c??null;
+  comparisonRows[area+" · precipitación (mm)"]=values.precipitation_mm_next_interval??null;
+  comparisonRows[area+" · racha (km/h)"]=values.wind_gust_kmh??null;
+  comparisonRows[area+" · horizonte (días)"]=values.horizon_days??null;
+ }
  const comparisonTimes=Object.entries(contracts.comparison?.model_updated_at_by_area||{}).map(([area,stamp])=>area+": "+(stamp||"sin timestamp")).join(" · ");
  $("compare-data").innerHTML=rows(comparisonRows)+"<p class='source-detail'>Fuente: "+esc(contracts.comparison?.source||"sin declarar")+" · Modelo actualizado UTC: "+esc(comparisonTimes||"sin timestamps")+"</p>";meta("meta-compare",contracts.comparison);
  $("planner-data").innerHTML=renderPlanner(contracts.planner||{});meta("meta-planner",contracts.planner);

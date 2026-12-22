@@ -146,3 +146,22 @@ def test_cap_update_without_info_preserves_references_for_replacement():
     assert message["message_type"] == "Update"
     assert message["references"] == ["old-alert"]
     assert message["active"] is False
+
+
+
+def test_cap_cancel_with_nonregional_info_still_clears_referenced_regional_alert():
+    xml = """<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+      <identifier>cancel-2</identifier><sender>http://www.aemet.es</sender>
+      <sent>2026-12-19T12:00:00+00:00</sent><status>Actual</status><msgType>Cancel</msgType>
+      <references>http://www.aemet.es,old-regional-alert,2026-12-19T10:00:00+00:00</references>
+      <info><event>Cancelación</event><area><areaDesc>Teruel</areaDesc></area></info>
+    </alert>"""
+    result = parse_cap_message(
+        xml, now=datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+    )
+    assert len(result["alerts"]) == 1
+    message = result["alerts"][0]
+    assert message["message_type"] == "Cancel"
+    assert message["references"] == ["old-regional-alert"]
+    assert message["areas"] == []
+    assert message["active"] is False

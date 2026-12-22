@@ -918,6 +918,12 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             "reason": "The single-provider forecast feed does not supply calibrated probabilities of threshold exceedance.",
         },
         "classification": "screening_modelled_not_official",
+        "source": "MET Norway Locationforecast 2.0",
+        "source_url": METNO_URL,
+        "model_updated_at_by_area": {
+            area: bundle.get("model_updated_at")
+            for area, bundle in forecasts.items()
+        },
     }
 
 def make_planner(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict[str, Any]:

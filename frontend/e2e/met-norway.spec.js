@@ -23,6 +23,8 @@ const metNorwayPayload = {
     source_updated_at: "2026-12-22T00:00:00+00:00",
     retrieved_at: "2026-12-22T00:05:00+00:00",
     source_age_seconds: 300,
+    provider_grid_point: { latitude: 42.7625, longitude: -0.3928, altitude_m: 1800 },
+    grid_point_status: "available",
     horizon_hours: 48,
     row_count: 49,
     model_engine_input: false
@@ -56,6 +58,7 @@ test("MET Norway independent forecast is attributed and interval precipitation s
   await expect(page.locator("#met-norway-list")).toContainText("3.0 mm / 6 h");
   await expect(page.locator("#met-norway-list")).toContainText("Viento / racha");
   await expect(page.locator("#met-norway-updated")).toContainText("Data from MET Norway (CC BY 4.0)");
+  await expect(page.locator("#met-norway-updated")).toContainText("cota de celda: 1800 m (no cota de pista)");
   await expect(page.locator("#met-norway-title")).toContainText("Previsión independiente");
   await expect(page.locator(".met-norway-forecast")).toContainText("No alimenta el motor físico experimental");
 });

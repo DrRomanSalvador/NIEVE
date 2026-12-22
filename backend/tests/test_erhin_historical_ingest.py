@@ -16,6 +16,12 @@ from app import migrate
 
 ROOT = Path(__file__).resolve().parents[2]
 FIELD = ROOT / "data/erhin_field_campaign_2013_2014.json"
+
+
+def _apply_base_schema(con):
+    """Start isolated migration tests from the same base schema as the app."""
+    con.execute((ROOT / "database/init.sql").read_text(encoding="utf-8"), prepare=False)
+    con.commit()
 payload = json.loads(FIELD.read_text())
 
 
@@ -54,6 +60,7 @@ def test_load_is_idempotent_in_isolated_db():
         con = psycopg.connect(make_conninfo(**params))
         con.execute("CREATE EXTENSION IF NOT EXISTS postgis")
         con.commit()
+        _apply_base_schema(con)
         migrate.apply_migrations(con)
         entries = [
             acq.manifest_entry(url="https://www.miteco.gob.es/a/Informesnivales20250114.zip", status="ACQUIRED",

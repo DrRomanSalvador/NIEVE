@@ -37,6 +37,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <button data-tab="forecast">Previsión</button>
 <button data-tab="map-panel">Mapa</button>
 <button data-tab="history">Histórico</button>
+<button data-tab="decisions">Registro de decisiones</button>
 <button data-tab="alerts">Alertas</button>
 <button data-tab="compare">Comparador</button>
 <button data-tab="planner">Planificador</button>
@@ -50,6 +51,20 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <section id="forecast" class="view" hidden><div class="panel"><h2>Previsión</h2><div id="forecast-data">sin dato</div><div id="meta-forecast" class="meta"></div></div></section>
 <section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
 <section id="history" class="view" hidden><div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div></section>
+<section id="decisions" class="view" hidden>
+<div class="panel"><h2>Registro local de decisiones y resultados</h2>
+<p class="notice">Este registro se guarda únicamente en este navegador y dispositivo. No es un registro compartido, no se sincroniza y puede perderse al borrar los datos del navegador. Exporta copias JSON periódicas. No constituye auditoría central ni historial oficial del operador.</p>
+<div class="grid">
+<label>Tipo de anotación<select id="decision-kind"><option value="decision">Decisión operativa</option><option value="outcome">Resultado observado</option><option value="review">Revisión / corrección</option></select></label>
+<label>Estación<select id="decision-resort"><option value="Formigal">Formigal</option><option value="Panticosa">Panticosa</option><option value="Both">Ambas</option></select></label>
+<label>Referencia de alerta<input id="decision-alert" maxlength="160" placeholder="ID o tipo de señal; opcional"></label>
+<label>Acción / resultado<select id="decision-action"><option value="monitor">Vigilar / reevaluar</option><option value="act">Actuar</option><option value="no_action">No actuar</option><option value="confirmed">Condición observada</option><option value="not_confirmed">No observada</option><option value="unknown">No se pudo verificar</option></select></label>
+</div>
+<label for="decision-note">Nota y evidencia observada</label><textarea id="decision-note" rows="3" maxlength="3000" placeholder="Describe qué se decidió o qué ocurrió; distingue observación de interpretación."></textarea>
+<div class="actions"><button id="decision-save" type="button">Añadir entrada</button><button id="decision-export" type="button">Exportar JSON</button><label class="action" for="decision-import">Importar y combinar JSON</label><input id="decision-import" type="file" accept="application/json,.json" hidden></div>
+<p id="decision-status" class="muted" aria-live="polite">Registro local vacío.</p>
+<div id="decision-data"></div>
+</div></section>
 <section id="alerts" class="view" hidden><div class="panel"><h2>Alertas de cribado · máximo 24 h</h2><div id="alerts-data">sin dato</div><div id="meta-alerts" class="meta"></div></div></section>
 <section id="compare" class="view" hidden><div class="panel"><h2>Comparador Formigal / Panticosa</h2><div id="compare-data">sin dato</div><div id="meta-compare" class="meta"></div></div></section>
 <section id="planner" class="view" hidden><div class="panel"><h2>Planificador meteorológico</h2><p class="notice">Cribado de temperatura de bulbo húmedo estimada. No sustituye límites de fabricante ni un plan de producción.</p><div id="planner-data">sin dato</div><div id="meta-planner" class="meta"></div></div></section>
@@ -220,8 +235,79 @@ async function refreshContracts(initial=false){
   if(status)status.textContent=(initial?"Primera carga":"Nueva consulta")+" no disponible; se conserva la última captura visible. "+String(error?.message||"");
  }
 }
+const DECISION_LOG_KEY="nieve.decision-log.v1";
+function readDecisionLog(){
+ try{
+  const raw=localStorage.getItem(DECISION_LOG_KEY);
+  if(!raw)return [];
+  const parsed=JSON.parse(raw);
+  if(!Array.isArray(parsed)||parsed.length>10000)throw Error("local_log_invalid");
+  return parsed.filter(isDecisionEntry);
+ }catch(error){
+  const status=$("decision-status");if(status)status.textContent="No se pudo leer el registro local: "+String(error.message||error);
+  return [];
+ }
+}
+function isDecisionEntry(x){
+ return Boolean(x&&typeof x==="object"&&x.schema==="nieve.decision.v1"&&typeof x.id==="string"&&typeof x.created_at==="string"&&["decision","outcome","review"].includes(x.kind)&&["Formigal","Panticosa","Both"].includes(x.resort)&&typeof x.action==="string"&&typeof x.note==="string");
+}
+function renderDecisionLog(){
+ const entries=readDecisionLog().sort((a,b)=>b.created_at.localeCompare(a.created_at));
+ $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
+ const status=$("decision-status");if(status)status.textContent=entries.length+" entradas guardadas en este navegador · "+(entries[0]?"última: "+entries[0].created_at:"sin actividad");
+}
+function saveDecisionEntry(){
+ const note=$("decision-note").value.trim();
+ const kind=$("decision-kind").value,action=$("decision-action").value,resort=$("decision-resort").value;
+ if(!note){$("decision-status").textContent="Añade una nota que describa la decisión o el resultado.";return}
+ const entries=readDecisionLog();
+ if(entries.length>=10000){$("decision-status").textContent="Límite local de 10.000 entradas alcanzado. Exporta el registro antes de continuar.";return}
+ const forecast=contracts.forecast||{};
+ const entry={
+  schema:"nieve.decision.v1",
+  id:crypto.randomUUID?crypto.randomUUID():"nieve-"+Date.now()+"-"+Math.random().toString(16).slice(2),
+  created_at:new Date().toISOString(),
+  kind,resort,action,note,
+  alert_ref:$("decision-alert").value.trim()||null,
+  snapshot_generated_at:forecast.generated_at||null,
+  forecast_model_updated_at:resort==="Both"?null:forecast.areas?.[resort]?.model_updated_at||null,
+  source:"manual_browser_entry",
+  verification:"NOT_INDEPENDENTLY_VERIFIED"
+ };
+ try{
+  entries.push(entry);localStorage.setItem(DECISION_LOG_KEY,JSON.stringify(entries));
+  $("decision-note").value="";renderDecisionLog();
+ }catch(error){$("decision-status").textContent="No se pudo guardar: "+String(error.message||error)+" · Exporta o libera espacio del navegador."}
+}
+function exportDecisionLog(){
+ const entries=readDecisionLog();
+ const payload={schema:"nieve.decision-log.export.v1",exported_at:new Date().toISOString(),storage:"browser_local_only",entries};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="nieve-decision-log-"+new Date().toISOString().slice(0,10)+".json";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+async function importDecisionLog(file){
+ try{
+  const payload=JSON.parse(await file.text());
+  if(payload?.schema!=="nieve.decision-log.export.v1"||!Array.isArray(payload.entries)||payload.entries.length>10000)throw Error("Formato de exportación NIEVE no válido.");
+  if(!payload.entries.every(isDecisionEntry))throw Error("El archivo contiene entradas con esquema inválido.");
+  const current=readDecisionLog(),ids=new Set(current.map(x=>x.id));
+  const additions=payload.entries.filter(x=>!ids.has(x.id));
+  if(current.length+additions.length>10000)throw Error("La combinación superaría el límite de 10.000 entradas.");
+  const merged=[...current,...additions];
+  localStorage.setItem(DECISION_LOG_KEY,JSON.stringify(merged));
+  renderDecisionLog();
+  $("decision-status").textContent="Importación completada: "+additions.length+" entradas nuevas; "+(payload.entries.length-additions.length)+" duplicadas omitidas. No se sobrescribió el registro existente.";
+ }catch(error){$("decision-status").textContent="Importación rechazada: "+String(error.message||error)}
+ finally{$("decision-import").value=""}
+}
 async function boot(){
  await refreshContracts(true);
+ renderDecisionLog();
+ $("decision-save").addEventListener("click",saveDecisionEntry);
+ $("decision-export").addEventListener("click",exportDecisionLog);
+ $("decision-import").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)importDecisionLog(file)});
  const id=decodeURIComponent(location.hash.slice(1));
  const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');
  if(tab)tab.click();

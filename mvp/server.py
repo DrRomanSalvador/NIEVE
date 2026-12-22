@@ -1062,6 +1062,8 @@ def publish_atomic(products: dict[str, dict[str, Any]]) -> None:
 
 
 async def refresh_all() -> dict[str, Any]:
+    if not metno_terms_accepted():
+        raise RuntimeError("METNO_TERMS_ACCEPTANCE_REQUIRED: an authorized human must accept MET Norway Terms of Service before refreshing or reusing provider data")
     async with _refresh_lock:
         DATA_ROOT.mkdir(parents=True, exist_ok=True)
         HISTORY_DIR.mkdir(parents=True, exist_ok=True)

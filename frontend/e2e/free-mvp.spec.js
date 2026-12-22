@@ -391,3 +391,36 @@ test("missing Panticosa data remains missing and never inherits Formigal values"
   await expect(page.locator("#compare-data")).toContainText("UNKNOWN");
   await expect(page.locator("#compare-data")).toContainText("sin dato");
 });
+
+
+test("one stale resort is isolated while the other resort keeps valid screening", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  const data = structuredClone(fixtures);
+  const now = Date.parse(generated) + 13 * 60 * 60 * 1000;
+  data.forecast.areas.Panticosa.model_updated_at = new Date(now).toISOString();
+  data.alerts = {
+    ...data.alerts,
+    status: "EVALUATED",
+    alerts: [
+      { id: "Formigal-WIND-24H", area: "Formigal", type: "WIND_GUST", value_kmh: 72, horizon: "24h", source: "MET Norway" },
+      { id: "Panticosa-PRECIP-24H", area: "Panticosa", type: "PRECIPITATION", value_mm: 25, horizon: "24h", source: "MET Norway" }
+    ]
+  };
+  await page.addInitScript(value => { Date.now = () => value; }, now);
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
+  });
+  await page.goto("/");
+  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data")).toContainText("Panticosa");
+  await expect(page.locator("#alerts-data")).not.toContainText("Formigal-WIND-24H");
+  await page.locator('[data-tab="planner"]').click();
+  await expect(page.locator("#planner-data")).toContainText("Formigal");
+  await expect(page.locator("#planner-data")).toContainText("Panticosa");
+  await expect(page.locator("#planner-data")).toContainText("Cálculo suspendido");
+  await expect(page.locator("#planner-data")).toContainText("Horas favorables estimadas");
+});

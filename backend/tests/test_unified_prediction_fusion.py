@@ -86,7 +86,10 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
 
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["prediction_status"] == "AVAILABLE"
+    assert payload["prediction_status"] == "EXPERIMENTAL"
+    assert "synthetic, unobserved prior" in payload["prediction_reason"]
+    assert payload["prediction"]["status"] == "EXPERIMENTAL"
+    assert payload["prediction"]["initial_state"] == "synthetic_unobserved_prior"
     assert payload["prediction"]["piste_count"] > 0
     assert payload["prediction_inputs_current_engine"] == [
         "hourly_weather_forecast", "synthetic_unobserved_initial_snowpack_prior"

@@ -44,6 +44,16 @@ AREAS = {
     "Panticosa": {"latitude": 42.7044, "longitude": -0.2753, "coordinate_source": "existing_repo_configuration_not_independently_verified"},
 }
 BLOCKED_SOURCES = [
+    {
+        "id": "formigal_weather",
+        "name": "Formigal Weather · multimodel portal",
+        "status": "blocked",
+        "last_ok": None,
+        "freshness_minutes": None,
+        "license_status": "PORTAL_CLAIM_CC_BY_4_0; UPSTREAM_API_TERMS_AND_REDISTRIBUTION_RIGHTS_UNVERIFIED",
+        "source_url": "https://formigal-weather.onrender.com/",
+        "reason": "The portal's CC BY 4.0 data claim does not independently establish the upstream hosted API plan or commercial redistribution rights; excluded from decision calculations until verified.",
+    },
     {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license not assessed", "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
     {"id": "saih", "name": "SAIH", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license and feed authorization not assessed", "reason": "No authorised feed or credentials configured."},
     {"id": "sentinel", "name": "Sentinel", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; product access and license not assessed", "reason": "No imagery ingestion credentials/product gate configured."},

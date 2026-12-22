@@ -912,3 +912,19 @@ def test_met_norway_forecast_remains_available_within_eight_hour_grace():
         "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
     }
     assert server.classify_source_status(record, now)["status"] == "available"
+
+
+def test_free_mvp_refresh_workflow_restores_deploy_root_snapshot_paths():
+    workflow = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "nieve-free-mvp-refresh.yml"
+    content = workflow.read_text(encoding="utf-8")
+    assert "git archive origin/deploy data/snapshots data/current | tar -x -C /tmp/nieve-deploy-data" in content
+    assert "site/data/snapshots" not in content
+    assert "site/data/current" not in content
+
+
+def test_free_mvp_refresh_workflow_requires_human_metno_terms_acceptance():
+    workflow = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "nieve-free-mvp-refresh.yml"
+    content = workflow.read_text(encoding="utf-8")
+    assert 'METNO_TERMS_ACCEPTED: ${{ vars.METNO_TERMS_ACCEPTED }}' in content
+    assert 'if [ "${METNO_TERMS_ACCEPTED:-}" != "true" ]; then' in content
+    assert "exit 1" in content

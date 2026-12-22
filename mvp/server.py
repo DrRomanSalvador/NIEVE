@@ -835,6 +835,10 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             "wind_gust_24h_kmh": 60,
             "status": "UNVALIDATED_DEFAULTS_NOT_OPERATOR_APPROVED",
         },
+        "uncertainty": {
+            "status": "NOT_QUANTIFIED",
+            "reason": "The single-provider forecast feed does not supply calibrated probabilities of threshold exceedance.",
+        },
         "classification": "screening_modelled_not_official",
     }
 

@@ -21,6 +21,8 @@ def test_aemet_bulletin_extracts_total_snowpack_depth_at_named_stations():
     assert result["observations"][0]["variable"] == "snow_depth"
     assert "accumulation_period_hours" not in result["observations"][0]
     assert result["observations"][0]["value_semantics"] == "TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION"
+    assert "total snowpack depth" in result["measurement_semantics"]
+    assert "not 24-hour fresh snowfall" in result["measurement_semantics"]
     assert result["observations"][0]["resort"] == "formigal"
     assert result["observations"][1]["value_cm"] == 1.0
     assert result["observations"][1]["resort"] == "panticosa"

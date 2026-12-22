@@ -37,7 +37,7 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 
 ## Freshness and persistence
 
-- MET Norway Locationforecast for Spain is refreshed no more often than every six hours, matching the global product update cadence and respecting the API's minimum three-hour interval for identical requests. For locations outside the Nordic region, MET Norway documents that the underlying forecast source is ECMWF's global high-resolution model, updated four times per day; NIEVE calls the MET Norway API, not a direct ECMWF endpoint.
+- MET Norway Locationforecast for Spain is refreshed no more often than every six hours, matching the global product update cadence and respecting the API's minimum three-hour interval for identical requests. For locations outside the Nordic region, MET Norway documents a six-hour update interval; NIEVE calls the MET Norway API, not a direct ECMWF endpoint.
 - Browser re-queries the latest published contracts every five minutes while the page is visible.
 - Forecast freshness limit: 720 minutes, measured from the provider's `properties.meta.updated_at` model timestamp (not the time NIEVE downloaded it). Beyond that, the source is stale and the alert/planner engines abstain.
 - OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
@@ -60,7 +60,9 @@ The service performs an initial refresh and then refreshes every six hours. Manu
 
 `scripts/refresh_free_mvp.py` fetches and validates the sources. `scripts/build_free_mvp_site.py` creates a static bundle. The scheduled GitHub Actions workflow runs every six hours and publishes that bundle to the `deploy` branch; `render.yaml` describes a static site serving that branch. No always-on backend, database or persistent disk is required for the static dashboard.
 
-The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. The public GitHub-hosted runner allowance is required for the free six-hour schedule; changing the repository to private while included Actions compute is exhausted will stop that schedule until free quota is available again or another scheduler is configured.
+MET Norway data are attributed under CC BY 4.0; the application links to the provider and licence. Requests use a project contact URL, four-decimal coordinates, the requested station elevation, the provider's `updated_at` model timestamp, and HTTP `Expires` / `Last-Modified` caching. HTTP 429 responses stop the request cycle without retry.
+
+The dashboard is refreshed on a six-hour global forecast cadence, not a real-time telemetry system. The browser re-reads the latest published contracts every five minutes while visible; this does not increase provider refresh frequency. The six-hour refresh uses standard GitHub-hosted runners for a public repository. GitHub documents these standard public-repository runners as free; changing this repository to private while its included Actions compute is exhausted stops the schedule. Render static hosting is free within its workspace bandwidth/build allowances; Render Cron Jobs are not used.
 
 ## Acceptance boundary
 

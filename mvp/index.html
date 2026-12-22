@@ -196,7 +196,7 @@ async function refreshContracts(initial=false){
   contracts=next;
   render();
   const generated=contracts.forecast?.generated_at||contracts.conditions?.generated_at||"sin dato";
-  if(status)status.textContent="Consulta completada "+new Date().toLocaleTimeString("es-ES")+" · edición de datos: "+generated+" · actualización automática de consulta cada 5 min; la descarga de fuentes es horaria y depende de su disponibilidad.";
+  if(status)status.textContent="Consulta completada "+new Date().toLocaleTimeString("es-ES")+" · edición de datos: "+generated+" · actualización automática de consulta cada 5 min; la descarga de fuentes se programa cada 6 h y depende de la disponibilidad del proveedor.";
  }catch(error){
   if(status)status.textContent=(initial?"Primera carga":"Nueva consulta")+" no disponible; se conserva la última captura visible. "+String(error?.message||"");
  }

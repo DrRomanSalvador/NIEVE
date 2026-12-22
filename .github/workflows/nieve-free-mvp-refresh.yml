@@ -33,6 +33,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Spread provider traffic with random schedule jitter
+        run: |
+          python - <<'PY'
+          import random
+          import time
+          delay = random.randint(0, 20)
+          print(f"Waiting {delay} minutes before provider requests.")
+          time.sleep(delay * 60)
+          PY
       - name: Restore persisted contracts and history from deployment branch
         run: |
           if git ls-remote --exit-code --heads origin deploy >/dev/null 2>&1; then

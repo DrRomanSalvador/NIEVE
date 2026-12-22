@@ -24,18 +24,13 @@ def validate_contract_payloads(payloads: dict[str, dict]) -> dict[str, dict]:
             raise ValueError(f"contract metadata missing: {name}")
     generations = {payloads[name]["generated_at"] for name in CONTRACTS}
     if len(generations) != 1:
-        raise ValueError("contracts_do_not_share_one_atomic_refresh_generation")
+        raise ValueError("contracts do not share one atomic refresh generation")
     return payloads
 
 
 def main() -> None:
     if not (ROOT / "mvp" / "index.html").is_file():
         raise FileNotFoundError("mvp/index.html is missing")
-    if SITE.exists():
-        shutil.rmtree(SITE)
-    SITE.mkdir(parents=True, exist_ok=True)
-    (SITE / "data" / "current").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "mvp" / "index.html", SITE / "index.html")
     payloads = {}
     for name in CONTRACTS:
         source = CURRENT / f"{name}.json"
@@ -48,13 +43,24 @@ def main() -> None:
             raise ValueError(f"contract metadata missing: {name}")
         payloads[name] = payload
     validate_contract_payloads(payloads)
+
+    staging = ROOT / ".site-staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True, exist_ok=True)
+    (staging / "data" / "current").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "mvp" / "index.html", staging / "index.html")
     for name, payload in payloads.items():
-        (SITE / "data" / "current" / f"{name}.json").write_text(
-            json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n",
+        (staging / "data" / "current" / f"{name}.json").write_text(
+            json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\\n",
             encoding="utf-8",
         )
     if SNAPSHOTS.is_dir():
-        shutil.copytree(SNAPSHOTS, SITE / "data" / "snapshots", dirs_exist_ok=True)
+        shutil.copytree(SNAPSHOTS, staging / "data" / "snapshots", dirs_exist_ok=True)
+
+    if SITE.exists():
+        shutil.rmtree(SITE)
+    staging.replace(SITE)
     print(f"Built static NIEVE site with {len(CONTRACTS)} validated contracts.")
 
 

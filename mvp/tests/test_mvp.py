@@ -318,12 +318,12 @@ def test_forecast_zero_rows_is_error_and_120_rows_age_thirty_minutes_is_availabl
     assert valid["forecast"]["rows"] == 120
 
 
-def test_forecast_is_error_when_one_resort_feed_failed_even_with_recent_rows():
+def test_forecast_is_partial_when_one_resort_has_fresh_last_good_model_after_failed_retrieval():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()
     result = server.build_reliability_contract(metno_sources(last_ok, "ERROR"), 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
-    assert result["forecast"]["status"] == "error"
-    assert result["forecast"]["reason"]
+    assert result["forecast"]["status"] == "partial"
+    assert "fresh last-good model" in result["forecast"]["reason"]
 
 
 def test_forecast_is_stale_when_one_resort_uses_a_fallback_snapshot():

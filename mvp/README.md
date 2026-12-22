@@ -46,7 +46,7 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 
 ## Operator decision log
 
-The browser dashboard includes a manual decision/outcome journal. Entries capture the resort, entry type, action/result, optional alert reference, operator note, forecast snapshot/model/retrieval timestamps, model freshness and alert-evaluation status visible when the entry is created. Each screening alert can prefill a linked decision entry. The interface does not edit or delete entries; imports merge by entry ID and reject malformed or duplicate IDs.
+The browser dashboard includes a manual decision/outcome journal. Entries capture the resort, entry type, action/result, optional alert reference, operator note, forecast snapshot/model/retrieval timestamps, model freshness and alert-evaluation status visible when the entry is created. Each screening alert can prefill a linked decision entry. The journal groups manual outcomes by resort and alert reference and counts confirmed, not confirmed, unknown and pending entries; it does not calculate accuracy or predictive skill. The interface does not edit or delete entries; imports merge by entry ID and reject malformed or duplicate IDs.
 
 **Storage boundary:** this journal is stored in the current browser's localStorage only. It is not sent to NIEVE, shared with another operator, synchronized between devices, backed up by the service, or tamper-evident. Browser data clearing, private browsing, storage eviction, or device loss can remove it. Export JSON backups and store them under the operator's own records policy. Imported notes are human-entered evidence and are not independently verified by NIEVE. This is not a central audit trail or an operational incident-management system.
 

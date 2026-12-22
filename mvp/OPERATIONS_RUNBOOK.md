@@ -71,4 +71,4 @@ Record the issue and the decision taken in the local journal if appropriate. Do 
 
 ## Release and valuation
 
-The MVP is not accepted until CI, browser E2E, source-term configuration, a successful fresh publication with both resorts independently ready in the same generation, and a live static deployment have all been verified. No independent operational backtest, reliability audit, or market comparison has established a value above €10,000 or superiority over commercial products; no such valuation is claimed.
+The MVP is not accepted until CI, browser E2E, source-term configuration, a successful fresh publication with both resorts independently ready in the same generation, and a live static deployment have all been verified. Technical MVP acceptance does not establish operational predictive reliability: before operational use, the alert thresholds require operator approval, independent backtesting against observed outcomes, and an external reliability review. No independent operational backtest, reliability audit, or market comparison has established a value above €10,000 or superiority over commercial products; no such valuation is claimed.

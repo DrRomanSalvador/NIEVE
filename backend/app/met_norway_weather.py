@@ -204,15 +204,22 @@ def _status_for(source_updated_at: datetime | None, now: datetime, horizon_hours
 def _public_payload(cached: dict, *, served_from_cache: bool, stale: bool = False, fallback_reason: str | None = None) -> dict:
     result = copy.deepcopy(cached["payload"])
     metadata = result["metadata"]
+    now = datetime.now(timezone.utc)
+    source_updated = _utc_datetime(cached.get("source_updated_at"), "last_modified")
+    source_age = _age_seconds(source_updated, now)
+    source_stale = source_age is None or source_age < -300 or source_age > MAX_SOURCE_AGE_SECONDS
+    stale = stale or source_stale
+    status = "DEGRADED" if stale else cached["status"]
     metadata.update({
-        "status": "DEGRADED" if stale else cached["status"],
+        "status": status,
         "served_from_cache": served_from_cache,
         "stale": stale,
         "source_updated_at": cached["source_updated_at"],
-        "source_age_seconds": cached["source_age_seconds"],
+        "source_age_seconds": source_age,
         "cache_expires_at": cached["cache_expires_at"],
         "fallback_reason": fallback_reason,
     })
+    result["status"] = status
     return result
 
 
@@ -260,6 +267,11 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                     cached["expires_monotonic"] = time.monotonic() + ttl
                     cached["cache_expires_at"] = (now + timedelta(seconds=ttl)).isoformat()
                     cached["retrieved_at"] = now.isoformat()
+                    cached["status"] = _status_for(
+                        _utc_datetime(cached.get("source_updated_at"), "last_modified"),
+                        now,
+                        int(cached["payload"]["metadata"].get("horizon_hours") or 0),
+                    )
                     return _public_payload(cached, served_from_cache=True)
                 response.raise_for_status()
                 if len(response.content) > MAX_RESPONSE_BYTES:
@@ -283,6 +295,7 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                     "last_modified": response.headers.get("Last-Modified"),
                     "cache_expires_at": (now + timedelta(seconds=ttl)).isoformat(),
                     "retrieved_at": now.isoformat(),
+                    "fetched_monotonic": time.monotonic(),
                     "expires_monotonic": time.monotonic() + ttl,
                 }
                 _cache[key] = cached_item
@@ -290,7 +303,7 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
         except Exception as exc:
             cached = _cache.get(key)
             if cached:
-                age = max(0, int(time.monotonic() - (cached["expires_monotonic"] - MIN_CACHE_SECONDS)))
+                age = max(0, int(time.monotonic() - cached.get("fetched_monotonic", time.monotonic())))
                 if age <= MAX_STALE_SECONDS:
                     return _public_payload(cached, served_from_cache=True, stale=True, fallback_reason=type(exc).__name__)
             return {

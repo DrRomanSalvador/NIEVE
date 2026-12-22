@@ -496,7 +496,7 @@ async def fetch_metno(
     model_age_seconds = (now - model_updated).total_seconds()
     if model_age_seconds < 0:
         raise ValueError(f"{area}: MET Norway model updated_at is in the future")
-    if model_age_seconds > MAX_MODEL_AGE_SECONDS:
+    if model_age_seconds >= MAX_MODEL_AGE_SECONDS:
         raise ValueError(f"{area}: MET Norway model run is older than 8 hours")
     effective_altitude = requested_altitude if requested_altitude is not None else grid_alt
     rows = parse_metno(payload, altitude_m=effective_altitude)

@@ -6,6 +6,7 @@ on:
       - "backend/**"
       - "database/**"
       - "frontend/**"
+      - "mvp/**"
       - "scripts/**"
       - ".github/workflows/e2e-manual.yml"
   workflow_dispatch:

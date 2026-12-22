@@ -1301,6 +1301,9 @@ async def refresh_all() -> dict[str, Any]:
         map_contract = {
             "schema_version": "1.0", "generated_at": generated, "status": overpass.get("status", "PARTIAL"),
             "source": overpass.get("source", "OpenStreetMap + Overpass API"), "source_url": overpass.get("source_url", OVERPASS_URL),
+            "retrieved_at": overpass.get("retrieved_at"),
+            "freshness_minutes": 1440,
+            "elevation_retrieved_at": elevation.get("retrieved_at"),
             "attribution": "© OpenStreetMap contributors",
             "centres": [
                 {

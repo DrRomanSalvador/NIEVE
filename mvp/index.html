@@ -136,10 +136,12 @@ function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Actual
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
  const states=Array.isArray(r.source_status)?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
+ const externalLink=(url,label)=>{try{const parsed=new URL(url);if(parsed.protocol!=="https:")return "";return "<a href='"+esc(parsed.href)+"' target='_blank' rel='noopener noreferrer'>"+esc(label)+"</a>"}catch(_){return ""}};
  const card=s=>{
   const status=["available","stale","blocked","error","disabled"].includes(s.status)?s.status:"error";
-  const detail=[s.last_ok?"Último éxito: "+s.last_ok:null,s.reason||null].filter(Boolean).join(" · ");
-  return "<div class='source-item'><div class='source-head'><b>"+esc(s.name||s.id)+"</b><span class='source-badge "+status+"'>"+esc(status)+"</span></div><div class='source-detail'>"+esc(detail||"Sin incidencias registradas.")+"</div></div>";
+  const detail=[s.last_ok?"Último dato/modelo: "+s.last_ok:null,s.reason||null,s.license_status?"Licencia: "+s.license_status:null,s.attribution?"Atribución: "+s.attribution:null,s.terms_acceptance_required?"Aceptación de términos: "+(s.terms_accepted?"confirmada en configuración":"pendiente/no confirmada"):null].filter(Boolean).map(esc).join(" · ");
+  const links=[externalLink(s.source_url,"Fuente"),externalLink(s.license_url,"Licencia"),externalLink(s.terms_url,"Términos"),externalLink(s.usage_policy_url,"Política de uso")].filter(Boolean).join(" · ");
+  return "<div class='source-item'><div class='source-head'><b>"+esc(s.name||s.id)+"</b><span class='source-badge "+status+"'>"+esc(status)+"</span></div><div class='source-detail'>"+(detail||"Sin incidencias registradas.")+"</div>"+(links?"<div class='source-detail'>"+links+"</div>":"")+"</div>";
  };
  const group=(title,items)=>"<h3>"+title+"</h3>"+(items.length?items.map(card).join(""):"<p class='muted'>Sin fuentes en esta categoría.</p>");
  const blocked=states.filter(s=>s.status==="blocked");

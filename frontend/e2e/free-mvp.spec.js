@@ -111,3 +111,68 @@ test("free MVP stays within mobile viewport and navigation remains usable", asyn
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
 });
+
+
+test("decision log appends locally, escapes notes, exports and merges imports without overwriting", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixtures[name]) });
+  });
+
+  await page.goto("/");
+  await page.locator('[data-tab="decisions"]').click();
+  await page.locator("#decision-kind").selectOption("decision");
+  await page.locator("#decision-resort").selectOption("Formigal");
+  await page.locator("#decision-alert").fill("WIND_GUST_24H");
+  await page.locator("#decision-action").selectOption("monitor");
+  await page.locator("#decision-note").fill("Revisar <script>no ejecutar</script> con observación de campo.");
+  await page.locator("#decision-save").click();
+
+  await expect(page.locator("#decision-data")).toContainText("Decisión · Formigal");
+  await expect(page.locator("#decision-data")).toContainText("<script>no ejecutar</script>");
+  await expect(page.locator("#decision-data script")).toHaveCount(0);
+
+  const firstEntry = await page.evaluate(() => JSON.parse(localStorage.getItem("nieve.decision-log.v1"))[0]);
+  expect(firstEntry.verification).toBe("NOT_INDEPENDENTLY_VERIFIED");
+  expect(firstEntry.snapshot_generated_at).toBe(generated);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#decision-export").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^nieve-decision-log-.*\.json$/);
+
+  await page.reload();
+  await page.locator('[data-tab="decisions"]').click();
+  await expect(page.locator("#decision-data")).toContainText("Revisar <script>no ejecutar</script>");
+
+  const imported = {
+    schema: "nieve.decision.v1",
+    id: "imported-outcome-1",
+    created_at: "2026-12-22T02:00:00.000Z",
+    kind: "outcome",
+    resort: "Panticosa",
+    action: "confirmed",
+    note: "Condición observada por el operador.",
+    source: "manual_browser_entry",
+    verification: "NOT_INDEPENDENTLY_VERIFIED"
+  };
+  const existing = await page.evaluate(() => JSON.parse(localStorage.getItem("nieve.decision-log.v1"))[0]);
+  const payload = {
+    schema: "nieve.decision-log.export.v1",
+    exported_at: generated,
+    storage: "browser_local_only",
+    entries: [existing, imported]
+  };
+  await page.locator("#decision-import").setInputFiles({
+    name: "nieve-import.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(payload))
+  });
+  await expect(page.locator("#decision-status")).toContainText("1 entradas nuevas");
+  await expect(page.locator("#decision-status")).toContainText("1 duplicadas omitidas");
+  await expect(page.locator("#decision-data")).toContainText("Resultado observado · Panticosa");
+  await expect(page.locator("#decision-data")).toContainText("Condición observada por el operador");
+});

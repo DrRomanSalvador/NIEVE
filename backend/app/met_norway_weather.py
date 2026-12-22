@@ -7,6 +7,7 @@ interval total and is never redistributed into synthetic hourly values.
 import asyncio
 import copy
 import json
+import logging
 import math
 import os
 import re
@@ -23,6 +24,7 @@ MIN_CACHE_SECONDS = 3 * 60 * 60
 MAX_STALE_SECONDS = 18 * 60 * 60
 MAX_SOURCE_AGE_SECONDS = 12 * 60 * 60
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+logger = logging.getLogger(__name__)
 REQUEST_TIMEOUT = httpx.Timeout(12.0, connect=5.0)
 RESORTS = {
     "formigal": (42.7625, -0.3928),
@@ -306,16 +308,20 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                 _cache[key] = cached_item
                 return _public_payload(cached_item, served_from_cache=False)
         except Exception as exc:
+            logger.warning("met_norway_forecast_unavailable resort=%s error=%s", resort, type(exc).__name__)
             cached = _cache.get(key)
             if cached:
                 age = max(0, int(time.monotonic() - cached.get("fetched_monotonic", time.monotonic())))
                 if age <= MAX_STALE_SECONDS:
                     return _public_payload(cached, served_from_cache=True, stale=True, fallback_reason=type(exc).__name__)
+            metadata = {
+                "source_id": SOURCE_ID, "source_url": SOURCE_URL,
+                "attribution": ATTRIBUTION, "error_code": type(exc).__name__,
+                "commercial_use_permitted": True, "stale": False,
+            }
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
+                metadata["http_status"] = exc.response.status_code
             return {
-                "status": "UNAVAILABLE", "resort": resort, "rows": [],
-                "metadata": {
-                    "source_id": SOURCE_ID, "source_url": SOURCE_URL,
-                    "attribution": ATTRIBUTION, "error_code": type(exc).__name__,
-                    "commercial_use_permitted": True, "stale": False,
-                },
+                "status": "UNAVAILABLE", "resort": resort, "rows: [],
+                "metadata": metadata,
             }

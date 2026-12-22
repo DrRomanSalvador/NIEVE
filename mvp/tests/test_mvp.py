@@ -156,8 +156,9 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     monkeypatch.setattr(server, "HISTORY_DIR", tmp_path / "snapshots")
 
     async def metno(_client, _area):
-        rows = server.parse_metno(metno_payload(200))
-        return {"rows": rows, "retrieved_at": server.now_utc(), "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}
+        rows = server.parse_metno(metno_payload(200), altitude_m=server.AREAS[_area]["elevation_m"])
+        stamp = server.now_utc()
+        return {"rows": rows, "retrieved_at": stamp, "model_updated_at": stamp, "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}
 
     async def elevation(_client):
         return ({"status": "AVAILABLE", "source": "OpenTopoData", "source_url": server.OPENTOPO_URL, "retrieved_at": "2026-12-20T00:00:00Z", "elevation_m": {"Formigal": 1500, "Panticosa": 1200}}, None)
@@ -248,6 +249,17 @@ def complete_forecast_coverage() -> dict:
     return {
         "area_row_counts": {"Formigal": 60, "Panticosa": 60},
         "area_horizons": {"Formigal": 9, "Panticosa": 9},
+        "area_variable_counts": {
+            area: {
+                "temperature_c": 60,
+                "relative_humidity_pct": 60,
+                "wind_speed_kmh": 60,
+                "wind_gust_kmh": 60,
+                "wet_bulb_c": 60,
+                "precipitation_mm": 60,
+            }
+            for area in ("Formigal", "Panticosa")
+        },
     }
 
 

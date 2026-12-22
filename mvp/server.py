@@ -257,6 +257,7 @@ def parse_metno(payload: dict[str, Any], *, altitude_m: float | None = None) -> 
         sea_level_pressure = finite(details.get("air_pressure_at_sea_level"))
         wind_ms = finite(details.get("wind_speed"))
         gust_ms = finite(details.get("wind_speed_of_gust"))
+        wind_direction = finite(details.get("wind_from_direction"))
         precip = finite(period_details.get("precipitation_amount"))
         try:
             valid_at = datetime.fromisoformat(str(item["time"]).replace("Z", "+00:00"))
@@ -274,6 +275,7 @@ def parse_metno(payload: dict[str, Any], *, altitude_m: float | None = None) -> 
             "wet_bulb_c": wet_bulb_c(temp, humidity, pressure_at_altitude_hpa(sea_level_pressure, altitude_m)),
             "wind_speed_kmh": wind_ms * 3.6 if wind_ms is not None else None,
             "wind_gust_kmh": gust_ms * 3.6 if gust_ms is not None else None,
+            "wind_direction_deg": wind_direction if wind_direction is not None and 0 <= wind_direction <= 360 else None,
             "precipitation_mm": precip,
             "precipitation_period_hours": {"next_1_hours": 1, "next_6_hours": 6, "next_12_hours": 12}.get(period_key),
             "cloud_area_fraction_pct": finite(details.get("cloud_area_fraction")),
@@ -335,6 +337,38 @@ async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     if model_updated.tzinfo is None or model_updated.utcoffset() is None:
         raise ValueError(f"{area}: MET Norway model updated_at has no timezone")
     model_updated = model_updated.astimezone(timezone.utc)
+    units = meta.get("units") if isinstance(meta, dict) else None
+    expected_units = {
+        "air_temperature": "celsius",
+        "relative_humidity": "%",
+        "wind_speed": "m/s",
+        "wind_speed_of_gust": "m/s",
+        "precipitation_amount": "mm",
+        "air_pressure_at_sea_level": "hPa",
+        "cloud_area_fraction": "%",
+    }
+    if not isinstance(units, dict):
+        raise ValueError(f"{area}: MET Norway units metadata is missing")
+    unit_errors = {
+        key: {"expected": unit, "actual": units.get(key)}
+        for key, unit in expected_units.items()
+        if units.get(key) != unit
+    }
+    if unit_errors:
+        raise ValueError(f"{area}: MET Norway units contract mismatch: {json.dumps(unit_errors)}")
+    geometry = payload.get("geometry", {})
+    grid = geometry.get("coordinates") if isinstance(geometry, dict) else None
+    if not isinstance(grid, list) or len(grid) < 3:
+        raise ValueError(f"{area}: MET Norway model grid point is missing")
+    grid_lon, grid_lat, grid_alt = (finite(value) for value in grid[:3])
+    if (
+        grid_lon is None or grid_lat is None or grid_alt is None
+        or not -180 <= grid_lon <= 180 or not -90 <= grid_lat <= 90
+        or not -500 <= grid_alt <= 9000
+        or abs(grid_lon - coords["longitude"]) > 0.15
+        or abs(grid_lat - coords["latitude"]) > 0.15
+    ):
+        raise ValueError(f"{area}: MET Norway model grid point is invalid or outside the resort area")
     now = datetime.now(timezone.utc)
     model_age_seconds = (now - model_updated).total_seconds()
     if model_age_seconds < -300:
@@ -351,7 +385,7 @@ async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
     if future_hours < 168:
         raise ValueError(f"{area}: MET Norway future forecast coverage is only {future_hours:.1f} hours; minimum is 168")
     days = int(future_hours // 24)
-    return {"rows": rows, "retrieved_at": retrieved_at, "model_updated_at": model_updated.isoformat().replace("+00:00", "Z"), "source": "MET Norway Locationforecast 2.0 (global HRES)", "source_url": METNO_URL, "horizon_days": days, "freshness": "LIVE"}
+    return {"rows": rows, "retrieved_at": retrieved_at, "model_updated_at": model_updated.isoformat().replace("+00:00", "Z"), "model_grid_point": {"longitude": grid_lon, "latitude": grid_lat, "altitude_m": grid_alt}, "requested_point": {"longitude": coords["longitude"], "latitude": coords["latitude"], "altitude_m": coords["elevation_m"]}, "source": "MET Norway Locationforecast 2.0 (global HRES)", "source_url": METNO_URL, "horizon_days": days, "freshness": "LIVE"}
 
 
 async def fetch_elevations(client: httpx.AsyncClient) -> tuple[dict[str, Any], str | None]:

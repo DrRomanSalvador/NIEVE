@@ -179,3 +179,42 @@ test("decision log appends locally, escapes notes, exports and merges imports wi
   await expect(page.locator("#decision-data")).toContainText("Resultado observado · Panticosa");
   await expect(page.locator("#decision-data")).toContainText("Condición observada por el operador");
 });
+
+
+test("browser-local journal persists a decision and its manually observed outcome", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixtures[name]) });
+  });
+
+  await page.goto("/");
+  await page.locator('[data-tab="decisions"]').click();
+  await page.locator("#decision-kind").selectOption("decision");
+  await page.locator("#decision-resort").selectOption("Formigal");
+  await page.locator("#decision-alert").fill("Formigal-PRECIP-24H");
+  await page.locator("#decision-action").selectOption("act");
+  await page.locator("#decision-note").fill("Se decide inspeccionar el acceso antes de actuar.");
+  await page.locator("#decision-save").click();
+  await expect(page.locator("#decision-data")).toContainText("Decisión · Formigal");
+  await expect(page.locator("#decision-data")).toContainText("Formigal-PRECIP-24H");
+
+  await page.reload();
+  await page.locator('[data-tab="decisions"]').click();
+  await expect(page.locator("#decision-data")).toContainText("Se decide inspeccionar el acceso");
+
+  await page.locator("#decision-kind").selectOption("outcome");
+  await page.locator("#decision-action").selectOption("confirmed");
+  await page.locator("#decision-note").fill("La condición se observó en la revisión manual posterior.");
+  await page.locator("#decision-save").click();
+  await expect(page.locator("#decision-data")).toContainText("Resultado observado · Formigal");
+
+  const entries = await page.evaluate(() => JSON.parse(localStorage.getItem("nieve.decision-log.v1")));
+  expect(entries).toHaveLength(2);
+  expect(entries[0].alert_ref).toBe("Formigal-PRECIP-24H");
+  expect(entries[1].alert_ref).toBe("Formigal-PRECIP-24H");
+  expect(entries[0].verification).toBe("NOT_INDEPENDENTLY_VERIFIED");
+  expect(entries[0].snapshot_generated_at).toBe(generated);
+});

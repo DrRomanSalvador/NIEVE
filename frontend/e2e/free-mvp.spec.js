@@ -476,3 +476,34 @@ test("provider request error suppresses otherwise fresh resort forecast and aler
   await page.locator('[data-tab="trust"]').click();
   await expect(page.locator("#trust-data")).toContainText("Provider request failed.");
 });
+
+
+test("fresh last-good forecast remains evaluable after a retrieval error while the error stays visible", async ({ page }) => {
+  const data = structuredClone(fixtures);
+  data.reliability.source_status = data.reliability.source_status.map(source =>
+    source.id === "met_norway_formigal" ? { ...source, status: "error", reason: "HTTP 503 during latest retrieval" } : source
+  );
+  data.alerts.status = "EVALUATED";
+  data.alerts.alerts = [{
+    id: "Formigal-WIND-24H", area: "Formigal", type: "WIND_GUST_24H",
+    value_kmh: 72, threshold_kmh: 60, source: "MET Norway Locationforecast 2.0",
+    severity: "SCREENING", horizon: "24h",
+    window_start_utc: generated, window_end_utc: "2026-12-23T00:00:00Z"
+  }];
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
+  });
+
+  await page.goto("/");
+  await page.locator('[data-tab="trust"]').click();
+  await expect(page.locator("#trust-data")).toContainText("HTTP 503 during latest retrieval");
+  await page.locator('[data-tab="forecast"]').click();
+  await expect(page.locator("#forecast-data")).toContainText("Vigente");
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data")).toContainText("Formigal");
+  await expect(page.locator("#alerts-data")).toContainText("Registrar decisión");
+});

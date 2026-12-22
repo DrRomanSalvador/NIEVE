@@ -216,6 +216,8 @@ def build_reliability_contract(
     if (
         forecast_age is None
         or forecast_age < 0
+        or forecast_rows < 48
+        or forecast_rows != sum(per_area_rows.values())
         or (not resort_feeds and not legacy_aggregate)
         or (resort_feeds and len(resort_feeds) < 2)
         or not area_coverage_ok
@@ -1467,6 +1469,18 @@ def require_publication_ready(readiness: dict[str, Any]) -> dict[str, Any]:
     return readiness
 
 
+def parse_aware_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
 def readiness_snapshot() -> dict[str, Any]:
     counts = {}
     contract_count = 0
@@ -1558,7 +1572,7 @@ def readiness_snapshot() -> dict[str, Any]:
                     blocked_areas[area].append(f"source_{source_status}")
                 if str(bundle.get("freshness", "")).upper() != "LIVE":
                     blocked_areas[area].append(f"model_{str(bundle.get('freshness') or 'unknown').lower()}")
-                model_updated = parse_time(bundle.get("model_updated_at"))
+                model_updated = parse_aware_timestamp(bundle.get("model_updated_at"))
                 if model_updated is None:
                     blocked_areas[area].append("model_timestamp_missing_or_invalid")
                 else:

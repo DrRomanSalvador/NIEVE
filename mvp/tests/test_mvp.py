@@ -29,7 +29,7 @@ def metno_payload(hours: int = 200) -> dict:
                 "next_1_hours": {"summary": {"symbol_code": "snow"}, "details": {"precipitation_amount": 1.5}},
             },
         })
-    return {"properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat(), "units": {"air_temperature": "celsius", "relative_humidity": "%", "wind_speed": "m/s", "wind_speed_of_gust": "m/s", "precipitation_amount": "mm", "air_pressure_at_sea_level": "hPa", "cloud_area_fraction": "%"}}, "timeseries": timeseries}}
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-0.3928, 42.7625, 1800]}, "properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat(), "units": {"air_temperature": "celsius", "relative_humidity": "%", "wind_speed": "m/s", "wind_speed_of_gust": "m/s", "precipitation_amount": "mm", "air_pressure_at_sea_level": "hPa", "cloud_area_fraction": "%"}}, "timeseries": timeseries}}
 
 
 def valid_products() -> dict:
@@ -541,7 +541,9 @@ def test_fetch_metno_rejects_forecast_with_less_than_seven_future_days(monkeypat
 
 def test_fetch_metno_accepts_at_least_seven_future_days(monkeypatch):
     async def fake_get_json(_client, _url, *, params=None):
-        return metno_payload(220), server.now_utc()
+        payload = metno_payload(220)
+        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
+        return payload, server.now_utc()
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))
     assert result["horizon_days"] >= 7
@@ -551,7 +553,9 @@ def test_fetch_metno_requests_four_decimal_coordinates_and_station_altitude(monk
 
     async def fake_get_json(_client, _url, *, params=None):
         captured.update(params or {})
-        return metno_payload(220), server.now_utc()
+        payload = metno_payload(220)
+        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], params["altitude"]]
+        return payload, server.now_utc()
 
     monkeypatch.setattr(server, "get_json", fake_get_json)
     result = asyncio.run(server.fetch_metno(object(), "Panticosa"))

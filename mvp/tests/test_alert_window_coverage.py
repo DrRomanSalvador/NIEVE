@@ -25,7 +25,8 @@ def test_alerts_require_contiguous_complete_24h_coverage():
     )
 
     assert result["status"] == "PARTIAL"
-    assert "24h_window_incomplete" in result["reason"]
+    assert "24h_precipitation_window_incomplete" in result["reason"]
+    assert "24h_wind_window_incomplete" in result["reason"]
     assert result["alerts"] == []
 
 

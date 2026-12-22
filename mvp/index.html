@@ -45,7 +45,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <button data-tab="trust">Fiabilidad</button>
 </nav>
 <section id="cockpit" class="view">
-<div class="panel"><h1>Cockpit</h1><p id="cockpit-status">Sin dato</p><div class="grid"><div><div class="muted">Contratos válidos</div><div class="metric" id="kpi-contracts">sin dato</div></div><div><div class="muted">Pasos de previsión</div><div class="metric" id="kpi-rows">sin dato</div></div><div><div class="muted">Horizonte</div><div class="metric" id="kpi-days">sin dato</div></div><div><div class="muted">Alertas 24 h</div><div class="metric" id="kpi-alerts">sin dato</div></div></div><h3>Resumen por estación</h3><div id="cockpit-resorts" class="grid"></div><div id="meta-cockpit" class="meta">Fuente y actualización: sin dato</div></div>
+<div class="panel"><h1>Cockpit</h1><p id="cockpit-status">Sin dato</p><div class="actions"><button id="refresh-data" type="button">Consultar última captura</button></div><p id="data-status" class="muted" aria-live="polite">Esperando la primera consulta de datos.</p><div class="grid"><div><div class="muted">Contratos válidos</div><div class="metric" id="kpi-contracts">sin dato</div></div><div><div class="muted">Pasos de previsión</div><div class="metric" id="kpi-rows">sin dato</div></div><div><div class="muted">Horizonte</div><div class="metric" id="kpi-days">sin dato</div></div><div><div class="muted">Alertas 24 h</div><div class="metric" id="kpi-alerts">sin dato</div></div></div><h3>Resumen por estación</h3><div id="cockpit-resorts" class="grid"></div><div id="meta-cockpit" class="meta">Fuente y actualización: sin dato</div></div>
 </section>
 <section id="actual" class="view" hidden><div class="panel"><h2>Estado actual</h2><p class="notice">Los valores siguientes son el primer paso de la previsión MET Norway; no son observaciones de estación ni mediciones de nieve.</p><div id="actual-data">sin dato</div><div id="meta-actual" class="meta"></div></div></section>
 <section id="forecast" class="view" hidden><div class="panel"><h2>Previsión</h2><div id="forecast-data">sin dato</div><div id="meta-forecast" class="meta"></div></div></section>
@@ -93,7 +93,19 @@ function areaCards(areas){return Object.entries(areas||{}).map(([area,row])=>"<a
 function renderAlerts(a){const items=a.alerts||[];return items.length?items.map(x=>"<article class='alert-card'><div class='source-head'><b>"+esc(x.area)+" · "+esc(String(x.type||"Alerta").replaceAll("_"," "))+"</b><span class='source-badge "+(String(x.severity).toLowerCase()==="high"?"error":"stale")+"'>"+esc(x.severity||"sin severidad")+"</span></div><div>"+esc(x.value_mm!=null?fmt(x.value_mm)+" mm":x.value_kmh!=null?fmt(x.value_kmh)+" km/h":"sin valor")+" · "+esc(x.horizon||"24h")+"</div><div class='source-detail'>Ventana: "+esc(x.window_hours)+" h · Fuente: "+esc(x.source)+" · Clasificación: no oficial.</div></article>").join(""):"<p class='missing'>No hay alertas de cribado publicadas. Esto no equivale a ausencia de riesgo.</p>"}
 function renderPlanner(p){return Object.entries(p.areas||{}).map(([area,x])=>"<article class='data-card'><h3>"+esc(area)+"</h3><div class='metric-card'><span>Horas favorables estimadas</span><strong>"+unit(x.favourable_forecast_hours_screening,"h",0)+"</strong></div><p>"+esc(x.status||"sin dato")+"</p><p class='source-detail'>"+esc(x.reason||"Ventana meteorológica candidata; comprobar límites técnicos y autorización.")+"</p></article>").join("")||"<p class='missing'>Sin datos de planificador.</p>"}
 let contracts={},mapInstance=null,mapLayer=null;
-async function get(name){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);try{const r=await fetch("/data/"+name+".json",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(timer)}}
+async function get(name){
+ const paths=["/data/"+name+".json","./data/current/"+name+".json"];
+ let lastError=null;
+ for(const path of paths){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
+  try{
+   const r=await fetch(path,{cache:"no-store",signal:controller.signal});
+   if(!r.ok)throw Error("HTTP "+r.status+" · "+path);
+   return await r.json();
+  }catch(error){lastError=error}finally{clearTimeout(timer)}
+ }
+ throw lastError||Error("contract_unavailable:"+name);
+}
 function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Actualización UTC: "+show(obj?.generated_at)}
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
@@ -150,7 +162,39 @@ function renderPrintDocument(){
  "<section class='report-section'><h2>5. Fiabilidad de fuentes</h2><h3>Fuentes consultadas</h3>"+table(["Fuente","Estado","Último éxito","Motivo"],active)+"<h3>Fuentes bloqueadas</h3>"+table(["Fuente","Estado","Motivo"],blocked)+"</section>"+
  "<div class='report-footer'>NIEVE · MET Norway Locationforecast 2.0 · OpenTopoData · OpenStreetMap. Los datos ausentes se muestran como sin dato. No sustituye mediciones ni procedimientos operativos.</div>"
 }
-async function boot(){try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);try{const r=await fetch("/api/contracts",{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("HTTP "+r.status);contracts=await r.json()}finally{clearTimeout(timer)}}catch(e){await Promise.all(names.map(async n=>{try{contracts[n]=await get(n)}catch(err){contracts[n]=null}}))}render();const id=decodeURIComponent(location.hash.slice(1));const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');if(tab)tab.click()}
+async function loadContracts(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);
+ try{
+  const response=await fetch("/api/contracts",{cache:"no-store",signal:controller.signal});
+  if(response.ok)return await response.json();
+ }catch(_){/* Static hosting has no API route; use the published JSON contracts below. */}
+ finally{clearTimeout(timer)}
+ const entries=await Promise.all(names.map(async name=>[name,await get(name)]));
+ return Object.fromEntries(entries);
+}
+async function refreshContracts(initial=false){
+ const status=$("data-status");
+ if(status)status.textContent="Consultando la última captura publicada…";
+ try{
+  const next=await loadContracts();
+  contracts=next;
+  render();
+  const generated=contracts.forecast?.generated_at||contracts.conditions?.generated_at||"sin dato";
+  if(status)status.textContent="Consulta completada "+new Date().toLocaleTimeString("es-ES")+" · edición de datos: "+generated+" · actualización automática de consulta cada 5 min; la descarga de fuentes es horaria y depende de su disponibilidad.";
+ }catch(error){
+  if(status)status.textContent=(initial?"Primera carga":"Nueva consulta")+" no disponible; se conserva la última captura visible. "+String(error?.message||"");
+ }
+}
+async function boot(){
+ await refreshContracts(true);
+ const id=decodeURIComponent(location.hash.slice(1));
+ const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');
+ if(tab)tab.click();
+ $("refresh-data").addEventListener("click",()=>refreshContracts(false));
+ window.setInterval(()=>{if(document.visibilityState==="visible")refreshContracts(false)},5*60*1000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshContracts(false)});
+ window.addEventListener("online",()=>refreshContracts(false));
+}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==b.dataset.tab);history.replaceState(null,"","#"+b.dataset.tab);if(b.dataset.tab==="map-panel"){renderMap();if(mapInstance)setTimeout(()=>mapInstance.invalidateSize(),50)}}));
 window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1));const tab=document.querySelector('[data-tab="'+CSS.escape(id)+'"]');if(tab)tab.click()});
 $("geocode-form").addEventListener("submit",async e=>{e.preventDefault();const q=$("geocode-query").value.trim();if(q.length<2)return;$("map-result").textContent="Buscando…";try{const r=await fetch("/api/geocode?q="+encodeURIComponent(q));const d=await r.json();$("map-result").textContent=d.status==="AVAILABLE"?d.results.map(x=>x.display_name).join(" · "):"Nominatim: "+show(d.reason);if(d.results?.[0]&&mapInstance)mapInstance.setView([Number(d.results[0].lat),Number(d.results[0].lon)],13)}catch(_){$("map-result").textContent="Búsqueda no disponible; intenta más tarde."}});

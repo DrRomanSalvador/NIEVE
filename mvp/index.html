@@ -255,7 +255,7 @@ function isDecisionEntry(x){
   ["monitor","act","no_action","confirmed","not_confirmed","unknown"].includes(x.action)&&
   typeof x.note==="string"&&x.note.length<=3000&&
   (x.alert_ref===null||typeof x.alert_ref==="string"&&x.alert_ref.length<=160)&&
-  (x.snapshot_generated_at===null||typeof x.snapshot_generated_at==="string")&&
+  (x.snapshot_generated_at===null||typeof x.snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.snapshot_generated_at))&&
   (x.forecast_model_updated_at===null||typeof x.forecast_model_updated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_model_updated_at))&&
   (x.forecast_retrieved_at===null||typeof x.forecast_retrieved_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_retrieved_at))&&
   (x.alerts_snapshot_generated_at===null||typeof x.alerts_snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.alerts_snapshot_generated_at))&&
@@ -267,7 +267,7 @@ function isDecisionEntry(x){
 }
 function renderDecisionLog(){
  let entries;
- try{entries=readDecisionLog().sort((a,b)=>b.created_at.localeCompare(a.created_at))}
+ try{entries=readDecisionLog().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
  catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
  $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Modelo: "+esc(x.forecast_model_updated_at||"sin dato")+" · Estado previsión: "+esc(x.forecast_freshness)+" · Alertas: "+esc(x.alert_evaluation_status)+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
  const status=$("decision-status");if(status)status.textContent=entries.length+" entradas guardadas en este navegador · "+(entries[0]?"última: "+entries[0].created_at:"sin actividad");

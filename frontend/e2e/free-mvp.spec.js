@@ -527,4 +527,5 @@ test("fresh last-good forecast remains evaluable after a retrieval error while t
   await page.locator('[data-tab="alerts"]').click();
   await expect(page.locator("#alerts-data")).toContainText("Formigal");
   await expect(page.locator("#alerts-data")).toContainText("Registrar decisión");
+  await expect(page.locator("#alerts-data")).toContainText("Última consulta fallida; se conserva el último modelo aún vigente para: Formigal.");
 });

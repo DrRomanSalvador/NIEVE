@@ -476,7 +476,7 @@ def test_manual_refresh_is_disabled_without_configured_token(monkeypatch):
     from fastapi import HTTPException
     monkeypatch.setattr(server, "REFRESH_TOKEN", "")
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(server.manual_refresh())
+        asyncio.run(server.manual_refresh(None))
     assert exc.value.status_code == 404
     assert exc.value.detail == "manual_refresh_disabled"
 

@@ -245,9 +245,11 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
 
         user_agent = os.getenv(
             "MET_NORWAY_USER_AGENT",
-            "NIEVE/0.1 https://github.com/aramonnieve/NIEVE dr.salvadorroman@gmail.com",
+            "NIEVE/0.1 https://github.com/aramonnieve/NIEVE",
         ).strip()
-        if not user_agent or not re.search(r"[^\s@]+@[^\s@]+\.[^\s@]+", user_agent):
+        has_email_contact = bool(re.search(r"[^\s@]+@[^\s@]+\.[^\s@]+", user_agent))
+        has_issue_tracker = bool(re.search(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?", user_agent))
+        if not user_agent or not (has_email_contact or has_issue_tracker):
             return {
                 "status": "UNAVAILABLE", "resort": resort, "rows": [],
                 "metadata": {"source_id": SOURCE_ID, "error_code": "MET_NORWAY_USER_AGENT_CONTACT_REQUIRED"},

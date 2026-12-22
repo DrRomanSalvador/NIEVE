@@ -305,7 +305,9 @@ function renderDecisionLog(){
 function saveDecisionEntry(){
  const note=$("decision-note").value.trim();
  const kind=$("decision-kind").value,action=$("decision-action").value,resort=$("decision-resort").value;
+ const alertRef=$("decision-alert").value.trim();
  if(!note){$("decision-status").textContent="Añade una nota que describa la decisión o el resultado.";return}
+ if(kind==="outcome"&&!alertRef){$("decision-status").textContent="Para evaluar un aviso, indica su referencia de alerta.";return}
  if((kind==="decision"&&!["monitor","act","no_action"].includes(action))||(kind==="outcome"&&!["confirmed","not_confirmed","unknown"].includes(action))){$("decision-status").textContent="El tipo de anotación y la acción/resultado no son coherentes.";return}
  let entries;try{entries=readDecisionLog()}catch(error){$("decision-status").textContent=String(error.message||error);return}
  if(entries.length>=10000){$("decision-status").textContent="Límite local de 10.000 entradas alcanzado. Exporta el registro antes de continuar.";return}
@@ -315,7 +317,7 @@ function saveDecisionEntry(){
   id:crypto.randomUUID?crypto.randomUUID():"nieve-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(x=>x.toString(16).padStart(2,"0")).join(""),
   created_at:new Date().toISOString(),
   kind,resort,action,note,
-  alert_ref:$("decision-alert").value.trim()||null,
+  alert_ref:alertRef||null,
   snapshot_generated_at:forecast.generated_at||null,
   forecast_model_updated_at:resort==="Both"?null:forecast.areas?.[resort]?.model_updated_at||null,
   forecast_retrieved_at:resort==="Both"?null:forecast.areas?.[resort]?.retrieved_at||null,

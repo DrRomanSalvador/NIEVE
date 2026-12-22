@@ -386,7 +386,7 @@ def install_ready_contracts(
 
     def rows(count):
         return [{
-            "valid_at": (datetime.now(timezone.utc) + timedelta(hours=index)).isoformat(),
+            "valid_at": (datetime.now(timezone.utc) + timedelta(hours=index if index < 24 else 24 + (index - 24) * 6)).isoformat(),
             "temperature_c": -2.0,
             "relative_humidity_pct": 80.0,
             "wind_speed_kmh": 20.0,

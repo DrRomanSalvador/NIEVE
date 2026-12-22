@@ -39,6 +39,7 @@ def test_six_hour_forecast_intervals_cover_a_full_24h_alert_window():
     )
 
     precipitation = next(alert for alert in result["alerts"] if alert["type"] == "PRECIPITATION")
-    assert result["status"] == "EVALUATED"
+    assert result["status"] == "PARTIAL"
     assert precipitation["value_mm"] == 20.0
     assert precipitation["window_hours"] == 24
+    assert "24h_wind_window_incomplete" in result["reason"]

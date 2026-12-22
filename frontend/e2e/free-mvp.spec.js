@@ -69,7 +69,10 @@ const fixtures = {
         Panticosa: { temperature_c: 24, relative_humidity_pct: 24, wind_speed_kmh: 24, wet_bulb_c: 24, precipitation_mm: 24 }
       }
     },
-    sources: [{ id: "met_norway_formigal", name: "MET Norway · Formigal", status: "available", last_ok: generated }],
+    sources: [
+      { id: "met_norway_formigal", name: "MET Norway · Formigal", status: "available", last_ok: generated },
+      { id: "met_norway_panticosa", name: "MET Norway · Panticosa", status: "available", last_ok: generated }
+    ],
     blocked_sources: [{ id: "aemet", name: "AEMET", status: "blocked", reason: "No adapter configured." }] }
 };
 

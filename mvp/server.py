@@ -34,11 +34,11 @@ OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OSM_MAP_URL = "https://api.openstreetmap.org/api/0.6/map"
-OSM_MAP_BBOXES = {"Formigal": "-0.410,42.750,-0.375,42.780", "Panticosa": "-0.295,42.690,-0.255,42.720"}
+OSM_MAP_BBOXES = {"Formigal": "-0.420,42.740,-0.330,42.800", "Panticosa": "-0.295,42.690,-0.255,42.720"}
 CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
 AREAS = {
-    "Formigal": {"latitude": 42.7625, "longitude": -0.3928, "elevation_m": 1800},
-    "Panticosa": {"latitude": 42.7044, "longitude": -0.2753, "elevation_m": 1850},
+    "Formigal": {"latitude": 42.7771, "longitude": -0.3593, "elevation_m": 1800, "elevation_source": "operator_supplied_forecast_point"},
+    "Panticosa": {"latitude": 42.7044, "longitude": -0.2753},
 }
 BLOCKED_SOURCES = [
     {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license not assessed", "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
@@ -385,6 +385,24 @@ def metno_terms_accepted() -> bool:
     return os.getenv("METNO_TERMS_ACCEPTED", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _forecast_cache_matches_request(cached: dict[str, Any], area: str) -> bool:
+    requested = cached.get("requested_point")
+    if not isinstance(requested, dict):
+        return False
+    coords = AREAS[area]
+    try:
+        if abs(float(requested.get("latitude")) - coords["latitude"]) > 0.001:
+            return False
+        if abs(float(requested.get("longitude")) - coords["longitude"]) > 0.001:
+            return False
+        expected_altitude = coords.get("elevation_m")
+        if expected_altitude is not None:
+            return abs(float(requested.get("altitude_m")) - float(expected_altitude)) <= 1
+        return requested.get("altitude_source") == "MET Norway model grid elevation"
+    except (TypeError, ValueError):
+        return False
+
+
 async def fetch_metno(
     client: httpx.AsyncClient,
     area: str,
@@ -394,18 +412,21 @@ async def fetch_metno(
     if not metno_terms_accepted():
         raise RuntimeError("METNO_TERMS_ACCEPTANCE_REQUIRED: an authorized human must accept MET Norway Terms of Service before API use")
     coords = AREAS[area]
+    requested_altitude = finite(coords.get("elevation_m"))
+    request_params = {
+        "lat": round(coords["latitude"], 4),
+        "lon": round(coords["longitude"], 4),
+    }
+    if requested_altitude is not None:
+        request_params["altitude"] = int(round(requested_altitude))
     payload, retrieved_at, response_headers, not_modified = await get_json(
         client, METNO_URL,
-        params={
-            "lat": round(coords["latitude"], 4),
-            "lon": round(coords["longitude"], 4),
-            "altitude": int(coords["elevation_m"]),
-        },
+        params=request_params,
         if_modified_since=(cached_bundle or {}).get("last_modified"),
     )
     if not_modified:
-        if not isinstance(cached_bundle, dict):
-            raise ValueError(f"{area}: provider returned 304 without a cached forecast")
+        if not isinstance(cached_bundle, dict) or not _forecast_cache_matches_request(cached_bundle, area):
+            raise ValueError(f"{area}: provider returned 304 without a compatible cached forecast")
         cached = dict(cached_bundle)
         raw_model_updated = cached.get("model_updated_at")
         if not isinstance(raw_model_updated, str):
@@ -475,7 +496,8 @@ async def fetch_metno(
         raise ValueError(f"{area}: MET Norway model updated_at is in the future")
     if model_age_seconds > 12 * 60 * 60:
         raise ValueError(f"{area}: MET Norway model run is older than 12 hours")
-    rows = parse_metno(payload, altitude_m=coords["elevation_m"])
+    effective_altitude = requested_altitude if requested_altitude is not None else grid_alt
+    rows = parse_metno(payload, altitude_m=effective_altitude)
     valid_times = [datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) for row in rows]
     now = datetime.now(timezone.utc)
     first_valid, last_valid = min(valid_times), max(valid_times)
@@ -493,7 +515,12 @@ async def fetch_metno(
         "last_modified": response_headers.get("last-modified"),
         "cache_control": response_headers.get("cache-control"),
         "model_grid_point": {"longitude": grid_lon, "latitude": grid_lat, "altitude_m": grid_alt},
-        "requested_point": {"longitude": coords["longitude"], "latitude": coords["latitude"], "altitude_m": coords["elevation_m"]},
+        "requested_point": {
+            "longitude": coords["longitude"],
+            "latitude": coords["latitude"],
+            "altitude_m": effective_altitude,
+            "altitude_source": coords.get("elevation_source") or "MET Norway model grid elevation",
+        },
         "source": "MET Norway Locationforecast 2.0",
         "model_basis": "Global high-resolution ECMWF forecast model for locations outside the Nordic region",
         "source_url": METNO_URL,
@@ -1084,7 +1111,7 @@ async def refresh_all() -> dict[str, Any]:
         areas_to_fetch = []
         for area in AREAS:
             cached = previous_forecasts.get(area) if isinstance(previous_forecasts, dict) else None
-            if isinstance(cached, dict) and _metno_request_cooldown_active(cached, now_dt):
+            if isinstance(cached, dict) and _forecast_cache_matches_request(cached, area) and _metno_request_cooldown_active(cached, now_dt):
                 reused = dict(cached)
                 reused["cooldown_reused"] = True
                 try:
@@ -1127,7 +1154,16 @@ async def refresh_all() -> dict[str, Any]:
         errors = {}
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
             results = await asyncio.gather(
-                *(fetch_metno(client, area, cached_bundle=previous_forecasts.get(area)) for area in areas_to_fetch),
+                *(fetch_metno(
+                    client, area,
+                    cached_bundle=(
+                        previous_forecasts.get(area)
+                        if isinstance(previous_forecasts, dict)
+                        and isinstance(previous_forecasts.get(area), dict)
+                        and _forecast_cache_matches_request(previous_forecasts[area], area)
+                        else None
+                    ),
+                ) for area in areas_to_fetch),
                 return_exceptions=True,
             )
             for area, result in zip(areas_to_fetch, results):

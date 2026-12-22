@@ -258,13 +258,13 @@ def test_overpass_failure_uses_bounded_osm_map_api_fallback():
 
 def test_met_norway_age_ten_minutes_is_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
-    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=10)).isoformat(), "freshness_minutes": 720}
+    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=10)).isoformat(), "freshness_minutes": server.MAX_MODEL_AGE_MINUTES}
     assert server.classify_source_status(record, now)["status"] == "available"
 
 
 def test_met_norway_age_thirteen_hours_is_stale():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
-    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=750)).isoformat(), "freshness_minutes": 720}
+    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=750)).isoformat(), "freshness_minutes": server.MAX_MODEL_AGE_MINUTES}
     assert server.classify_source_status(record, now)["status"] == "stale"
 
 
@@ -538,7 +538,7 @@ def test_met_norway_age_thirteen_hours_is_stale():
         "name": "MET Norway",
         "state": "LIVE",
         "retrieved_at": (now - timedelta(minutes=750)).isoformat(),
-        "freshness_minutes": 720,
+        "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
     }
     assert server.classify_source_status(record, now)["status"] == "stale"
 
@@ -633,7 +633,7 @@ def test_fetch_metno_rejects_stale_model_run(monkeypatch):
         return payload, server.now_utc(), {}, False
 
     monkeypatch.setattr(server, "get_json", fake_get_json)
-    with pytest.raises(ValueError, match="older than 12 hours"):
+    with pytest.raises(ValueError, match="older than 8 hours"):
         asyncio.run(server.fetch_metno(object(), "Formigal"))
 
 
@@ -815,7 +815,7 @@ def test_source_status_preserves_licence_attribution_and_terms_provenance():
         "state": "LIVE",
         "retrieved_at": stamp,
         "source_updated_at": stamp,
-        "freshness_minutes": 720,
+        "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
         "source_url": server.METNO_URL,
         "license": "CC BY 4.0",
         "license_status": "CC_BY_4_0; MET_NO_TERMS_ACCEPTANCE_REQUIRED",
@@ -888,3 +888,27 @@ def test_formigal_forecast_uses_configured_operator_point_and_altitude(monkeypat
     assert result["requested_point"]["altitude_source"] == "operator_supplied_forecast_point"
     assert result["requested_point"]["coordinate_source"] == "user_supplied"
     assert result["model_grid_point"]["altitude_m"] == 1720
+
+
+def test_met_norway_forecast_is_stale_after_eight_hours():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record = {
+        "id": "MET_NORWAY",
+        "name": "MET Norway",
+        "state": "LIVE",
+        "retrieved_at": (now - timedelta(hours=9)).isoformat(),
+        "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
+    }
+    assert server.classify_source_status(record, now)["status"] == "stale"
+
+
+def test_met_norway_forecast_remains_available_within_eight_hour_grace():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    record = {
+        "id": "MET_NORWAY",
+        "name": "MET Norway",
+        "state": "LIVE",
+        "retrieved_at": (now - timedelta(hours=7)).isoformat(),
+        "freshness_minutes": server.MAX_MODEL_AGE_MINUTES,
+    }
+    assert server.classify_source_status(record, now)["status"] == "available"

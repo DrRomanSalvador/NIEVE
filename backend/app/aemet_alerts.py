@@ -188,6 +188,19 @@ def parse_cap_message(xml_text: str, *, now: datetime | None = None) -> dict:
             "active": temporal_status == "ACTIVE" and _child_text(root, "status") == "Actual"
                       and _child_text(root, "msgType") in {"Alert", "Update"},
         })
+    message_type = _child_text(root, "msgType")
+    if not infos and message_type in {"Update", "Cancel"}:
+        records.append({
+            "identifier": _child_text(root, "identifier"),
+            "references": references,
+            "sender": _child_text(root, "sender"),
+            "sent": _child_text(root, "sent"),
+            "status": _child_text(root, "status"),
+            "message_type": message_type,
+            "temporal_status": "CANCELLED" if message_type == "Cancel" else "UNKNOWN",
+            "areas": [],
+            "active": False,
+        })
     return {
         "source_id": SOURCE_ID,
         "format": "AEMET_CAP_1_2",

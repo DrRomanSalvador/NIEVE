@@ -238,10 +238,10 @@ test("published forecast expires in the browser and stale-area alerts and planne
   const data = structuredClone(fixtures);
   data.alerts = {
     ...data.alerts,
-    status: "AVAILABLE",
+    status: "EVALUATED",
     alerts: [
-      { area: "Formigal", type: "WIND_GUST", value_kmh: 72, horizon: "24h", source: "MET Norway" },
-      { area: "Panticosa", type: "PRECIPITATION", value_mm: 25, horizon: "24h", source: "MET Norway" }
+      { id: "Formigal-WIND-24H", area: "Formigal", type: "WIND_GUST", value_kmh: 72, horizon: "24h", source: "MET Norway" },
+      { id: "Panticosa-PRECIP-24H", area: "Panticosa", type: "PRECIPITATION", value_mm: 25, horizon: "24h", source: "MET Norway" }
     ]
   };
   await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
@@ -251,6 +251,11 @@ test("published forecast expires in the browser and stale-area alerts and planne
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
   });
   await page.goto("/");
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data [data-log-alert]")).toHaveCount(2);
+  await page.locator("#alerts-data [data-log-alert]").first().click();
+  await expect(page.locator("#decision-alert")).toHaveValue("Formigal-WIND-24H");
+  await expect(page.locator("#decision-resort")).toHaveValue("Formigal");
   await page.evaluate(() => {
     const originalNow = Date.now;
     Date.now = () => originalNow() + 9 * 60 * 60 * 1000;

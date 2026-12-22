@@ -47,7 +47,7 @@ def _payload(times=None):
     for offset in times:
         step = 1 if default_hourly or offset <= 1 else 6
         rows.append(_entry(start + timedelta(hours=offset), step=step))
-    return {"type": "Feature", "properties": {"timeseries": rows}}
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-0.3928, 42.7625, 1800.0]}, "properties": {"timeseries": rows}}
 
 
 @pytest.fixture(autouse=True)
@@ -353,3 +353,19 @@ def test_fetch_without_provider_update_timestamp_is_degraded(monkeypatch):
     assert result["status"] == "DEGRADED"
     assert result["metadata"]["source_updated_at"] is None
     assert result["metadata"]["stale"] is True
+
+
+
+def test_parser_rejects_grid_point_that_does_not_match_requested_resort():
+    payload = _payload([0, 1])
+    payload["geometry"]["coordinates"] = [-3.0, 42.7, 1800.0]
+    with pytest.raises(ValueError, match="grid_point_mismatch"):
+        provider.parse_locationforecast(payload, requested_lat=42.7625, requested_lon=-0.3928)
+
+
+def test_parser_marks_missing_grid_point_unavailable():
+    payload = _payload([0, 1])
+    payload.pop("geometry")
+    parsed = provider.parse_locationforecast(payload)
+    assert parsed["metadata"]["provider_grid_point"] is None
+    assert parsed["metadata"]["grid_point_status"] == "unavailable"

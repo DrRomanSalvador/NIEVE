@@ -1,6 +1,6 @@
 # NIEVE Free-source MVP
 
-This is a read-only decision-support dashboard for Formigal and Panticosa, built around public data sources and a six-hour forecast refresh pipeline. It is not the calibrated snowpack predictor in the main backend.
+This is a public-source decision-support dashboard for Formigal and Panticosa, built around public data sources and a six-hour weather-forecast refresh pipeline. A browser-local journal records manually entered decisions and outcomes; it is not shared or centrally persisted. It is not the calibrated snowpack predictor in the main backend.
 
 ## What it publishes
 
@@ -43,6 +43,12 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 - OSM geometry is cached for up to 24 hours; elevation data for up to seven days. Partial provider responses use shorter retry windows.
 - Up to 168 six-hour refresh snapshots (about 42 days) are retained in the deployment data branch. Each snapshot stores forecast and alert-evaluation status/count; it does not record operator decisions or observed outcomes and is not a scientific backtest dataset.
 - Refresh is best-effort. There is no uptime SLA, guaranteed alert delivery or push notification service.
+
+## Operator decision log
+
+The browser dashboard includes a manual decision/outcome journal. Entries capture the resort, entry type, action/result, optional alert reference, operator note, and the forecast snapshot/model timestamps visible when the entry is created. The interface does not edit or delete entries; imports merge by entry ID and reject malformed or duplicate IDs.
+
+**Storage boundary:** this journal is stored in the current browser's localStorage only. It is not sent to NIEVE, shared with another operator, synchronized between devices, backed up by the service, or tamper-evident. Browser data clearing, private browsing, storage eviction, or device loss can remove it. Export JSON backups and store them under the operator's own records policy. Imported notes are human-entered evidence and are not independently verified by NIEVE. This is not a central audit trail or an operational incident-management system.
 
 ## Run locally
 

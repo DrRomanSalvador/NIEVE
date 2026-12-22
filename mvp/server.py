@@ -391,7 +391,7 @@ async def fetch_metno(
         cached["retrieved_at"] = retrieved_at
         cached["expires_at"] = _http_date_iso(response_headers.get("expires")) or cached.get("expires_at")
         cached["last_modified"] = response_headers.get("last-modified") or cached.get("last_modified")
-        cached["freshness"] = "STALE" if age_seconds > 12 * 60 * 60 else "LIVE"
+        cached["freshness"] = "ERROR" if age_seconds < 0 else ("STALE" if age_seconds > 12 * 60 * 60 else "LIVE")
         return cached
     if not isinstance(payload, dict):
         raise ValueError(f"{area}: MET Norway response body is missing")
@@ -440,7 +440,7 @@ async def fetch_metno(
         raise ValueError(f"{area}: MET Norway model grid point is invalid or outside the resort area")
     now = datetime.now(timezone.utc)
     model_age_seconds = (now - model_updated).total_seconds()
-    if model_age_seconds < -300:
+    if model_age_seconds < 0:
         raise ValueError(f"{area}: MET Norway model updated_at is in the future")
     if model_age_seconds > 12 * 60 * 60:
         raise ValueError(f"{area}: MET Norway model run is older than 12 hours")
@@ -928,8 +928,18 @@ def _metno_request_cooldown_active(
         retrieved = datetime.fromisoformat(str(bundle["retrieved_at"]).replace("Z", "+00:00"))
         if retrieved.tzinfo is None or retrieved.utcoffset() is None:
             return False
-        age = ((now or datetime.now(timezone.utc)).astimezone(timezone.utc) - retrieved.astimezone(timezone.utc)).total_seconds() / 60
-        return 0 <= age < minimum_interval_minutes
+        retrieved = retrieved.astimezone(timezone.utc)
+        not_before = retrieved + timedelta(minutes=minimum_interval_minutes)
+        expires_raw = bundle.get("expires_at")
+        if isinstance(expires_raw, str) and expires_raw:
+            try:
+                expires = datetime.fromisoformat(expires_raw.replace("Z", "+00:00"))
+                if expires.tzinfo is not None and expires.utcoffset() is not None:
+                    not_before = max(not_before, expires.astimezone(timezone.utc))
+            except ValueError:
+                pass
+        current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        return retrieved <= current < not_before
     except (KeyError, TypeError, ValueError):
         return False
 

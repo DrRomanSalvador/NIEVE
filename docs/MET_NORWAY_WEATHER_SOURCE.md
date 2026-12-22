@@ -25,7 +25,8 @@ Official references:
 - Outside the Nordic region, Locationforecast is updated approximately every six hours.
 - The product FAQ requires at least three hours between identical requests outside the Nordic region.
 - NIEVE caches each resort coordinate for at least 10,800 seconds and extends that interval when the provider's `Expires` header requires it.
-- The current cache is process-local. The repository Dockerfile starts one Uvicorn worker by default; multi-worker or multi-replica deployments are not supported for this adapter until a shared cache is added. A process restart resets the cache.
+- The frontend requests the feed on initial load, station change, manual refresh and a three-hour timer. The current cache is process-local and is not persisted to PostgreSQL; no historical MET Norway archive is created.
+- The repository Dockerfile starts one Uvicorn worker by default; multi-worker or multi-replica deployments are not supported for this adapter until a shared cache is added. A process restart resets the cache.
 - After cache expiry, NIEVE sends `If-Modified-Since` when a `Last-Modified` value is available.
 - Source update time and local retrieval time are separate fields. Missing or stale source timestamps produce a degraded status.
 - A failed refresh may return a cached response only while it remains within the local 18-hour stale window; it is marked `DEGRADED`. Older data are not presented as current.

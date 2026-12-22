@@ -694,12 +694,24 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             partial.append(f"{area}:forecast_missing")
             continue
         try:
-            start = datetime.fromisoformat(str(rows[0]["valid_at"]).replace("Z", "+00:00"))
-            if start.tzinfo is None or start.utcoffset() is None:
-                raise ValueError("timestamp_without_timezone")
-            start = start.astimezone(timezone.utc)
+            now = datetime.fromisoformat(str(generated_at).replace("Z", "+00:00"))
+            if now.tzinfo is None or now.utcoffset() is None:
+                raise ValueError("generated_timestamp_without_timezone")
+            now = now.astimezone(timezone.utc)
+            valid_stamps = []
+            for row in rows:
+                stamp = datetime.fromisoformat(str(row["valid_at"]).replace("Z", "+00:00"))
+                if stamp.tzinfo is not None and stamp.utcoffset() is not None:
+                    stamp = stamp.astimezone(timezone.utc)
+                    if stamp >= now:
+                        valid_stamps.append(stamp)
+            if not valid_stamps:
+                raise ValueError("no_future_forecast_timestamps")
+            start = min(valid_stamps)
+            if (start - now).total_seconds() > 2 * 60 * 60:
+                raise ValueError("first_future_forecast_timestamp_is_over_two_hours_away")
         except (KeyError, TypeError, ValueError):
-            partial.append(f"{area}:forecast_start_invalid")
+            partial.append(f"{area}:forecast_start_invalid_or_not_future")
             continue
         end = start + timedelta(hours=24)
         intervals = []
@@ -739,8 +751,11 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             elif precip_total >= 20:
                 alerts.append({
                     "id": f"{area}-PRECIP-24H", "area": area, "type": "PRECIPITATION",
-                    "severity": "MODERATE", "value_mm": round(precip_total, 1),
-                    "horizon": "24h", "window_hours": 24, "source": bundle.get("source"),
+                    "severity": "SCREENING", "value_mm": round(precip_total, 1),
+                    "horizon": "24h", "window_hours": 24,
+                    "window_start_utc": start.isoformat().replace("+00:00", "Z"),
+                    "window_end_utc": end.isoformat().replace("+00:00", "Z"),
+                    "threshold_mm": 20, "source": bundle.get("source"),
                     "classification": "forecast_screening_not_official_warning",
                 })
 
@@ -768,8 +783,11 @@ def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict
             if gust_max >= 60:
                 alerts.append({
                     "id": f"{area}-WIND-24H", "area": area, "type": "WIND_GUST",
-                    "severity": "MODERATE", "value_kmh": round(gust_max, 1),
-                    "horizon": "24h", "window_hours": 24, "source": bundle.get("source"),
+                    "severity": "SCREENING", "value_kmh": round(gust_max, 1),
+                    "horizon": "24h", "window_hours": 24,
+                    "window_start_utc": start.isoformat().replace("+00:00", "Z"),
+                    "window_end_utc": end.isoformat().replace("+00:00", "Z"),
+                    "threshold_kmh": 60, "source": bundle.get("source"),
                     "classification": "forecast_screening_not_official_warning",
                 })
     return {
@@ -831,13 +849,20 @@ def make_planner(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dic
             except (KeyError, TypeError, ValueError):
                 continue
         parsed_rows.sort(key=lambda item: item[0])
+        try:
+            current_time = datetime.fromisoformat(str(generated_at).replace("Z", "+00:00"))
+            if current_time.tzinfo is None or current_time.utcoffset() is None:
+                raise ValueError("generated_timestamp_without_timezone")
+            current_time = current_time.astimezone(timezone.utc)
+        except (TypeError, ValueError):
+            current_time = datetime.now(timezone.utc)
         evaluated = 0
         favourable = 0
         for index in range(len(parsed_rows) - 1):
             start_at, start_wet_bulb = parsed_rows[index]
             end_at, end_wet_bulb = parsed_rows[index + 1]
             duration = (end_at - start_at).total_seconds()
-            if duration != 3600 or start_wet_bulb is None or end_wet_bulb is None:
+            if start_at < current_time or duration != 3600 or start_wet_bulb is None or end_wet_bulb is None:
                 continue
             evaluated += 1
             if start_wet_bulb <= threshold and end_wet_bulb <= threshold:

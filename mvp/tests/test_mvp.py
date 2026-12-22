@@ -10,6 +10,11 @@ import pytest
 import server
 
 
+@pytest.fixture(autouse=True)
+def accept_metno_terms_for_unit_tests(monkeypatch):
+    monkeypatch.setenv("METNO_TERMS_ACCEPTED", "true")
+
+
 def metno_payload(hours: int = 200) -> dict:
     start = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     timeseries = []
@@ -742,3 +747,14 @@ def test_forecast_contract_status_is_partial_if_any_resort_state_is_invalid():
     })
     assert status == "PARTIAL"
     assert reason
+
+
+def test_fetch_metno_requires_human_terms_acceptance(monkeypatch):
+    monkeypatch.delenv("METNO_TERMS_ACCEPTED", raising=False)
+
+    async def should_not_call_provider(*args, **kwargs):
+        raise AssertionError("provider must not be called before human acceptance")
+
+    monkeypatch.setattr(server, "get_json", should_not_call_provider)
+    with pytest.raises(RuntimeError, match="METNO_TERMS_ACCEPTANCE_REQUIRED"):
+        asyncio.run(server.fetch_metno(object(), "Formigal"))

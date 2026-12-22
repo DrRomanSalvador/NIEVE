@@ -55,8 +55,16 @@ const fixtures = {
         evaluated_hourly_intervals: 20, threshold_wet_bulb_c: -2, threshold_status: "UNVALIDATED_DEFAULT", observed: false } },
     thresholds: { wet_bulb_c: -2, status: "UNVALIDATED_DEFAULT_NOT_OPERATOR_APPROVED" } },
   reliability: { schema_version: "1.0", generated_at: generated, status: "PARTIAL",
-    forecast: { status: "available", rows: 48, area_row_counts: { Formigal: 24, Panticosa: 24 },
-      area_horizons_days: { Formigal: 9, Panticosa: 9 } },
+    forecast: {
+      status: "available", rows: 112,
+      area_row_counts: { Formigal: 56, Panticosa: 56 },
+      area_horizons_days: { Formigal: 9, Panticosa: 9 },
+      required_variable_counts: { temperature_c: 24, relative_humidity_pct: 24, wind_speed_kmh: 24, wet_bulb_c: 24, precipitation_mm: 12 },
+      area_variable_counts: {
+        Formigal: { temperature_c: 24, relative_humidity_pct: 24, wind_speed_kmh: 24, wet_bulb_c: 24, precipitation_mm: 24 },
+        Panticosa: { temperature_c: 24, relative_humidity_pct: 24, wind_speed_kmh: 24, wet_bulb_c: 24, precipitation_mm: 24 }
+      }
+    },
     sources: [{ id: "met_norway_formigal", name: "MET Norway · Formigal", status: "available", last_ok: generated }],
     blocked_sources: [{ id: "aemet", name: "AEMET", status: "blocked", reason: "No adapter configured." }] }
 };

@@ -365,56 +365,63 @@ def test_blocked_sources_are_not_in_active_sources_or_marked_available():
 
 
 
-def install_ready_contracts(monkeypatch, tmp_path, *, panticosa_rows=60, panticosa_days=9, panticosa_daily=9):
+def install_ready_contracts(
+    monkeypatch, tmp_path, *,
+    formigal_rows=60, panticosa_rows=60,
+    formigal_days=9, panticosa_days=9,
+    formigal_daily=9, panticosa_daily=9,
+):
     monkeypatch.setattr(server, "CURRENT_DIR", tmp_path)
     for name in server.CONTRACTS:
         (tmp_path / f"{name}.json").write_text("{}", encoding="utf-8")
 
-    now = datetime.now(timezone.utc)
-    updated = now.isoformat().replace("+00:00", "Z")
-    required_fields = {
-        "temperature_c": -2.0,
-        "relative_humidity_pct": 80.0,
-        "wind_speed_kmh": 18.0,
-        "wet_bulb_c": -3.0,
-        "precipitation_mm": 1.0,
+    stamp = server.now_utc()
+    required = {
+        "temperature_c": 24,
+        "relative_humidity_pct": 24,
+        "wind_speed_kmh": 24,
+        "wet_bulb_c": 24,
+        "precipitation_mm": 12,
     }
 
-    def area_bundle(count):
-        return {
-            "rows": [dict(required_fields) for _ in range(count)],
-            "horizon_days": 9,
-            "freshness": "LIVE",
-            "model_updated_at": updated,
-        }
+    def rows(count):
+        return [{
+            "valid_at": (datetime.now(timezone.utc) + timedelta(hours=index)).isoformat(),
+            "temperature_c": -2.0,
+            "relative_humidity_pct": 80.0,
+            "wind_speed_kmh": 20.0,
+            "wet_bulb_c": -3.0,
+            "precipitation_mm": 1.0,
+        } for index in range(count)]
 
-    area_counts = {
-        area: {field: 24 for field in required_fields}
-        for area in server.AREAS
-    }
+    formigal_forecast_rows = rows(formigal_rows)
+    panticosa_forecast_rows = rows(panticosa_rows)
     contracts = {
         "forecast": {
-            "horizon_days": min(9, panticosa_days),
+            "horizon_days": min(formigal_days, panticosa_days),
             "areas": {
-                "Formigal": area_bundle(60),
-                "Panticosa": area_bundle(panticosa_rows),
+                "Formigal": {"rows": formigal_forecast_rows, "freshness": "LIVE", "model_updated_at": stamp, "horizon_days": formigal_days},
+                "Panticosa": {"rows": panticosa_forecast_rows, "freshness": "LIVE", "model_updated_at": stamp, "horizon_days": panticosa_days},
             },
             "daily": {
-                "Formigal": [{} for _ in range(9)],
+                "Formigal": [{} for _ in range(formigal_daily)],
                 "Panticosa": [{} for _ in range(panticosa_daily)],
             },
         },
         "reliability": {
             "forecast": {
-                "status": "available",
-                "area_row_counts": {"Formigal": 60, "Panticosa": panticosa_rows},
-                "area_horizons_days": {"Formigal": 9, "Panticosa": panticosa_days},
-                "area_variable_counts": area_counts,
-                "required_variable_counts": {field: 24 for field in required_fields},
+                "status": "available" if formigal_rows >= 24 and panticosa_rows >= 24 else "error",
+                "area_row_counts": {"Formigal": formigal_rows, "Panticosa": panticosa_rows},
+                "area_horizons_days": {"Formigal": formigal_days, "Panticosa": panticosa_days},
+                "required_variable_counts": required,
+                "area_variable_counts": {
+                    "Formigal": {field: formigal_rows for field in required},
+                    "Panticosa": {field: panticosa_rows for field in required},
+                },
             },
             "source_status": [
-                {"id": f"met_norway_{area.lower()}", "status": "available", "source_updated_at": updated}
-                for area in server.AREAS
+                {"id": "met_norway_formigal", "status": "available"},
+                {"id": "met_norway_panticosa", "status": "available"},
             ],
         },
     }
@@ -441,28 +448,42 @@ def test_ready_returns_200_only_with_complete_resort_coverage(monkeypatch, tmp_p
     payload = json.loads(result.body)
 
     assert result.status_code == 200
-    assert payload["status"] == "ready"
+    assert payload["status"] == "available"
     assert payload["data_ready"] is True
 
 
-def test_ready_returns_503_when_one_resort_is_underpopulated(monkeypatch, tmp_path):
+def test_ready_publishes_one_resort_when_the_other_is_underpopulated(monkeypatch, tmp_path):
     install_ready_contracts(monkeypatch, tmp_path, panticosa_rows=12)
+
+    result = asyncio.run(server.ready())
+    payload = json.loads(result.body)
+
+    assert result.status_code == 200
+    assert payload["status"] == "partial"
+    assert payload["data_ready"] is True
+    assert payload["ready_areas"] == ["Formigal"]
+    assert "insufficient_temperature_c_coverage" in payload["blocked_areas"]["Panticosa"]
+
+
+def test_ready_publishes_one_resort_when_the_other_daily_coverage_is_incomplete(monkeypatch, tmp_path):
+    install_ready_contracts(monkeypatch, tmp_path, panticosa_daily=5)
+
+    result = asyncio.run(server.ready())
+    payload = json.loads(result.body)
+
+    assert result.status_code == 200
+    assert payload["status"] == "partial"
+    assert payload["ready_areas"] == ["Formigal"]
+
+
+def test_ready_returns_503_when_no_resort_meets_independent_gate(monkeypatch, tmp_path):
+    install_ready_contracts(monkeypatch, tmp_path, formigal_rows=12, panticosa_rows=12)
 
     result = asyncio.run(server.ready())
     payload = json.loads(result.body)
 
     assert result.status_code == 503
     assert payload["status"] == "not_ready"
-    assert payload["data_ready"] is False
-
-
-def test_ready_returns_503_when_daily_coverage_is_incomplete(monkeypatch, tmp_path):
-    install_ready_contracts(monkeypatch, tmp_path, panticosa_daily=5)
-
-    result = asyncio.run(server.ready())
-    payload = json.loads(result.body)
-
-    assert result.status_code == 503
     assert payload["data_ready"] is False
 
 

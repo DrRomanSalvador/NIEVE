@@ -109,20 +109,27 @@ async def live_aramon_pilot_status():
     station_rows = station_payload.get("stations") or {}
     daily_history_payload = (daily_history or {}).get("payload") or (daily_history or {}).get("last_success_payload") or {}
     daily_history_stations = daily_history_payload.get("stations") or {}
-    snowfall_by_resort = {}
+    snow_depth_by_resort = {}
     for item in observations:
         resort = item.get("resort")
-        if resort in {"formigal", "panticosa"}:
-            snowfall_by_resort[resort] = {
-                "status": "STALE" if (snow or {}).get("status") == "DEGRADED_LAST_SUCCESS" else "AVAILABLE",
-                "variable": "snowfall_24h",
-                "value_cm": item.get("value_cm"),
-                "valid_at": item.get("valid_at"),
-                "support": item.get("measurement_support"),
-                "source_url": item.get("source_url"),
-                "fetched_at": (snow or {}).get("last_success_at") or (snow or {}).get("fetched_at"),
-                "age_seconds": (snow or {}).get("age_seconds"),
-            }
+        if resort not in {"formigal", "panticosa"} or item.get("variable") != "snow_depth":
+            continue
+        provider_status = (snow or {}).get("status")
+        payload_status = (snow_payload or {}).get("status")
+        is_stale = provider_status in {"STALE", "DEGRADED_LAST_SUCCESS"} or payload_status == "STALE"
+        is_available = provider_status in {"ONLINE", "DEGRADED"} and payload_status == "AVAILABLE"
+        snow_depth_by_resort[resort] = {
+            "status": "STALE" if is_stale else ("AVAILABLE" if is_available else "UNAVAILABLE"),
+            "variable": "snow_depth",
+            "value_cm": item.get("value_cm"),
+            "value_semantics": item.get("value_semantics"),
+            "valid_at": item.get("valid_at"),
+            "support": item.get("measurement_support"),
+            "source_url": item.get("source_url"),
+            "fetched_at": (snow or {}).get("last_success_at") or (snow or {}).get("fetched_at"),
+            "age_seconds": (snow or {}).get("age_seconds"),
+            "observation_age_seconds": (snow_payload or {}).get("observation_age_seconds"),
+        }
 
     resorts = {}
     for resort in ("formigal", "panticosa"):
@@ -200,8 +207,8 @@ async def live_aramon_pilot_status():
             "weather_current": weather_current,
             "snowmaking_current": snowmaking_current,
             "weather_history_24h": station.get("observations") or [],
-            "snowfall_24h": snowfall_by_resort.get(resort, {"status": "NOT_AVAILABLE"}),
-            "snow_depth": {"status": "NOT_AVAILABLE"},
+            "snowfall_24h": {"status": "NOT_REPORTED_BY_AEMET_BULLETIN"},
+            "snow_depth": snow_depth_by_resort.get(resort, {"status": "NOT_AVAILABLE"}),
             "snow_quality": {"status": "NOT_AVAILABLE"},
             "hourly_forecast": {"status": "NOT_AVAILABLE_COMMERCIAL_SOURCE_NOT_CONFIGURED"},
             "daily_mountain_forecast": {
@@ -407,11 +414,13 @@ async def live_aramon_pilot_csv():
                          "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if weather.get("status") == "AVAILABLE" else ""])
         snow = data.get("snowfall_24h") or {}
         writer.writerow([resort, "snowfall_24h", snow.get("status"),
-                         snow.get("value_cm"), "cm", "AEMET" if snow.get("status") == "AVAILABLE" else "",
-                         snow.get("source_url", ""), snow.get("valid_at", ""),
-                         snow.get("fetched_at", ""), snow.get("age_seconds", ""), "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if snow.get("status") == "AVAILABLE" else ""])
-        writer.writerow([resort, "snow_depth", data.get("snow_depth", {}).get("status"),
-                         "", "cm", "", "", "", "", "", ""])
+                         "", "cm", "", "", "", "", "", "NOT_REPORTED_BY_AEMET_BULLETIN"])
+        depth = data.get("snow_depth") or {}
+        writer.writerow([resort, "snow_depth", depth.get("status"),
+                         depth.get("value_cm"), "cm", "AEMET" if depth.get("status") in {"AVAILABLE", "STALE"} else "",
+                         depth.get("source_url", ""), depth.get("valid_at", ""),
+                         depth.get("fetched_at", ""), depth.get("age_seconds", ""),
+                         "COMMERCIAL_REUSE_WITH_ATTRIBUTION" if depth.get("status") == "AVAILABLE" else ""])
         writer.writerow([resort, "snow_quality", data.get("snow_quality", {}).get("status"),
                          "", "", "", "", "", "", "", ""])
         writer.writerow([resort, "hourly_forecast", data.get("hourly_forecast", {}).get("status"),
@@ -503,12 +512,17 @@ async def live_aramon_pilot_pdf():
         table_rows.append([
             resort.title(), "Remontes", str(data.get("lifts", {}).get("status", "UNKNOWN")), "—", "Aramón · enlace",
         ])
-        snow_value = (str(snow.get("value_cm")) + " cm / 24 h" + (" · DESACTUALIZADO" if snow.get("status") == "STALE" else "")) if snow.get("status") in {"AVAILABLE", "STALE"} else "Sin dato"
         table_rows.append([
-            resort.title(), "Nieve nueva", str(snow.get("status", "UNKNOWN")), snow_value, "AEMET",
+            resort.title(), "Nieve nueva 24 h", str(snow.get("status", "UNKNOWN")),
+            "No publicada por este boletín", "AEMET",
         ])
+        depth = data.get("snow_depth") or {}
+        depth_value = (
+            str(depth.get("value_cm")) + " cm · lectura " + str(depth.get("valid_at") or "sin fecha")
+            + (" · DESACTUALIZADO" if depth.get("status") == "STALE" else "")
+        ) if depth.get("status") in {"AVAILABLE", "STALE"} else "Sin dato"
         table_rows.append([
-            resort.title(), "Espesor total", str(data.get("snow_depth", {}).get("status", "UNKNOWN")), "Sin dato", "—",
+            resort.title(), "Espesor total del manto", str(depth.get("status", "UNKNOWN")), depth_value, "AEMET",
         ])
         table_rows.append([
             resort.title(), "Previsión horaria", str(data.get("hourly_forecast", {}).get("status", "UNKNOWN")), "Sin dato", "—",

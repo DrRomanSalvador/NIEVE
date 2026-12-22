@@ -14,6 +14,8 @@ def _classify(entry: dict[str, Any] | None) -> str:
     status = entry.get("status") or "UNKNOWN"
     if status in {"ONLINE", "NO_NEW_SCENE"}:
         return "LIVE"
+    if status == "STALE":
+        return "STALE"
     if status in {"DEGRADED", "DEGRADED_LAST_SUCCESS"}:
         return "DEGRADED"
     if status in {"DISABLED", "UNCONFIGURED"}:
@@ -30,7 +32,7 @@ def build_realtime_situation() -> dict[str, Any]:
         "clms_fsc_catalogue", "che_erhin_weekly", "icearagon_services",
     ]
     sources = {}
-    counts = {"live": 0, "degraded": 0, "down": 0, "missing": 0, "disabled": 0}
+    counts = {"live": 0, "degraded": 0, "stale": 0, "down": 0, "missing": 0, "disabled": 0}
     for key in core_keys:
         entry = store.get(key)
         category = _classify(entry)
@@ -46,9 +48,9 @@ def build_realtime_situation() -> dict[str, Any]:
         }
     if not scheduler_on:
         overall = "SCHEDULER_OFF"
-    elif counts["down"] + counts["missing"] + counts["disabled"] == 0 and counts["degraded"] == 0 and counts["live"] > 0:
+    elif counts["down"] + counts["missing"] + counts["disabled"] == 0 and counts["degraded"] == 0 and counts["stale"] == 0 and counts["live"] > 0:
         overall = "ALL_LIVE"
-    elif counts["live"] + counts["degraded"] > 0:
+    elif counts["live"] + counts["degraded"] + counts["stale"] > 0:
         overall = "PARTIAL"
     else:
         overall = "FEED_COLD"
@@ -62,6 +64,6 @@ def build_realtime_situation() -> dict[str, Any]:
         "client_contract": {
             "poll_seconds_recommended": 30,
             "cache": "no-store",
-            "meaning": "LIVE means a successful provider fetch; DEGRADED means last-known-good data is retained after a provider fault.",
+            "meaning": "LIVE means a successful provider fetch within its source freshness contract; STALE means the observation exceeded its declared freshness window; DEGRADED means partial coverage or last-known-good data after a provider fault.",
         },
     }

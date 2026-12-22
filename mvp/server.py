@@ -105,6 +105,7 @@ def build_reliability_contract(
     area_row_counts: dict[str, int] | None = None,
     area_horizons: dict[str, int] | None = None,
     area_variable_counts: dict[str, dict[str, int]] | None = None,
+    optional_variable_counts: dict[str, dict[str, int]] | None = None,
 ) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     source_status = [classify_source_status(item, now) for item in active_records]
@@ -141,14 +142,21 @@ def build_reliability_contract(
         "temperature_c": 24,
         "relative_humidity_pct": 24,
         "wind_speed_kmh": 24,
-        "wind_gust_kmh": 24,
         "wet_bulb_c": 24,
         "precipitation_mm": 12,
     }
+    optional_variables = {"wind_gust_kmh": 24}
     per_area_variable_counts = {
         area: {
             key: int(((area_variable_counts or {}).get(area, {}) or {}).get(key, 0) or 0)
             for key in required_variables
+        }
+        for area in AREAS
+    }
+    per_area_optional_variable_counts = {
+        area: {
+            key: int(((optional_variable_counts or {}).get(area, {}) or {}).get(key, 0) or 0)
+            for key in optional_variables
         }
         for area in AREAS
     }
@@ -168,8 +176,8 @@ def build_reliability_contract(
         forecast_status = "error"
         forecast_reason = (
             "Forecast requires at least 100 rows, both resort feeds, 24 rows and 7 forecast days per resort, "
-            "plus 24 usable values for temperature, humidity, wind speed, gust and wet-bulb, "
-            "and 12 precipitation intervals per resort."
+            "plus 24 usable values for temperature, humidity, wind speed and wet-bulb, "
+            "and 12 precipitation intervals per resort. Wind gust is optional and its absence disables wind screening alerts."
         )
     elif any(item["status"] == "stale" for item in required_feeds) or forecast_age > 720:
         forecast_status = "stale"
@@ -197,6 +205,8 @@ def build_reliability_contract(
             "area_horizons_days": per_area_days,
             "area_variable_counts": per_area_variable_counts,
             "required_variable_counts": required_variables,
+            "optional_variable_counts": per_area_optional_variable_counts,
+            "optional_variables": optional_variables,
             "last_ok": forecast_last_ok,
             "age_minutes": round(forecast_age, 2) if forecast_age is not None else None,
             "freshness_minutes": 720,
@@ -419,7 +429,6 @@ async def fetch_metno(
         "air_temperature": "celsius",
         "relative_humidity": "%",
         "wind_speed": "m/s",
-        "wind_speed_of_gust": "m/s",
         "precipitation_amount": "mm",
         "air_pressure_at_sea_level": "hPa",
         "cloud_area_fraction": "%",
@@ -431,6 +440,12 @@ async def fetch_metno(
         for key, unit in expected_units.items()
         if units.get(key) != unit
     }
+    optional_units = {"wind_speed_of_gust": "m/s"}
+    unit_errors.update({
+        key: {"expected": unit, "actual": units.get(key)}
+        for key, unit in optional_units.items()
+        if key in units and units.get(key) != unit
+    })
     if unit_errors:
         raise ValueError(f"{area}: MET Norway units contract mismatch: {json.dumps(unit_errors)}")
     geometry = payload.get("geometry", {})
@@ -1225,12 +1240,16 @@ async def refresh_all() -> dict[str, Any]:
         ])
         area_row_counts = {area: len(forecasts[area].get("rows", [])) for area in AREAS}
         area_horizons = {area: int(forecasts[area].get("horizon_days") or 0) for area in AREAS}
-        required_fields = ("temperature_c", "relative_humidity_pct", "wind_speed_kmh", "wind_gust_kmh", "wet_bulb_c", "precipitation_mm")
+        required_fields = ("temperature_c", "relative_humidity_pct", "wind_speed_kmh", "wet_bulb_c", "precipitation_mm")
         area_variable_counts = {
             area: {
                 field: sum(1 for row in forecasts[area].get("rows", []) if finite(row.get(field)) is not None)
                 for field in required_fields
             }
+            for area in AREAS
+        }
+        optional_variable_counts = {
+            area: {"wind_gust_kmh": sum(1 for row in forecasts[area].get("rows", []) if finite(row.get("wind_gust_kmh")) is not None)}
             for area in AREAS
         }
         reliability = build_reliability_contract(
@@ -1241,6 +1260,7 @@ async def refresh_all() -> dict[str, Any]:
             area_row_counts=area_row_counts,
             area_horizons=area_horizons,
             area_variable_counts=area_variable_counts,
+            optional_variable_counts=optional_variable_counts,
         )
         forecast_contract["area_row_counts"] = area_row_counts
         forecast_contract["area_horizons_days"] = area_horizons
@@ -1351,6 +1371,7 @@ def readiness_snapshot() -> dict[str, Any]:
             forecast_rows = sum(resort_rows.values())
 
         area_variable_counts = reliability_forecast.get("area_variable_counts", {}) if isinstance(reliability_forecast.get("area_variable_counts"), dict) else {}
+        optional_variable_counts = reliability_forecast.get("optional_variable_counts", {}) if isinstance(reliability_forecast.get("optional_variable_counts"), dict) else {}
         stored_horizons = reliability_forecast.get("area_horizons_days", {})
         if isinstance(stored_horizons, dict) and stored_horizons:
             area_horizons = {area: int(stored_horizons.get(area, 0) or 0) for area in AREAS}
@@ -1391,6 +1412,7 @@ def readiness_snapshot() -> dict[str, Any]:
         "resort_rows": resort_rows,
         "area_horizons_days": area_horizons,
         "area_variable_counts": area_variable_counts,
+        "optional_variable_counts": optional_variable_counts,
         "daily_days_by_area": daily_days,
         "horizon_days": horizon,
     }

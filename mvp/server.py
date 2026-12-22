@@ -923,7 +923,7 @@ def _read_previous_forecast() -> dict[str, Any] | None:
 def _metno_request_cooldown_active(
     bundle: Any,
     now: datetime | None = None,
-    minimum_interval_minutes: int = 180,
+    minimum_interval_minutes: int = 360,
 ) -> bool:
     if not isinstance(bundle, dict):
         return False

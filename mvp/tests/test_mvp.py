@@ -293,6 +293,20 @@ def complete_forecast_coverage() -> dict:
     }
 
 
+def test_reliability_marks_fresh_cached_model_partial_after_transient_retrieval_error():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    last_ok = (now - timedelta(minutes=30)).isoformat()
+    active = metno_sources(last_ok)
+    active[0]["state"] = "ERROR"
+    active[0]["reason"] = "HTTP 503 during latest retrieval"
+    result = server.build_reliability_contract(
+        active, 120, last_ok, now.isoformat(), now, **complete_forecast_coverage()
+    )
+    assert result["forecast"]["status"] == "partial"
+    assert result["forecast"]["reason"] and "fresh last-good model" in result["forecast"]["reason"]
+    assert result["source_status"][0]["status"] == "error"
+
+
 def test_forecast_zero_rows_is_error_and_120_rows_age_thirty_minutes_is_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=30)).isoformat()

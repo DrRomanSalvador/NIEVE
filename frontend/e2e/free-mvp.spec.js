@@ -357,3 +357,34 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   await expect(page.locator("#trust-data")).toContainText("ERROR");
   await expect(page.locator("#trust-data")).toContainText("Required forecast variable coverage is incomplete.");
 });
+
+
+test("missing Panticosa data remains missing and never inherits Formigal values", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  const data = structuredClone(fixtures);
+  delete data.forecast.areas.Panticosa;
+  delete data.forecast.daily.Panticosa;
+  delete data.conditions.areas.Panticosa;
+  delete data.planner.areas.Panticosa;
+  delete data.comparison.areas.Panticosa;
+  await page.addInitScript(() => { Date.now = () => Date.parse("2026-12-22T00:00:00Z"); });
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
+  });
+  await page.goto("/");
+  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await page.locator('[data-tab="forecast"]').click();
+  await expect(page.locator("#forecast-data")).toContainText("No existe contrato de previsión para esta estación");
+  await page.locator('[data-tab="actual"]').click();
+  await expect(page.locator("#actual-data")).toContainText("Panticosa");
+  await expect(page.locator("#actual-data")).toContainText("sin dato");
+  await page.locator('[data-tab="planner"]').click();
+  await expect(page.locator("#planner-data")).toContainText("Panticosa");
+  await expect(page.locator("#planner-data")).toContainText("unknown");
+  await page.locator('[data-tab="compare"]').click();
+  await expect(page.locator("#compare-data")).toContainText("Panticosa");
+  await expect(page.locator("#compare-data")).toContainText("UNKNOWN");
+});

@@ -183,7 +183,7 @@ function renderReliability(r){
  return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
 function effectiveForecastState(bundle,area,now=Date.now()){
- const sourceStates=contracts.reliability?.source_status||[...(contracts.reliability?.sources||[]),...(contracts.reliability?.blocked_sources||[])];
+ const reliability=contracts.reliability||{},sourceStates=Array.isArray(reliability.source_status)&&reliability.source_status.length?reliability.source_status:[...(reliability.sources||[]),...(reliability.blocked_sources||[])];
  const source=sourceStates.find(item=>String(item.id||"").toLowerCase()==="met_norway_"+String(area||"").toLowerCase());
  const sourceStatus=String(source?.status||"").toLowerCase();
   if(sourceStatus==="blocked"||sourceStatus==="disabled")return "ERROR";

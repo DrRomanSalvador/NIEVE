@@ -113,3 +113,36 @@ def test_cap_expired_alert_is_marked_expired():
     alert = result["alerts"][0]
     assert alert["temporal_status"] == "EXPIRED"
     assert alert["active"] is False
+
+
+def test_cap_cancel_without_info_preserves_references_for_cancellation():
+    xml = """<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+      <identifier>cancel-1</identifier><sender>http://www.aemet.es</sender>
+      <sent>2026-12-19T12:00:00+00:00</sent><status>Actual</status><msgType>Cancel</msgType>
+      <references>http://www.aemet.es,old-alert,2026-12-19T10:00:00+00:00</references>
+    </alert>"""
+    result = parse_cap_message(
+        xml, now=datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+    )
+    assert len(result["alerts"]) == 1
+    message = result["alerts"][0]
+    assert message["message_type"] == "Cancel"
+    assert message["references"] == ["old-alert"]
+    assert message["temporal_status"] == "CANCELLED"
+    assert message["active"] is False
+
+
+def test_cap_update_without_info_preserves_references_for_replacement():
+    xml = """<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+      <identifier>update-1</identifier><sender>http://www.aemet.es</sender>
+      <sent>2026-12-19T12:00:00+00:00</sent><status>Actual</status><msgType>Update</msgType>
+      <references>http://www.aemet.es,old-alert,2026-12-19T10:00:00+00:00</references>
+    </alert>"""
+    result = parse_cap_message(
+        xml, now=datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+    )
+    assert len(result["alerts"]) == 1
+    message = result["alerts"][0]
+    assert message["message_type"] == "Update"
+    assert message["references"] == ["old-alert"]
+    assert message["active"] is False

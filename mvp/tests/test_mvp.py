@@ -358,7 +358,7 @@ def test_blocked_sources_are_not_in_active_sources_or_marked_available():
     result = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
     blocked_ids = {item["id"] for item in result["blocked_sources"]}
     active_ids = {item["id"] for item in result["sources"]}
-    assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo"} <= blocked_ids
+    assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo", "formigal_weather"} <= blocked_ids
     assert not (blocked_ids & active_ids)
     assert all(item["status"] == "blocked" for item in result["blocked_sources"])
 

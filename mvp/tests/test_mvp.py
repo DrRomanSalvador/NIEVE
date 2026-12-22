@@ -11,7 +11,7 @@ import server
 
 
 def metno_payload(hours: int = 200) -> dict:
-    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    start = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     timeseries = []
     for index in range(hours):
         stamp = start + timedelta(hours=index)
@@ -153,7 +153,7 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
 
     async def metno(_client, _area):
         rows = server.parse_metno(metno_payload(200))
-        return {"rows": rows, "retrieved_at": "2026-12-20T00:00:00Z", "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}
+        return {"rows": rows, "retrieved_at": server.now_utc(), "source": "MET Norway", "source_url": server.METNO_URL, "horizon_days": 9}
 
     async def elevation(_client):
         return ({"status": "AVAILABLE", "source": "OpenTopoData", "source_url": server.OPENTOPO_URL, "retrieved_at": "2026-12-20T00:00:00Z", "elevation_m": {"Formigal": 1500, "Panticosa": 1200}}, None)
@@ -170,6 +170,7 @@ def test_refresh_pipeline_publishes_all_contracts_atomically(tmp_path, monkeypat
     assert result["contracts"] == list(server.CONTRACTS)
     assert result["forecast_rows"] == 400
     assert len(list((tmp_path / "current").glob("*.json"))) == 8
+    assert server.readiness_snapshot()["data_ready"] is True
 
 
 def test_osm_map_xml_parser_reconstructs_piste_and_aerialway_lines():
@@ -330,6 +331,10 @@ def install_ready_contracts(monkeypatch, tmp_path, *, panticosa_rows=60, pantico
                 "Formigal": {"rows": [{} for _ in range(60)]},
                 "Panticosa": {"rows": [{} for _ in range(panticosa_rows)]},
             },
+            "daily": {
+                "Formigal": [{} for _ in range(9)],
+                "Panticosa": [{} for _ in range(panticosa_daily)],
+            },
         },
         "reliability": {
             "forecast": {
@@ -338,14 +343,9 @@ def install_ready_contracts(monkeypatch, tmp_path, *, panticosa_rows=60, pantico
                 "area_horizons_days": {"Formigal": 9, "Panticosa": panticosa_days},
             }
         },
-        "daily": {
-            "areas": {
-                "Formigal": [{} for _ in range(9)],
-                "Panticosa": [{} for _ in range(panticosa_daily)],
-            }
-        },
     }
-    monkeypatch.setattr(server, "read_contract", lambda name: contracts.get(name, {}))
+    for name in server.CONTRACTS:
+        (tmp_path / f"{name}.json").write_text(json.dumps(contracts.get(name, {})), encoding="utf-8")
 
 
 def test_health_is_liveness_and_returns_200_without_forecast_data(monkeypatch, tmp_path):
@@ -390,3 +390,101 @@ def test_ready_returns_503_when_daily_coverage_is_incomplete(monkeypatch, tmp_pa
 
     assert result.status_code == 503
     assert payload["data_ready"] is False
+
+
+def test_wet_bulb_accepts_saturated_relative_humidity():
+    value = server.wet_bulb_c(-2.0, 100.0)
+    assert value is not None
+    assert value > -2.0
+
+
+def test_metno_parser_rejects_timezone_naive_forecast_timestamps():
+    payload = {"properties": {"timeseries": [{
+        "time": "2026-12-20T00:00:00",
+        "data": {"instant": {"details": {"air_temperature": -2.0}}},
+    }]}}
+    with pytest.raises(ValueError, match="zero usable forecast rows"):
+        server.parse_metno(payload)
+
+
+def test_daily_precipitation_is_null_when_calendar_day_coverage_is_incomplete():
+    start = datetime(2026, 12, 20, 1, tzinfo=timezone.utc)
+    rows = [{
+        "valid_at": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z"),
+        "temperature_c": -2.0,
+        "precipitation_mm": 1.0,
+        "precipitation_period_hours": 1,
+    } for index in range(23)]
+    result = server.daily_summary(rows)[0]
+    assert result["precipitation_mm_sum_of_forecast_intervals"] is None
+    assert result["precipitation_coverage_status"] == "PARTIAL"
+    assert result["precipitation_coverage_hours"] == 23.0
+
+
+def test_daily_precipitation_is_published_only_with_complete_24h_coverage():
+    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    rows = [{
+        "valid_at": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z"),
+        "temperature_c": -2.0,
+        "precipitation_mm": 1.0,
+        "precipitation_period_hours": 1,
+    } for index in range(24)]
+    result = server.daily_summary(rows)[0]
+    assert result["precipitation_mm_sum_of_forecast_intervals"] == 24.0
+    assert result["precipitation_coverage_status"] == "COMPLETE"
+    assert result["precipitation_coverage_hours"] == 24.0
+
+
+def test_planner_counts_only_contiguous_hourly_favourable_intervals():
+    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    rows = [{
+        "valid_at": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z"),
+        "wet_bulb_c": -3.0,
+        "precipitation_period_hours": 6,
+    } for index in range(5)]
+    result = server.make_planner({"Formigal": {"rows": rows, "source": "fixture"}}, "2026-12-20T00:00:00Z")
+    item = result["areas"]["Formigal"]
+    assert item["favourable_forecast_hours_screening"] == 4
+    assert item["evaluated_hourly_intervals"] == 4
+    assert item["threshold_status"] == "UNVALIDATED_DEFAULT"
+
+
+def test_planner_abstains_when_forecast_is_stale():
+    rows = [{"valid_at": "2026-12-20T00:00:00Z", "wet_bulb_c": -5.0}]
+    result = server.make_planner({"Formigal": {"rows": rows, "freshness": "STALE"}}, "2026-12-20T00:00:00Z")
+    item = result["areas"]["Formigal"]
+    assert item["status"] == "STALE"
+    assert item["favourable_forecast_hours_screening"] is None
+    assert result["status"] == "PARTIAL"
+
+
+def test_alerts_do_not_emit_from_stale_fallback_forecasts():
+    start = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    rows = [{
+        "valid_at": (start + timedelta(hours=index)).isoformat().replace("+00:00", "Z"),
+        "precipitation_mm": 2.0,
+        "precipitation_period_hours": 1,
+        "wind_gust_kmh": 90.0,
+    } for index in range(24)]
+    result = server.make_alerts({"Formigal": {"rows": rows, "freshness": "STALE"}}, "2026-12-20T00:00:00Z")
+    assert result["alerts"] == []
+    assert result["status"] == "PARTIAL"
+    assert "forecast_stale" in result["reason"]
+
+
+def test_manual_refresh_is_disabled_without_configured_token(monkeypatch):
+    from fastapi import HTTPException
+    monkeypatch.setattr(server, "REFRESH_TOKEN", "")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(server.manual_refresh())
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "manual_refresh_disabled"
+
+
+def test_manual_refresh_rejects_wrong_token(monkeypatch):
+    from fastapi import HTTPException
+    monkeypatch.setattr(server, "REFRESH_TOKEN", "correct-token")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(server.manual_refresh("wrong-token"))
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "refresh_forbidden"

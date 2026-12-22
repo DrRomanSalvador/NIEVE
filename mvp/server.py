@@ -1634,7 +1634,7 @@ def readiness_snapshot() -> dict[str, Any]:
         ready = False
         reason = f"Readiness could not be established: {type(exc).__name__}."
 
-    publication_status = "AVAILABLE" if len(ready_areas) == len(AREAS) else "PARTIAL" if ready_areas else "ERROR"
+    publication_status = ("AVAILABLE_WITH_WARNINGS" if any(area_warnings.values()) else "AVAILABLE") if len(ready_areas) == len(AREAS) else "PARTIAL" if ready_areas else "ERROR"
     return {
         "data_ready": ready,
         "publication_status": publication_status,

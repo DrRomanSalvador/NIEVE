@@ -79,12 +79,12 @@ def test_alerts_are_bounded_to_24_hours():
     assert all(item["horizon"] == "24h" for item in result["alerts"])
 
 
-def test_zero_favourable_planner_hours_have_reason():
-    rows = [{"wet_bulb_c": -1.0, "precipitation_period_hours": 1}]
+def test_planner_abstains_without_two_hourly_endpoints():
+    rows = [{"valid_at": "2026-12-20T00:00:00Z", "wet_bulb_c": -1.0, "precipitation_period_hours": 1}]
     result = server.make_planner({"Formigal": {"rows": rows, "source": "fixture"}}, "2026-12-20T00:00:00Z")
     item = result["areas"]["Formigal"]
-    assert item["favourable_forecast_hours_screening"] == 0
-    assert item["status"] == "NO_FAVOURABLE_WINDOW"
+    assert item["favourable_forecast_hours_screening"] is None
+    assert item["status"] == "INSUFFICIENT_HOURLY_COVERAGE"
     assert item["reason"]
 
 

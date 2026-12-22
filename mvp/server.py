@@ -1123,9 +1123,20 @@ def validate_contracts(products: dict[str, dict[str, Any]]) -> None:
         raise ValueError("map_without_features_requires_reason")
 
 
+def recover_atomic_publication() -> None:
+    backup = DATA_ROOT / ".previous"
+    if not backup.exists():
+        return
+    if CURRENT_DIR.exists():
+        shutil.rmtree(backup)
+    else:
+        backup.replace(CURRENT_DIR)
+
+
 def publish_atomic(products: dict[str, dict[str, Any]]) -> None:
     validate_contracts(products)
     DATA_ROOT.mkdir(parents=True, exist_ok=True)
+    recover_atomic_publication()
     stage = DATA_ROOT / f".stage-{uuid.uuid4().hex}"
     backup = DATA_ROOT / ".previous"
     stage.mkdir()
@@ -1156,6 +1167,7 @@ async def refresh_all() -> dict[str, Any]:
         raise RuntimeError("METNO_TERMS_ACCEPTANCE_REQUIRED: an authorized human must accept MET Norway Terms of Service before refreshing or reusing provider data")
     async with _refresh_lock:
         DATA_ROOT.mkdir(parents=True, exist_ok=True)
+        recover_atomic_publication()
         HISTORY_DIR.mkdir(parents=True, exist_ok=True)
         previous = _read_previous_forecast()
         previous_forecasts = previous.get("forecasts", {}) if isinstance(previous, dict) else {}

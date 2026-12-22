@@ -466,11 +466,11 @@ test("one stale resort is isolated while the other resort keeps valid screening"
 });
 
 
-test("provider request error suppresses otherwise fresh resort forecast and alerts", async ({ page }) => {
+test("blocked source suppresses otherwise fresh resort forecast and alerts", async ({ page }) => {
   const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
   const data = structuredClone(fixtures);
   data.reliability.source_status = [
-    { id: "met_norway_formigal", name: "MET Norway · Formigal", status: "error", last_ok: generated, freshness_minutes: 480, reason: "Provider request failed." },
+    { id: "met_norway_formigal", name: "MET Norway · Formigal", status: "blocked", last_ok: generated, freshness_minutes: 480, reason: "Source licence not verified." },
     { id: "met_norway_panticosa", name: "MET Norway · Panticosa", status: "available", last_ok: generated, freshness_minutes: 480 }
   ];
   data.alerts = {
@@ -495,7 +495,7 @@ test("provider request error suppresses otherwise fresh resort forecast and aler
   await expect(page.locator("#alerts-data")).toContainText("Panticosa");
   await expect(page.locator("#alerts-data")).not.toContainText("Formigal-WIND-24H");
   await page.locator('[data-tab="trust"]').click();
-  await expect(page.locator("#trust-data")).toContainText("Provider request failed.");
+  await expect(page.locator("#trust-data")).toContainText("Source licence not verified.");
 });
 
 

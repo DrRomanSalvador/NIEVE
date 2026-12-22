@@ -170,11 +170,25 @@ def test_fusion_context_source_timeout_is_reported_without_blocking(monkeypatch)
         return {"status": "AVAILABLE"}
 
     monkeypatch.setattr(main, "FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS", 0.01)
-    result = asyncio.run(main._fusion_source("SLOW_OPTIONAL_SOURCE", slow_source()))
+    result = asyncio.run(main._fusion_source("SLOW_OPTIONAL_SOURCE", slow_source))
 
     assert result == {
         "source_id": "SLOW_OPTIONAL_SOURCE",
         "status": "TIMEOUT",
         "error_type": "TimeoutError",
         "timeout_seconds": 0.01,
+    }
+
+
+
+def test_fusion_context_source_captures_synchronous_adapter_failure():
+    def broken_source():
+        raise RuntimeError("adapter initialization failed")
+
+    result = asyncio.run(main._fusion_source("BROKEN_SYNC_SOURCE", broken_source))
+
+    assert result == {
+        "source_id": "BROKEN_SYNC_SOURCE",
+        "status": "UNAVAILABLE",
+        "error_type": "RuntimeError",
     }

@@ -146,7 +146,7 @@ function meta(id,obj){$(id).textContent="Fuente: "+show(obj?.source)+" · Public
 function rows(obj){const entries=Object.entries(obj||{});return entries.length?entries.map(([k,v])=>"<div class='row'><b>"+esc(k)+"</b><div>"+esc(show(v))+"</div></div>").join(""):"sin dato"}
 function renderReliability(r){
  const rawStates=Array.isArray(r.source_status)&&r.source_status.length?r.source_status:[...(r.sources||[]),...(r.blocked_sources||[])];
- const forecastAreas=contracts.forecast?.areas||{},modelStates=Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,forecastAreas[area]?effectiveModelTimestampState(forecastAreas[area],area):"UNKNOWN"]));
+ const forecastAreas=contracts.forecast?.areas||{},modelStates=Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,forecastAreas[area]?effectiveModelTimestampState(forecastAreas[area],area):"UNKNOWN"])),freshnessByArea=effectiveForecastStates();
  const states=rawStates.map(item=>{
   const id=String(item.id||"").toLowerCase();
   const area=id.endsWith("_formigal")?"Formigal":id.endsWith("_panticosa")?"Panticosa":null;

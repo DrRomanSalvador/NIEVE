@@ -195,8 +195,9 @@ async function refreshContracts(initial=false){
   const next=await loadContracts();
   contracts=next;
   render();
-  const generated=contracts.forecast?.generated_at||contracts.conditions?.generated_at||"sin dato";
-  if(status)status.textContent="Consulta completada "+new Date().toLocaleTimeString("es-ES")+" · edición de datos: "+generated+" · actualización automática de consulta cada 5 min; la descarga de fuentes se programa cada 6 h y depende de la disponibilidad del proveedor.";
+  const areas=contracts.forecast?.areas||{};
+  const providerInfo=Object.entries(areas).map(([name,bundle])=>name+": modelo "+(bundle.model_updated_at||"sin dato")+"; consultado "+(bundle.retrieved_at||"sin dato")+(bundle.cooldown_reused?" (reutilizado por intervalo mínimo)":"")).join(" · ");
+  if(status)status.textContent="Consulta del panel completada "+new Date().toLocaleTimeString("es-ES")+" · "+(providerInfo||"sin metadatos de proveedor")+" · consulta de pantalla cada 5 min; consulta de fuente cada 6 h, sujeta al proveedor.";
  }catch(error){
   if(status)status.textContent=(initial?"Primera carga":"Nueva consulta")+" no disponible; se conserva la última captura visible. "+String(error?.message||"");
  }

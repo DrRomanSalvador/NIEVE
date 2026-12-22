@@ -16,9 +16,10 @@ import server  # noqa: E402
 async def main() -> None:
     result = await server.refresh_all()
     contracts = {name: server.read_contract(name) for name in server.CONTRACTS}
+    readiness = server.readiness_snapshot()
     summary = {
         "refresh": result,
-        "readiness": server.readiness_snapshot(),
+        "readiness": readiness,
         "contracts": {
             name: {
                 "status": payload.get("status"),
@@ -30,6 +31,8 @@ async def main() -> None:
         "refresh_interval_seconds": server.REFRESH_INTERVAL_SECONDS,
     }
     print(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=2))
+    if not readiness.get("data_ready"):
+        raise RuntimeError("FREE_MVP_NOT_READY: " + json.dumps(readiness, ensure_ascii=False, allow_nan=False))
     if len(contracts) != 8:
         raise RuntimeError("expected_eight_contracts")
     if any(not isinstance(payload, dict) for payload in contracts.values()):

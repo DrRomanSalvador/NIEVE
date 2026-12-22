@@ -4,7 +4,7 @@ const path = require("node:path");
 
 const generated = "2026-12-22T00:00:00Z";
 const start = new Date("2026-12-22T01:00:00Z");
-const rows = Array.from({ length: 24 }, (_, i) => ({
+const rows = Array.from({ length: 56 }, (_, i) => ({
   valid_at: new Date(start.getTime() + i * 3600000).toISOString(),
   temperature_c: -3 + i * 0.1,
   relative_humidity_pct: 82,
@@ -86,7 +86,7 @@ test("free MVP renders its eight contracts, resort forecast, map and stale-alert
 
   await page.goto("/");
   await expect(page.locator("#kpi-contracts")).toHaveText("8/8");
-  await expect(page.locator("#kpi-rows")).toHaveText("48");
+  await expect(page.locator("#kpi-rows")).toHaveText("112");
   await page.locator('[data-tab="forecast"]').click();
   await expect(page.locator("#forecast-data")).toContainText("MET Norway Locationforecast 2.0");
   await expect(page.locator("#forecast-data")).toContainText("Modelo subyacente");

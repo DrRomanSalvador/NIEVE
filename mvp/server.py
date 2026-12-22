@@ -1330,7 +1330,16 @@ async def refresh_all() -> dict[str, Any]:
         for area, bundle in forecasts.items():
             first = bundle.get("rows", [{}])[0] if bundle.get("rows") else {}
             comparison_areas[area] = {"temperature_c": first.get("temperature_c"), "precipitation_mm_next_interval": first.get("precipitation_mm"), "wind_gust_kmh": first.get("wind_gust_kmh"), "horizon_days": bundle.get("horizon_days"), "freshness": bundle.get("freshness", "LIVE")}
-        comparison = {"schema_version": "1.0", "generated_at": generated, "status": forecast_status, "source": "MET Norway Locationforecast 2.0", "areas": comparison_areas, "reason": forecast_reason or (None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast.")}
+        comparison = {
+            "schema_version": "1.0",
+            "generated_at": generated,
+            "status": forecast_status,
+            "source": "MET Norway Locationforecast 2.0",
+            "source_url": METNO_URL,
+            "model_updated_at_by_area": {area: bundle.get("model_updated_at") for area, bundle in forecasts.items()},
+            "areas": comparison_areas,
+            "reason": forecast_reason or (None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast."),
+        }
         planner = make_planner(forecasts, generated)
         metno_timestamps = [bundle.get("model_updated_at") or bundle.get("retrieved_at") for bundle in forecasts.values() if bundle.get("model_updated_at") or bundle.get("retrieved_at")]
         metno_last_ok = min(metno_timestamps) if metno_timestamps else None

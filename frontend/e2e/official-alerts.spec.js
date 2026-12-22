@@ -21,6 +21,20 @@ const officialPayload = {
     description: "Precipitación en forma de nieve en el ámbito publicado.",
     instruction: "Consulte la información oficial y extreme la precaución.",
     url: "https://www.aemet.es/es/eltiempo/prediccion/avisos"
+  }],
+  scheduled_alerts: [{
+    identifier: "cap-fixture-002",
+    headline: "Aviso programado de viento",
+    event: "Viento",
+    severity: "Moderate",
+    urgency: "Future",
+    certainty: "Likely",
+    effective: "2026-12-22T11:00:00+01:00",
+    onset: "2026-12-22T13:00:00+01:00",
+    expires: "2026-12-22T20:00:00+01:00",
+    areas: ["Pirineo oscense"],
+    description: "Aviso futuro.",
+    url: "https://www.aemet.es/es/eltiempo/prediccion/avisos"
   }]
 };
 
@@ -53,6 +67,9 @@ test("official AEMET CAP alert is visible, attributed and separate from model al
   await expect(page.locator("#official-alert-list")).toContainText("Inmediata");
   await expect(page.locator("#official-alert-list")).toContainText("Probable");
   await expect(page.locator("#official-alert-list")).toContainText("Consulte la información oficial");
+  await expect(page.locator("#official-alert-status")).toContainText("1 programado(s)");
+  await expect(page.locator("#official-alert-list")).toContainText("Avisos programados · todavía no activos");
+  await expect(page.locator("#official-alert-list")).toContainText("PROGRAMADO");
   await expect(page.locator("#official-alert-list a")).toHaveAttribute("href", officialPayload.alerts[0].url);
   await expect(page.locator("#official-alerts-title")).toContainText("AEMET");
   await expect(page.locator(".model-alerts-heading")).toContainText("Alertas del modelo experimental");

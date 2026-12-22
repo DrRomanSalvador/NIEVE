@@ -213,6 +213,7 @@ test("browser-local journal persists a decision and its manually observed outcom
   await expect(page.locator("#decision-data")).toContainText("Se decide inspeccionar el acceso");
 
   await page.locator("#decision-kind").selectOption("outcome");
+  await page.locator("#decision-alert").fill("Formigal-PRECIP-24H");
   await page.locator("#decision-action").selectOption("confirmed");
   await page.locator("#decision-note").fill("La condición se observó en la revisión manual posterior.");
   await page.locator("#decision-save").click();

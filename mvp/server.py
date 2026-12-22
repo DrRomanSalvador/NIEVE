@@ -684,6 +684,15 @@ def daily_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         })
     return result
 
+def aggregate_forecast_status(forecasts: dict[str, dict[str, Any]]) -> tuple[str, str | None]:
+    states = [str(forecasts.get(area, {}).get("freshness", "ERROR")).upper() for area in AREAS]
+    if any(state == "STALE" for state in states):
+        return "STALE", "At least one resort forecast is stale; modelled alerts and planning windows abstain."
+    if any(state != "LIVE" for state in states):
+        return "PARTIAL", "At least one resort forecast is missing or has an invalid provider state."
+    return "AVAILABLE", None
+
+
 def make_alerts(forecasts: dict[str, dict[str, Any]], generated_at: str) -> dict[str, Any]:
     alerts = []
     partial = []
@@ -1122,6 +1131,7 @@ async def refresh_all() -> dict[str, Any]:
         for area, bundle in forecasts.items():
             bundle.setdefault("freshness", "LIVE")
             bundle.setdefault("reason", errors.get(area))
+        forecast_status, forecast_reason = aggregate_forecast_status(forecasts)
         forecast_rows = sum(len(bundle.get("rows", [])) for bundle in forecasts.values())
         horizon = min((int(forecasts[area].get("horizon_days") or 0) for area in AREAS), default=0)
         if forecast_rows <= 0 or horizon < 7:
@@ -1142,20 +1152,20 @@ async def refresh_all() -> dict[str, Any]:
             except (OSError, ValueError):
                 continue
         conditions = {
-            "schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE",
+            "schema_version": "1.0", "generated_at": generated, "status": forecast_status,
             "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL,
             "data_type": "forecast_not_observation", "observed": False,
             "areas": {area: (bundle["rows"][0] if bundle.get("rows") else None) for area, bundle in forecasts.items()},
-            "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no forecast; values remain null.",
+            "reason": forecast_reason or (None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no forecast; values remain null."),
         }
         daily = {area: daily_summary(bundle.get("rows", [])) for area, bundle in forecasts.items()}
         forecast_contract = {
-            "schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL",
+            "schema_version": "1.0", "generated_at": generated, "status": forecast_status,
             "source": "MET Norway Locationforecast 2.0", "source_url": METNO_URL,
             "model_basis": "For Spain and other locations outside the Nordic region, MET Norway documents use of its global high-resolution ECMWF forecast model.",
             "provider_update_interval_hours": 6,
             "areas": forecasts, "daily": daily, "horizon_days": horizon,
-            "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "A resort forecast is unavailable; last valid snapshot retained where present.",
+            "reason": forecast_reason or (None if all(bundle.get("rows") for bundle in forecasts.values()) else "A resort forecast is unavailable; last valid snapshot retained where present."),
         }
         map_contract = {
             "schema_version": "1.0", "generated_at": generated, "status": overpass.get("status", "PARTIAL"),
@@ -1183,7 +1193,7 @@ async def refresh_all() -> dict[str, Any]:
         for area, bundle in forecasts.items():
             first = bundle.get("rows", [{}])[0] if bundle.get("rows") else {}
             comparison_areas[area] = {"temperature_c": first.get("temperature_c"), "precipitation_mm_next_interval": first.get("precipitation_mm"), "wind_gust_kmh": first.get("wind_gust_kmh"), "horizon_days": bundle.get("horizon_days"), "freshness": bundle.get("freshness", "LIVE")}
-        comparison = {"schema_version": "1.0", "generated_at": generated, "status": "AVAILABLE" if all(bundle.get("rows") for bundle in forecasts.values()) else "PARTIAL", "source": "MET Norway Locationforecast 2.0", "areas": comparison_areas, "reason": None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast."}
+        comparison = {"schema_version": "1.0", "generated_at": generated, "status": forecast_status, "source": "MET Norway Locationforecast 2.0", "areas": comparison_areas, "reason": forecast_reason or (None if all(bundle.get("rows") for bundle in forecasts.values()) else "One resort has no current forecast.")}
         planner = make_planner(forecasts, generated)
         metno_timestamps = [bundle.get("model_updated_at") or bundle.get("retrieved_at") for bundle in forecasts.values() if bundle.get("model_updated_at") or bundle.get("retrieved_at")]
         metno_last_ok = min(metno_timestamps) if metno_timestamps else None

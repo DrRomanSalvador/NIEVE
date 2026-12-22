@@ -28,7 +28,7 @@ USER_AGENT = os.getenv("NIEVE_USER_AGENT", "NIEVE-MVP/1.0 (+https://github.com/a
 REFRESH_TOKEN = os.getenv("NIEVE_REFRESH_TOKEN", "").strip()
 REFRESH_INTERVAL_SECONDS = 6 * 60 * 60
 MAX_SNAPSHOT_COUNT = 168
-METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
+METNO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 OPENTOPO_URL = "https://api.opentopodata.org/v1/srtm90m"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
@@ -196,20 +196,49 @@ def finite(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def wet_bulb_c(temperature: float | None, humidity: float | None) -> float | None:
-    t, rh = finite(temperature), finite(humidity)
-    if t is None or rh is None or not (-20 <= t <= 50 and 5 <= rh <= 99):
-        return None
-    return (
-        t * math.atan(0.151977 * math.sqrt(rh + 8.313659))
-        + math.atan(t + rh)
-        - math.atan(rh - 1.676331)
-        + 0.00391838 * rh ** 1.5 * math.atan(0.023101 * rh)
-        - 4.686035
+def saturation_vapour_pressure_hpa(temperature_c: float) -> float:
+    return 6.1121 * math.exp(
+        (18.678 - temperature_c / 234.5) * (temperature_c / (257.14 + temperature_c))
     )
 
 
-def parse_metno(payload: dict[str, Any]) -> list[dict[str, Any]]:
+def pressure_at_altitude_hpa(sea_level_pressure_hpa: float | None, altitude_m: float | None) -> float | None:
+    pressure = finite(sea_level_pressure_hpa)
+    altitude = finite(altitude_m)
+    if pressure is None or altitude is None or not (800 <= pressure <= 1100 and 0 <= altitude <= 5000):
+        return None
+    base = 1 - 2.25577e-5 * altitude
+    if base <= 0:
+        return None
+    return pressure * base ** 5.25588
+
+
+def wet_bulb_c(
+    temperature: float | None,
+    humidity: float | None,
+    pressure_hpa: float | None,
+) -> float | None:
+    t, rh, pressure = finite(temperature), finite(humidity), finite(pressure_hpa)
+    if t is None or rh is None or pressure is None:
+        return None
+    if not (-20 <= t <= 50 and 5 <= rh <= 99 and 400 <= pressure <= 1100):
+        return None
+    actual_vapour = (rh / 100.0) * saturation_vapour_pressure_hpa(t)
+    low, high = max(-60.0, t - 40.0), t
+    for _ in range(64):
+        midpoint = (low + high) / 2.0
+        psychrometric_vapour = (
+            saturation_vapour_pressure_hpa(midpoint)
+            - 0.00066 * (1.0 + 0.00115 * midpoint) * pressure * (t - midpoint)
+        )
+        if psychrometric_vapour > actual_vapour:
+            high = midpoint
+        else:
+            low = midpoint
+    return round((low + high) / 2.0, 3)
+
+
+def parse_metno(payload: dict[str, Any], *, altitude_m: float | None = None) -> list[dict[str, Any]]:
     series = payload.get("properties", {}).get("timeseries")
     if not isinstance(series, list):
         raise ValueError("MET Norway response has no properties.timeseries")
@@ -225,6 +254,7 @@ def parse_metno(payload: dict[str, Any]) -> list[dict[str, Any]]:
         summary = period.get("summary", {}) if isinstance(period, dict) else {}
         temp = finite(details.get("air_temperature"))
         humidity = finite(details.get("relative_humidity"))
+        sea_level_pressure = finite(details.get("air_pressure_at_sea_level"))
         wind_ms = finite(details.get("wind_speed"))
         gust_ms = finite(details.get("wind_speed_of_gust"))
         precip = finite(period_details.get("precipitation_amount"))
@@ -239,7 +269,9 @@ def parse_metno(payload: dict[str, Any]) -> list[dict[str, Any]]:
             "valid_at": valid_at.isoformat().replace("+00:00", "Z"),
             "temperature_c": temp,
             "relative_humidity_pct": humidity,
-            "wet_bulb_c": wet_bulb_c(temp, humidity),
+            "air_pressure_at_sea_level_hpa": sea_level_pressure,
+            "pressure_at_altitude_estimated_hpa": pressure_at_altitude_hpa(sea_level_pressure, altitude_m),
+            "wet_bulb_c": wet_bulb_c(temp, humidity, pressure_at_altitude_hpa(sea_level_pressure, altitude_m)),
             "wind_speed_kmh": wind_ms * 3.6 if wind_ms is not None else None,
             "wind_gust_kmh": gust_ms * 3.6 if gust_ms is not None else None,
             "precipitation_mm": precip,
@@ -309,7 +341,7 @@ async def fetch_metno(client: httpx.AsyncClient, area: str) -> dict[str, Any]:
         raise ValueError(f"{area}: MET Norway model updated_at is in the future")
     if model_age_seconds > 12 * 60 * 60:
         raise ValueError(f"{area}: MET Norway model run is older than 12 hours")
-    rows = parse_metno(payload)
+    rows = parse_metno(payload, altitude_m=coords["elevation_m"])
     valid_times = [datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) for row in rows]
     now = datetime.now(timezone.utc)
     first_valid, last_valid = min(valid_times), max(valid_times)

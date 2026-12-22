@@ -217,3 +217,27 @@ def test_stale_aramon_observations_are_not_normalized_without_weather_metadata()
     }
 
     assert build_normalized_observations("formigal", {}, report) == []
+
+
+def test_weather_forecast_uses_provider_fetch_time_not_processing_time():
+    from app.ingestion import build_normalized_observations
+
+    bundle = {
+        "metadata": {
+            "source": "open_meteo",
+            "fetched_at": "2026-12-22T08:30:00+00:00",
+            "is_live": True,
+            "stale": False,
+        },
+        "data": [{
+            "time": "2026-12-22T09:00:00Z",
+            "temperature_c": -3.0,
+        }],
+    }
+
+    records = build_normalized_observations("formigal", bundle, {})
+
+    assert len(records) == 1
+    assert records[0]["observed_at"] == datetime(2026, 12, 22, 8, 30, tzinfo=timezone.utc)
+    assert records[0]["valid_at"] == datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc)
+    assert records[0]["ingested_at"].tzinfo is not None

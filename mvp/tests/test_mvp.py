@@ -738,6 +738,12 @@ def test_metno_not_modified_response_preserves_stale_model_state(monkeypatch):
         "model_updated_at": (now - timedelta(hours=13)).isoformat().replace("+00:00", "Z"),
         "last_modified": "Mon, 21 Dec 2026 12:00:00 GMT",
         "source": "MET Norway Locationforecast 2.0",
+        "requested_point": {
+            "latitude": server.AREAS["Formigal"]["latitude"],
+            "longitude": server.AREAS["Formigal"]["longitude"],
+            "altitude_m": 1800,
+            "altitude_source": "operator_supplied_forecast_point",
+        },
     }
     async def not_modified(*args, **kwargs):
         return None, now.isoformat().replace("+00:00", "Z"), {"expires": "Tue, 22 Dec 2026 12:00:00 GMT"}, True

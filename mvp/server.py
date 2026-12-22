@@ -506,13 +506,20 @@ def daily_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         intervals.sort(key=lambda item: item[0])
         covered_until = day_start
         precipitation_total = 0.0
+        coverage_hours = 0.0
+        contiguous_from_midnight = True
+        previous_end = None
         for interval_start, interval_end, precipitation in intervals:
+            if previous_end is not None and interval_start < previous_end:
+                invalid_interval = True
+                continue
+            coverage_hours += (interval_end - interval_start).total_seconds() / 3600
             if interval_start != covered_until:
-                break
+                contiguous_from_midnight = False
             precipitation_total += precipitation
             covered_until = interval_end
-        coverage_hours = (covered_until - day_start).total_seconds() / 3600
-        complete = covered_until == day_end and not invalid_interval
+            previous_end = interval_end
+        complete = covered_until == day_end and contiguous_from_midnight and not invalid_interval
         result.append({
             "date": day,
             "temperature_min_c": min(temps) if temps else None,

@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from .catalog import PISTES, PISTES_CATALOG_METADATA
 from .weather import forecast_bundle
+from .met_norway_weather import fetch_met_norway_forecast
 from .engine import simulate, HORIZONS, MODEL_VERSION
 from .snow_observations import fetch_aramon_report, sector_observation, ARAMON_URL
 from .db import (persist_predictions, persist_weather_snapshot, persistence_status, persistence_readiness, normalized_observation_status, load_latest_aifs_single_values,
@@ -725,6 +726,20 @@ def metadata():
 @app.get("/api/sources")
 def sources():
     return {
+        "met_norway_locationforecast": {
+            "kind": "independent_global_weather_forecast_context",
+            "status": "implemented_on_demand_cached",
+            "source_url": "https://api.met.no/weatherapi/locationforecast/2.0/complete",
+            "license": "CC BY 4.0 / NLOD 2.0",
+            "commercial_use_permitted": True,
+            "attribution_required": True,
+            "minimum_cache_seconds": 10800,
+            "outside_nordic_update_interval_hours": 6,
+            "coverage": ["formigal", "panticosa"],
+            "model_engine_input": False,
+            "precipitation_semantics": "interval_total_not_snowfall_depth",
+            "limitations": "global_grid_approximately_9km_complex_mountain_terrain_uncertainty",
+        },
         "open_meteo": {
             "kind": "hourly_forecast_not_station_observation",
             "status": "implemented_fail_closed",
@@ -777,6 +792,14 @@ def sources():
             "url": ARAMON_URL,
         },
     }
+
+
+@app.get("/api/v1/weather/met-norway")
+async def met_norway_weather_context(
+    resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$"),
+):
+    """Independent MET Norway forecast context; not consumed by the snowpack engine."""
+    return await fetch_met_norway_forecast(resort)
 
 
 @app.get("/api/v1/sources/public")

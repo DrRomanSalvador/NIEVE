@@ -126,9 +126,9 @@ def test_map_requires_both_resorts():
         server.validate_contracts(products)
 
 
-def test_mobile_interface_has_ten_panels_and_pdf_action():
+def test_mobile_interface_has_eleven_panels_and_pdf_action():
     html = (Path(__file__).resolve().parents[1] / "index.html").read_text(encoding="utf-8")
-    assert html.count('<button data-tab="') == 10
+    assert html.count('<button data-tab="') == 11
     assert 'name="viewport"' in html
     assert 'id="print-report"' in html
     assert "window.print()" in html

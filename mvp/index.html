@@ -313,7 +313,7 @@ function isDecisionEntry(x){
 function renderDecisionLog(){
  let entries;
  try{entries=readDecisionLog().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
- catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
+ catch(error){$("decision-data").innerHTML="<p class='missing'>"+esc(error.message||error)+"</p>";$("decision-evaluation").innerHTML="<p class='missing'>Resumen de resultados no disponible: registro local no válido.</p>";$("decision-status").textContent="Lectura bloqueada; exporta una copia válida antes de intervenir.";return}
  $("decision-data").innerHTML=entries.length?entries.map(x=>"<article class='data-card'><div class='source-head'><b>"+esc(x.kind==="decision"?"Decisión":x.kind==="outcome"?"Resultado observado":"Revisión")+" · "+esc(x.resort)+"</b><span class='muted'>"+esc(x.created_at)+"</span></div><p>"+esc(x.action)+" · Alerta: "+esc(x.alert_ref||"sin referencia")+"</p><p>"+esc(x.note||"Sin nota")+"</p><p class='source-detail'>ID "+esc(x.id)+" · Captura "+esc(x.snapshot_generated_at||"sin referencia")+" · Modelo: "+esc(x.forecast_model_updated_at||"sin dato")+" · Estado previsión: "+esc(x.forecast_freshness)+" · Alertas: "+esc(x.alert_evaluation_status)+" · Tipo de evidencia: anotación manual no verificada por NIEVE.</p></article>").join(""):"<p class='missing'>Todavía no hay entradas locales.</p>";
  const groups=new Map();
  for(const entry of entries){

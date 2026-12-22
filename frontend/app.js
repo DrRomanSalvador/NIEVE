@@ -22,7 +22,7 @@ async function fetchWithTimeout(input, options = {}) {
     throw error;
   }
 }
-const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, metNorwayPayload: null, metNorwayBusy: false, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
+const state = { pilotCommercialMode: false, rows: [], filteredRows: [], savedSector: null, selected: null, alerts: [], alertFilter: "all", alertSummary: null, officialAlertsPayload: null, officialAlertsBusy: false, officialAlertTimer: null, avalanchePayload: null, avalancheBusy: false, avalancheTimer: null, metNorwayPayload: null, metNorwayBusy: false, metNorwayPendingResort: null, busy: false, currentPayload: null, selectedHorizon: "24h", pollTimer: null, playTimer: null, persistenceReady: null, persistenceState: "checking", persistenceDetail: null, schematicPredictions: {}, geoMap: null, geoLayer: null, geoFeatures: null, geoSourceError: null, trackLayer: null, sentinelFootprintLayer: null, satelliteCatalogueLayer: null, satelliteCataloguePayload: null, erhinWmsLayers: [], erhinWmsStatus: null, icearagonCurrentWmsLayer: null, icearagonHistoricalWmsLayers: [], icearagonWmsStatus: null, leafletLoading: false };
 const horizonLabels = { "24h":"24 horas", "48h":"48 horas", "72h":"72 horas", "7d":"7 días", "14d":"14 días" };
 
 function difficultyPresentation(value) {
@@ -561,8 +561,11 @@ function renderMetNorwayForecast(payload, stale = false, errorMessage = "") {
     " · caché mínima: 3 h · precipitación por intervalo, no nieve acumulada.";
 }
 async function loadMetNorwayForecast() {
-  if (state.metNorwayBusy) return;
   const resort = $("#resort")?.value || "formigal";
+  if (state.metNorwayBusy) {
+    state.metNorwayPendingResort = resort;
+    return;
+  }
   if (state.metNorwayPayload && state.metNorwayPayload.resort !== resort) {
     state.metNorwayPayload = null;
   }
@@ -587,6 +590,11 @@ async function loadMetNorwayForecast() {
   } finally {
     state.metNorwayBusy = false;
     if (button) button.disabled = false;
+    const pendingResort = state.metNorwayPendingResort;
+    state.metNorwayPendingResort = null;
+    if (pendingResort && pendingResort !== resort) {
+      await loadMetNorwayForecast();
+    }
   }
 }
 function renderOfficialAemetAlerts(payload, stale = false, errorMessage = "") {

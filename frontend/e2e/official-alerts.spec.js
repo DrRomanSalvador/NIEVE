@@ -70,7 +70,8 @@ test("official AEMET CAP alert is visible, attributed and separate from model al
   await expect(page.locator("#official-alert-status")).toContainText("1 programado(s)");
   await expect(page.locator("#official-alert-list")).toContainText("Avisos programados · todavía no activos");
   await expect(page.locator("#official-alert-list")).toContainText("PROGRAMADO");
-  await expect(page.locator("#official-alert-list a")).toHaveAttribute("href", officialPayload.alerts[0].url);
+  await expect(page.locator("#official-alert-list a")).toHaveCount(2);
+  await expect(page.locator("#official-alert-list a").first()).toHaveAttribute("href", officialPayload.alerts[0].url);
   await expect(page.locator("#official-alerts-title")).toContainText("AEMET");
   await expect(page.locator(".model-alerts-heading")).toContainText("Alertas del modelo experimental");
   await expect(page.locator("#official-alert-status")).toContainText("no demuestra ausencia de riesgo");

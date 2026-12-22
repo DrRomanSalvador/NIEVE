@@ -1,0 +1,110 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const generated = "2026-12-22T00:00:00Z";
+const start = new Date("2026-12-22T01:00:00Z");
+const rows = Array.from({ length: 24 }, (_, i) => ({
+  valid_at: new Date(start.getTime() + i * 3600000).toISOString(),
+  temperature_c: -3 + i * 0.1,
+  relative_humidity_pct: 82,
+  wet_bulb_c: -4,
+  wind_speed_kmh: 18,
+  wind_gust_kmh: 28,
+  precipitation_mm: 0.2,
+  precipitation_period_hours: 1
+}));
+const forecasts = Object.fromEntries(["Formigal", "Panticosa"].map((area, i) => [area, {
+  source: "MET Norway Locationforecast 2.0",
+  model_basis: "Global high-resolution forecast model (fixture)",
+  model_updated_at: generated,
+  retrieved_at: generated,
+  freshness: "LIVE",
+  horizon_days: 9,
+  requested_point: { latitude: 42.7 + i * 0.05, longitude: -0.39 + i * 0.1, altitude_m: 1800 },
+  model_grid_point: { latitude: 42.7 + i * 0.05, longitude: -0.39 + i * 0.1, altitude_m: 1800 },
+  rows,
+  daily: [{ date: "2026-12-22", temperature_min_c: -4, temperature_max_c: 1,
+    precipitation_mm_sum_of_forecast_intervals: null, precipitation_coverage_status: "PARTIAL",
+    precipitation_coverage_hours: 24, forecast_steps: 24 }]
+}]));
+const fixtures = {
+  conditions: { schema_version: "1.0", generated_at: generated, status: "AVAILABLE",
+    source: "MET Norway", areas: { Formigal: rows[0], Panticosa: rows[0] } },
+  forecast: { schema_version: "1.0", generated_at: generated, status: "AVAILABLE",
+    source: "MET Norway Locationforecast 2.0", model_basis: "Global high-resolution forecast model (fixture)",
+    horizon_days: 9, areas: forecasts, daily: { Formigal: forecasts.Formigal.daily, Panticosa: forecasts.Panticosa.daily } },
+  map: { schema_version: "1.0", generated_at: generated, status: "AVAILABLE", source: "OpenStreetMap",
+    centres: [{ name: "Formigal", latitude: 42.7625, longitude: -0.3928 },
+      { name: "Panticosa", latitude: 42.7044, longitude: -0.2753 }],
+    features: [{ type: "Feature", id: "fixture-1", geometry: { type: "LineString",
+      coordinates: [[-0.40, 42.75], [-0.39, 42.76]] }, properties: { name: "Pista fixture" } }],
+    feature_count: 1 },
+  history: { schema_version: "1.0", generated_at: generated, status: "PARTIAL",
+    source: "NIEVE snapshots", items: [{ snapshot: "fixture.json", generated_at: generated, forecast_rows: 48, status: "PERSISTED" }],
+    reason: "Fixture history only." },
+  alerts: { schema_version: "1.0", generated_at: generated, status: "STALE",
+    reason: "Formigal:forecast_stale", alerts: [], maximum_window_hours: 24,
+    thresholds: { precipitation_24h_mm: 20, wind_gust_24h_kmh: 60, status: "UNVALIDATED_DEFAULTS_NOT_OPERATOR_APPROVED" } },
+  comparison: { schema_version: "1.0", generated_at: generated, status: "AVAILABLE",
+    areas: { Formigal: { temperature_c: -3 }, Panticosa: { temperature_c: -2 } } },
+  planner: { schema_version: "1.0", generated_at: generated, status: "PARTIAL",
+    areas: { Formigal: { status: "FAVOURABLE_SCREENING_WINDOW", favourable_forecast_hours_screening: 8,
+      evaluated_hourly_intervals: 20, threshold_wet_bulb_c: -2, threshold_status: "UNVALIDATED_DEFAULT", observed: false },
+      Panticosa: { status: "NO_FAVOURABLE_WINDOW", favourable_forecast_hours_screening: 0,
+        evaluated_hourly_intervals: 20, threshold_wet_bulb_c: -2, threshold_status: "UNVALIDATED_DEFAULT", observed: false } },
+    thresholds: { wet_bulb_c: -2, status: "UNVALIDATED_DEFAULT_NOT_OPERATOR_APPROVED" } },
+  reliability: { schema_version: "1.0", generated_at: generated, status: "PARTIAL",
+    forecast: { status: "available", rows: 48, area_row_counts: { Formigal: 24, Panticosa: 24 },
+      area_horizons_days: { Formigal: 9, Panticosa: 9 } },
+    sources: [{ id: "met_norway_formigal", name: "MET Norway · Formigal", status: "available", last_ok: generated }],
+    blocked_sources: [{ id: "aemet", name: "AEMET", status: "blocked", reason: "No adapter configured." }] }
+};
+
+test("free MVP renders its eight contracts, resort forecast, map and stale-alert abstention", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    const payload = fixtures[name];
+    if (!payload) return route.fulfill({ status: 404, body: "fixture missing" });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+
+  await page.goto("/");
+  await expect(page.locator("#kpi-contracts")).toHaveText("8/8");
+  await expect(page.locator("#kpi-rows")).toHaveText("48");
+  await page.locator('[data-tab="forecast"]').click();
+  await expect(page.locator("#forecast-data")).toContainText("MET Norway Locationforecast 2.0");
+  await expect(page.locator("#forecast-data")).toContainText("Modelo subyacente");
+  await expect(page.locator("#forecast-data")).toContainText("Formigal");
+  await expect(page.locator("#forecast-data")).toContainText("Panticosa");
+
+  await page.locator('[data-tab="map-panel"]').click();
+  await expect(page.locator("#map svg")).toBeVisible();
+  await expect(page.locator("#map-result")).toContainText("geometrías OSM: 1");
+
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data")).toContainText("Previsión desactualizada");
+  await expect(page.locator("#alerts-data")).toContainText("No se interpreta como ausencia de riesgo");
+});
+
+test("free MVP stays within mobile viewport and navigation remains usable", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixtures[name]) });
+  });
+
+  await page.goto("/");
+  await page.locator('[data-tab="planner"]').click();
+  await expect(page.locator("#planner-data")).toContainText("Formigal");
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+});

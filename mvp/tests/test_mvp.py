@@ -441,6 +441,23 @@ def test_health_is_liveness_and_returns_200_without_forecast_data(monkeypatch, t
     assert payload["data_ready"] is False
 
 
+def test_ready_allows_fresh_last_good_model_after_transient_source_error(monkeypatch, tmp_path):
+    install_ready_contracts(monkeypatch, tmp_path)
+    path = tmp_path / "reliability.json"
+    reliability = json.loads(path.read_text(encoding="utf-8"))
+    reliability["source_status"][0]["status"] = "error"
+    reliability["source_status"][0]["reason"] = "HTTP 503 during latest retrieval"
+    path.write_text(json.dumps(reliability), encoding="utf-8")
+
+    payload = server.readiness_snapshot()
+
+    assert payload["data_ready"] is True
+    assert payload["ready_areas"] == ["Formigal", "Panticosa"]
+    assert payload["area_warnings"]["Formigal"] == ["latest_retrieval_failed_using_fresh_cached_model"]
+    assert payload["area_warnings"]["Panticosa"] == []
+    assert "latest provider retrieval errors remain visible for: Formigal" in payload["readiness_reason"]
+
+
 def test_ready_returns_200_only_with_complete_resort_coverage(monkeypatch, tmp_path):
     install_ready_contracts(monkeypatch, tmp_path)
 

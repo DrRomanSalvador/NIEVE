@@ -131,7 +131,7 @@ def parse_aemet_mountain_bulletin(html: str, *, fetched_at: datetime | None = No
         "freshness_limit_seconds": MAX_OBSERVATION_AGE_SECONDS,
         "status": status,
         "observations": observations,
-        "measurement_semantics": "AEMET-reported fresh-snow accumulation over the previous 24 hours at named mountain stations; not total snowpack depth and not piste-level",
+        "measurement_semantics": "AEMET-reported total snowpack depth at named mountain stations; not 24-hour fresh snowfall and not piste-level",
         "limitations": [
             "the bulletin's total snow depth is distinct from fresh snowfall over a 24-hour period",
             "station point measurements are not representative of every piste",

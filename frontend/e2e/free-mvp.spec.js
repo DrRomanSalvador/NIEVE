@@ -279,6 +279,7 @@ test("published forecast expires in the browser and stale-area alerts and planne
   await page.locator("#alerts-data [data-log-alert]").first().click();
   await expect(page.locator("#decision-alert")).toHaveValue("Formigal-WIND-24H");
   await expect(page.locator("#decision-resort")).toHaveValue("Formigal");
+  await page.locator('[data-tab="cockpit"]').click();
   await page.evaluate(() => {
     const originalNow = Date.now;
     Date.now = () => originalNow() + 9 * 60 * 60 * 1000;
@@ -383,7 +384,7 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   await page.goto("/");
   await expect(page.locator("#cockpit-status")).toContainText("Parcial");
   await page.locator('[data-tab="trust"]').click();
-  await expect(page.locator("#trust-data")).toContainText("Parcial");
+  await expect(page.locator("#trust-data")).toContainText("PARTIAL");
   await expect(page.locator("#trust-data")).toContainText("Required forecast variable coverage is incomplete.");
   await page.locator('[data-tab="alerts"]').click();
   await expect(page.locator("#alerts-data")).toContainText("Panticosa");

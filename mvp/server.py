@@ -43,7 +43,7 @@ AREAS = {
     "Formigal": {"latitude": 42.7771, "longitude": -0.3593, "elevation_m": 1800, "elevation_source": "operator_supplied_forecast_point", "coordinate_source": "user_supplied"},
     "Panticosa": {"latitude": 42.7044, "longitude": -0.2753, "coordinate_source": "existing_repo_configuration_not_independently_verified"},
 }
-BLOCKED_SOURCES = [
+SOURCE_CATALOG = [
     {
         "id": "formigal_weather",
         "name": "Formigal Weather · multimodel portal",
@@ -54,11 +54,11 @@ BLOCKED_SOURCES = [
         "source_url": "https://formigal-weather.onrender.com/",
         "reason": "The portal's CC BY 4.0 data claim does not independently establish the upstream hosted API plan or commercial redistribution rights; excluded from decision calculations until verified.",
     },
-    {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license not assessed", "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
-    {"id": "saih", "name": "SAIH", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license and feed authorization not assessed", "reason": "No authorised feed or credentials configured."},
-    {"id": "sentinel", "name": "Sentinel", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; product access and license not assessed", "reason": "No imagery ingestion credentials/product gate configured."},
-    {"id": "ecmwf", "name": "ECMWF", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; no direct data ingestion", "reason": "No direct Open Data ingestion adapter configured in this MVP."},
-    {"id": "open_meteo", "name": "Open-Meteo", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "DATA_CC_BY_4_0; FREE_HOSTED_API_NONCOMMERCIAL_ONLY", "reason": "Hosted free API is non-commercial only; commercial-use rights are not established."},
+    {"id": "aemet", "name": "AEMET", "status": "disabled", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; provider terms and API key requirements need review", "reason": "Adapter not integrated in this MVP; source remains in the integration catalogue."},
+    {"id": "saih", "name": "SAIH", "status": "disabled", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; feed-specific access and reuse terms need review", "reason": "Adapter and feed discovery are pending; not excluded from the prototype source roadmap."},
+    {"id": "sentinel", "name": "Copernicus Sentinel", "status": "disabled", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; product-specific access and attribution need review", "reason": "Imagery/product adapter is not integrated; satellite snow-cover products must not be interpreted as snow depth."},
+    {"id": "ecmwf", "name": "ECMWF Open Data", "status": "disabled", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED_IN_THIS_MVP; terms and attribution to be recorded per product", "reason": "Direct ECMWF Open Data adapter is not integrated in this free-source MVP; ECMWF sources are available in the separate NieveX ingestion pipeline."},
+    {"id": "open_meteo", "name": "Open-Meteo", "status": "disabled", "last_ok": None, "freshness_minutes": None, "license_status": "DATA_CC_BY_4_0; FREE_HOSTED_API_NONCOMMERCIAL_SCOPE", "reason": "Adapter not integrated yet. The free hosted API's non-commercial scope can support a non-commercial prototype when its terms are followed; this is not a blanket grant for later commercial use or redistribution."},
 ]
 _refresh_lock = asyncio.Lock()
 _geocode_lock = asyncio.Lock()
@@ -157,7 +157,7 @@ def build_reliability_contract(
 ) -> dict[str, Any]:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     source_status = [classify_source_status(item, now) for item in active_records]
-    source_status.extend(dict(item) for item in BLOCKED_SOURCES)
+    source_status.extend(dict(item) for item in SOURCE_CATALOG)
     active = [item for item in source_status if item["status"] in {"available", "stale", "error"}]
 
     resort_feeds = [
@@ -249,7 +249,8 @@ def build_reliability_contract(
         "generated_at": generated_at,
         "status": overall,
         "sources": active,
-        "blocked_sources": [dict(item) for item in BLOCKED_SOURCES],
+        "blocked_sources": [dict(item) for item in source_status if item["status"] == "blocked"],
+        "not_integrated_sources": [dict(item) for item in SOURCE_CATALOG if item["status"] == "disabled"],
         "source_status": source_status,
         "forecast": {
             "status": forecast_status,

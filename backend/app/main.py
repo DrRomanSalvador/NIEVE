@@ -545,6 +545,9 @@ async def unified_prediction_fusion(
                     "A fresh sector-level Aramon report cannot initialize individual pistes; "
                     "commercial prediction abstains rather than using a synthetic initial snowpack."
                 )
+            elif weather_bundle.get("metadata", {}).get("synthetic") is True or weather_bundle.get("metadata", {}).get("source") == "synthetic_demo":
+                prediction_status = "UNAVAILABLE"
+                prediction_reason = "Synthetic demo weather is not accepted as a real forecast input; no decision-support prediction was produced."
             else:
                 weather = weather_bundle["data"]
                 pistes = [item for item in PISTES if item.resort == resort]
@@ -554,7 +557,15 @@ async def unified_prediction_fusion(
                 ))
                 normalized = build_normalized_observations(resort, weather_bundle, snow_report)
                 await persist_predictions(list(zip(pistes, results)), selected_mode, normalized, weather_snapshot_sha256=weather_bundle.get("metadata", {}).get("snapshot_sha256"), provider=weather_bundle.get("metadata", {}).get("source"))
+                prediction_status = "EXPERIMENTAL"
+                prediction_reason = (
+                    "Experimental model output only: the current engine initializes snowpack with a synthetic, "
+                    "unobserved prior. It is not a piste snow-depth observation, is not independently calibrated, "
+                    "and must not be used as an operational decision."
+                )
                 prediction = {
+                    "status": "EXPERIMENTAL",
+                    "initial_state": "synthetic_unobserved_prior",
                     "mode": selected_mode,
                     "model_version": MODEL_VERSION,
                     "weather_provenance": weather_bundle.get("metadata", {}),
@@ -573,7 +584,6 @@ async def unified_prediction_fusion(
                         for item, result in zip(pistes, results)
                     ],
                 }
-                prediction_reason = None
 
     accepted_source_statuses = {"AVAILABLE", "ONLINE", "OK", "SUCCESS", "HISTORICAL_ONLY"}
     source_failures = [
@@ -601,7 +611,13 @@ async def unified_prediction_fusion(
         "prediction_status": prediction_status,
         "prediction_reason": prediction_reason,
         "prediction": prediction,
-        "weather_forecast_status": "AVAILABLE" if isinstance(weather_bundle, dict) and len(weather_bundle.get("data", [])) == 336 else "UNAVAILABLE",
+        "weather_forecast_status": (
+            "UNAVAILABLE" if not isinstance(weather_bundle, dict) or len(weather_bundle.get("data", [])) != 336
+            else "STALE" if weather_bundle.get("metadata", {}).get("stale") is True
+            else "UNAVAILABLE" if weather_bundle.get("metadata", {}).get("synthetic") is True
+            or weather_bundle.get("metadata", {}).get("source") == "synthetic_demo"
+            else "AVAILABLE"
+        ),
         "weather_forecast_hourly_rows": len(weather_bundle.get("data", [])) if isinstance(weather_bundle, dict) else 0,
         "weather_forecast_provenance": weather_bundle.get("metadata", {}) if isinstance(weather_bundle, dict) else None,
         "prediction_inputs_current_engine": [
@@ -1180,6 +1196,9 @@ async def prediction(
     normalized = build_normalized_observations(piste.resort, weather_bundle, snow_report)
     await persist_predictions([(piste, result)], selected_mode, normalized, weather_snapshot_sha256=weather_bundle.get("metadata", {}).get("snapshot_sha256"), provider=weather_bundle.get("metadata", {}).get("source"))
     return {
+        "prediction_status": "EXPERIMENTAL",
+        "prediction_quality": "SYNTHETIC_UNOBSERVED_INITIAL_SNOWPACK_PRIOR_NOT_CALIBRATED",
+        "prediction_warning": "Experimental screening output only; not a piste observation or operational decision.",
         "mode": selected_mode,
         "model": BRAND_NAME,
         "model_version": MODEL_VERSION,
@@ -1271,6 +1290,9 @@ async def all_predictions(
         snow_observations,
     )
     return {
+        "prediction_status": "EXPERIMENTAL",
+        "prediction_quality": "SYNTHETIC_UNOBSERVED_INITIAL_SNOWPACK_PRIOR_NOT_CALIBRATED",
+        "prediction_warning": "Experimental screening output only; not a piste observation or operational decision.",
         "resort": resort,
         "mode": selected_mode,
         "model_version": MODEL_VERSION,

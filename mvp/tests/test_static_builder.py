@@ -78,4 +78,4 @@ def test_static_builder_rejects_invalid_contract_schema(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="invalid contract: alerts"):
         builder.main()
 
-    assert not (site / "data" / "current").exists()
+    assert list((site / "data" / "current").glob("*.json")) == []

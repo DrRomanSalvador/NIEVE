@@ -1249,7 +1249,16 @@ async def refresh_all() -> dict[str, Any]:
             "schema_version": "1.0", "generated_at": generated, "status": overpass.get("status", "PARTIAL"),
             "source": overpass.get("source", "OpenStreetMap + Overpass API"), "source_url": overpass.get("source_url", OVERPASS_URL),
             "attribution": "© OpenStreetMap contributors",
-            "centres": [{"name": area, **coords, "elevation_m": elevation.get("elevation_m", {}).get(area)} for area, coords in AREAS.items()],
+            "centres": [
+                {
+                    "name": area,
+                    "latitude": coords["latitude"],
+                    "longitude": coords["longitude"],
+                    "elevation_m": elevation.get("elevation_m", {}).get(area),
+                    "elevation_source": "OpenTopoData SRTM90m" if elevation.get("elevation_m", {}).get(area) is not None else "UNAVAILABLE",
+                }
+                for area, coords in AREAS.items()
+            ],
             "features": overpass.get("features", []), "feature_count": overpass.get("feature_count", 0),
             "feature_counts_by_area": overpass.get("feature_counts_by_area", {}),
             "overpass_state": overpass.get("overpass_state", overpass.get("status", "PARTIAL")),

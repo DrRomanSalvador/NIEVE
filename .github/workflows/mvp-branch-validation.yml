@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "mvp/**"
       - "frontend/**"
       - "database/**"
       - "scripts/**"
@@ -137,3 +138,35 @@ jobs:
       - name: Run immutable weather snapshot transaction tests
         working-directory: backend
         run: python -m pytest -q tests/test_weather_snapshot_postgres.py
+
+  free-mvp-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: mvp/requirements.txt
+      - name: Install isolated free MVP dependencies
+        run: python -m pip install -r mvp/requirements.txt
+      - name: Run free MVP regression suite
+        working-directory: mvp
+        run: python -m pytest -q tests
+      - name: Compile free MVP Python sources
+        run: python -m compileall -q mvp scripts/refresh_free_mvp.py scripts/build_free_mvp_site.py
+      - name: Validate inline browser JavaScript
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("mvp/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, flags=re.S)
+          if not scripts or not scripts[-1].strip():
+              raise SystemExit("inline JavaScript block missing")
+          Path("/tmp/nieve-mvp-inline.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/nieve-mvp-inline.js
+      - name: Check patch whitespace
+        run: git diff --check

@@ -23,12 +23,13 @@ def metno_payload(hours: int = 200) -> dict:
                     "relative_humidity": 80.0,
                     "wind_speed": 5.0,
                     "wind_speed_of_gust": 12.0,
+                    "air_pressure_at_sea_level": 820.0,
                     "cloud_area_fraction": 60.0,
                 }},
                 "next_1_hours": {"summary": {"symbol_code": "snow"}, "details": {"precipitation_amount": 1.5}},
             },
         })
-    return {"properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat()}, "timeseries": timeseries}}
+    return {"properties": {"meta": {"updated_at": datetime.now(timezone.utc).isoformat(), "units": {"air_temperature": "celsius", "relative_humidity": "%", "wind_speed": "m/s", "wind_speed_of_gust": "m/s", "precipitation_amount": "mm", "air_pressure_at_sea_level": "hPa", "cloud_area_fraction": "%"}}, "timeseries": timeseries}}
 
 
 def valid_products() -> dict:
@@ -227,7 +228,7 @@ def test_overpass_failure_uses_bounded_osm_map_api_fallback():
 
 def test_met_norway_age_ten_minutes_is_available():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
-    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=10)).isoformat(), "freshness_minutes": 180}
+    record = {"id": "MET_NORWAY", "name": "MET Norway", "state": "LIVE", "retrieved_at": (now - timedelta(minutes=10)).isoformat(), "freshness_minutes": 720}
     assert server.classify_source_status(record, now)["status"] == "available"
 
 
@@ -487,14 +488,14 @@ def test_manual_refresh_rejects_wrong_token(monkeypatch):
     assert exc.value.detail == "refresh_forbidden"
 
 
-def test_met_norway_age_one_hundred_fifty_minutes_is_stale():
+def test_met_norway_age_thirteen_hours_is_stale():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     record = {
         "id": "MET_NORWAY",
         "name": "MET Norway",
         "state": "LIVE",
-        "retrieved_at": (now - timedelta(minutes=150)).isoformat(),
-        "freshness_minutes": 120,
+        "retrieved_at": (now - timedelta(minutes=750)).isoformat(),
+        "freshness_minutes": 720,
     }
     assert server.classify_source_status(record, now)["status"] == "stale"
 

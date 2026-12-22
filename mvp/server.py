@@ -1486,6 +1486,7 @@ def readiness_snapshot() -> dict[str, Any]:
     forecast_status = "error"
     ready_areas: list[str] = []
     blocked_areas: dict[str, list[str]] = {area: [] for area in AREAS}
+    area_warnings: dict[str, list[str]] = {area: [] for area in AREAS}
     reason = "Forecast readiness has not been established."
     try:
         forecast = read_contract("forecast")
@@ -1552,7 +1553,9 @@ def readiness_snapshot() -> dict[str, Any]:
                 blocked_areas[area].append("forecast_missing")
             else:
                 source_status = source_status_by_id.get(f"met_norway_{area.lower()}", "unknown")
-                if source_status != "available":
+                if source_status == "error":
+                    area_warnings[area].append("latest_retrieval_failed_using_fresh_cached_model")
+                elif source_status != "available":
                     blocked_areas[area].append(f"source_{source_status}")
                 if str(bundle.get("freshness", "")).upper() != "LIVE":
                     blocked_areas[area].append(f"model_{str(bundle.get('freshness') or 'unknown').lower()}")
@@ -1584,7 +1587,11 @@ def readiness_snapshot() -> dict[str, Any]:
         if contract_count != len(CONTRACTS):
             reason = "Publication requires all eight contracts."
         elif len(ready_areas) == len(AREAS):
-            reason = None
+            warning_areas = [area for area in AREAS if area_warnings[area]]
+            reason = (
+                "All resorts pass readiness using fresh last-good models; latest provider retrieval errors remain visible for: "
+                + ", ".join(warning_areas) + "."
+            ) if warning_areas else None
         elif ready_areas:
             unavailable = ", ".join(area for area in AREAS if area not in ready_areas)
             reason = "Partial publication: " + ", ".join(ready_areas) + " is ready; " + unavailable + " is suppressed with explicit freshness and coverage status."
@@ -1607,6 +1614,7 @@ def readiness_snapshot() -> dict[str, Any]:
         "resort_rows": resort_rows,
         "ready_areas": ready_areas,
         "blocked_areas": blocked_areas,
+        "area_warnings": area_warnings,
         "area_horizons_days": area_horizons,
         "area_variable_counts": area_variable_counts,
         "optional_variable_counts": optional_variable_counts,

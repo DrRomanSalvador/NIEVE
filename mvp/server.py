@@ -37,8 +37,8 @@ OSM_MAP_URL = "https://api.openstreetmap.org/api/0.6/map"
 OSM_MAP_BBOXES = {"Formigal": "-0.420,42.740,-0.330,42.800", "Panticosa": "-0.295,42.690,-0.255,42.720"}
 CONTRACTS = ("conditions", "forecast", "map", "history", "alerts", "comparison", "planner", "reliability")
 AREAS = {
-    "Formigal": {"latitude": 42.7771, "longitude": -0.3593, "elevation_m": 1800, "elevation_source": "operator_supplied_forecast_point"},
-    "Panticosa": {"latitude": 42.7044, "longitude": -0.2753},
+    "Formigal": {"latitude": 42.7771, "longitude": -0.3593, "elevation_m": 1800, "elevation_source": "operator_supplied_forecast_point", "coordinate_source": "user_supplied"},
+    "Panticosa": {"latitude": 42.7044, "longitude": -0.2753, "coordinate_source": "existing_repo_configuration_not_independently_verified"},
 }
 BLOCKED_SOURCES = [
     {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license not assessed", "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},

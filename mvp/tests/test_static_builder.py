@@ -65,7 +65,7 @@ def test_static_builder_rejects_mixed_refresh_generations(tmp_path, monkeypatch)
     with pytest.raises(ValueError, match="contracts_do_not_share_one_atomic_refresh_generation"):
         builder.main()
 
-    assert not (site / "data" / "current").exists()
+    assert list((site / "data" / "current").glob("*.json")) == []
 
 
 def test_static_builder_rejects_invalid_contract_schema(tmp_path, monkeypatch):

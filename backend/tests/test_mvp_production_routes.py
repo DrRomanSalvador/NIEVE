@@ -213,6 +213,10 @@ def test_live_aramon_board_is_source_gated_and_csv_has_provenance(monkeypatch):
     assert "0.9" in csv_response.text
     assert "aemet_daily_history" in csv_response.text
     assert "2026-12-19" in csv_response.text
+    assert "snow_depth" in csv_response.text
+    assert "67.0" in csv_response.text
+    assert "25.0" in csv_response.text
+    assert "NOT_REPORTED_BY_AEMET_BULLETIN" in csv_response.text
 
     pdf_response = client.get("/api/pilot/live-aramon.pdf")
     assert pdf_response.status_code == 200

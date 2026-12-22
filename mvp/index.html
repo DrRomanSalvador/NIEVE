@@ -286,6 +286,7 @@ function isDecisionEntry(x){
   ["monitor","act","no_action","confirmed","not_confirmed","unknown"].includes(x.action)&&
   typeof x.note==="string"&&x.note.length<=3000&&
   (x.alert_ref===null||typeof x.alert_ref==="string"&&x.alert_ref.length<=160)&&
+  (x.kind!=="outcome"||typeof x.alert_ref==="string"&&x.alert_ref.length>0)&&
   (x.snapshot_generated_at===null||typeof x.snapshot_generated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.snapshot_generated_at))&&
   (x.forecast_model_updated_at===null||typeof x.forecast_model_updated_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_model_updated_at))&&
   (x.forecast_retrieved_at===null||typeof x.forecast_retrieved_at==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(x.forecast_retrieved_at))&&

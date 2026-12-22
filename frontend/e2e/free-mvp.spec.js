@@ -480,7 +480,7 @@ test("provider request error suppresses otherwise fresh resort forecast and aler
 
 test("fresh last-good forecast remains evaluable after a retrieval error while the error stays visible", async ({ page }) => {
   const data = structuredClone(fixtures);
-  data.reliability.source_status = data.reliability.source_status.map(source =>
+  data.reliability.sources = data.reliability.sources.map(source =>
     source.id === "met_norway_formigal" ? { ...source, status: "error", reason: "HTTP 503 during latest retrieval" } : source
   );
   data.alerts.status = "EVALUATED";

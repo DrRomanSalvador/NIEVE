@@ -706,3 +706,20 @@ def test_metno_not_modified_response_preserves_stale_model_state(monkeypatch):
     result = asyncio.run(server.fetch_metno(object(), "Formigal", cached_bundle=cached))
     assert result["freshness"] == "STALE"
     assert result["model_updated_at"] == cached["model_updated_at"]
+
+
+def test_get_json_does_not_retry_nonrecoverable_client_errors():
+    class Response:
+        status_code = 403
+        headers = {}
+
+    class Client:
+        calls = 0
+        async def get(self, *args, **kwargs):
+            self.calls += 1
+            return Response()
+
+    client = Client()
+    with pytest.raises(RuntimeError, match="HTTP_403"):
+        asyncio.run(server.get_json(client, "https://api.met.no/test"))
+    assert client.calls == 1

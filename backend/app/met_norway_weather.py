@@ -195,9 +195,9 @@ def _age_seconds(timestamp: datetime | None, now: datetime) -> int | None:
     return None if timestamp is None else int((now - timestamp).total_seconds())
 
 
-def _status_for(source_updated_at: datetime | None, now: datetime, horizon_hours: int) -> str:
+def _status_for(source_updated_at: datetime | None, now: datetime, horizon_hours: int, row_count: int) -> str:
     age = _age_seconds(source_updated_at, now)
-    if horizon_hours < 24:
+    if horizon_hours < 24 or row_count < 12:
         return "DEGRADED"
     if age is None or age < -300 or age > MAX_SOURCE_AGE_SECONDS:
         return "DEGRADED"
@@ -278,6 +278,7 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                         _utc_datetime(cached.get("source_updated_at"), "last_modified"),
                         now,
                         int(cached["payload"]["metadata"].get("horizon_hours") or 0),
+                        int(cached["payload"]["metadata"].get("row_count") or 0),
                     )
                     return _public_payload(cached, served_from_cache=True)
                 response.raise_for_status()
@@ -290,7 +291,7 @@ async def fetch_met_norway_forecast(resort: str) -> dict:
                 payload = json.loads(response.content.decode("utf-8"))
                 parsed = parse_locationforecast(payload, retrieved_at=now)
                 horizon = parsed["metadata"]["horizon_hours"]
-                status = _status_for(source_updated_at, now, horizon)
+                status = _status_for(source_updated_at, now, horizon, len(parsed["rows"]))
                 ttl = MIN_CACHE_SECONDS
                 if expires_header is not None:
                     ttl = max(ttl, int((expires_header - now).total_seconds()))

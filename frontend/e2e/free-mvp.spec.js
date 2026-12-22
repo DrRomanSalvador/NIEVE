@@ -123,7 +123,7 @@ test("decision log appends locally, escapes notes, exports and merges imports wi
   });
 
   await page.goto("/");
-  await page.locator('[data-tab="decisions"]').click();
+  await page.locator('[data-tab="history"]').click();
   await page.locator("#decision-kind").selectOption("decision");
   await page.locator("#decision-resort").selectOption("Formigal");
   await page.locator("#decision-alert").fill("WIND_GUST_24H");
@@ -152,7 +152,7 @@ test("decision log appends locally, escapes notes, exports and merges imports wi
   expect(exported.entries[0].verification).toBe("NOT_INDEPENDENTLY_VERIFIED");
 
   await page.reload();
-  await page.locator('[data-tab="decisions"]').click();
+  await page.locator('[data-tab="history"]').click();
   await expect(page.locator("#decision-data")).toContainText("Revisar <script>no ejecutar</script>");
 
   const imported = {
@@ -198,7 +198,7 @@ test("browser-local journal persists a decision and its manually observed outcom
   });
 
   await page.goto("/");
-  await page.locator('[data-tab="decisions"]').click();
+  await page.locator('[data-tab="history"]').click();
   await page.locator("#decision-kind").selectOption("decision");
   await page.locator("#decision-resort").selectOption("Formigal");
   await page.locator("#decision-alert").fill("Formigal-PRECIP-24H");
@@ -209,7 +209,7 @@ test("browser-local journal persists a decision and its manually observed outcom
   await expect(page.locator("#decision-data")).toContainText("Formigal-PRECIP-24H");
 
   await page.reload();
-  await page.locator('[data-tab="decisions"]').click();
+  await page.locator('[data-tab="history"]').click();
   await expect(page.locator("#decision-data")).toContainText("Se decide inspeccionar el acceso");
 
   await page.locator("#decision-kind").selectOption("outcome");

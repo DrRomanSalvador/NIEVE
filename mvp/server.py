@@ -232,9 +232,12 @@ def build_reliability_contract(
     elif any(item["status"] == "stale" for item in required_feeds) or forecast_age >= MAX_MODEL_AGE_MINUTES:
         forecast_status = "stale"
         forecast_reason = "At least one resort feed is stale or its model run is older than 8 hours."
-    elif any(item["status"] != "available" for item in required_feeds):
+    elif any(item["status"] in {"blocked", "disabled", "unknown"} for item in required_feeds):
         forecast_status = "error"
-        forecast_reason = "Both resort feeds must have successful, fresh provider responses."
+        forecast_reason = "At least one resort feed is blocked, disabled or has unknown provenance."
+    elif any(item["status"] == "error" for item in required_feeds):
+        forecast_status = "partial"
+        forecast_reason = "The latest retrieval failed for at least one resort; its fresh last-good model remains available with the retrieval error disclosed."
     else:
         forecast_status = "available"
         forecast_reason = None

@@ -443,3 +443,36 @@ test("one stale resort is isolated while the other resort keeps valid screening"
   await expect(page.locator("#planner-data")).toContainText("Cálculo suspendido");
   await expect(page.locator("#planner-data")).toContainText("Horas favorables estimadas");
 });
+
+
+test("provider request error suppresses otherwise fresh resort forecast and alerts", async ({ page }) => {
+  const html = fs.readFileSync(path.resolve(__dirname, "../../mvp/index.html"), "utf8");
+  const data = structuredClone(fixtures);
+  data.reliability.source_status = [
+    { id: "met_norway_formigal", name: "MET Norway · Formigal", status: "error", last_ok: generated, freshness_minutes: 480, reason: "Provider request failed." },
+    { id: "met_norway_panticosa", name: "MET Norway · Panticosa", status: "available", last_ok: generated, freshness_minutes: 480 }
+  ];
+  data.alerts = {
+    ...data.alerts,
+    status: "EVALUATED",
+    alerts: [
+      { id: "Formigal-WIND-24H", area: "Formigal", type: "WIND_GUST", value_kmh: 72, horizon: "24h", source: "MET Norway" },
+      { id: "Panticosa-PRECIP-24H", area: "Panticosa", type: "PRECIPITATION", value_mm: 25, horizon: "24h", source: "MET Norway" }
+    ]
+  };
+  await page.route("**/", route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  await page.route("**/api/contracts", route => route.fulfill({ status: 503, body: "static fixture" }));
+  await page.route("**/data/*.json", route => {
+    const name = path.basename(new URL(route.request().url()).pathname, ".json");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
+  });
+  await page.goto("/");
+  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await page.locator('[data-tab="forecast"]').click();
+  await expect(page.locator("#forecast-data")).toContainText("Error de fuente");
+  await page.locator('[data-tab="alerts"]').click();
+  await expect(page.locator("#alerts-data")).toContainText("Panticosa");
+  await expect(page.locator("#alerts-data")).not.toContainText("Formigal-WIND-24H");
+  await page.locator('[data-tab="trust"]').click();
+  await expect(page.locator("#trust-data")).toContainText("Provider request failed.");
+});

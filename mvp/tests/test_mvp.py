@@ -858,3 +858,24 @@ def test_panticosa_cache_requires_provider_grid_altitude():
     assert server._forecast_cache_matches_request(cached, "Panticosa") is True
     cached["requested_point"]["altitude_source"] = "unverified_hardcoded_altitude"
     assert server._forecast_cache_matches_request(cached, "Panticosa") is False
+
+
+
+def test_formigal_forecast_uses_configured_operator_point_and_altitude(monkeypatch):
+    captured = {}
+
+    async def fake_get_json(_client, _url, *, params=None, if_modified_since=None):
+        captured.update(params or {})
+        payload = metno_payload(220)
+        payload["geometry"]["coordinates"] = [params["lon"], params["lat"], 1720]
+        return payload, server.now_utc(), {}, False
+
+    monkeypatch.setattr(server, "get_json", fake_get_json)
+    result = asyncio.run(server.fetch_metno(object(), "Formigal"))
+
+    assert captured == {"lat": 42.7771, "lon": -0.3593, "altitude": 1800}
+    assert result["requested_point"]["latitude"] == 42.7771
+    assert result["requested_point"]["longitude"] == -0.3593
+    assert result["requested_point"]["altitude_m"] == 1800
+    assert result["requested_point"]["altitude_source"] == "operator_supplied_forecast_point"
+    assert result["model_grid_point"]["altitude_m"] == 1720

@@ -504,6 +504,9 @@ test("fresh last-good forecast remains evaluable after a retrieval error while t
   data.reliability.sources = data.reliability.sources.map(source =>
     source.id === "met_norway_formigal" ? { ...source, status: "error", reason: "HTTP 503 during latest retrieval" } : source
   );
+  data.reliability.forecast.status = "error";
+  data.reliability.forecast.reason = "Latest provider retrieval errors remain visible for: Formigal.";
+  data.forecast.status = "ERROR";
   data.alerts.status = "EVALUATED";
   data.alerts.alerts = [{
     id: "Formigal-WIND-24H", area: "Formigal", type: "WIND_GUST_24H",
@@ -520,6 +523,7 @@ test("fresh last-good forecast remains evaluable after a retrieval error while t
   });
 
   await page.goto("/");
+  await expect(page.locator("#cockpit-status")).toContainText("AVAILABLE_WITH_WARNINGS");
   await page.locator('[data-tab="trust"]').click();
   await expect(page.locator("#trust-data")).toContainText("HTTP 503 during latest retrieval");
   await page.locator('[data-tab="forecast"]').click();

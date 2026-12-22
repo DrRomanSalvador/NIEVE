@@ -216,6 +216,8 @@ def _public_payload(cached: dict, *, served_from_cache: bool, stale: bool = Fals
         "stale": stale,
         "source_updated_at": cached["source_updated_at"],
         "source_age_seconds": source_age,
+        "retrieved_at": cached.get("retrieved_at"),
+        "last_checked_at": cached.get("retrieved_at"),
         "cache_expires_at": cached["cache_expires_at"],
         "fallback_reason": fallback_reason,
     })

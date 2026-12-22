@@ -297,6 +297,13 @@ async def fetch_official_aemet_alerts(*, force_refresh: bool = False) -> dict:
                 item for item in alerts
                 if item.get("active") and item.get("identifier") not in cancelled_or_replaced
             ]
+            scheduled = [
+                item for item in alerts
+                if item.get("temporal_status") == "SCHEDULED"
+                and item.get("status") == "Actual"
+                and item.get("message_type") in {"Alert", "Update"}
+                and item.get("identifier") not in cancelled_or_replaced
+            ]
             payload = {
                 "source_id": SOURCE_ID,
                 "source_owner": "Agencia Estatal de Meteorología",
@@ -308,6 +315,7 @@ async def fetch_official_aemet_alerts(*, force_refresh: bool = False) -> dict:
                 "fetched_at": datetime.now(timezone.utc).isoformat(),
                 "active_count": len(active),
                 "alerts": active,
+                "scheduled_alerts": scheduled,
                 "messages_seen": len(alerts),
                 "message_errors": errors,
                 "attribution": "Fuente: AEMET. Avisos oficiales de fenómenos meteorológicos adversos.",

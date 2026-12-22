@@ -371,6 +371,7 @@ function exportDecisionLog(){
 }
 async function importDecisionLog(file){
  try{
+  if(file.size>5*1024*1024)throw Error("El archivo supera el límite de importación de 5 MB.");
   const payload=JSON.parse(await file.text());
   if(payload?.schema!=="nieve.decision-log.export.v1"||!Array.isArray(payload.entries)||payload.entries.length>10000)throw Error("Formato de exportación NIEVE no válido.");
   if(!payload.entries.every(isDecisionEntry)||new Set(payload.entries.map(x=>x.id)).size!==payload.entries.length)throw Error("El archivo contiene entradas inválidas o identificadores duplicados.");

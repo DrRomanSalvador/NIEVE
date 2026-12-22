@@ -41,11 +41,11 @@ AREAS = {
     "Panticosa": {"latitude": 42.7044, "longitude": -0.2753, "elevation_m": 1850},
 }
 BLOCKED_SOURCES = [
-    {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
-    {"id": "saih", "name": "SAIH", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No authorised feed or credentials configured."},
-    {"id": "sentinel", "name": "Sentinel", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No imagery ingestion credentials/product gate configured."},
-    {"id": "ecmwf", "name": "ECMWF", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "No direct Open Data ingestion adapter configured in this MVP."},
-    {"id": "open_meteo", "name": "Open-Meteo", "status": "blocked", "last_ok": None, "freshness_minutes": None, "reason": "Hosted free API is non-commercial only; commercial-use rights are not established."},
+    {"id": "aemet", "name": "AEMET", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license not assessed", "reason": "The official AEMET CAP feed adapter is not integrated in this free MVP."},
+    {"id": "saih", "name": "SAIH", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; license and feed authorization not assessed", "reason": "No authorised feed or credentials configured."},
+    {"id": "sentinel", "name": "Sentinel", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; product access and license not assessed", "reason": "No imagery ingestion credentials/product gate configured."},
+    {"id": "ecmwf", "name": "ECMWF", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "NOT_INGESTED; no direct data ingestion", "reason": "No direct Open Data ingestion adapter configured in this MVP."},
+    {"id": "open_meteo", "name": "Open-Meteo", "status": "blocked", "last_ok": None, "freshness_minutes": None, "license_status": "DATA_CC_BY_4_0; FREE_HOSTED_API_NONCOMMERCIAL_ONLY", "reason": "Hosted free API is non-commercial only; commercial-use rights are not established."},
 ]
 _refresh_lock = asyncio.Lock()
 _geocode_lock = asyncio.Lock()
@@ -93,6 +93,14 @@ def classify_source_status(record: dict[str, Any], now: datetime | None = None) 
         "freshness_minutes": freshness if status not in {"blocked", "disabled"} else None,
         "reason": reason,
         "source_url": record.get("source_url"),
+        "license": record.get("license"),
+        "license_status": record.get("license_status"),
+        "license_url": record.get("license_url"),
+        "attribution": record.get("attribution"),
+        "terms_url": record.get("terms_url"),
+        "terms_acceptance_required": record.get("terms_acceptance_required"),
+        "terms_accepted": record.get("terms_accepted"),
+        "usage_policy_url": record.get("usage_policy_url"),
     }
 
 
@@ -1240,13 +1248,20 @@ async def refresh_all() -> dict[str, Any]:
                 "source_updated_at": bundle.get("model_updated_at"),
                 "freshness_minutes": 720,
                 "source_url": METNO_URL,
+                "license": "CC BY 4.0",
+                "license_status": "CC_BY_4_0; MET_NO_TERMS_ACCEPTANCE_REQUIRED",
+                "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                "attribution": "MET Norway; meteorological fields processed by NIEVE",
+                "terms_url": "https://docs.api.met.no/doc/TermsOfService",
+                "terms_acceptance_required": True,
+                "terms_accepted": metno_terms_accepted(),
                 "reason": errors.get(area) or bundle.get("reason"),
             })
         reliability_sources.extend([
-            {"id": "OPENTOPO_DATA", "name": "OpenTopoData SRTM90m", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "freshness_minutes": 10080, "source_url": OPENTOPO_URL, "reason": elevation.get("reason")},
-            {"id": "OVERPASS", "name": "Overpass API", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OVERPASS_URL, "reason": overpass.get("overpass_reason", overpass.get("reason"))},
-            {"id": "OPENSTREETMAP_API", "name": "OpenStreetMap bounded map API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "DISABLED", "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OSM_MAP_URL, "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Fallback was not used in this refresh."},
-            {"id": "NOMINATIM", "name": "Nominatim geocoding", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 60, "source_url": NOMINATIM_URL, "reason": "On-demand geocoding has not been called in this refresh."},
+            {"id": "OPENTOPO_DATA", "name": "OpenTopoData SRTM90m", "state": elevation.get("status"), "retrieved_at": elevation.get("retrieved_at"), "freshness_minutes": 10080, "source_url": OPENTOPO_URL, "license_status": "SERVICE_TERMS_NOT_INDEPENDENTLY_VERIFIED", "attribution": "OpenTopoData / SRTM90m", "reason": elevation.get("reason")},
+            {"id": "OVERPASS", "name": "Overpass API", "state": overpass.get("overpass_state", overpass.get("status")), "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OVERPASS_URL, "license": "ODbL 1.0", "license_status": "ODBL_1_0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/", "attribution": "© OpenStreetMap contributors", "reason": overpass.get("overpass_reason", overpass.get("reason"))},
+            {"id": "OPENSTREETMAP_API", "name": "OpenStreetMap bounded map API", "state": "LIVE" if overpass.get("fallback_source") == "OPENSTREETMAP_MAP_API" else "DISABLED", "retrieved_at": overpass.get("retrieved_at"), "freshness_minutes": 1440, "source_url": OSM_MAP_URL, "license": "ODbL 1.0", "license_status": "ODBL_1_0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/", "attribution": "© OpenStreetMap contributors", "reason": overpass.get("fallback_reason") if overpass.get("fallback_source") else "Fallback was not used in this refresh."},
+            {"id": "NOMINATIM", "name": "Nominatim geocoding", "state": "DISABLED", "retrieved_at": None, "freshness_minutes": 60, "source_url": NOMINATIM_URL, "license": "ODbL 1.0 (OpenStreetMap data)", "license_status": "ODBL_1_0; SERVICE_DISABLED", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/", "usage_policy_url": "https://operations.osmfoundation.org/policies/nominatim/", "attribution": "© OpenStreetMap contributors", "reason": "On-demand geocoding has not been called in this refresh."},
         ])
         area_row_counts = {area: len(forecasts[area].get("rows", [])) for area in AREAS}
         area_horizons = {area: int(forecasts[area].get("horizon_days") or 0) for area in AREAS}

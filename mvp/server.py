@@ -520,6 +520,7 @@ async def fetch_metno(
             "latitude": coords["latitude"],
             "altitude_m": effective_altitude,
             "altitude_source": coords.get("elevation_source") or "MET Norway model grid elevation",
+            "coordinate_source": coords.get("coordinate_source") or "existing_repo_configuration_not_independently_verified",
         },
         "source": "MET Norway Locationforecast 2.0",
         "model_basis": "Global high-resolution ECMWF forecast model for locations outside the Nordic region",

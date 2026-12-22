@@ -1082,7 +1082,7 @@ async def refresh_all() -> dict[str, Any]:
         if not areas_to_fetch and current_contracts_exist and not freshness_changed:
             return {
                 "status": "SKIPPED_PROVIDER_COOLDOWN",
-                "reason": "MET Norway Locationforecast requests for locations outside the Nordic region must not be repeated more often than every three hours.",
+                "reason": "MET Norway's global forecast for locations outside the Nordic region is refreshed on a six-hour cadence; HTTP Expires is also honoured.",
                 "next_refresh_interval_seconds": REFRESH_INTERVAL_SECONDS,
                 "areas_reused": list(forecasts),
             }

@@ -24,7 +24,7 @@ Eight versioned JSON contracts feed ten mobile-first panels:
 | Overpass / OpenStreetMap | Community piste and aerialway geometry | ODbL 1.0 attribution/share-alike; coverage may be incomplete; not operator-certified cartography |
 | Nominatim | On-demand geocoding in server mode | ODbL 1.0 for OSM data; separate Nominatim usage policy; disabled in static-only deployment |
 
-AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in this free MVP. Open-Meteo's free API is excluded because its service terms do not establish commercial-use rights.
+AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in this free MVP. Open-Meteo's free API is excluded because its service terms do not establish commercial-use rights. The Formigal Weather portal is also blocked: its CC BY 4.0 data claim does not independently establish the upstream hosted API plan or commercial redistribution rights.
 
 ## Alert and planner semantics
 

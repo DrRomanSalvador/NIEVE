@@ -273,6 +273,9 @@ test("published forecast expires in the browser and stale-area alerts and planne
   await page.locator('[data-tab="planner"]').click();
   await expect(page.locator("#planner-data")).toContainText("Cálculo suspendido");
   await expect(page.locator("#planner-data")).not.toContainText("Horas favorables estimadas");
+  await page.locator('[data-tab="trust"]').click();
+  await expect(page.locator("#trust-data")).toContainText("stale");
+  await expect(page.locator("#trust-data")).toContainText("El timestamp del modelo supera el límite de ocho horas.");
 });
 
 

@@ -5,14 +5,14 @@ const path = require("node:path");
 const generated = "2026-12-22T00:00:00Z";
 const start = new Date("2026-12-22T01:00:00Z");
 const rows = Array.from({ length: 56 }, (_, i) => ({
-  valid_at: new Date(start.getTime() + i * 3600000).toISOString(),
+  valid_at: new Date(start.getTime() + (i < 24 ? i : 24 + (i - 24) * 6) * 3600000).toISOString(),
   temperature_c: -3 + i * 0.1,
   relative_humidity_pct: 82,
   wet_bulb_c: -4,
   wind_speed_kmh: 18,
   wind_gust_kmh: 28,
   precipitation_mm: 0.2,
-  precipitation_period_hours: 1
+  precipitation_period_hours: i < 24 ? 1 : 6
 }));
 const forecasts = Object.fromEntries(["Formigal", "Panticosa"].map((area, i) => [area, {
   source: "MET Norway Locationforecast 2.0",

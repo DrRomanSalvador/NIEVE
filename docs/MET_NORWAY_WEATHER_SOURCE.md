@@ -27,7 +27,7 @@ Official references:
 - NIEVE caches each resort coordinate for at least 10,800 seconds and extends that interval when the provider's `Expires` header requires it.
 - After cache expiry, NIEVE sends `If-Modified-Since` when a `Last-Modified` value is available.
 - Source update time and local retrieval time are separate fields. Missing or stale source timestamps produce a degraded status.
-- A failed refresh may return a cached response only while it remains within the documented local stale window; it is marked `DEGRADED`. Older data are not presented as current.
+- A failed refresh may return a cached response only while it remains within the local 18-hour stale window; it is marked `DEGRADED`. Older data are not presented as current.
 
 ## Data semantics and limitations
 

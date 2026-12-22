@@ -31,8 +31,8 @@ AEMET CAP, SAIH, Sentinel and direct ECMWF ingestion are not active inputs in th
 - Precipitation screening alert: 20 mm over a complete, contiguous 24-hour forecast interval. Incomplete intervals do not produce a precipitation total.
 - Wind screening alert: maximum gust at or above 60 km/h, only when 24 consecutive hourly gust values are present. Wind coverage is evaluated independently from precipitation coverage.
 - Stale fallback forecasts do not generate alerts or favourable planning windows.
-- The planner counts only consecutive hourly intervals whose wet-bulb values at both endpoints are at or below -2 °C.
-- These three thresholds are unvalidated prototype defaults, not operator-approved limits. Alerts are not official warnings. Planner output is not machine-performance or snowmaking-production advice.
+- The planner estimates wet-bulb temperature with a psychrometric equation using MET Norway temperature/humidity and sea-level pressure reduced to each station altitude with a standard-atmosphere approximation. It counts only consecutive hourly intervals whose wet-bulb values at both endpoints are at or below -2 °C.
+- These three thresholds are unvalidated prototype defaults, not operator-approved limits. The altitude pressure reduction and wet-bulb estimate are derived quantities and have not been independently field-validated. Alerts are not official warnings. Planner output is not machine-performance or snowmaking-production advice.
 - No alert does not mean no risk. Missing or incomplete data remain explicit.
 
 ## Freshness and persistence
@@ -51,7 +51,7 @@ From the repository root:
 ```bash
 python -m pip install -r mvp/requirements.txt
 cd mvp
-SNAPSHOT_DIR=./data/raw NIEVE_USER_AGENT="NIEVE-MVP/1.0 (https://github.com/aramonnieve/NIEVE)" uvicorn server:app --host 127.0.0.1 --port 8000
+SNAPSHOT_DIR=./data/raw NIEVE_USER_AGENT="NIEVE-MVP/1.0 (+https://github.com/aramonnieve/NIEVE/issues)" uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
 The service performs an initial refresh and then refreshes hourly. Manual `POST /api/refresh` is disabled unless `NIEVE_REFRESH_TOKEN` is configured; requests must send that value in the `X-Nieve-Refresh-Token` header.

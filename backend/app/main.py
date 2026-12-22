@@ -379,12 +379,14 @@ async def _result(piste, weather, snow_observation=None):
 FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS = 20.0
 
 
-async def _fusion_source(name, awaitable):
-    """Bound each independent evidence lookup; never synthesize missing data."""
+async def _fusion_source(name, source_factory):
+    """Bound each independent lookup, including synchronous adapter failures."""
     try:
-        payload = await asyncio.wait_for(
-            awaitable, timeout=FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS
-        )
+        payload = source_factory()
+        if hasattr(payload, "__await__"):
+            payload = await asyncio.wait_for(
+                payload, timeout=FUSION_CONTEXT_SOURCE_TIMEOUT_SECONDS
+            )
         if not isinstance(payload, dict):
             return {"source_id": name, "status": "INVALID_RESPONSE",
                     "error_type": "TypeError"}
@@ -487,20 +489,20 @@ async def unified_prediction_fusion(
     from .aemet_open_data import fetch_aemet_station_inventory
 
     geoprocessing_enabled = os.getenv("ENABLE_GEOPROCESSING_API", "false").strip().lower() in {"1", "true", "yes", "on"}
-    source_tasks = [
-        ("AEMET_HOURLY_STATION_OBSERVATIONS", fetch_aemet_station_observations()),
-        ("AEMET_OPEN_DATA_STATION_INVENTORY", fetch_aemet_station_inventory()),
-        ("SAIH_TELENIVOMETER_LIVE_AND_HISTORICAL", _fusion_saih_context()),
-        ("ERHIN_FIELD_AND_HISTORICAL_CONTEXT", _fusion_erhin_context()),
-        ("CNIG_MDT05_TERRAIN", _fusion_dem_for_resort(resort)),
-        ("COPERNICUS_SENTINEL2_PROCESSED_SNOW_COVER", _fusion_sentinel2_for_resort(resort)),
-        ("PERSISTED_INDEPENDENT_SOURCE_EVIDENCE", load_source_evidence(resort)),
+    source_factories = [
+        ("AEMET_HOURLY_STATION_OBSERVATIONS", fetch_aemet_station_observations),
+        ("AEMET_OPEN_DATA_STATION_INVENTORY", fetch_aemet_station_inventory),
+        ("SAIH_TELENIVOMETER_LIVE_AND_HISTORICAL", _fusion_saih_context),
+        ("ERHIN_FIELD_AND_HISTORICAL_CONTEXT", _fusion_erhin_context),
+        ("CNIG_MDT05_TERRAIN", lambda: _fusion_dem_for_resort(resort)),
+        ("COPERNICUS_SENTINEL2_PROCESSED_SNOW_COVER", lambda: _fusion_sentinel2_for_resort(resort)),
+        ("PERSISTED_INDEPENDENT_SOURCE_EVIDENCE", lambda: load_source_evidence(resort)),
     ]
     if geoprocessing_enabled:
-        source_tasks.extend([
-            ("OPENSTREETMAP_PISTES", fetch_osm_pistes(resort)),
-            ("COPERNICUS_STAC_CATALOGUE", fetch_sentinel_catalogue(resort)),
-            ("OPENSKIDATA_AREAS", openskidata_resort_area(resort)),
+        source_factories.extend([
+            ("OPENSTREETMAP_PISTES", lambda: fetch_osm_pistes(resort)),
+            ("COPERNICUS_STAC_CATALOGUE", lambda: fetch_sentinel_catalogue(resort)),
+            ("OPENSKIDATA_AREAS", lambda: openskidata_resort_area(resort)),
         ])
     # Acquire forecast and optional evidence concurrently. The route latency is
     # bounded by the slowest independent source, not their summed durations.
@@ -513,7 +515,7 @@ async def unified_prediction_fusion(
             _snow_report_safe(),
         )
     source_results = await asyncio.gather(
-        *(_fusion_source(name, task) for name, task in source_tasks)
+        *(_fusion_source(name, factory) for name, factory in source_factories)
     )
     if not geoprocessing_enabled:
         source_results.append({

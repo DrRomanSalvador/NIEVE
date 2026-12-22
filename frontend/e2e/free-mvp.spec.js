@@ -284,7 +284,7 @@ test("published forecast expires in the browser and stale-area alerts and planne
     Date.now = () => originalNow() + 9 * 60 * 60 * 1000;
   });
   await page.locator("#refresh-data").click();
-  await expect(page.locator("#cockpit-status")).toContainText("STALE");
+  await expect(page.locator("#cockpit-status")).toContainText("Desactualizada");
   await page.locator('[data-tab="forecast"]').click();
   await expect(page.locator("#forecast-data")).toContainText("Desactualizada");
   await page.locator('[data-tab="alerts"]').click();
@@ -381,9 +381,9 @@ test("fresh timestamps do not mask incomplete required-variable coverage", async
   });
 
   await page.goto("/");
-  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await expect(page.locator("#cockpit-status")).toContainText("Parcial");
   await page.locator('[data-tab="trust"]').click();
-  await expect(page.locator("#trust-data")).toContainText("PARTIAL");
+  await expect(page.locator("#trust-data")).toContainText("Parcial");
   await expect(page.locator("#trust-data")).toContainText("Required forecast variable coverage is incomplete.");
   await page.locator('[data-tab="alerts"]').click();
   await expect(page.locator("#alerts-data")).toContainText("Panticosa");
@@ -407,7 +407,7 @@ test("missing Panticosa data remains missing and never inherits Formigal values"
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
   });
   await page.goto("/");
-  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await expect(page.locator("#cockpit-status")).toContainText("Parcial");
   await page.locator('[data-tab="forecast"]').click();
   await expect(page.locator("#forecast-data")).toContainText("No existe contrato de previsión para esta estación");
   await page.locator('[data-tab="actual"]').click();
@@ -444,7 +444,7 @@ test("one stale resort is isolated while the other resort keeps valid screening"
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
   });
   await page.goto("/");
-  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await expect(page.locator("#cockpit-status")).toContainText("Parcial");
   await page.locator('[data-tab="actual"]').click();
   await expect(page.locator("#actual-data article").first()).toContainText("sin dato");
   await page.locator('[data-tab="forecast"]').click();
@@ -491,7 +491,7 @@ test("blocked source suppresses otherwise fresh resort forecast and alerts", asy
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data[name]) });
   });
   await page.goto("/");
-  await expect(page.locator("#cockpit-status")).toContainText("PARTIAL");
+  await expect(page.locator("#cockpit-status")).toContainText("Parcial");
   await page.locator('[data-tab="forecast"]').click();
   await expect(page.locator("#forecast-data")).toContainText("Error de fuente");
   await page.locator('[data-tab="alerts"]').click();
@@ -526,7 +526,7 @@ test("fresh last-good forecast remains evaluable after a retrieval error while t
   });
 
   await page.goto("/");
-  await expect(page.locator("#cockpit-status")).toContainText("AVAILABLE_WITH_WARNINGS");
+  await expect(page.locator("#cockpit-status")).toContainText("Disponible con advertencias");
   await page.locator('[data-tab="trust"]').click();
   await expect(page.locator("#trust-data")).toContainText("HTTP 503 during latest retrieval");
   await page.locator('[data-tab="forecast"]').click();

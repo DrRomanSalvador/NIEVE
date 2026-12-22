@@ -81,6 +81,7 @@ def test_alerts_are_bounded_to_24_hours():
         })
     result = server.make_alerts({"Formigal": {"rows": rows, "source": "fixture"}}, "2026-12-20T00:00:00Z")
     assert result["maximum_window_hours"] == 24
+    assert result["uncertainty"]["status"] == "NOT_QUANTIFIED"
     assert all(item["window_hours"] <= 24 for item in result["alerts"])
     assert all(item["horizon"] == "24h" for item in result["alerts"])
 

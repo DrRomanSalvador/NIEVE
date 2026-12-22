@@ -173,6 +173,7 @@ def parse_locationforecast(payload: dict, *, retrieved_at: datetime | None = Non
             "horizon_hours": horizon_hours,
             "time_step_hours_observed": sorted(resolutions),
             "irregular_intervals_preserved": True,
+            "cache_scope": "process_local_single_worker",
             "precipitation_semantics": "amount is the total for the stated 1h/6h/12h period; it is not redistributed",
             "snowfall_amount_available": False,
             "piste_level_resolution": False,

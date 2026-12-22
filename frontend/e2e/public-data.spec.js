@@ -33,7 +33,15 @@ test("P1 public data panel separates live stations, ERHIN history and official G
     ]
   }));
   await page.route("**/api/v1/observations/aemet/mountain", fulfill({
-    status:"NO_USABLE_STATION_OBSERVATIONS",observations:[],
+    status:"AVAILABLE",
+    observations:[
+      {station_id:"formigal_sarrios",station_name:"Formigal Sarrios",resort:"formigal",elevation_m:1800,
+       variable:"snow_depth",value_cm:67,value_semantics:"TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION",
+       valid_at:"2026-12-21T08:00:00+00:00",measurement_support:"AEMET_NAMED_STATION"},
+      {station_id:"panticosa_petrosos",station_name:"Panticosa Petrosos",resort:"panticosa",elevation_m:1850,
+       variable:"snow_depth",value_cm:25,value_semantics:"TOTAL_SNOWPACK_DEPTH_AT_NAMED_STATION",
+       valid_at:"2026-12-21T08:00:00+00:00",measurement_support:"AEMET_NAMED_STATION"}
+    ],
     source_url:"https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2"
   }));
   await page.route("**/api/v1/observations/saih/telenivometers", fulfill({
@@ -151,6 +159,10 @@ test("P1 public data panel separates live stations, ERHIN history and official G
   await expect(page.locator("#public-data-refresh")).toBeVisible();
   await expect(page.locator("#public-source-summary")).toContainText("20 fuentes en catálogo");
   await expect(page.locator("#public-data-cards")).toContainText("AEMET");
+  await expect(page.locator("#public-data-cards")).toContainText("espesor total del manto nivoso");
+  await expect(page.locator("#public-data-cards")).toContainText("67 cm");
+  await expect(page.locator("#public-data-cards")).toContainText("25 cm");
+  await expect(page.locator("#public-data-cards")).not.toContainText("nieve fresca en las 24 h previas");
   await expect(page.locator("#public-data-cards")).toContainText("SAIH Ebro");
   await expect(page.locator("#public-data-cards")).toContainText("ERHIN");
   await expect(page.locator("#public-data-cards")).toContainText("VAFN nacional histórico");

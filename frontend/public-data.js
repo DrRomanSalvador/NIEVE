@@ -28,6 +28,8 @@
     AVAILABLE:"Disponible", CONSULTING:"Consultando (máx. 10 s)", PARSED:"Procesado", UNAVAILABLE:"No disponible", NO_COVERING_SCENE:"Sin escena que cubra el área",
     NO_VALUES_REPORTED:"Sin valores publicados",
     NO_USABLE_STATION_OBSERVATIONS:"Sin observación utilizable",
+    NOT_REPORTED_BY_AEMET_BULLETIN:"No publicado por este boletín",
+    STALE:"Desactualizado",
     REVIEW_REQUIRED:"Revisión necesaria"
   }[value] || value || "Sin estado");
   const card = (title, status, body, extra) =>
@@ -133,6 +135,7 @@
     const resorts = data.resorts || {};
     const lines = Object.entries(resorts).map(([key, item]) => {
       const snow = item.snowfall_24h || {};
+      const depth = item.snow_depth || {};
       const weather = item.weather_current || {};
       const weatherText = ["AVAILABLE","STALE"].includes(weather.status)
         ? esc(weather.station_name || weather.station_id || "Estación AEMET") + " (" + fmt(weather.elevation_m,0) + " m) · " + fmt(weather.temperature_c,1) + " °C · viento " + fmt(weather.wind?.speed_kmh,0) +
@@ -141,9 +144,11 @@
           " % · presión local " + fmt(weather.pressure_hpa,1) + " hPa (" + fmt(weather.elevation_m,0) +
           " m) · obs. " + esc(weather.observed_at || "sin fecha") + (weather.status === "STALE" ? " · DESACTUALIZADO" : "")
         : "Sin observación meteorológica utilizable";
-      const snowText = ["AVAILABLE","STALE"].includes(snow.status)
-        ? fmt(snow.value_cm,1) + " cm de nieve nueva / 24 h · " + esc(snow.valid_at || "fecha no indicada") + (snow.status === "STALE" ? " · DESACTUALIZADO" : "")
-        : "Sin observación utilizable";
+      const snowText = "No publicado por el boletín AEMET de espesor total";
+      const depthText = ["AVAILABLE","STALE"].includes(depth.status)
+        ? fmt(depth.value_cm,1) + " cm · lectura " + esc(depth.valid_at || "fecha no indicada") +
+          (depth.status === "STALE" ? " · DESACTUALIZADO" : "") + " · estación puntual, no pista"
+        : "Sin lectura utilizable (" + esc(labelStatus(depth.status)) + ")";
       const history = item.history_7d || {};
       const historyRows = Array.isArray(history.observations) ? history.observations : [];
       const historyText = historyRows.length
@@ -153,8 +158,8 @@
         '<ul><li>Meteorología AEMET: ' + weatherText + '</li>' +
         '<li>Pistas: ' + esc(item.pistes?.status || "Sin datos") + '</li>' +
         '<li>Remontes: ' + esc(item.lifts?.status || "Sin datos") + '</li>' +
-        '<li>Nieve nueva AEMET: ' + snowText + '</li>' +
-        '<li>Espesor total: ' + esc(item.snow_depth?.status || "Sin datos") + '</li>' +
+        '<li>Nieve nueva AEMET (24 h): ' + snowText + '</li>' +
+        '<li>Espesor total AEMET: ' + depthText + '</li>' +
         '<li>Previsión horaria: ' + esc(item.hourly_forecast?.status || "Sin datos") + '</li>' +
         '<li>Histórico diario AEMET (hasta 7 días): ' + esc(history.status || "Sin datos") + ' · ' + historyText + '</li></ul>' +
         '<p>' + (weather.source_url ? '<a href="' + esc(weather.source_url) + '" target="_blank" rel="noopener noreferrer">Estación AEMET</a> · ' : '') + '<a href="' + esc(item.official_part?.url || "https://www.aramon.com/formigal-panticosa") + '" target="_blank" rel="noopener noreferrer">Parte oficial Aramón</a> · ' +
@@ -190,8 +195,8 @@
       '<li><strong>' + esc(item.station_name) + '</strong> (' + fmt(item.elevation_m,0) +
       ' m): ' + fmt(item.value_cm,1) + ' cm · ' + esc(item.valid_at || "fecha no indicada") + '</li>'
     ).join("") + '</ul>' : "<p>No hay valores utilizables para Sarrios o Petrosos. La ausencia no se convierte en 0 cm.</p>";
-    return card("AEMET · nieve acumulada en 24 h", data.status, body,
-      'Acumulación de nieve fresca en las 24 h previas; no equivale al espesor total del manto. Soporte puntual de estación. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2" target="_blank" rel="noopener noreferrer">Boletín oficial AEMET</a>.');
+    return card("AEMET · espesor total del manto nivoso", data.status, body,
+      'El valor publicado es el espesor total del manto en el punto de observación; no es nieve reciente de 24 h ni representa el espesor de las pistas. <a href="https://www.aemet.es/es/eltiempo/prediccion/montana?p=arn1&w=2" target="_blank" rel="noopener noreferrer">Boletín oficial AEMET</a>.');
   }
   function renderSaih(data) {
     if (!data) return card("SAIH Ebro · telenivómetros", "UNAVAILABLE", "<p>No se pudo consultar la red.</p>");

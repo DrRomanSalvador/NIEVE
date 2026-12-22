@@ -113,9 +113,25 @@ async def ingest_aemet_mountain() -> dict[str, Any]:
     from .aemet_mountain import fetch_aemet_mountain_bulletin
     try:
         payload = await _retry("aemet", lambda: fetch_aemet_mountain_bulletin(force_refresh=True))
-        status = "ONLINE" if payload.get("http_status") == 200 else "DEGRADED"
-        continuous_store.put("aemet_mountain_bulletin", {k: v for k, v in payload.items() if k not in {"raw_text", "raw_html"}}, status=status, source_url=payload.get("source_url"))
-        return {"status": status}
+        provider_status = payload.get("status")
+        if payload.get("http_status") == 200 and provider_status == "AVAILABLE":
+            status = "ONLINE"
+        elif provider_status == "STALE":
+            status = "STALE"
+        elif provider_status == "NO_USABLE_STATION_OBSERVATIONS":
+            status = "DEGRADED"
+        else:
+            status = "UNAVAILABLE"
+        stored = {k: v for k, v in payload.items() if k not in {"raw_text", "raw_html"}}
+        continuous_store.put(
+            "aemet_mountain_bulletin", stored if status != "UNAVAILABLE" else None,
+            status=status, source_url=payload.get("source_url"),
+            extra={
+                "observation_age_seconds": payload.get("observation_age_seconds"),
+                "freshness_limit_seconds": payload.get("freshness_limit_seconds"),
+            },
+        )
+        return {"status": status, "observations": len(payload.get("observations") or [])}
     except Exception as exc:
         continuous_store.put("aemet_mountain_bulletin", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}

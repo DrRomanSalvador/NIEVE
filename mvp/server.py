@@ -497,7 +497,7 @@ async def fetch_metno(
     if model_age_seconds < 0:
         raise ValueError(f"{area}: MET Norway model updated_at is in the future")
     if model_age_seconds > MAX_MODEL_AGE_SECONDS:
-        raise ValueError(f"{area}: MET Norway model run is older than 12 hours")
+        raise ValueError(f"{area}: MET Norway model run is older than 8 hours")
     effective_altitude = requested_altitude if requested_altitude is not None else grid_alt
     rows = parse_metno(payload, altitude_m=effective_altitude)
     valid_times = [datetime.fromisoformat(row["valid_at"].replace("Z", "+00:00")) for row in rows]
@@ -1294,7 +1294,7 @@ async def refresh_all() -> dict[str, Any]:
                 "state": feed_state,
                 "retrieved_at": bundle.get("retrieved_at"),
                 "source_updated_at": bundle.get("model_updated_at"),
-                "freshness_minutes": 720,
+                "freshness_minutes": MAX_MODEL_AGE_MINUTES,
                 "source_url": METNO_URL,
                 "license": "CC BY 4.0",
                 "license_status": "CC_BY_4_0; MET_NO_TERMS_ACCEPTANCE_REQUIRED",

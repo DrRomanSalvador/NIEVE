@@ -53,3 +53,63 @@ def test_aemet_alert_index_rejects_non_aemet_feed_hosts():
     html = '<table><tr><td>Pirineo oscense</td><td><a href="https://evil.example/atom.xml">Atom</a></td></tr></table>'
     with pytest.raises(ValueError):
         discover_pirineo_oscense_feed(html)
+
+
+def _cap_xml(*, effective, onset=None, expires="2026-12-20T10:00:00+00:00", sent="2026-12-19T10:00:00+00:00"):
+    onset_xml = f"<onset>{onset}</onset>" if onset else ""
+    expires_xml = f"<expires>{expires}</expires>" if expires else ""
+    return f"""<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+      <identifier>temporal-test</identifier><sender>http://www.aemet.es</sender>
+      <sent>{sent}</sent><status>Actual</status><msgType>Alert</msgType>
+      <info><event>Snow</event><effective>{effective}</effective>{onset_xml}{expires_xml}
+        <area><areaDesc>Pirineo oscense</areaDesc></area></info>
+    </alert>"""
+
+
+def test_cap_future_effective_time_is_scheduled_not_active():
+    result = parse_cap_message(
+        _cap_xml(effective="2026-12-19T12:00:00+00:00"),
+        now=datetime(2026, 12, 19, 11, tzinfo=timezone.utc),
+    )
+    alert = result["alerts"][0]
+    assert alert["temporal_status"] == "SCHEDULED"
+    assert alert["active"] is False
+
+
+def test_cap_future_onset_is_scheduled_even_when_effective_time_has_started():
+    result = parse_cap_message(
+        _cap_xml(
+            effective="2026-12-19T10:00:00+00:00",
+            onset="2026-12-19T13:00:00+00:00",
+        ),
+        now=datetime(2026, 12, 19, 11, tzinfo=timezone.utc),
+    )
+    alert = result["alerts"][0]
+    assert alert["temporal_status"] == "SCHEDULED"
+    assert alert["active"] is False
+
+
+def test_cap_naive_expiry_is_unknown_not_active():
+    result = parse_cap_message(
+        _cap_xml(
+            effective="2026-12-19T10:00:00+00:00",
+            expires="2026-12-20T10:00:00",
+        ),
+        now=datetime(2026, 12, 19, 11, tzinfo=timezone.utc),
+    )
+    alert = result["alerts"][0]
+    assert alert["temporal_status"] == "UNKNOWN"
+    assert alert["active"] is False
+
+
+def test_cap_expired_alert_is_marked_expired():
+    result = parse_cap_message(
+        _cap_xml(
+            effective="2026-12-19T10:00:00+00:00",
+            expires="2026-12-19T10:30:00+00:00",
+        ),
+        now=datetime(2026, 12, 19, 11, tzinfo=timezone.utc),
+    )
+    alert = result["alerts"][0]
+    assert alert["temporal_status"] == "EXPIRED"
+    assert alert["active"] is False

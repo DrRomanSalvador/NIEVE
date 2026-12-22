@@ -36,8 +36,7 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <button data-tab="actual">Estado actual</button>
 <button data-tab="forecast">Previsión</button>
 <button data-tab="map-panel">Mapa</button>
-<button data-tab="history">Histórico</button>
-<button data-tab="decisions">Registro de decisiones</button>
+<button data-tab="history">Histórico y decisiones</button>
 <button data-tab="alerts">Alertas</button>
 <button data-tab="compare">Comparador</button>
 <button data-tab="planner">Planificador</button>
@@ -50,8 +49,8 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <section id="actual" class="view" hidden><div class="panel"><h2>Estado actual</h2><p class="notice">Los valores siguientes son el primer paso de la previsión MET Norway; no son observaciones de estación ni mediciones de nieve.</p><div id="actual-data">sin dato</div><div id="meta-actual" class="meta"></div></div></section>
 <section id="forecast" class="view" hidden><div class="panel"><h2>Previsión</h2><div id="forecast-data">sin dato</div><div id="meta-forecast" class="meta"></div></div></section>
 <section id="map-panel" class="view" hidden><div class="panel"><h2>Mapa de pistas y remontes</h2><p class="muted">Cartografía comunitaria OpenStreetMap. Las geometrías dependen de la cobertura OSM; no son cartografía oficial del operador.</p><div id="map"></div><div id="map-result" class="muted">Centros de Formigal y Panticosa.</div><div id="meta-map" class="meta"></div></div></section>
-<section id="history" class="view" hidden><div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div></section>
-<section id="decisions" class="view" hidden>
+<section id="history" class="view" hidden>
+<div class="panel"><h2>Histórico de capturas</h2><div id="history-data">sin dato</div><div id="meta-history" class="meta"></div></div>
 <div class="panel"><h2>Registro local de decisiones y resultados</h2>
 <p class="notice">Este registro se guarda únicamente en este navegador y dispositivo. No es un registro compartido, no se sincroniza y puede perderse al borrar los datos del navegador. Exporta copias JSON periódicas. No constituye auditoría central ni historial oficial del operador.</p>
 <div class="grid">
@@ -64,7 +63,8 @@ footer{max-width:1180px;margin:auto;padding:18px;color:var(--muted);font-size:12
 <div class="actions"><button id="decision-save" type="button">Añadir entrada</button><button id="decision-export" type="button">Exportar JSON</button><label class="action" for="decision-import">Importar y combinar JSON</label><input id="decision-import" type="file" accept="application/json,.json" hidden></div>
 <p id="decision-status" class="muted" aria-live="polite">Registro local vacío.</p>
 <div id="decision-data"></div>
-</div></section>
+</div>
+</section>
 <section id="alerts" class="view" hidden><div class="panel"><h2>Alertas de cribado · máximo 24 h</h2><div id="alerts-data">sin dato</div><div id="meta-alerts" class="meta"></div></div></section>
 <section id="compare" class="view" hidden><div class="panel"><h2>Comparador Formigal / Panticosa</h2><div id="compare-data">sin dato</div><div id="meta-compare" class="meta"></div></div></section>
 <section id="planner" class="view" hidden><div class="panel"><h2>Planificador meteorológico</h2><p class="notice">Cribado de temperatura de bulbo húmedo estimada. No sustituye límites de fabricante ni un plan de producción.</p><div id="planner-data">sin dato</div><div id="meta-planner" class="meta"></div></div></section>

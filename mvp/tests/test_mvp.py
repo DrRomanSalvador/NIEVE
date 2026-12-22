@@ -466,6 +466,7 @@ def test_ready_allows_fresh_last_good_model_after_transient_source_error(monkeyp
     payload = server.readiness_snapshot()
 
     assert payload["data_ready"] is True
+    assert payload["publication_status"] == "AVAILABLE_WITH_WARNINGS"
     assert payload["ready_areas"] == ["Formigal", "Panticosa"]
     assert payload["area_warnings"]["Formigal"] == ["latest_retrieval_failed_using_fresh_cached_model"]
     assert payload["area_warnings"]["Panticosa"] == []

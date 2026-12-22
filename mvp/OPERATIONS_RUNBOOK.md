@@ -28,7 +28,7 @@ If the terms variable is missing or not exactly true, refresh fails closed. Do n
 
 The page recomputes model age from each resort's provider timestamp. At eight hours, the affected resort is marked stale and its alerts and planning windows are suppressed. If one resort is stale or missing, the other resort remains independently evaluable; the aggregate status is partial.
 
-A successful browser fetch is not proof of a fresh provider model. Check the provider model timestamp, retrieval timestamp, freshness state, source status, and resort-specific coverage.
+A failed retrieval does not silently replace the last valid model. A cached model may remain usable only while its provider timestamp is under eight hours and all coverage gates pass; the source panel must still show the retrieval error and last successful retrieval. This is cached forecast data, not a successful new refresh. A successful browser fetch is not proof of a fresh provider model. Check the provider model timestamp, retrieval timestamp, freshness state, source status, and resort-specific coverage.
 
 ## Readiness and publication
 
@@ -65,7 +65,7 @@ Do not rely on current alerts or planning outputs if any of the following apply:
 
 - The provider model timestamp is missing, in the future, or eight hours old or more.
 - A resort's required forecast coverage is incomplete or its state is ERROR, STALE, PARTIAL, or UNKNOWN.
-- The source panel shows an unresolved source error, blocked source, or unverified licence/terms relevant to the intended use.
+- A source is blocked/disabled, or a retrieval error leaves no cached model under eight hours old; also stop if the licence/terms for an active source are unverified for the intended use.
 - The alert contract says PARTIAL, STALE, ERROR, or UNKNOWN.
 - A decision requires observed piste, snow-depth, lift, avalanche, or staffing data that this MVP does not ingest.
 

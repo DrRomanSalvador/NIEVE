@@ -80,6 +80,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
+      - name: Apply application schema to isolated PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init.sql
       - name: Apply standalone NWP migration to isolated PostgreSQL
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/20261215_001_nwp_forecasts.sql
       - name: Run real PostgreSQL integration tests

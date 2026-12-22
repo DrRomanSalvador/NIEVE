@@ -192,3 +192,37 @@ def test_fusion_context_source_captures_synchronous_adapter_failure():
         "status": "UNAVAILABLE",
         "error_type": "RuntimeError",
     }
+
+def test_unified_prediction_fusion_abstains_when_weather_adapter_raises_unexpected_error(monkeypatch):
+    _patch_live_layers(monkeypatch)
+
+    async def weather(*args):
+        raise RuntimeError("fixture provider parser failure")
+
+    async def snow():
+        return {"source": "fixture_aramon", "status": "UNAVAILABLE",
+                "freshness": "unavailable", "observations": {}, "is_live": False}
+
+    async def aemet():
+        return {"status": "LISTA_SIN_CLAVE", "stations": []}
+
+    async def persisted_evidence(resort):
+        return {"resort": resort, "sources": [], "pending_layers": []}
+
+    monkeypatch.setenv("ENABLE_GEOPROCESSING_API", "false")
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    monkeypatch.setattr(main, "_weather_for_request", weather)
+    monkeypatch.setattr(main, "_snow_report_safe", snow)
+    monkeypatch.setattr(aemet_open_data, "fetch_aemet_station_inventory", aemet)
+    monkeypatch.setattr(main, "load_source_evidence", persisted_evidence)
+
+    response = TestClient(main.app).get("/api/prediction/fusion?resort=formigal&mode=open_meteo")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["status"] == "PARTIAL"
+    assert payload["prediction_status"] == "UNAVAILABLE"
+    assert payload["prediction"] is None
+    assert payload["weather_forecast_status"] == "UNAVAILABLE"
+    assert "RuntimeError" in payload["prediction_reason"]
+

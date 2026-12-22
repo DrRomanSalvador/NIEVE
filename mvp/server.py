@@ -266,7 +266,7 @@ def build_reliability_contract(
             "freshness_minutes": MAX_MODEL_AGE_MINUTES,
             "reason": forecast_reason,
         },
-        "reason": "Blocked sources are separated from connected sources and are not calculation inputs.",
+        "reason": "Blocked sources and not-yet-integrated adapters are reported separately; neither is a calculation input.",
     }
 
 

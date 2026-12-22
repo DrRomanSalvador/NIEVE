@@ -182,7 +182,12 @@ function renderReliability(r){
  const forecastSummary="<h3>Integridad del pronóstico · "+esc(currentForecastStatus)+"</h3><p class='source-detail'>"+esc(currentForecastReason)+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
  return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
-function effectiveForecastState(bundle,now=Date.now()){
+function effectiveForecastState(bundle,area,now=Date.now()){
+ const sourceStates=contracts.reliability?.source_status||[...(contracts.reliability?.sources||[]),...(contracts.reliability?.blocked_sources||[])];
+ const source=sourceStates.find(item=>String(item.id||"").toLowerCase()==="met_norway_"+String(area||"").toLowerCase());
+ const sourceStatus=String(source?.status||"").toLowerCase();
+ if(sourceStatus==="error"||sourceStatus==="blocked"||sourceStatus==="disabled")return "ERROR";
+ if(sourceStatus==="stale")return "STALE";
  const declared=String(bundle?.freshness||"UNKNOWN").toUpperCase();
  if(declared!=="LIVE")return declared;
  const modelTime=Date.parse(bundle?.model_updated_at||"");
@@ -194,7 +199,7 @@ function effectiveForecastState(bundle,now=Date.now()){
 }
 function effectiveForecastStates(){
  const areas=contracts.forecast?.areas||{};
- return Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,areas[area]?effectiveForecastState(areas[area]):"UNKNOWN"]));
+ return Object.fromEntries(["Formigal","Panticosa"].map(area=>[area,areas[area]?effectiveForecastState(areas[area],area):"UNKNOWN"]));
 }
 function effectiveForecastFreshnessStatus(){
  const states=Object.values(effectiveForecastStates());

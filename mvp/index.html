@@ -158,8 +158,10 @@ function renderReliability(r){
  const disabled=states.filter(s=>s.status==="disabled");
  const connected=states.filter(s=>s.status!=="blocked"&&s.status!=="disabled");
  const fc=r.forecast||{},counts=fc.area_variable_counts||{},optional=fc.optional_variable_counts||{};
- const coverage=Object.entries(counts).map(([area,values])=>"<article class='data-card'><h4>"+esc(area)+" · cobertura mínima</h4>"+rows(values)+"<p class='source-detail'>Rachas de viento (opcional): "+esc(optional[area]?.wind_gust_kmh??0)+" valores. Si faltan 24 valores horarios consecutivos, no se emite señal de rachas.</p></article>").join("");
- const forecastSummary="<h3>Integridad del pronóstico · "+esc(fc.status||"sin dato")+"</h3><p class='source-detail'>"+esc(fc.reason||"Cobertura mínima declarada.")+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
+ const coverage=Object.entries(counts).map(([area,values])=>"<article class='data-card'><h4>"+esc(area)+" · cobertura mínima · estado actual "+esc(freshnessByArea[area]||"UNKNOWN")+"</h4>"+rows(values)+"<p class='source-detail'>Rachas de viento (opcional): "+esc(optional[area]?.wind_gust_kmh??0)+" valores. Si faltan 24 valores horarios consecutivos, no se emite señal de rachas.</p></article>").join("");
+ const currentForecastStatus=effectiveForecastStatus();
+ const currentForecastReason=currentForecastStatus==="STALE"?"Al menos un modelo ha superado el límite de ocho horas; alertas y ventanas de planificación caducadas se suprimen.":currentForecastStatus==="ERROR"?"No hay timestamps de modelo válidos para evaluar la frescura.":currentForecastStatus==="PARTIAL"?"Una o más áreas tienen estado de modelo no válido o faltante.":fc.reason||"Cobertura mínima declarada.";
+ const forecastSummary="<h3>Integridad del pronóstico · "+esc(currentForecastStatus)+"</h3><p class='source-detail'>"+esc(currentForecastReason)+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
  return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
 function effectiveForecastState(bundle,now=Date.now()){

@@ -9,7 +9,7 @@
 - Endpoint interno: `GET /api/v1/alerts/official`.
 - Ámbito: Pirineo oscense, según el canal oficial consultado.
 - La interfaz consulta cada 60 segundos. El adaptador de servidor conserva una caché de 120 segundos; por tanto, el intervalo de consulta de la interfaz no equivale a latencia garantizada del proveedor.
-- Se muestran severidad, urgencia, certeza, validez, ámbito, descripción, instrucciones y enlace de origen. La activación respeta `effective`, `onset` y `expires` del mensaje CAP: los avisos futuros se etiquetan como programados, los caducados como expirados y las marcas temporales sin zona horaria como desconocidas; no se presentan como activos.
+- Se muestran severidad, urgencia, certeza, validez, ámbito, descripción, instrucciones y enlace de origen. La activación respeta `effective`, `onset` y `expires` del mensaje CAP: los avisos futuros se muestran en una sección separada como programados, los caducados no se activan y las marcas temporales sin zona horaria se tratan como desconocidas.
 - Un feed no disponible, una respuesta inválida o un fallo de consulta se representa como **estado desconocido**, nunca como cero avisos.
 - Si falla una actualización, la última respuesta del navegador puede permanecer visible solo con la marca **NO VERIFICADO**.
 - La página oficial de AEMET autoriza la reutilización y reproducción de sus avisos citando a AEMET como autora: https://www.aemet.es/es/rss_info/avisos/arn.

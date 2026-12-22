@@ -892,6 +892,23 @@ def _read_previous_forecast() -> dict[str, Any] | None:
     return None
 
 
+def _metno_request_cooldown_active(
+    bundle: Any,
+    now: datetime | None = None,
+    minimum_interval_minutes: int = 180,
+) -> bool:
+    if not isinstance(bundle, dict):
+        return False
+    try:
+        retrieved = datetime.fromisoformat(str(bundle["retrieved_at"]).replace("Z", "+00:00"))
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            return False
+        age = ((now or datetime.now(timezone.utc)).astimezone(timezone.utc) - retrieved.astimezone(timezone.utc)).total_seconds() / 60
+        return 0 <= age < minimum_interval_minutes
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _cached_source_is_fresh(
     record: Any,
     max_age_minutes: int,
@@ -976,47 +993,58 @@ async def refresh_all() -> dict[str, Any]:
     async with _refresh_lock:
         DATA_ROOT.mkdir(parents=True, exist_ok=True)
         HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-        timeout = httpx.Timeout(12.0, connect=5.0)
         previous = _read_previous_forecast()
-        cached_forecasts = previous.get("forecasts", {}) if isinstance(previous, dict) else {}
+        previous_forecasts = previous.get("forecasts", {}) if isinstance(previous, dict) else {}
+        now_dt = datetime.now(timezone.utc)
+        forecasts: dict[str, dict[str, Any]] = {}
+        areas_to_fetch = []
+        for area in AREAS:
+            cached = previous_forecasts.get(area) if isinstance(previous_forecasts, dict) else None
+            if isinstance(cached, dict) and _metno_request_cooldown_active(cached, now_dt):
+                reused = dict(cached)
+                reused["cooldown_reused"] = True
+                try:
+                    model_stamp = datetime.fromisoformat(str(reused["model_updated_at"]).replace("Z", "+00:00"))
+                    if model_stamp.tzinfo is None or model_stamp.utcoffset() is None:
+                        raise ValueError("model_timestamp_without_timezone")
+                    model_age = (now_dt - model_stamp.astimezone(timezone.utc)).total_seconds() / 60
+                    if model_age >= 720 or str(reused.get("freshness", "LIVE")).upper() == "STALE":
+                        reused["freshness"] = "STALE"
+                    else:
+                        reused["freshness"] = "LIVE"
+                except (KeyError, TypeError, ValueError):
+                    reused["freshness"] = "STALE"
+                forecasts[area] = reused
+            else:
+                areas_to_fetch.append(area)
+        current_contracts_exist = all((CURRENT_DIR / f"{name}.json").is_file() for name in CONTRACTS)
+        if not areas_to_fetch and current_contracts_exist:
+            return {
+                "status": "SKIPPED_PROVIDER_COOLDOWN",
+                "reason": "MET Norway Locationforecast requests for locations outside the Nordic region must not be repeated more often than every three hours.",
+                "next_refresh_interval_seconds": REFRESH_INTERVAL_SECONDS,
+                "areas_reused": list(forecasts),
+            }
+        timeout = httpx.Timeout(12.0, connect=5.0)
+        errors = {}
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            async def forecast_source(area: str):
-                cached = cached_forecasts.get(area) if isinstance(cached_forecasts, dict) else None
-                if isinstance(cached, dict):
-                    model_raw = cached.get("model_updated_at")
-                    fetched_raw = cached.get("retrieved_at")
-                    try:
-                        model_at = datetime.fromisoformat(str(model_raw).replace("Z", "+00:00"))
-                        fetched_at = datetime.fromisoformat(str(fetched_raw).replace("Z", "+00:00"))
-                        if model_at.tzinfo is None or fetched_at.tzinfo is None:
-                            raise ValueError("cached forecast timestamps are timezone-naive")
-                        now = datetime.now(timezone.utc)
-                        expires_raw = cached.get("expires_at")
-                        expires_at = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00")) if expires_raw else None
-                        minimum_next_fetch = expires_at or (fetched_at.astimezone(timezone.utc) + timedelta(hours=6))
-                        if now < minimum_next_fetch.astimezone(timezone.utc):
-                            copy = dict(cached)
-                            model_age = (now - model_at.astimezone(timezone.utc)).total_seconds()
-                            copy["freshness"] = "STALE" if model_age > 12 * 60 * 60 else "LIVE"
-                            return copy
-                    except (TypeError, ValueError):
-                        pass
-                return await fetch_metno(client, area, cached_bundle=cached if isinstance(cached, dict) else None)
-
-            results = await asyncio.gather(*(forecast_source(area) for area in AREAS), return_exceptions=True)
-            forecasts: dict[str, dict[str, Any]] = {}
-            errors = {}
-            for area, result in zip(AREAS, results):
+            results = await asyncio.gather(
+                *(fetch_metno(client, area) for area in areas_to_fetch),
+                return_exceptions=True,
+            )
+            for area, result in zip(areas_to_fetch, results):
                 if isinstance(result, Exception):
                     errors[area] = f"{type(result).__name__}: {result}"
                 else:
+                    result["freshness"] = "LIVE"
+                    result["cooldown_reused"] = False
                     forecasts[area] = result
-            if previous:
-                for area in AREAS:
-                    if area not in forecasts and area in previous.get("forecasts", {}):
-                        fallback = dict(previous["forecasts"][area])
-                        fallback["freshness"] = "STALE"
-                        forecasts[area] = fallback
+            for area in AREAS:
+                if area not in forecasts and area in previous_forecasts:
+                    fallback = dict(previous_forecasts[area])
+                    fallback["freshness"] = "STALE"
+                    fallback["reason"] = errors.get(area) or "Latest provider request failed; retaining last valid snapshot."
+                    forecasts[area] = fallback
             if not forecasts:
                 raise RuntimeError("MET Norway unavailable and no previous valid snapshot exists: " + json.dumps(errors, ensure_ascii=False))
             missing = [area for area in AREAS if area not in forecasts or not forecasts[area].get("rows")]

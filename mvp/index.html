@@ -92,8 +92,9 @@ function renderAlerts(a){
  const items=a.alerts||[],status=String(a.status||"UNKNOWN").toUpperCase();
  const thresholdNote="<p class='muted'>Umbrales de cribado: "+esc(a.thresholds?.precipitation_24h_mm??"sin dato")+" mm/24 h y "+esc(a.thresholds?.wind_gust_24h_kmh??"sin dato")+" km/h. Estado: "+esc(a.thresholds?.status||"no declarado")+"; no son umbrales operativos aprobados.</p>";
  const evaluationNote=status==="STALE"?"<p class='missing'>Previsión desactualizada: evaluación suspendida para las áreas afectadas. No se interpreta como ausencia de riesgo.</p>":status==="PARTIAL"?"<p class='missing'>Evaluación parcial: cobertura incompleta en una o más áreas. No se interpreta como ausencia de riesgo.</p>":"<p class='muted'>Estado de evaluación: "+esc(status)+" · señales de cribado modeladas, no avisos oficiales.</p>";
+ const reason=a.reason?"<p class='source-detail'>Detalle de cobertura: "+esc(a.reason)+"</p>":"";
  const cards=items.length?items.map(x=>{const severity=String(x.severity||"").toUpperCase()==="SCREENING"?"Cribado":(x.severity||"sin clasificación");return "<article class='alert-card'><div class='source-head'><b>"+esc(x.area)+" · "+esc(String(x.type||"Alerta").replaceAll("_"," "))+"</b><span class='source-badge stale'>"+esc(severity)+"</span></div><div>"+esc(x.value_mm!=null?fmt(x.value_mm)+" mm":x.value_kmh!=null?fmt(x.value_kmh)+" km/h":"sin valor")+" · "+esc(x.horizon||"24h")+"</div><div class='source-detail'>Ventana UTC: "+esc(x.window_start_utc||"sin inicio")+" → "+esc(x.window_end_utc||"sin fin")+" · Umbral: "+esc(x.threshold_mm!=null?x.threshold_mm+" mm":x.threshold_kmh!=null?x.threshold_kmh+" km/h":"no declarado")+" · Fuente: "+esc(x.source)+" · Clasificación: no oficial.</div></article>" }).join(""):"<p class='missing'>No se han publicado señales de cribado. Esto no equivale a ausencia de riesgo.</p>";
- return thresholdNote+evaluationNote+cards;
+ return thresholdNote+evaluationNote+reason+cards;
 }
 function renderPlanner(p){const note="<p class='muted'>Umbral de bulbo húmedo: "+esc(p.thresholds?.wet_bulb_c??"sin dato")+" °C · "+esc(p.thresholds?.status||"umbral no validado")+". Solo se cuentan intervalos horarios consecutivos con ambos extremos bajo el umbral.</p>";return note+(Object.entries(p.areas||{}).map(([area,x])=>"<article class='data-card'><h3>"+esc(area)+"</h3><div class='metric-card'><span>Horas favorables estimadas</span><strong>"+unit(x.favourable_forecast_hours_screening,"h",0)+"</strong></div><p>"+esc(x.status||"sin dato")+" · intervalos evaluados: "+fmt(x.evaluated_hourly_intervals,0)+"</p><p class='source-detail'>"+esc(x.reason||"Ventana meteorológica candidata; comprobar límites técnicos y autorización.")+"</p></article>").join("")||"<p class='missing'>Sin datos de planificador.</p>")}
 let contracts={};
@@ -123,19 +124,25 @@ function renderReliability(r){
  const blocked=states.filter(s=>s.status==="blocked");
  const disabled=states.filter(s=>s.status==="disabled");
  const connected=states.filter(s=>s.status!=="blocked"&&s.status!=="disabled");
- return group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
+ const fc=r.forecast||{},counts=fc.area_variable_counts||{},optional=fc.optional_variable_counts||{};
+ const coverage=Object.entries(counts).map(([area,values])=>"<article class='data-card'><h4>"+esc(area)+" · cobertura mínima</h4>"+rows(values)+"<p class='source-detail'>Rachas de viento (opcional): "+esc(optional[area]?.wind_gust_kmh??0)+" valores. Si faltan 24 valores horarios consecutivos, no se emite señal de rachas.</p></article>").join("");
+ const forecastSummary="<h3>Integridad del pronóstico · "+esc(fc.status||"sin dato")+"</h3><p class='source-detail'>"+esc(fc.reason||"Cobertura mínima declarada.")+"</p>"+(coverage||"<p class='muted'>Sin métricas de cobertura por variable.</p>");
+ return forecastSummary+group("Fuentes consultadas",connected)+group("Fuentes bloqueadas",blocked)+group("Fuentes desactivadas",disabled);
 }
 function renderForecast(){
  const f=contracts.forecast||{},areas=f.areas||{};let html="";
  for(const [area,bundle] of Object.entries(areas)){
   const days=f.daily?.[area]||[],hourly=bundle.rows||[];
   const requested=bundle.requested_point||{},grid=bundle.model_grid_point||{};
+  const futureHourly=hourly.filter(x=>{const ms=Date.parse(x.valid_at);return Number.isFinite(ms)&&ms>=Date.now()}).slice(0,24);
+  const gustCoverage=hourly.filter(x=>x.wind_gust_kmh!=null).length;
   html+="<h3>"+esc(area)+"</h3><p class='muted'>"+esc(bundle.source||"MET Norway")+" · "+esc(bundle.freshness||"LIVE")+" · "+fmt(bundle.horizon_days,0)+" días</p>";
   html+="<p class='source-detail'>Modelo subyacente: "+esc(bundle.model_basis||f.model_basis||"sin dato")+"</p><p class='source-detail'>Modelo actualizado UTC: "+esc(bundle.model_updated_at||"sin dato")+" · Consultado UTC: "+esc(bundle.retrieved_at||"sin dato")+"</p>";
   html+="<p class='source-detail'>Punto solicitado: "+fmt(requested.latitude,4)+", "+fmt(requested.longitude,4)+" · altitud "+fmt(requested.altitude_m,0)+" m · celda del modelo: "+fmt(grid.latitude,4)+", "+fmt(grid.longitude,4)+" · "+fmt(grid.altitude_m,0)+" m</p>";
   html+="<p class='muted'>Modelo global de aproximadamente 9 km. El ajuste de altitud de MET Norway corrige la temperatura, no el viento; el proveedor recomienda cautela con el viento en relieve complejo. No es una previsión a escala de pista.</p>";
+  html+="<p class='source-detail'>Cobertura de rachas: "+gustCoverage+"/"+hourly.length+" pasos. La señal de viento requiere 24 valores horarios consecutivos; si no existen, la evaluación queda parcial.</p>";
   html+=table(["Fecha UTC","T mínima","T máxima","Precipitación (24 h completas)","Cobertura precip.","Pasos"],days.map(d=>[d.date,unit(d.temperature_min_c,"°C"),unit(d.temperature_max_c,"°C"),unit(d.precipitation_mm_sum_of_forecast_intervals,"mm"),(d.precipitation_coverage_status||"sin dato")+" · "+fmt(d.precipitation_coverage_hours,0)+" h",fmt(d.forecast_steps,0)]));
-  html+="<h4>Próximas 24 horas</h4>"+table(["Fecha y hora UTC","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo"],hourly.slice(0,24).map(x=>[x.valid_at,unit(x.temperature_c,"°C"),unit(x.precipitation_mm,"mm"),unit(x.wind_speed_kmh,"km/h"),unit(x.wind_gust_kmh,"km/h"),unit(x.wet_bulb_c,"°C")]));
+  html+="<h4>Próximas 24 horas</h4>"+table(["Fecha y hora UTC","Temperatura","Precipitación","Viento","Racha","Bulbo húmedo"],futureHourly.map(x=>[x.valid_at,unit(x.temperature_c,"°C"),unit(x.precipitation_mm,"mm"),unit(x.wind_speed_kmh,"km/h"),unit(x.wind_gust_kmh,"km/h"),unit(x.wet_bulb_c,"°C")]));
  }
  $("forecast-data").innerHTML=html||"<p class='missing'>No hay previsión disponible.</p>";meta("meta-forecast",f)
 }

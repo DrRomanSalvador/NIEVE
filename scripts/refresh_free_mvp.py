@@ -30,8 +30,7 @@ async def main() -> None:
         "refresh_interval_seconds": server.REFRESH_INTERVAL_SECONDS,
     }
     print(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=2))
-    if not readiness.get("data_ready"):
-        raise RuntimeError("FREE_MVP_NOT_READY: " + json.dumps(readiness, ensure_ascii=False, allow_nan=False))
+    server.require_publication_ready(readiness)
     if len(contracts) != 8:
         raise RuntimeError("expected_eight_contracts")
     if any(not isinstance(payload, dict) for payload in contracts.values()):

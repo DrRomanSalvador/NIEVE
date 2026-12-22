@@ -366,16 +366,21 @@ def test_forecast_rejects_short_horizon_for_one_resort():
     assert "7 forecast days" in result["forecast"]["reason"]
 
 
-def test_blocked_sources_are_not_in_active_sources_or_marked_available():
+def test_source_catalog_separates_blocked_and_unintegrated_sources():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     last_ok = (now - timedelta(minutes=10)).isoformat()
     active = metno_sources(last_ok)
     result = server.build_reliability_contract(active, 120, last_ok, now.isoformat(), now, **complete_forecast_coverage())
     blocked_ids = {item["id"] for item in result["blocked_sources"]}
+    pending = {item["id"]: item for item in result["not_integrated_sources"]}
     active_ids = {item["id"] for item in result["sources"]}
-    assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo", "formigal_weather"} <= blocked_ids
+    assert blocked_ids == {"formigal_weather"}
+    assert {"aemet", "saih", "sentinel", "ecmwf", "open_meteo"} <= set(pending)
     assert not (blocked_ids & active_ids)
+    assert not (set(pending) & active_ids)
     assert all(item["status"] == "blocked" for item in result["blocked_sources"])
+    assert all(item["status"] == "disabled" for item in pending.values())
+    assert "non-commercial scope" in pending["open_meteo"]["reason"]
 
 
 

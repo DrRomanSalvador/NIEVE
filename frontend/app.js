@@ -554,10 +554,16 @@ function renderMetNorwayForecast(payload, stale = false, errorMessage = "") {
         '</article>';
     }).join("");
   }
+  const grid = metadata.provider_grid_point || null;
+  const gridPointText = grid && Number.isFinite(grid.latitude) && Number.isFinite(grid.longitude)
+    ? Number(grid.latitude).toFixed(4) + ", " + Number(grid.longitude).toFixed(4) +
+      " · cota de celda: " + formatMetric(grid.altitude_m, " m", 0) + " (no cota de pista)"
+    : "celda de rejilla no verificable";
   updated.textContent = "MET Norway · " + (metadata.attribution || "atribución pendiente") +
     " · actualización del proveedor: " + sourceUpdated +
     " · última consulta: " + retrieved +
     " · edad de la fuente: " + formatMetric(metadata.source_age_seconds, " s", 0) +
+    " · " + gridPointText +
     " · consulta automática y caché mínima: 3 h (proceso único) · precipitación por intervalo, no nieve acumulada.";
 }
 async function loadMetNorwayForecast() {

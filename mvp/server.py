@@ -11,6 +11,7 @@ import secrets
 import uuid
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -54,7 +55,34 @@ _geocode_lock = asyncio.Lock()
 _last_geocode_at = 0.0
 _background_task: asyncio.Task | None = None
 
-app = FastAPI(title="NIEVE · Free MVP", version="0.1.0", docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _background_task
+    try:
+        await asyncio.wait_for(refresh_all(), timeout=55)
+    except Exception as exc:
+        LOG.error("initial_refresh_failed: %s", exc)
+    _background_task = asyncio.create_task(refresh_loop())
+    try:
+        yield
+    finally:
+        if _background_task:
+            _background_task.cancel()
+            try:
+                await _background_task
+            except asyncio.CancelledError:
+                pass
+            _background_task = None
+
+
+app = FastAPI(
+    title="NIEVE · Free MVP",
+    version="0.1.0",
+    docs_url=None,
+    redoc_url=None,
+    lifespan=lifespan,
+)
 
 
 def now_utc() -> str:
@@ -1371,27 +1399,6 @@ def read_contract(name: str) -> dict[str, Any]:
     except (OSError, ValueError) as exc:
         raise FileNotFoundError(f"{name}.json is not available") from exc
     return payload
-
-
-@app.on_event("startup")
-async def startup() -> None:
-    global _background_task
-    try:
-        await asyncio.wait_for(refresh_all(), timeout=55)
-    except Exception as exc:
-        LOG.error("initial_refresh_failed: %s", exc)
-    _background_task = asyncio.create_task(refresh_loop())
-
-
-@app.on_event("shutdown")
-async def shutdown() -> None:
-    global _background_task
-    if _background_task:
-        _background_task.cancel()
-        try:
-            await _background_task
-        except asyncio.CancelledError:
-            pass
 
 
 async def refresh_loop() -> None:

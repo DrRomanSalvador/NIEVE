@@ -609,6 +609,24 @@ async def persist_weather_snapshot(bundle: dict) -> dict:
         raise RuntimeError(message) from exc
 
 
+def _has_observed_piste_initial_state(piste, result) -> bool:
+    """Return true only for predictions initialized from a traceable, piste-scoped observation."""
+    if not isinstance(result, dict):
+        return False
+    if result.get("initial_swe_status") != "derived_from_piste_specific_depth_range":
+        return False
+    observation = result.get("initial_snow_observation")
+    if not isinstance(observation, dict):
+        return False
+    return all((
+        observation.get("spatial_scope") == "individual_piste",
+        observation.get("piste_id") == getattr(piste, "id", None),
+        bool(str(observation.get("source") or "").strip()),
+        bool(str(observation.get("source_record_id") or "").strip()),
+        bool(str(observation.get("observed_at") or "").strip()),
+    ))
+
+
 async def persist_predictions(
     entries,
     mode: str,
@@ -619,6 +637,19 @@ async def persist_predictions(
 ) -> bool:
     """Persist forecasts with their immutable weather snapshot and normalized source records."""
     observations = observations or []
+    # Never create forecast_run/piste_prediction history from synthetic snowpack
+    # priors or from observations that cannot be traced to this exact piste.
+    if not entries or not all(
+        _has_observed_piste_initial_state(piste, result)
+        for piste, result in entries
+    ):
+        await persist_normalized_observations(observations)
+        logger.info(
+            "prediction_persistence_skipped reason=initial_snow_state_not_traceable "
+            "entry_count=%s",
+            len(entries),
+        )
+        return False
     if weather_snapshot_sha256 is not None and (
         not isinstance(weather_snapshot_sha256, str)
         or len(weather_snapshot_sha256) != 64

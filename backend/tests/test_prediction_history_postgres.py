@@ -57,6 +57,14 @@ def test_prediction_history_persists_provider_and_exact_weather_snapshot():
     db._RETRY_AFTER = 0.0
     db._READINESS_CACHE.clear()
     result = {
+        "initial_swe_status": "derived_from_piste_specific_depth_range",
+        "initial_snow_observation": {
+            "spatial_scope": "individual_piste",
+            "piste_id": piste.id,
+            "source": "ci_test_station",
+            "source_record_id": "ci-observation-001",
+            "observed_at": now.isoformat(),
+        },
         "horizons": {
             name: {
                 "swe_mm": {"p10": 10.0, "p50": 20.0, "p90": 30.0},

@@ -104,3 +104,21 @@ def test_snowpack_continuous_target_does_not_require_binary_event_counts():
     evidence = _passing_evidence("CRPSS")
     result = assess_target("snowpack_state", evidence)
     assert result["status"] == "VALIDATED_FOR_SCOPE"
+
+
+def test_invalid_extreme_numeric_metric_does_not_crash_or_pass():
+    evidence = _passing_evidence("BSS")
+    evidence["primary_skill_vs_baseline"]["value"] = 10 ** 10000
+    result = assess_target("avalanche_activity", evidence)
+    assert result["status"] == "NOT_VALIDATED"
+    assert "primary_skill_value_invalid" in result["blockers"]
+
+
+def test_event_class_counts_cannot_exceed_sample_size():
+    evidence = _passing_evidence("BSS")
+    evidence["positive_cases"] = 400
+    evidence["negative_cases"] = 400
+    evidence["sample_size"] = 500
+    result = assess_target("avalanche_activity", evidence)
+    assert result["status"] == "NOT_VALIDATED"
+    assert "event_class_counts_exceed_sample_size" in result["blockers"]

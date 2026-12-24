@@ -441,6 +441,61 @@ async def ingest_icearagon() -> dict[str, Any]:
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
+async def ingest_aragon_avalanche_bulletin() -> dict[str, Any]:
+    """Acquire and durably retain the official regional Aragón avalanche bulletin.
+
+    This is regional expert danger information, not a piste-level prediction.
+    The parser preserves CAAML elevation/aspect references without guessing bands.
+    """
+    from .aragon_avalanche import fetch_aragon_avalanche_bulletin
+
+    try:
+        payload = await _retry(
+            "aragon_avalanche",
+            lambda: fetch_aragon_avalanche_bulletin(force_refresh=True),
+        )
+        source_url = payload.get("source_url")
+        source_status = payload.get("status")
+        if source_status == "AVAILABLE" and payload.get("bulletins"):
+            status = "ONLINE"
+        elif source_status == "DISABLED":
+            status = "DISABLED"
+        elif source_status == "UNAVAILABLE":
+            status = "UNAVAILABLE"
+        else:
+            status = "DEGRADED"
+        continuous_store.put(
+            "aragon_avalanche_bulletin",
+            payload if status in {"ONLINE", "DEGRADED"} else None,
+            status=status,
+            source_url=source_url,
+            extra={
+                "format": payload.get("format", "CAAML_XML"),
+                "scope": payload.get("scope", "REGIONAL_ARAGON_AVALANCHE_BULLETIN"),
+                "fetched_at": payload.get("fetched_at"),
+                "payload_sha256": payload.get("payload_sha256"),
+                "bulletin_count": len(payload.get("bulletins") or []),
+                "commercial_reuse_status": payload.get("commercial_reuse_status"),
+                "error_code": payload.get("error_code"),
+                "limitations": payload.get("limitations") or [],
+            },
+        )
+        return {
+            "status": status,
+            "bulletin_count": len(payload.get("bulletins") or []),
+            "payload_sha256": payload.get("payload_sha256"),
+            "scope": "REGIONAL_ONLY",
+        }
+    except Exception as exc:
+        continuous_store.put(
+            "aragon_avalanche_bulletin",
+            None,
+            status="UNAVAILABLE",
+            extra={"error": type(exc).__name__},
+        )
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
 async def run_continuous_cycle(
     *, include_satellite: bool = True, include_weather: bool = True
 ) -> dict[str, Any]:
@@ -459,12 +514,13 @@ async def run_continuous_cycle(
         ingest_aemet_mountain_forecast(),
         ingest_aemet_daily_history(),
         ingest_ecmwf(),
+        ingest_aragon_avalanche_bulletin(),
         ingest_che_erhin(),
         ingest_icearagon(),
     ])
     names.extend([
         "aramon", "saih", "aemet_mountain", "aemet_station_observations",
-        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin",
+        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "aragon_avalanche", "che_erhin",
         "icearagon",
     ])
     results = await asyncio.gather(*coros, return_exceptions=True)

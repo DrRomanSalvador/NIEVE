@@ -73,14 +73,32 @@
         "activation_rule": "Resolve station ID from the official AEMET inventory; do not infer Formigal-Sarrios or Panticosa-Petrosos IDs"
       },
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED",
+      "technical_status": "PUBLIC_MOUNTAIN_FORECAST_PERSISTED_5_DAYS; MOUNTAIN_OBSERVATIONS_HAVE_NO_USABLE_STATION_VALUES; REST_STATION_HISTORY_REQUIRES_OWNER_API_KEY",
       "source_type": "FORECAST",
       "frequency": "Product-specific",
       "latency": "NOT_MEASURED",
       "unit": "Station and mountain-area product; product-specific",
       "license": "PUBLIC_REUSE_FRAMEWORK_IDENTIFIED_TERMS_SNAPSHOT_REQUIRED",
       "endpoint": "https://opendata.aemet.es/opendata",
-      "state": "DEGRADED"
+      "state": "DEGRADED",
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T20:32:02.189Z",
+        "mountain_forecast_status": "ONLINE",
+        "days_returned": 5,
+        "valid_dates_utc": [
+          "2026-12-24",
+          "2026-12-25",
+          "2026-12-26",
+          "2026-12-27",
+          "2026-12-28"
+        ],
+        "mountain_observation_status": "NO_USABLE_STATION_OBSERVATIONS",
+        "station_observation_api_status": "OWNER_API_KEY_REQUIRED",
+        "limitations": [
+          "regional daily forecast, not resort/piste forecast",
+          "no station observation series persisted"
+        ]
+      }
     },
     {
       "id": "ARAMON_PUBLIC_SNOW_REPORT_ARCHIVE",
@@ -178,7 +196,22 @@
       "unit": "Field campaign snow depth and density at stake locations; telenivometer temperature/precipitation/snow-density data; sub-basin modeled SWE",
       "license": "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS",
       "endpoint": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/erhin/datos-interes.html",
-      "state": "DEGRADED"
+      "state": "DEGRADED",
+      "technical_status": "WEEKLY_BASIN_SUMMARY_PERSISTED; REPORT_DATE_2026-12-14; BASIN_SCALE_ONLY_NOT_PISTE_SNOW_DEPTH",
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T20:32:00.492Z",
+        "report_date": "2026-12-14",
+        "published_at": "2026-12-15",
+        "records_count": 2,
+        "basins": [
+          "Gállego en E. de Búbal",
+          "Gállego en Sabiñánigo"
+        ],
+        "limitations": [
+          "weekly/historical hydrological context",
+          "not piste snow depth or SWE measurement"
+        ]
+      }
     },
     {
       "id": "COPERNICUS_CLMS_HR_WSI",
@@ -351,7 +384,16 @@
       "unit": "MDT 5 m epochs; LiDAR 2010, 2016-2021 and 2023 at dataset-specific densities",
       "license": "OFFICIAL_PUBLIC_ACCESS_REUSE_TERMS_TO_VALIDATE_PER_DATASET",
       "endpoint": "https://icearagon.aragon.es/portal/descargas.jsp",
-      "state": "DEGRADED"
+      "state": "DEGRADED",
+      "technical_status": "SERVICE_DISCOVERY_PARTIAL_PERSISTED; WCS_TERRAIN_11_COVERAGES; CURRENT_ORTHOPHOTO_WMS_4_LAYERS; HISTORICAL_WMS_16_LAYERS; ATOM_CATALOGUE_UNAVAILABLE; NO_RASTER_DOWNLOAD_VERIFIED",
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T20:32:02.308Z",
+        "wcs_terrain_coverages": 11,
+        "current_orthophoto_layers": 4,
+        "historical_orthophoto_layers": 16,
+        "atom_catalogue_status": "UNAVAILABLE",
+        "raster_download_status": "NOT_EXECUTED"
+      }
     },
     {
       "id": "SAIH_EBRO",
@@ -383,7 +425,14 @@
       "unit": "Point station; 15-minute current data where published; station-level monthly/annual summary statistics; 15-minute archive window up to 365 days",
       "license": "REUSE_WITH_ATTRIBUTION_REPORTED_TERMS_SNAPSHOT_REQUIRED",
       "endpoint": "https://www.saihebro.com/datos/graficas",
-      "state": "BLOCKED"
+      "state": "BLOCKED",
+      "technical_status": "TWO_TELENIVOMETER_STATIONS_DISCOVERED; ZERO_AVAILABLE_READINGS_IN_LAST_RUNTIME_FETCH; PRODUCT_LEVEL_TERMS_REVIEW_PENDING",
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T20:32:02.082Z",
+        "station_count": 2,
+        "available_readings": 0,
+        "runtime_status": "DEGRADED"
+      }
     },
     {
       "id": "ARAMON_OFFICIAL_RESORT_MAP",
@@ -1992,6 +2041,81 @@
             "payload_sha256": "11b24e8f2c16cd5a9b01e61a10df52a39ea67068f3d7b765c4df21cb12abab53"
           }
         ]
+      }
+    },
+    {
+      "id": "ARAMON_PUBLIC_CURRENT_SNOW_REPORT",
+      "name": "Aramón public current daily snow report",
+      "owner": "Aramón",
+      "class": [
+        "OPERATOR_PUBLIC_REPORT",
+        "SECTOR_SNOW_DEPTH_OBSERVATION"
+      ],
+      "url": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+      "public_reference": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+      "coverage": "Current public sector reports for Formigal and Panticosa; last verified capture contains Anayet, Portalet, Sabocos and Petrosos.",
+      "access": "Public webpage; current report parser and durable prototype persistence verified.",
+      "resolution": "Sector-level snow-depth ranges in cm; no individual piste measurements.",
+      "cadence": "Daily report; provider publication timestamp is retained per observation.",
+      "license_status": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
+      "commercial_use": "Use only in the non-commercial prototype pending product-specific written reuse permission; do not redistribute commercially.",
+      "status": "DISCOVERED",
+      "limits": [
+        "sector-level depth ranges are not individual piste snow depth",
+        "quality_flag is unchecked and must not be promoted to independently verified measurements",
+        "report publication time and retrieval time are distinct",
+        "no snowpack stratigraphy, SWE profile, or avalanche danger is provided",
+        "commercial reuse rights have not been established"
+      ],
+      "attribution": "Aramón public daily snow report; retain source URL and report issue time.",
+      "commercial_classification": "BLOCKED",
+      "technical_status": "NONCOMMERCIAL_PROTOTYPE_FETCH_AND_PERSISTENCE_VERIFIED; FOUR_SECTOR_OBSERVATIONS; REUSE_RIGHTS_REVIEW_PENDING",
+      "source_type": "OBSERVATION",
+      "frequency": "Daily public report; provider-specific publication time",
+      "latency": "Observed report age 5.68 hours at 2026-12-24T20:32:03Z retrieval",
+      "unit": "Sector-level snow-depth range in cm",
+      "license": "PUBLIC_ACCESS_CONFIRMED_REUSE_RIGHTS_NOT_ESTABLISHED",
+      "endpoint": "https://www.aramon.com/formigal-panticosa/partes/parteNieve?prevision=0",
+      "state": "DEGRADED",
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T20:32:03.478Z",
+        "retrieved_at_utc": "2026-12-24T20:32:03.478Z",
+        "valid_time_utc": "2026-12-24T14:51:00+00:00",
+        "payload_sha256": "e59ce663850cac1e071b6e678069a68fbbd34d665f2f2a4266fe13318e59ee76",
+        "observations_count": 4,
+        "observations": [
+          {
+            "resort": "formigal",
+            "sector": "Anayet",
+            "depth_min_cm": 40,
+            "depth_max_cm": 120,
+            "quality_flag": "unchecked"
+          },
+          {
+            "resort": "formigal",
+            "sector": "Portalet",
+            "depth_min_cm": 40,
+            "depth_max_cm": 130,
+            "quality_flag": "unchecked"
+          },
+          {
+            "resort": "panticosa",
+            "sector": "Sabocos",
+            "depth_min_cm": 60,
+            "depth_max_cm": 110,
+            "quality_flag": "unchecked"
+          },
+          {
+            "resort": "panticosa",
+            "sector": "Petrosos",
+            "depth_min_cm": 30,
+            "depth_max_cm": 50,
+            "quality_flag": "unchecked"
+          }
+        ],
+        "synthetic": false,
+        "stale": false,
+        "age_hours": 5.68
       }
     }
   ],

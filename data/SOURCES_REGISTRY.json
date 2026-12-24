@@ -995,8 +995,9 @@
         "Open-data rolling retention is short; it is not a historical reforecast archive.",
         "A successful metadata request does not establish a successful GRIB download or schema validation.",
         "No model output is assimilated into the production snow engine until independent verification and calibration gates pass.",
-        "Only one 06Z cycle is currently persisted; the 50-member ensemble currently covers one valid time only.",
-        "The same nearest grid node is close to both resort reference points, but the adapter was queried with Formigal only; no independent Panticosa NWP sample has been verified."
+        "The same nearest grid node is close to both resort reference points, but the adapter was queried with Formigal only; no independent Panticosa NWP sample has been verified.",
+        "Two forecast cycles (06Z and 12Z on 2026-12-24) are persisted; this is not yet a three-cycle rolling acquisition proof.",
+        "For each persisted IFS ensemble cycle, 50 members cover only one valid time and three parameters (2t, tp, sf); this is not a full ensemble horizon."
       ],
       "attribution": "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data.",
       "protocol": [
@@ -1072,10 +1073,10 @@
         "feeding unvalidated output into production snow model"
       ],
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "PARTIAL_RUNTIME_PERSISTENCE_VERIFIED_SINGLE_06Z_CYCLE; FULL_MULTI_CYCLE_AND_SNOW_ENGINE_VALIDATION_PENDING",
+      "technical_status": "PARTIAL_RUNTIME_PERSISTENCE_VERIFIED_TWO_CYCLES; LIMITED_IFS_ENSEMBLE_ONE_VALID_TIME_PER_CYCLE; FULL_MULTI_CYCLE_AND_SNOW_ENGINE_VALIDATION_PENDING",
       "source_type": "FORECAST",
       "frequency": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
-      "latency": "Observed run age at retrieval: 9h53m-9h59m for the 2026-12-24 06Z cycle; publication latency not isolated.",
+      "latency": "Observed run age at retrieval: 8h04m-8h10m for the 2026-12-24 12Z cycle and 9h53m-9h59m for the 06Z cycle; publication latency not isolated.",
       "unit": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "license": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
       "endpoint": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
@@ -1084,17 +1085,23 @@
         "LICENSE_TERMS_CAPTURED",
         "ONE_CYCLE_GRIB_DOWNLOAD_AND_SCHEMA_PARSE",
         "POSTGRESQL_PERSISTENCE_VERIFIED",
-        "RAW_SHA256_AND_ATTRIBUTION_PERSISTED"
+        "RAW_SHA256_AND_ATTRIBUTION_PERSISTED",
+        "TWO_DISTINCT_CYCLES_PARTIAL_GRIB_DOWNLOAD_AND_SCHEMA_PARSE",
+        "SIX_NWP_RUN_RECORDS_AND_1116_VALUES_PERSISTED"
       ],
       "runtime_evidence": {
-        "verified_persisted_at_utc": "2026-12-24T16:03:13Z",
-        "run_issued_at_utc": "2026-12-24T06:00:00Z",
+        "verified_persisted_at_utc": "2026-12-24T20:09:44.367Z",
+        "run_issued_at_utc": [
+          "2026-12-24T06:00:00Z",
+          "2026-12-24T12:00:00Z"
+        ],
         "grid_node": {
           "latitude": 42.75,
           "longitude": -0.25,
           "grid_resolution_degrees": 0.25,
           "formigal_distance_km": 9.251971624550938,
-          "panticosa_distance_km": 5.470198034206324
+          "panticosa_distance_km": 5.470198034206324,
+          "query_reference": "Formigal coordinates; no independent Panticosa NWP acquisition"
         },
         "runs": [
           {
@@ -1108,7 +1115,7 @@
             "values_count": 42,
             "members": 1,
             "parameters": 6,
-            "raw_bytes": 20959853,
+            "raw_bytes": 20965327,
             "payload_sha256": "eccffb7e9b7096a0232de4b194eb0a14f32c18e037805cf43e96b7483802f8ff"
           },
           {
@@ -1138,8 +1145,52 @@
             "parameters": 3,
             "raw_bytes": 53036325,
             "payload_sha256": "650a0279d72532673fdc5d0e48a5a32b41285a75794295ed090adc3608e35e84"
+          },
+          {
+            "database_run_id": "22",
+            "model_id": "ifs",
+            "stream": "oper",
+            "product_type": "fc",
+            "retrieved_at_utc": "2026-12-24T20:04:07.776Z",
+            "first_valid_time_utc": "2026-12-24T18:00:00Z",
+            "last_valid_time_utc": "2026-12-29T12:00:00Z",
+            "values_count": 42,
+            "members": 1,
+            "parameters": 6,
+            "raw_bytes": 20965327,
+            "payload_sha256": "1d5dbf74243843cdda8dd778e057b5fbecc548e2b45709501934eeb4125191fc"
+          },
+          {
+            "database_run_id": "23",
+            "model_id": "aifs-single",
+            "stream": "oper",
+            "product_type": "fc",
+            "retrieved_at_utc": "2026-12-24T20:07:50.567Z",
+            "first_valid_time_utc": "2026-12-24T12:00:00Z",
+            "last_valid_time_utc": "2027-01-08T12:00:00Z",
+            "values_count": 366,
+            "members": 1,
+            "parameters": 6,
+            "raw_bytes": 159331582,
+            "payload_sha256": "b482089589f0a42522885db08c713dea7ccf498f7a58f08200bad9fa335461d4"
+          },
+          {
+            "database_run_id": "24",
+            "model_id": "ifs",
+            "stream": "enfo",
+            "product_type": "pf",
+            "retrieved_at_utc": "2026-12-24T20:09:44.367Z",
+            "first_valid_time_utc": "2026-12-25T12:00:00Z",
+            "last_valid_time_utc": "2026-12-25T12:00:00Z",
+            "values_count": 150,
+            "members": 50,
+            "parameters": 3,
+            "raw_bytes": 53987439,
+            "payload_sha256": "c3b50ff1cea911379a676c5b7c27e3aeebc9093590ef8cc6b102f22d9747ff41"
           }
-        ]
+        ],
+        "run_count": 6,
+        "values_count": 1116
       }
     },
     {

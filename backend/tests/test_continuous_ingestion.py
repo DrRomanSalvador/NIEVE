@@ -157,6 +157,97 @@ def test_ingest_ecmwf_rejects_a_run_timestamp_far_in_the_future(monkeypatch):
     assert captured[0][1]["age_seconds"] is None
 
 
+def test_metno_forecast_persists_provider_native_payload_with_identified_user_agent(monkeypatch):
+    captured = []
+    request = {}
+
+    class FakeResponse:
+        status_code = 200
+        headers = {
+            "Expires": "Wed, 24 Dec 2026 22:00:00 GMT",
+            "Last-Modified": "Wed, 24 Dec 2026 12:00:00 GMT",
+        }
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "properties": {
+                    "meta": {"updated_at": "2026-12-24T12:00:00Z"},
+                    "timeseries": [
+                        {"time": "2026-12-24T12:00:00Z", "data": {"instant": {"details": {"air_temperature": -2.0}}}},
+                        {"time": "2026-12-24T13:00:00Z", "data": {"instant": {"details": {"air_temperature": -2.5}}}},
+                    ],
+                }
+            }
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            request["headers"] = kwargs["headers"]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, *, params):
+            request["url"] = url
+            request["params"] = params
+            return FakeResponse()
+
+    monkeypatch.setattr(continuous_ingestion.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "get", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store,
+        "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+
+    result = asyncio.run(continuous_ingestion.ingest_metno_forecast("panticosa"))
+
+    assert result["status"] == "ONLINE"
+    assert result["timesteps"] == 2
+    assert request["headers"]["User-Agent"].startswith("NIEVE/")
+    assert request["params"] == {"lat": "42.7044", "lon": "-0.2753"}
+    source, payload, kwargs = captured[0]
+    assert source == "metno_locationforecast_panticosa"
+    assert len(payload["properties"]["timeseries"]) == 2
+    assert kwargs["status"] == "ONLINE"
+    assert kwargs["extra"]["temporal_resolution"] == "provider_native_hourly_then_6h"
+    assert kwargs["extra"]["license"] == "CC BY 4.0"
+    assert len(kwargs["extra"]["payload_sha256"]) == 64
+    assert kwargs["extra"]["last_modified"] == "Wed, 24 Dec 2026 12:00:00 GMT"
+
+
+def test_metno_forecast_respects_expires_without_repeating_request(monkeypatch):
+    future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    previous = {
+        "extra": {"expires": future, "first_valid_at": "2026-12-24T12:00:00Z"},
+        "payload": {"properties": {"timeseries": [{"time": "2026-12-24T12:00:00Z"}]}},
+    }
+    calls = []
+
+    def forbidden_client(**kwargs):
+        calls.append(kwargs)
+        raise AssertionError("MET Norway request must not be repeated before Expires")
+
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store,
+        "get",
+        lambda *args, **kwargs: previous,
+    )
+    monkeypatch.setattr(continuous_ingestion.httpx, "AsyncClient", forbidden_client)
+
+    result = asyncio.run(continuous_ingestion.ingest_metno_forecast("formigal"))
+
+    assert result["status"] == "NO_NEW_SCENE"
+    assert result["cached"] is True
+    assert result["expires"] == future
+    assert calls == []
+
+
 def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     calls = []
 
@@ -170,7 +261,7 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     monkeypatch.setattr(continuous_ingestion, "ingest_weather", fake_weather)
     monkeypatch.setattr(continuous_ingestion.continuous_store, "snapshot", lambda: {})
     for name in (
-        "ingest_aramon", "ingest_saih", "ingest_aemet_mountain",
+        "ingest_aramon", "ingest_saih", "ingest_metno_forecast", "ingest_aemet_mountain",
         "ingest_aemet_station_observations", "ingest_aemet_mountain_forecast",
         "ingest_aemet_daily_history", "ingest_ecmwf", "ingest_che_erhin",
         "ingest_icearagon",

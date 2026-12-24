@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-19",
+  "updated_at_utc": "2026-12-24",
   "policy": {
     "substitute_private_data_with_public_sources": true,
     "never_relabel_public_data_as_aramon_internal": true,
@@ -980,7 +980,7 @@
       ],
       "url": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
       "public_reference": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
-      "coverage": "Global 0.25 degree GRIB2 grid; Formigal coordinate sampled only at the nearest grid node; no piste-scale claim",
+      "coverage": "0.25 degree global grid; nearest grid node 42.75,-0.25 was acquired using Formigal reference coordinates (9.25 km from Formigal; 5.47 km from Panticosa). Panticosa has not been independently queried or validated.",
       "access": "Anonymous public access through ECMWF cloud mirrors (Google Cloud default; AWS, Azure and ECMWF portal supported); ecmwf-opendata client; no API key",
       "resolution": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
@@ -994,7 +994,9 @@
         "Total precipitation, snowfall water equivalent and accumulated radiation retain native step-range semantics; do not treat cumulative values as interval increments.",
         "Open-data rolling retention is short; it is not a historical reforecast archive.",
         "A successful metadata request does not establish a successful GRIB download or schema validation.",
-        "No model output is assimilated into the production snow engine until independent verification and calibration gates pass."
+        "No model output is assimilated into the production snow engine until independent verification and calibration gates pass.",
+        "Only one 06Z cycle is currently persisted; the 50-member ensemble currently covers one valid time only.",
+        "The same nearest grid node is close to both resort reference points, but the adapter was queried with Formigal only; no independent Panticosa NWP sample has been verified."
       ],
       "attribution": "ECMWF; include prominent service attribution, © 2026 copyright, source www.ecmwf.int, CC BY 4.0 link, liability disclaimer, and a notice that NivoFusion-Pyrenees modified the data.",
       "protocol": [
@@ -1070,14 +1072,75 @@
         "feeding unvalidated output into production snow model"
       ],
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "LICENSE_CLEAR_RUNTIME_PERSISTENCE_NOT_VERIFIED",
+      "technical_status": "PARTIAL_RUNTIME_PERSISTENCE_VERIFIED_SINGLE_06Z_CYCLE; FULL_MULTI_CYCLE_AND_SNOW_ENGINE_VALIDATION_PENDING",
       "source_type": "FORECAST",
       "frequency": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
-      "latency": "NOT_MEASURED",
+      "latency": "Observed run age at retrieval: 9h53m-9h59m for the 2026-12-24 06Z cycle; publication latency not isolated.",
       "unit": "0.25 degree for IFS and AIFS; 6-hourly AIFS Single steps and product-specific IFS steps",
       "license": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
       "endpoint": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
-      "state": "DEGRADED"
+      "state": "DEGRADED",
+      "completed_gates": [
+        "LICENSE_TERMS_CAPTURED",
+        "ONE_CYCLE_GRIB_DOWNLOAD_AND_SCHEMA_PARSE",
+        "POSTGRESQL_PERSISTENCE_VERIFIED",
+        "RAW_SHA256_AND_ATTRIBUTION_PERSISTED"
+      ],
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T16:03:13Z",
+        "run_issued_at_utc": "2026-12-24T06:00:00Z",
+        "grid_node": {
+          "latitude": 42.75,
+          "longitude": -0.25,
+          "grid_resolution_degrees": 0.25,
+          "formigal_distance_km": 9.251971624550938,
+          "panticosa_distance_km": 5.470198034206324
+        },
+        "runs": [
+          {
+            "database_run_id": "1",
+            "model_id": "ifs",
+            "stream": "oper",
+            "product_type": "fc",
+            "retrieved_at_utc": "2026-12-24T15:53:01.182Z",
+            "first_valid_time_utc": "2026-12-24T12:00:00Z",
+            "last_valid_time_utc": "2026-12-29T06:00:00Z",
+            "values_count": 42,
+            "members": 1,
+            "parameters": 6,
+            "raw_bytes": 20959853,
+            "payload_sha256": "eccffb7e9b7096a0232de4b194eb0a14f32c18e037805cf43e96b7483802f8ff"
+          },
+          {
+            "database_run_id": "2",
+            "model_id": "aifs-single",
+            "stream": "oper",
+            "product_type": "fc",
+            "retrieved_at_utc": "2026-12-24T15:57:06.578Z",
+            "first_valid_time_utc": "2026-12-24T06:00:00Z",
+            "last_valid_time_utc": "2027-01-08T06:00:00Z",
+            "values_count": 366,
+            "members": 1,
+            "parameters": 6,
+            "raw_bytes": 159101394,
+            "payload_sha256": "7cc19a7a3f1652026376b4e52feacdadbca9b9083847e321f5e236cfed297ad6"
+          },
+          {
+            "database_run_id": "3",
+            "model_id": "ifs",
+            "stream": "enfo",
+            "product_type": "pf",
+            "retrieved_at_utc": "2026-12-24T15:58:59.384Z",
+            "first_valid_time_utc": "2026-12-25T06:00:00Z",
+            "last_valid_time_utc": "2026-12-25T06:00:00Z",
+            "values_count": 150,
+            "members": 50,
+            "parameters": 3,
+            "raw_bytes": 53036325,
+            "payload_sha256": "650a0279d72532673fdc5d0e48a5a32b41285a75794295ed090adc3608e35e84"
+          }
+        ]
+      }
     },
     {
       "id": "EARTH_SEARCH_SENTINEL2_C1_L2A",
@@ -1796,6 +1859,40 @@
       "unit": "CAP warning events with severity, urgency, certainty, affected area and validity timestamps",
       "license": "OFFICIAL_PUBLIC_FEED_REUSE_TERMS_REVIEW_REQUIRED",
       "endpoint": "https://www.aemet.es/es/rss_info/avisos/arn",
+      "state": "DEGRADED"
+    },
+    {
+      "id": "MET_NO_LOCATIONFORECAST",
+      "name": "MET Norway Locationforecast 2.0",
+      "owner": "Norwegian Meteorological Institute",
+      "class": [
+        "WEATHER_FORECAST",
+        "GLOBAL_NWP"
+      ],
+      "url": "https://api.met.no/weatherapi/locationforecast/2.0/documentation",
+      "public_reference": "https://api.met.no/weatherapi/locationforecast/2.0/documentation",
+      "coverage": "Global; queried at Formigal and Panticosa resort reference coordinates",
+      "access": "Public API; no API key; User-Agent must identify the application and provide a contact URL",
+      "resolution": "Provider-native hourly then 6-hour intervals; global ECMWF HRES approximately 9 km",
+      "cadence": "Global forecasts updated four times daily; identical requests must not be repeated more often than every three hours",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Commercial use permitted under CC BY 4.0 with attribution; API terms require identified User-Agent, caching and reasonable traffic",
+      "status": "DISCOVERED",
+      "limits": [
+        "Global HRES is approximately 9 km and may be too coarse for complex Pyrenean terrain",
+        "Forecast uses ECMWF HRES and is not an independent NWP model from ECMWF",
+        "No piste-level snow depth, snow water equivalent or avalanche danger",
+        "Provider-native temporal resolution changes from hourly to six-hour intervals; no hourly interpolation is performed",
+        "No local DEM elevation is supplied; provider global topography is used"
+      ],
+      "commercial_classification": "OK_COMMERCIAL",
+      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED",
+      "source_type": "FORECAST",
+      "frequency": "Six-hourly acquisition",
+      "latency": "NOT_MEASURED",
+      "unit": "Temperature °C; precipitation mm per provider period; wind m/s; humidity %; pressure hPa",
+      "license": "CC BY 4.0",
+      "endpoint": "https://api.met.no/weatherapi/locationforecast/2.0/complete",
       "state": "DEGRADED"
     }
   ],

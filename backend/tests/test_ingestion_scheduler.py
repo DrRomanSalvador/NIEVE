@@ -239,16 +239,18 @@ def test_metno_cycle_fetches_both_resorts_and_persists_request_markers(monkeypat
     monkeypatch.setattr(scheduler.continuous_store, "get", lambda source, **kwargs: None)
     monkeypatch.setattr(
         scheduler.continuous_store, "put",
-        lambda source, payload, **kwargs: markers.append((source, kwargs["status"])),
+        lambda source, payload, **kwargs: markers.append((source, kwargs["status"], kwargs.get("extra") or {})),
     )
     monkeypatch.setattr(scheduler, "ingest_metno_forecast", fake_metno)
     result = asyncio.run(scheduler.run_metno_cycle())
 
     assert calls == ["formigal", "panticosa"]
-    assert markers == [
+    assert [item[:2] for item in markers] == [
         ("metno_locationforecast_formigal", "REQUEST_STARTED"),
         ("metno_locationforecast_panticosa", "REQUEST_STARTED"),
     ]
+    assert all(item[2]["provider_minimum_interval_seconds"] == 3 * 60 * 60 for item in markers)
+    assert all(item[2]["request_started_at"] for item in markers)
     assert [item["status"] for item in result["results"]] == ["ONLINE", "ONLINE"]
 
 

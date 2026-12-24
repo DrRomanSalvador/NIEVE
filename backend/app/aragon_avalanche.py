@@ -163,6 +163,9 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             "format": "CAAML_XML",
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "status": "DISABLED",
+            "commercial_reuse_authorized": written_permission,
+            "commercial_reuse_status": "AUTHORIZED_BY_WRITTEN_PERMISSION" if written_permission else "NOT_AUTHORIZED",
+            "runtime_mode": "COMMERCIAL",
             "error_code": "COMMERCIAL_REUSE_PERMISSION_REQUIRED",
             "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
             "bulletins": [],
@@ -183,7 +186,11 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             payload["http_status"] = response.status_code
             payload["source_homepage"] = SOURCE_HOME_URL
             payload["license_reference"] = LEGAL_URL
-            payload["commercial_reuse_authorized"] = (not commercial_mode) or written_permission
+            payload["commercial_reuse_authorized"] = written_permission
+            payload["commercial_reuse_status"] = (
+                "AUTHORIZED_BY_WRITTEN_PERMISSION" if written_permission else "NOT_AUTHORIZED"
+            )
+            payload["runtime_mode"] = "COMMERCIAL" if commercial_mode else "NONCOMMERCIAL_PROTOTYPE"
             return payload
     except (httpx.HTTPError, UnicodeError, ValueError) as exc:
         error_code, http_status = _source_error_code(exc)

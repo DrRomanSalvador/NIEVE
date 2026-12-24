@@ -420,7 +420,7 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
             "status": "AVAILABLE", "persistable": True, "source_id": SOURCE_ID,
             "model_id": "gfs", "model_family": "GFS", "stream": "pgrb2_0p25",
             "product_type": "forecast", "run_issued_at_utc": cycle.isoformat(),
-            "retrieved_at_utc": current.isoformat(), "source_url": (SOURCE_URL if selected_mirror == "nomads" else AWS_S3_BASE_URL),
+            "retrieved_at_utc": current.isoformat(), "source_url": (SOURCE_URL if selected_mirror == "nomads" else f"{AWS_S3_BASE_URL}/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos/gfs.t{cycle.hour:02d}z.pgrb2b.0p25.f{STEPS_HOURS[0]:03d}"),
             "transport_mirror": selected_mirror, "raw_sha256": raw_digest.hexdigest(),
             "raw_bytes": raw_bytes, "license_status": LICENSE_STATUS,
             "attribution": ATTRIBUTION, "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",

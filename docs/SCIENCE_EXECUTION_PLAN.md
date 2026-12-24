@@ -1,6 +1,6 @@
 # Guion ejecutable de validación científica de NIEVE
 
-**Corte de evidencia:** 24-12-2026 22:23:16 UTC  
+**Corte de evidencia:** 24-12-2026 22:26:00 UTC  
 **Estado global:** `NOT_SCIENTIFICALLY_VALIDATED`  
 **Alcance:** Formigal y Panticosa. Este guion gobierna el trabajo de integración, la admisión de datos y la promoción de cualquier resultado a validado.
 
@@ -18,8 +18,8 @@ El inventario completo y legible por máquina está en `data/SCIENCE_VALIDATION_
 | SAIH Ebro | 2 telenivómetros descubiertos; 0 lecturas disponibles en la última consulta | Degradado |
 | Parte Aramón | 4 observaciones sectoriales en el último fetch | Ingesta de prototipo; derechos de reutilización no acreditados; no es dato por pista |
 | Boletín de aludes Aragón | Adaptador CAAML; endpoint configurado devolvió HTTP 404; 0 boletines | No disponible; sin etiquetas de aludes |
-| NOAA GFS 10 hPa | PR #306 desplegada en Render; última adquisición 22:15:53 UTC: HTTP 200 con cuerpo vacío; 0 ejecuciones y 0 valores | No disponible; el fallo persiste tras despliegue. Falta resolver ciclo/filtro NOMADS y obtener GRIB real |
-| NOAA CPC AO/NAO/PNA | PR #302 fusionada; Neon confirma ONLINE para AO/NAO/PNA, fecha común 22-12-2026 y SHA-256 por serie; 4.520.273 caracteres JSONB | Ingesta y persistencia runtime verificadas. Sigue como snapshot JSONB, sin tabla diaria normalizada. PR #310 propone intervalo de refresco exitoso de 24 h y bloqueo durable de petición de 15 min para permitir reintentos tras fallos; sigue abierta y sin despliegue. Índices troposféricos, no diagnóstico SSW |
+| NOAA GFS 10 hPa | PR #306 desplegada en Render; última adquisición 22:15:53 UTC: HTTP 200 con cuerpo vacío; 0 ejecuciones y 0 valores | No disponible en producción; el fallo persiste tras despliegue. PR #315 añade fallback a AWS S3 público de NOAA, usando índice .idx y rangos de bytes de UGRD/TMP/HGT a 10 hPa; pendiente de CI, merge y verificación live |
+| NOAA CPC AO/NAO/PNA | PR #302 fusionada; Neon confirma ONLINE para AO/NAO/PNA, fecha común 22-12-2026 y SHA-256 por serie; 4.520.273 caracteres JSONB | Ingesta y persistencia runtime verificadas. Sigue como snapshot JSONB, sin tabla diaria normalizada. PR #316 propone intervalo de refresco exitoso de 24 h y bloqueo durable de petición de 15 min para permitir reintentos tras fallos; sigue abierta y sin despliegue. Índices troposféricos, no diagnóstico SSW |
 | CLMS / Sentinel | Catálogo y metadatos identificados | Sin pipeline raster local completo verificado |
 | ICEARAGON/IGEAR | Descubrimiento de servicios | Sin descarga y QA de raster oficial verificados |
 
@@ -40,8 +40,8 @@ En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 16
 
 ### S0 — Fuentes, términos y observabilidad
 
-1. Resolver NOAA NOMADS GFS: tras el despliegue de #306 la petición devuelve HTTP 200 con cuerpo vacío; verificar disponibilidad real del ciclo/archivo y parámetros del filtro pgrb2b, obtener bytes GRIB, comprobar cabecera, decodificar globalmente 10 hPa y persistir el bundle completo.
-2. Normalizar el archivo NOAA CPC ya verificado en Neon en una tabla diaria consultable; conservar hashes, fechas, metadatos y procedencia. Integrar el intervalo de refresco exitoso de 24 h y el bloqueo durable de 15 min de PR #310 solo tras CI verde y revisión; verificar que los fallos pueden reintentarse al expirar el bloqueo.
+1. Resolver NOAA GFS: tras el despliegue de #306 NOMADS devuelve HTTP 200 con cuerpo vacío. PR #315 añade fallback a S3 público, consulta .idx y descarga por HTTP Range solo los mensajes globales UGRD/TMP/HGT a 10 hPa; falta CI, despliegue y verificación de GRIB decodificado/persistido.
+2. Normalizar el archivo NOAA CPC ya verificado en Neon en una tabla diaria consultable; conservar hashes, fechas, metadatos y procedencia. Integrar el intervalo de refresco exitoso de 24 h y el bloqueo durable de 15 min de PR #316 solo tras CI verde y revisión; verificar que los fallos pueden reintentarse al expirar el bloqueo.
 3. Corregir el endpoint CAAML de Aragón a partir de la URL oficial vigente y validar XML/CAAML real, fechas de emisión/vigencia, zonas, cotas, orientaciones y escala europea. No derivar datos de una URL 404.
 4. Configurar AEMET OpenData con credencial válida en Render; comprobar 9445L y 9451F, unidades, QC, latencia, cobertura histórica y atribución.
 5. Recuperar observaciones reales SAIH/ERHIN y documentar las diferencias entre lectura puntual, resumen de cuenca, campaña de campo y salida modelada.

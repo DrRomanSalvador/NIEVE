@@ -443,13 +443,13 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
     source_key = "noaa_gfs_stratosphere_10hpa"
     if os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status(source_key, status="DISABLED",
-                    source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                    source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
                     fetched_at=_now().isoformat(),
                     detail="GFS_STRATOSPHERE_ENABLED is disabled.")
         try:
             continuous_store.put(
                 source_key, None, status="DISABLED",
-                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
                 extra={"reason": "GFS_STRATOSPHERE_ENABLED is disabled"},
             )
         except Exception:
@@ -457,9 +457,22 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
         return {"status": "DISABLED", "persisted": False}
     previous_attempt = _state.get(source_key, {}).get("fetched_at")
     min_interval = max(3600, int(os.getenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")))
-    if previous_attempt:
+    now = _now()
+    force_after = os.getenv("GFS_STRATOSPHERE_FORCE_REFRESH_AT", "").strip()
+    force_due = False
+    if force_after:
         try:
-            elapsed = (_now() - datetime.fromisoformat(previous_attempt.replace("Z", "+00:00"))).total_seconds()
+            force_at = datetime.fromisoformat(force_after.replace("Z", "+00:00"))
+            last_attempt_at = (
+                datetime.fromisoformat(previous_attempt.replace("Z", "+00:00"))
+                if previous_attempt else None
+            )
+            force_due = now >= force_at and (last_attempt_at is None or last_attempt_at < force_at)
+        except (TypeError, ValueError):
+            logger.warning("invalid GFS_STRATOSPHERE_FORCE_REFRESH_AT value")
+    if previous_attempt and not force_due:
+        try:
+            elapsed = (now - datetime.fromisoformat(previous_attempt.replace("Z", "+00:00"))).total_seconds()
             if 0 <= elapsed < min_interval:
                 return {"status": "SKIPPED_RECENT_ATTEMPT", "persisted": False,
                         "retry_after_seconds": int(min_interval - elapsed)}
@@ -525,13 +538,13 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
         detail = str(exc)[:240]
         _set_status(
             source_key, status=status,
-            source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+            source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
             fetched_at=_now().isoformat(), error=type(exc).__name__, detail=detail,
         )
         try:
             continuous_store.put(
                 source_key, None, status=status,
-                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
                 extra={"error_type": type(exc).__name__, "detail": detail},
             )
         except Exception:

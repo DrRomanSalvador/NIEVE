@@ -263,7 +263,7 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     for name in (
         "ingest_aramon", "ingest_saih", "ingest_aemet_mountain",
         "ingest_aemet_station_observations", "ingest_aemet_mountain_forecast",
-        "ingest_aemet_daily_history", "ingest_ecmwf", "ingest_aragon_avalanche_bulletin", "ingest_che_erhin",
+        "ingest_aemet_daily_history", "ingest_ecmwf", "ingest_aragon_avalanche_bulletin", "ingest_noaa_teleconnection_indices", "ingest_che_erhin",
         "ingest_icearagon",
     ):
         monkeypatch.setattr(continuous_ingestion, name, fake_source)
@@ -279,7 +279,7 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
         "weather_formigal", "weather_panticosa", "aramon", "saih",
         "aemet_mountain", "aemet_station_observations",
         "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
-        "aragon_avalanche", "che_erhin", "icearagon",
+        "aragon_avalanche", "noaa_teleconnections", "che_erhin", "icearagon",
     ]
 
 
@@ -343,3 +343,60 @@ def test_aragon_avalanche_bulletin_disabled_is_not_counted_as_live(monkeypatch):
     assert result["status"] == "DISABLED"
     assert captured[0][1] is None
     assert captured[0][2]["status"] == "DISABLED"
+
+
+def test_noaa_teleconnection_ingestion_persists_daily_archive_with_scope(monkeypatch):
+    from app import noaa_teleconnection_indices
+
+    captured = []
+    payload = {
+        "status": "AVAILABLE",
+        "age_days": 1,
+        "latest_common_date": "2026-12-23",
+        "scientific_scope": "TROPOSPHERIC_TELECONNECTION_COVARIATES",
+        "indices": {
+            "AO": {"count": 28000, "last_date": "2026-12-23", "values": []},
+            "NAO": {"count": 28000, "last_date": "2026-12-23", "values": []},
+            "PNA": {"count": 28000, "last_date": "2026-12-23", "values": []},
+        },
+        "limitations": ["not an SSW diagnostic"],
+        "licence_status": "PUBLIC_DATA_TERMS_AND_COMMERCIAL_REUSE_REVIEW_REQUIRED",
+    }
+
+    async def fake_fetch():
+        return payload
+
+    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", fake_fetch)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "put",
+        lambda source, value, **kwargs: captured.append((source, value, kwargs)),
+    )
+
+    result = asyncio.run(continuous_ingestion.ingest_noaa_teleconnection_indices())
+
+    assert result["status"] == "ONLINE"
+    assert result["indices"] == ["AO", "NAO", "PNA"]
+    assert captured[0][0] == "noaa_cpc_daily_teleconnections"
+    assert captured[0][1] is payload
+    assert captured[0][2]["status"] == "ONLINE"
+    assert captured[0][2]["extra"]["scientific_scope"] == "TROPOSPHERIC_TELECONNECTION_COVARIATES"
+
+
+def test_noaa_daily_index_parser_handles_missing_values_and_rejects_bad_schema():
+    from app.noaa_teleconnection_indices import parse_daily_index_csv
+
+    csv_text = (
+        "year,month,day,ao_index_cdas\\n"
+        "2026,12,22,-1.25\\n"
+        "2026,12,23,-999.0\\n"
+        "2026,12,24,0.75\\n"
+    )
+    rows = parse_daily_index_csv(csv_text, "ao_index_cdas")
+    assert rows == [
+        {"date": "2026-12-22", "value": -1.25},
+        {"date": "2026-12-24", "value": 0.75},
+    ]
+
+    import pytest
+    with pytest.raises(ValueError, match="columns_missing"):
+        parse_daily_index_csv("date,value\\n2026-12-24,0.1\\n", "ao_index_cdas")

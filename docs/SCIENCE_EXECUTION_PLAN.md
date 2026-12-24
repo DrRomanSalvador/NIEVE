@@ -19,7 +19,7 @@ El inventario completo y legible por máquina está en `data/SCIENCE_VALIDATION_
 | Parte Aramón | 4 observaciones sectoriales en el último fetch | Ingesta de prototipo; derechos de reutilización no acreditados; no es dato por pista |
 | Boletín de aludes Aragón | Adaptador CAAML; endpoint configurado devolvió HTTP 404; 0 boletines | No disponible; sin etiquetas de aludes |
 | NOAA GFS 10 hPa | Adaptador y tablas de persistencia creados; respuesta NOMADS no GRIB; 0 ejecuciones y 0 valores | No disponible en runtime |
-| NOAA CPC AO/NAO/PNA | PR #302 fusionada; parser, persistencia en snapshot JSON y pruebas CI superadas | Código integrado; descarga real y persistencia en producción aún no verificadas. No existe aún tabla diaria normalizada. Índices troposféricos, no diagnóstico SSW |
+| NOAA CPC AO/NAO/PNA | PR #302 fusionada; Neon confirma snapshot JSONB ONLINE con AO/NAO/PNA, fecha común 22-12-2026 y SHA-256 por serie | Ingesta runtime verificada; falta tabla diaria normalizada y cooldown de 24 h. Índices troposféricos, no diagnóstico SSW |
 | CLMS / Sentinel | Catálogo y metadatos identificados | Sin pipeline raster local completo verificado |
 | ICEARAGON/IGEAR | Descubrimiento de servicios | Sin descarga y QA de raster oficial verificados |
 
@@ -40,7 +40,7 @@ En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 15
 ### S0 — Fuentes, términos y observabilidad
 
 1. Resolver NOAA NOMADS GFS: comprobar ciclo disponible, parámetros, respuesta HTTP, tipo MIME y GRIB; decodificar globalmente 10 hPa y persistir el bundle completo.
-2. Desplegar #302 y verificar en Render la descarga real de los tres CSV CPC, cobertura temporal, SHA-256, fecha común más reciente y persistencia. Si falla, guardar diagnóstico y mantener `UNAVAILABLE`.
+2. Mantener la ingesta CPC ya verificada; implementar y desplegar cooldown persistido de 24 h, conservar hashes/fechas y normalizar los valores diarios en tabla consultable. Los índices siguen siendo covariables troposféricas, no señal SSW por sí solos.
 3. Corregir el endpoint CAAML de Aragón a partir de la URL oficial vigente y validar XML/CAAML real, fechas de emisión/vigencia, zonas, cotas, orientaciones y escala europea. No derivar datos de una URL 404.
 4. Configurar AEMET OpenData con credencial válida en Render; comprobar 9445L y 9451F, unidades, QC, latencia, cobertura histórica y atribución.
 5. Recuperar observaciones reales SAIH/ERHIN y documentar las diferencias entre lectura puntual, resumen de cuenca, campaña de campo y salida modelada.

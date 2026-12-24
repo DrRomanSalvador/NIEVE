@@ -6,6 +6,8 @@ test.beforeEach(({}, testInfo) => {
 
 test("Panticosa is selectable and loads only its own piste inventory", async ({ page }) => {
   const requestedResorts = [];
+  const predictionRequests = [];
+  const alertRequests = [];
   const horizons = Object.fromEntries(["24h", "48h", "72h", "7d", "14d"].map(key => [key, {
     physical_continuity_probability: 0.8,
     ros_risk_probability: 0.1,
@@ -38,13 +40,19 @@ test("Panticosa is selectable and loads only its own piste inventory", async ({ 
       : { id: "for-001", resort: "formigal", sector: "Anayet", name: "Anayet", difficulty: "blue" };
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([piste]) });
   });
-  await page.route("**/api/predictions/**", route => route.fulfill({
-    status: 200, contentType: "application/json", body: JSON.stringify(predictionPayload)
-  }));
-  await page.route("**/api/alerts**", route => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({ items: [], total_alert_records: 0, piste_predictions: [] })
-  }));
+  await page.route("**/api/predictions/**", route => {
+    predictionRequests.push(route.request().url());
+    return route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify(predictionPayload)
+    });
+  });
+  await page.route("**/api/alerts**", route => {
+    alertRequests.push(route.request().url());
+    return route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ items: [], total_alert_records: 0, piste_predictions: [] })
+    });
+  });
 
   await page.goto("/?mode=demo");
   await expect(page.locator("#pistes .piste").first()).toBeVisible();
@@ -55,6 +63,9 @@ test("Panticosa is selectable and loads only its own piste inventory", async ({ 
   await expect(page.locator("#map-title")).toHaveText("Sectores de Panticosa");
   expect(requestedResorts).toContain("panticosa");
   await expect(page.locator("#count")).toContainText("1");
+  await expect.poll(() => predictionRequests.some(url => url.includes("/api/predictions/pan-102") && url.includes("mode=demo"))).toBe(true);
+  await expect.poll(() => alertRequests.some(url => url.includes("resort=panticosa") && url.includes("mode=demo"))).toBe(true);
+  await expect(page.locator("#prediction")).not.toContainText("Panticosa sin cobertura meteorológica configurada.");
 });
 
 test("Panticosa Sentinel-2 query uses its own geographic discovery window", async ({ page }) => {

@@ -163,6 +163,22 @@
           <p class="muted">Cargando catálogo, estaciones y campañas históricas…</p>
         </div>
       </section>
+      <section id="metno-forecast-panel" class="public-data-archive-tool" aria-label="Previsión meteorológica MET Norway">
+        <div class="section-heading">
+          <div><div class="eyebrow">PREVISIÓN METEOROLÓGICA</div><h3>MET Norway · Formigal y Panticosa</h3></div>
+          <button id="metno-forecast-refresh" type="button">Actualizar previsión</button>
+        </div>
+        <p id="metno-forecast-summary" role="status" aria-live="polite">Consultando la última previsión persistida…</p>
+        <p id="metno-forecast-provenance" class="muted">Fuente, modelo, resolución y vigencia pendientes de consulta.</p>
+        <div class="table-scroll" role="region" aria-label="Tabla desplazable de previsión MET Norway" tabindex="0">
+          <table id="metno-forecast-table">
+            <caption>Pronóstico meteorológico MET Norway por intervalo de validez</caption>
+            <thead><tr><th scope="col">Hora local</th><th scope="col">Temperatura</th><th scope="col">Precipitación / intervalo</th><th scope="col">Viento</th><th scope="col">Humedad</th><th scope="col">Nubosidad</th></tr></thead>
+            <tbody id="metno-forecast-rows"></tbody>
+          </table>
+        </div>
+        <p class="model-warning">Pronóstico global ECMWF HRES distribuido por MET Norway (aprox. 9 km), no por pista. La precipitación conserva el intervalo nativo de 1, 6 o 12 horas: no se interpreta como nevada, espesor o SWE. No informa estratigrafía ni peligro de aludes.</p>
+      </section>
       <div class="source-list">
         <p><strong>Alcance:</strong> AEMET (boletín de montaña), SAIH Ebro (Canal Roya y Bachimaña), ERHIN (campañas de campo 2014), parte público histórico de Aramón (26-12-2015), CNIG MDT05 WCS e inventario oficial de estaciones ICEARAGON.</p>
         <p><strong>Limitaciones:</strong> no hay GIS oficial público de geometrías individuales de pistas verificado; el inventario ICEARAGON es de estaciones. Los datos ERHIN son históricos y provisionales. El parte Aramón está marcado como interno y no tiene derechos de reutilización comercial confirmados. CLMS requiere credenciales para descargar ráster.</p>
@@ -234,5 +250,6 @@
   <script src="/static/app.js" defer></script>
   <script src="/static/coverage.js" defer></script>
   <script src="/static/public-data.js" defer></script>
+  <script src="/static/metno-forecast.js" defer></script>
 </body>
 </html>

@@ -263,7 +263,7 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     for name in (
         "ingest_aramon", "ingest_saih", "ingest_aemet_mountain",
         "ingest_aemet_station_observations", "ingest_aemet_mountain_forecast",
-        "ingest_aemet_daily_history", "ingest_ecmwf", "ingest_che_erhin",
+        "ingest_aemet_daily_history", "ingest_ecmwf", "ingest_aragon_avalanche_bulletin", "ingest_che_erhin",
         "ingest_icearagon",
     ):
         monkeypatch.setattr(continuous_ingestion, name, fake_source)

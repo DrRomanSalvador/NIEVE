@@ -1,6 +1,6 @@
 # Guion ejecutable de validación científica de NIEVE
 
-**Corte de evidencia:** 24-12-2026 22:05:51 UTC  
+**Corte de evidencia:** 24-12-2026 22:07:45 UTC  
 **Estado global:** `NOT_SCIENTIFICALLY_VALIDATED`  
 **Alcance:** Formigal y Panticosa. Este guion gobierna el trabajo de integración, la admisión de datos y la promoción de cualquier resultado a validado.
 
@@ -111,7 +111,7 @@ La habilidad de predecir un SSW no implica habilidad de predecir una nevada extr
 ## 5. Limpieza de obsolescencia
 
 - Los snapshots antiguos `weather_formigal` y `weather_panticosa` quedan fuera de la ruta operativa activa: son registros legacy sin disponibilidad; MET Norway es el feed operativo persistido. Se conservan por trazabilidad.
-- PR #304 está fusionada (commit `f51c75f`): sus diagnósticos acotados de respuesta no-GRIB forman parte de `main`. PR #305 está cerrada sin merge y sustituida por #306. PR #306 sigue abierta; fast CI y validación de rama pasaron, E2E de navegador sigue ejecutándose.
+- PR #304 está fusionada (commit `f51c75f`): sus diagnósticos acotados de respuesta no-GRIB forman parte de `main`. PR #305 está cerrada sin merge y sustituida por #306. PR #306 está fusionada en `main` (commit `e411d8c`): añadió el parámetro `subregion`, diagnósticos HTTP acotados y pausas de 10 s entre peticiones. Render aún ejecuta `f51c75f`; falta desplegar y volver a probar la adquisición real.
 - No borrar archivos de backtest, snapshots fallidos, manifests, hashes ni entradas del registro de fuentes por estar bloqueados: forman parte de la auditoría. Eliminar solo código demostrado como inalcanzable y sin consumidores, después de tests.
 - El inventario `data/SOURCES_REGISTRY.json` debe conservar fuentes potenciales y distinguir descubrimiento, acceso, licencia, persistencia y validación.
 

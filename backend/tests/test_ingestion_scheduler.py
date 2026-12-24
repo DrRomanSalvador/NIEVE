@@ -707,3 +707,30 @@ def test_noaa_gfs_ingestion_failure_is_persisted_as_source_status(monkeypatch):
     assert captured[0][2]["status"] == "UNAVAILABLE"
     assert captured[0][2]["extra"]["error_type"] == "RuntimeError"
     scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+
+
+
+def test_noaa_gfs_one_shot_force_refresh_bypasses_interval_once(monkeypatch):
+    scheduler._state["noaa_gfs_stratosphere_10hpa"] = {
+        "fetched_at": "2026-12-24T22:01:51+00:00"
+    }
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+    monkeypatch.setenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")
+    monkeypatch.setenv("GFS_STRATOSPHERE_FORCE_REFRESH_AT", "2026-12-24T22:02:00+00:00")
+    now = datetime(2026, 12, 24, 22, 6, tzinfo=timezone.utc)
+    monkeypatch.setattr(scheduler, "_now", lambda: now)
+
+    async def fail_fetch():
+        raise RuntimeError("forced one-shot probe")
+
+    captured = []
+    monkeypatch.setattr(scheduler, "fetch_stratospheric_forecast", fail_fetch)
+    monkeypatch.setattr(
+        scheduler.continuous_store, "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result["status"] == "UNAVAILABLE"
+    assert captured[0][2]["status"] == "UNAVAILABLE"
+    assert scheduler._state["noaa_gfs_stratosphere_10hpa"]["fetched_at"] == now.isoformat()
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)

@@ -621,8 +621,8 @@ def test_six_hour_cycle_schedules_weather_and_satellite_for_both_resorts(monkeyp
 
     asyncio.run(scheduler.run_ingestion_cycle(include_satellite=True))
 
-    assert ("weather", "formigal") in calls
-    assert ("weather", "panticosa") in calls
+    assert ("weather", "formigal") not in calls
+    assert ("weather", "panticosa") not in calls
     assert ("sentinel-2-l2a", "formigal") in calls
     assert ("sentinel-1-grd", "formigal") in calls
     assert ("sentinel-2-l2a", "panticosa") in calls

@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN python -c "import ctypes; ctypes.CDLL('libexpat.so.1'); import rasterio; exec('with rasterio.Env(): pass')"
 COPY backend/app ./app
 COPY data/SOURCES_REGISTRY.json /app/data/SOURCES_REGISTRY.json
+COPY data/SCIENCE_VALIDATION_PLAN.json /app/data/SCIENCE_VALIDATION_PLAN.json
 COPY data/erhin_field_campaign_2013_2014.json /app/data/erhin_field_campaign_2013_2014.json
 COPY data/erhin_published_annual_accumulation_2008_2013.json /app/data/erhin_published_annual_accumulation_2008_2013.json
 COPY data/saih_telenivometer_stations.json /app/data/saih_telenivometer_stations.json

@@ -362,6 +362,122 @@ async def continuous_store_status():
     })
 
 
+@router.get("/api/weather/metno")
+async def metno_weather_forecast(
+    resort: str = Query(default="formigal", pattern="^(formigal|panticosa)$"),
+):
+    """Expose the persisted MET Norway forecast without coercing it into hourly Open-Meteo fields."""
+    import math
+    from . import continuous_store
+
+    source_id = f"metno_locationforecast_{resort}"
+    try:
+        stored = continuous_store.get(source_id, allow_last_success=True)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="metno_postgres_store_unavailable") from exc
+    if not stored:
+        raise HTTPException(status_code=503, detail="metno_forecast_not_acquired")
+    payload = stored.get("payload") or stored.get("last_success_payload")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=503, detail="metno_forecast_payload_unavailable")
+    properties = payload.get("properties") or {}
+    timeseries = properties.get("timeseries")
+    if not isinstance(timeseries, list) or not timeseries:
+        raise HTTPException(status_code=503, detail="metno_forecast_timeseries_missing")
+
+    def number(value):
+        if isinstance(value, bool):
+            return None
+        try:
+            parsed = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return parsed if math.isfinite(parsed) else None
+
+    points = []
+    for item in timeseries:
+        if not isinstance(item, dict) or not isinstance(item.get("time"), str):
+            continue
+        data = item.get("data") if isinstance(item.get("data"), dict) else {}
+        instant = data.get("instant") if isinstance(data.get("instant"), dict) else {}
+        details = instant.get("details") if isinstance(instant.get("details"), dict) else {}
+        precipitation = None
+        precipitation_period_hours = None
+        for period_hours in (1, 6):
+            period = data.get(f"next_{period_hours}_hours")
+            period_details = period.get("details") if isinstance(period, dict) else None
+            if isinstance(period_details, dict) and "precipitation_amount" in period_details:
+                precipitation = number(period_details.get("precipitation_amount"))
+                precipitation_period_hours = period_hours
+                break
+        points.append({
+            "time": item["time"],
+            "air_temperature_c": number(details.get("air_temperature")),
+            "relative_humidity_pct": number(details.get("relative_humidity")),
+            "wind_speed_ms": number(details.get("wind_speed")),
+            "wind_from_direction_deg": number(details.get("wind_from_direction")),
+            "cloud_area_fraction_pct": number(details.get("cloud_area_fraction")),
+            "air_pressure_at_sea_level_hpa": number(details.get("air_pressure_at_sea_level")),
+            "dew_point_temperature_c": number(details.get("dew_point_temperature")),
+            "precipitation_amount_mm": precipitation,
+            "precipitation_period_hours": precipitation_period_hours,
+            "symbol_code": next((
+                (data.get(f"next_{period}_hours") or {}).get("summary", {}).get("symbol_code")
+                for period in (1, 6, 12)
+                if isinstance(data.get(f"next_{period}_hours"), dict)
+                and isinstance((data.get(f"next_{period}_hours") or {}).get("summary"), dict)
+                and (data.get(f"next_{period}_hours") or {}).get("summary", {}).get("symbol_code")
+            ), None),
+        })
+
+    if not points:
+        raise HTTPException(status_code=503, detail="metno_forecast_timeseries_invalid")
+    extra = stored.get("extra") or {}
+    fetched_at = stored.get("last_success_at") or stored.get("fetched_at")
+    age_seconds = None
+    if fetched_at:
+        try:
+            fetched = datetime.fromisoformat(str(fetched_at).replace("Z", "+00:00"))
+            if fetched.tzinfo is None:
+                fetched = fetched.replace(tzinfo=timezone.utc)
+            age_seconds = max(0.0, (datetime.now(timezone.utc) - fetched).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            age_seconds = None
+    source_status = stored.get("last_success_status") or stored.get("status")
+    if age_seconds is not None and age_seconds > 6 * 60 * 60:
+        freshness = "STALE"
+    elif source_status in {"ONLINE", "NO_NEW_SCENE"} and age_seconds is not None:
+        freshness = "LIVE"
+    else:
+        freshness = "DEGRADED"
+
+    return _no_store({
+        "resort": resort,
+        "status": freshness,
+        "source_status": source_status,
+        "source": "MET Norway Locationforecast 2.0",
+        "source_url": stored.get("source_url"),
+        "provider_updated_at": extra.get("provider_updated_at") or (properties.get("meta") or {}).get("updated_at"),
+        "fetched_at": fetched_at,
+        "age_seconds": age_seconds,
+        "first_valid_at": extra.get("first_valid_at") or points[0]["time"],
+        "last_valid_at": extra.get("last_valid_at") or points[-1]["time"],
+        "timeseries_count": len(points),
+        "model_source": extra.get("model_source", "ECMWF HRES global forecast distributed by MET Norway"),
+        "model_grid_resolution_km": extra.get("model_grid_resolution_km", 9),
+        "temporal_resolution": extra.get("temporal_resolution", "provider_native_hourly_then_6h"),
+        "license": extra.get("license", "CC BY 4.0"),
+        "attribution": extra.get("attribution", "Weather data © MET Norway, Locationforecast 2.0, CC BY 4.0"),
+        "payload_sha256": extra.get("payload_sha256"),
+        "limits": [
+            "Pronóstico global de aproximadamente 9 km; no es una predicción por pista.",
+            "La precipitación conserva el intervalo nativo de 1 o 6 horas; no se interpreta como nevada ni espesor de nieve.",
+            "No incluye SWE, profundidad del manto, estratigrafía ni peligro de aludes.",
+        ],
+        "points": points,
+    })
+
+
 @router.get("/api/pilot/live-aramon.csv")
 async def live_aramon_pilot_csv():
     """Export the current source-gated two-resort board with provenance."""

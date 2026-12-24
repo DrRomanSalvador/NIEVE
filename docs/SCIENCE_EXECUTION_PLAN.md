@@ -27,7 +27,7 @@ En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 15
 
 ## 2. Código científico que ya existe
 
-- `backend/app/model_validation.py`: métricas de verificación con tratamiento explícito de faltantes. Es una biblioteca de métricas, no prueba de skill.
+- `backend/app/model_validation.py`: incluye MAE/RMSE/bias, POD/FAR/CSI de ocurrencia, Brier/BSS frente a climatología para el evento existente de pérdida de nieve, skill RMSE frente a referencia, partición temporal forward y holdout espacial. **Todavía no implementa CRPS/CRPSS ni intervalos de confianza bootstrap por tormenta/temporada ni verificación específica de aludes/SSW.** Es una biblioteca parcial, no prueba de skill.
 - `scripts/independent_backtest`: pipeline de backtest independiente. El último informe versionado, de 17-12-2026, fue `NO_EVALUABLE`, con cero pares compatibles.
 - `backend/app/multilayer_snowpack.py`: prototipo multicapa experimental aislado. No es un solver Crocus/SNOWPACK completo ni un predictor de producción calibrado.
 - `backend/app/aragon_avalanche.py`: adquisición/parsing de boletín regional. No predice desencadenamiento, estabilidad local ni riesgo por pista.
@@ -89,7 +89,7 @@ En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 15
 
 Métricas según objetivo: MAE/RMSE/bias para magnitudes; CRPS/CRPSS y diagramas de fiabilidad para distribuciones; Brier/BSS para probabilidades; ROC/PR, sensibilidad, precisión, falsas alarmas y matrices de confusión para eventos. No calcular una métrica si la muestra/clases no lo permiten.
 
-Calibrar solo con train/validation. Congelar el holdout. Exigir skill positivo frente al baseline y límite inferior del IC del 95 % mayor que cero, además de calibración, potencia estadística, manifiestos reproducibles y revisión científica independiente.
+Implementar CRPS/CRPSS y los scores por objetivo que falten; estimar IC mediante bootstrap agrupado por tormenta/temporada. Calibrar solo con train/validation. Congelar el holdout. Exigir skill positivo frente al baseline y límite inferior del IC del 95 % mayor que cero, además de calibración, potencia estadística, manifiestos reproducibles y revisión científica independiente.
 
 **Salida S5:** únicamente entonces el objetivo concreto puede pasar a `VALIDATED_FOR_SCOPE`.
 

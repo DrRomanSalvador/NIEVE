@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:05:51Z",
-  "main_commit_at_snapshot": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f",
+  "as_of_utc": "2026-12-24T22:07:45Z",
+  "main_commit_at_snapshot": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -71,7 +71,7 @@
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
       "state": "UNAVAILABLE_NON_GRIB_RESPONSE",
       "evidence": "Acquisition attempted 18Z and 12Z candidates; NOMADS returned non-GRIB payload; dedicated tables exist but contain 0 runs and 0 values.",
-      "limitation": "No 10 hPa wind, temperature or geopotential diagnostics available in production. PR #306 is open with explicit subregion parameter, 10-second pacing and bounded HTTP diagnostics; fast CI and branch validation passed, browser E2E is still running."
+      "limitation": "No 10 hPa diagnostics are persisted yet. PR #306 is merged into main (commit e411d8c); Render still runs f51c75f, so the acquisition fix has not yet been deployed or re-tested live."
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
@@ -350,8 +350,9 @@
     "confirmed_code_deletions": [],
     "open_fix": {
       "number": 306,
-      "status": "OPEN",
-      "purpose": "Correct NOAA NOMADS GFS 10 hPa filter request; add explicit subregion, 10-second pacing and bounded HTTP diagnostics. fast-ci and branch MVP validation passed; browser E2E remains in progress."
+      "status": "MERGED",
+      "merge_commit": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
+      "purpose": "Added explicit empty subregion, bounded HTTP diagnostics and 10-second pacing. Live acquisition must be re-tested after deployment."
     },
     "merged_diagnostic_pr": {
       "number": 304,
@@ -368,5 +369,5 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "9ceea57a57acf30f0ba15bce7d3c170bb908b6f5"
+  "render_deployed_commit_at_snapshot": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f"
 }

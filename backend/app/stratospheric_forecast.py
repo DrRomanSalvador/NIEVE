@@ -28,7 +28,7 @@ TARGET_LATITUDE = 60.0
 STEPS_HOURS = tuple(range(24, 361, 24))
 PARAMETERS = ("u", "t", "z")
 MAX_GRIB_BYTES = 256 * 1024 * 1024
-MAX_RUN_AGE_HOURS = 15.0
+MAX_RUN_AGE_HOURS = 30.0
 GRAVITY = 9.80665
 
 
@@ -209,7 +209,7 @@ def _gfs_cycle_candidates(now: datetime):
     latest_possible = _utc(now) - timedelta(hours=4)
     latest_hour = (latest_possible.hour // 6) * 6
     candidate = latest_possible.replace(hour=latest_hour, minute=0, second=0, microsecond=0)
-    return [candidate - timedelta(hours=6 * index) for index in range(4)]
+    return [candidate - timedelta(hours=6 * index) for index in range(8)]
 
 
 async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:

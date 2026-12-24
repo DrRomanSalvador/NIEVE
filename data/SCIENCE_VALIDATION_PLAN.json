@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:01:51Z",
-  "main_commit_at_snapshot": "59dece0e394641299a40bf1ea8262b9b4536fede",
+  "as_of_utc": "2026-12-24T22:05:51Z",
+  "main_commit_at_snapshot": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -71,7 +71,7 @@
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
       "state": "UNAVAILABLE_NON_GRIB_RESPONSE",
       "evidence": "Acquisition attempted 18Z and 12Z candidates; NOMADS returned non-GRIB payload; dedicated tables exist but contain 0 runs and 0 values.",
-      "limitation": "No 10 hPa wind, temperature or geopotential diagnostics available in production."
+      "limitation": "No 10 hPa wind, temperature or geopotential diagnostics available in production. PR #306 is open with explicit subregion parameter, 10-second pacing and bounded HTTP diagnostics; fast CI and branch validation passed, browser E2E is still running."
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
@@ -341,17 +341,23 @@
       }
     ],
     "superseded_pull_request": {
-      "number": 304,
+      "number": 305,
       "status": "CLOSED_UNMERGED",
-      "superseded_by": 305,
-      "action": "No production code merged from #304; retain closed PR history."
+      "superseded_by": 306,
+      "action": "No production code merged from #305; its changes were recreated on current main in #306."
     },
     "deletion_policy": "Delete only code proven unreachable, unreferenced and superseded after tests and runtime checks. Do not delete historical source records, raw snapshots, manifests, backtest reports or failed acquisition evidence; mark them superseded so provenance remains auditable.",
     "confirmed_code_deletions": [],
     "open_fix": {
-      "number": 305,
-      "status": "OPEN_AT_SNAPSHOT",
-      "purpose": "Correct NOAA NOMADS GFS 10 hPa filter request and expose bounded response diagnostics; fast CI and branch MVP validation passed, browser E2E still running."
+      "number": 306,
+      "status": "OPEN",
+      "purpose": "Correct NOAA NOMADS GFS 10 hPa filter request; add explicit subregion, 10-second pacing and bounded HTTP diagnostics. fast-ci and branch MVP validation passed; browser E2E remains in progress."
+    },
+    "merged_diagnostic_pr": {
+      "number": 304,
+      "status": "MERGED",
+      "merge_commit": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f",
+      "action": "Its bounded non-GRIB response diagnostics are in main; retain the code."
     }
   },
   "validation_gate_policy": {
@@ -361,5 +367,6 @@
     "reanalysis": "May be a forcing or comparison product; never silently relabel as in-situ ground truth.",
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
-  }
+  },
+  "render_deployed_commit_at_snapshot": "9ceea57a57acf30f0ba15bce7d3c170bb908b6f5"
 }

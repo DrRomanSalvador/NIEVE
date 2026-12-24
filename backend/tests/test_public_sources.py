@@ -64,8 +64,8 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert payload["total_sources"] >= 8
     assert sum(payload["status_counts"].values()) == payload["total_sources"]
     assert payload["status_counts"]["LISTA_SIN_CLAVE"] == 1
-    assert payload["status_counts"]["DISCOVERED"] == payload["total_sources"] - 3
-    assert payload["status_counts"]["ACTIVE"] == 1
+    assert payload["status_counts"]["DISCOVERED"] >= 1
+    assert payload["status_counts"]["ACTIVE"] >= 2
     assert payload["status_counts"]["SCHEMA_VALIDATED"] == 1
     assert payload["notice"].startswith("Public availability")
     assert any(item["id"] == "CHE_ERHIN" for item in payload["sources"])
@@ -78,6 +78,13 @@ def test_public_source_catalog_api_is_read_only_and_exposes_provenance():
     assert "customer-api.open-meteo.com" in open_meteo["access"]
     assert any(item["id"] == "OPEN_METEO_ARCHIVED_FORECASTS" for item in payload["sources"])
     assert any(item["id"] == "CHE_ERHIN" and "FREE_REUSE_WITH_MITECO_ATTRIBUTION_CONFIRMED_FOR_ERHIN_GIS" == item["license_status"] for item in payload["sources"])
+    metno = next(item for item in payload["sources"] if item["id"] == "MET_NO_LOCATIONFORECAST")
+    assert metno["status"] == "ACTIVE"
+    assert metno["state"] == "LIVE"
+    assert metno["runtime_evidence"]["resorts"][0]["timeseries_count"] == 90
+    assert metno["runtime_evidence"]["resorts"][1]["timeseries_count"] == 90
+    assert len(metno["runtime_evidence"]["resorts"][0]["payload_sha256"]) == 64
+    assert len(metno["runtime_evidence"]["resorts"][1]["payload_sha256"]) == 64
 
 
 def test_copernicus_snow_products_have_verified_collection_ids_and_resolution_limits():

@@ -41,7 +41,7 @@ SOURCE_LABELS = {
     "aramon_snow_report": "Aramón public snow report",
     "icearagon_services": "ICE Aragón services",
     "noaa_gfs_stratosphere_10hpa": "NOAA GFS 10 hPa",
-    "noaa_cpc_daily_teleconnection_indices": "NOAA CPC AO/NAO/PNA",
+    "noaa_cpc_daily_teleconnections": "NOAA CPC AO/NAO/PNA",
 }
 
 
@@ -165,7 +165,7 @@ def build_readiness_report(plan: dict, runtime: dict, backtest: dict) -> dict:
     provenance_ok = bool((backtest.get("provenance") or {}).get("ok", False))
     backtest_ready = n_pairs >= min_pairs and provenance_ok
     feed_by_id = {row.get("source"): row for row in runtime.get("continuous_feeds", [])}
-    cpc = feed_by_id.get("noaa_cpc_daily_teleconnection_indices")
+    cpc = feed_by_id.get("noaa_cpc_daily_teleconnections")
     aragon = feed_by_id.get("aragon_avalanche_bulletin")
     aragon_extra = _json_object((aragon or {}).get("extra_json"))
     aragon_payload = _json_object((aragon or {}).get("payload_json"))
@@ -200,7 +200,7 @@ def build_readiness_report(plan: dict, runtime: dict, backtest: dict) -> dict:
         "TROPOSPHERIC_TELECONNECTION_ARCHIVE": _gate(
             "PARTIAL" if cpc and cpc.get("last_success_at") else "BLOCKED",
             "Daily CPC covariates are persisted; their incremental predictive value still requires hindcasts."
-            if cpc and cpc.get("last_success_at") else "PR #302 added a fetch/parser and registry entry only; no scheduled durable runtime snapshot is recorded.",
+            if cpc and cpc.get("last_success_at") else "PR #302 added a fetch/parser and scheduled continuous ingestion with durable JSONB snapshot persistence; the latest live database status still needs a successful runtime read.",
             {"runtime_record": bool(cpc), "last_success_at": (cpc or {}).get("last_success_at")},
         ),
         "PAIRED_PRECALIBRATION_BACKTEST": _gate(

@@ -706,4 +706,5 @@ def test_noaa_gfs_ingestion_failure_is_persisted_as_source_status(monkeypatch):
     assert captured[0][1] is None
     assert captured[0][2]["status"] == "UNAVAILABLE"
     assert captured[0][2]["extra"]["error_type"] == "RuntimeError"
+    assert captured[0][2]["source_url"] == "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25"
     scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)

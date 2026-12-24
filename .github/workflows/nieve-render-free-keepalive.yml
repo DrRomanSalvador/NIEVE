@@ -41,5 +41,33 @@ jobs:
           print("render_api=healthy")
           print("ingestion_scheduler=enabled")
           print(f"metno_refresh_interval_seconds={metno_interval}")
-          print("keepalive=successful")
           PY
+      - name: Verify persisted MET Norway forecasts for both resorts
+        env:
+          API_BASE_URL: https://nieve-api.onrender.com
+        run: |
+          set -euo pipefail
+          for resort in formigal panticosa; do
+            response="/tmp/metno-${resort}.json"
+            curl --fail --silent --show-error --retry 2 --retry-delay 5 --max-time 60 \
+              "${API_BASE_URL}/api/weather/metno?resort=${resort}" --output "$response"
+            RESORT="$resort" RESPONSE="$response" python - <<'PY'
+          import json, os
+          from pathlib import Path
+          with Path(os.environ["RESPONSE"]).open(encoding="utf-8") as handle:
+              data = json.load(handle)
+          expected = os.environ["RESORT"]
+          assert data.get("resort") == expected, data.get("resort")
+          assert data.get("status") in {"LIVE", "DEGRADED"}, data.get("status")
+          assert isinstance(data.get("age_seconds"), (int, float)) and data["age_seconds"] <= 21600, data.get("age_seconds")
+          assert data.get("source") == "MET Norway Locationforecast 2.0"
+          assert "ECMWF HRES" in data.get("model_source", "")
+          assert data.get("attribution") and data.get("source_url")
+          points = data.get("points")
+          assert isinstance(points, list) and len(points) >= 1
+          print(f"{expected}=verified status={data['status']} points={len(points)} age_seconds={int(data['age_seconds'])}")
+          PY
+          done
+          echo "production_metno_feeds=verified"
+          echo "keepalive=successful"
+

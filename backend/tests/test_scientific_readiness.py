@@ -2,7 +2,7 @@ from app.scientific_readiness import build_readiness_report
 
 
 def _plan():
-    return {"source_inventory": [{"id": "NOAA_CPC_DAILY_TELECONNECTIONS", "runtime_keys": ["noaa_cpc_daily_teleconnection_indices"], "implementation": "IMPLEMENTED"}], "work_queue": []}
+    return {"source_inventory": [{"id": "NOAA_CPC_DAILY_TELECONNECTIONS", "runtime_keys": ["noaa_cpc_daily_teleconnections"], "implementation": "IMPLEMENTED"}], "work_queue": []}
 
 
 def _backtest(n=0, provenance=False, achieved=False):
@@ -14,14 +14,14 @@ def test_registry_entry_does_not_count_as_runtime_ingestion():
     report = build_readiness_report(_plan(), {"continuous_feeds": [], "table_counts": {}, "nwp_runs_by_model": []}, _backtest())
     source = report["sources"]["NOAA_CPC_DAILY_TELECONNECTIONS"]
     assert source["implementation"] == "IMPLEMENTED"
-    assert source["runtime"]["noaa_cpc_daily_teleconnection_indices"]["runtime_state"] == "NO_RUNTIME_RECORD"
+    assert source["runtime"]["noaa_cpc_daily_teleconnections"]["runtime_state"] == "NO_RUNTIME_RECORD"
     assert report["gates"]["TROPOSPHERIC_TELECONNECTION_ARCHIVE"]["status"] == "BLOCKED"
 
 
 def test_online_status_without_durable_payload_and_hash_is_not_verified():
-    feed = {"source": "noaa_cpc_daily_teleconnection_indices", "status": "ONLINE", "last_success_at": "2026-12-24T00:00:00Z", "payload_json": {"values": [1]}, "extra_json": {}}
+    feed = {"source": "noaa_cpc_daily_teleconnections", "status": "ONLINE", "last_success_at": "2026-12-24T00:00:00Z", "payload_json": {"values": [1]}, "extra_json": {}}
     report = build_readiness_report(_plan(), {"continuous_feeds": [feed], "table_counts": {}, "nwp_runs_by_model": []}, _backtest())
-    runtime = report["sources"]["NOAA_CPC_DAILY_TELECONNECTIONS"]["runtime"]["noaa_cpc_daily_teleconnection_indices"]
+    runtime = report["sources"]["NOAA_CPC_DAILY_TELECONNECTIONS"]["runtime"]["noaa_cpc_daily_teleconnections"]
     assert runtime["runtime_verified"] is False
 
 

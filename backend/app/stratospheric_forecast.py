@@ -234,7 +234,7 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                                        now: datetime | None = None,
                                        transport_mirror: str = "nomads",
                                        client_factory: Callable | None = None,
-                                       request_pause_seconds: float = 0.25) -> dict:
+                                       request_pause_seconds: float = 1.0) -> dict:
     if transport_mirror != "nomads":
         raise ValueError("stratosphere_transport_mirror_invalid")
     import httpx

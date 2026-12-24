@@ -453,8 +453,6 @@ async def run_continuous_cycle(
     coros.extend([
         ingest_aramon(),
         ingest_saih(),
-        ingest_metno_forecast("formigal"),
-        ingest_metno_forecast("panticosa"),
         ingest_aemet_mountain(),
         ingest_aemet_station_observations(),
         ingest_aemet_mountain_forecast(),

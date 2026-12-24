@@ -276,3 +276,16 @@ def test_decode_global_grib_uses_python_eccodes_array_api(tmp_path, monkeypatch)
     assert rows[0]["value"] == pytest.approx(8.0)
     assert rows[0]["n_grid_points"] == 1440
     assert fake.released == ["grib-handle"]
+
+
+def test_zonal_diagnostics_selects_target_latitude_from_narrow_global_band():
+    lons = [index * 0.25 for index in range(1440)]
+    latitudes = [60.125] * 1440 + [60.0] * 1440 + [59.875] * 1440
+    longitudes = lons * 3
+    values = ([100.0] * 1440
+              + [12.0 + 4.0 * math.cos(math.radians(lon)) for lon in lons]
+              + [200.0] * 1440)
+    result = sf.zonal_row_diagnostics(latitudes, longitudes, values)
+    assert result["zonal_mean"] == pytest.approx(12.0, abs=1e-8)
+    assert result["wave1_amplitude"] == pytest.approx(4.0, abs=1e-8)
+    assert result["n_grid_points"] == 1440

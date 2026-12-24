@@ -232,13 +232,16 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
 
 async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib,
                                        now: datetime | None = None,
-                                       transport_mirror: str = "nomads") -> dict:
+                                       transport_mirror: str = "nomads",
+                                       client_factory: Callable | None = None,
+                                       request_pause_seconds: float = 0.25) -> dict:
     if transport_mirror != "nomads":
         raise ValueError("stratosphere_transport_mirror_invalid")
     import httpx
     current = _utc(now or datetime.now(timezone.utc))
     timeout = httpx.Timeout(60.0, connect=10.0)
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+    factory = client_factory or httpx.AsyncClient
+    async with factory(timeout=timeout, follow_redirects=True) as client:
         cycle = None
         first_payload = None
         attempts = []
@@ -263,7 +266,7 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                 if index == 0:
                     content = first_payload
                 else:
-                    await asyncio.sleep(0.25)
+                    if request_pause_seconds > 0:\n                        await asyncio.sleep(request_pause_seconds)
                     content = await _download_gfs_step(client, cycle, step)
                 raw_bytes += len(content)
                 if raw_bytes > MAX_GRIB_BYTES:

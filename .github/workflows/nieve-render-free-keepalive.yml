@@ -74,6 +74,11 @@ jobs:
           print(f"aragon_avalanche_bulletins={len(data['bulletins'])}")
           print(f"aragon_avalanche_error_code={data.get('error_code', '')}")
           print(f"aragon_avalanche_http_status={data.get('http_status', '')}")
+          print(f"aragon_avalanche_error_stage={data.get('error_stage', '')}")
+          print(f"aragon_avalanche_error_type={data.get('error_type', '')}")
+          print(f"aragon_avalanche_content_type={data.get('response_content_type', '')}")
+          print(f"aragon_avalanche_content_bytes={data.get('response_content_bytes', '')}")
+          print(f"aragon_avalanche_encoding_diagnostic={data.get('encoding_diagnostic', {})}")
           print("avalanche_scope=regional_official_bulletin_not_piste_level")
           PY
       - name: Verify persisted MET Norway forecasts for both resorts

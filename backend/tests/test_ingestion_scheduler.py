@@ -487,3 +487,43 @@ def test_ecmwf_falls_back_to_next_official_mirror_and_persists_verified_bundle(m
     assert result["transport_mirror"] == "aws"
     assert persisted[0]["transport_mirror"] == "aws"
     assert scheduler._snapshot_status()["ecmwf_open_data"]["status"] == "ONLINE"
+
+
+def test_ingestion_scheduler_has_verified_coordinates_for_both_resorts():
+    assert scheduler.RESORTS == {
+        "formigal": (42.77, -0.36),
+        "panticosa": (42.7044444, -0.2752778),
+    }
+
+
+def test_six_hour_cycle_schedules_weather_and_satellite_for_both_resorts(monkeypatch):
+    calls = []
+
+    async def fake_weather(resort):
+        calls.append(("weather", resort))
+        return {"status": "ONLINE", "resort": resort}
+
+    async def fake_aemet():
+        return {"status": "UNCONFIGURED"}
+
+    async def fake_saih():
+        return {"status": "UNCONFIGURED"}
+
+    async def fake_satellite(collection, resort="formigal"):
+        calls.append((collection, resort))
+        return {"status": "NO_NEW_SCENE"}
+
+    monkeypatch.setattr(scheduler, "ingest_open_meteo", fake_weather)
+    monkeypatch.setattr(scheduler, "ingest_aemet", fake_aemet)
+    monkeypatch.setattr(scheduler, "ingest_saih", fake_saih)
+    monkeypatch.setattr(scheduler, "discover_copernicus", fake_satellite)
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "false")
+
+    asyncio.run(scheduler.run_ingestion_cycle(include_satellite=True))
+
+    assert ("weather", "formigal") in calls
+    assert ("weather", "panticosa") in calls
+    assert ("sentinel-2-l2a", "formigal") in calls
+    assert ("sentinel-1-grd", "formigal") in calls
+    assert ("sentinel-2-l2a", "panticosa") in calls
+    assert ("sentinel-1-grd", "panticosa") in calls

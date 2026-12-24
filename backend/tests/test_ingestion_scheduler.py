@@ -229,6 +229,24 @@ def test_status_endpoint_includes_database_backed_nwp_persistence(monkeypatch):
     ]
 
 
+def test_metno_cycle_fetches_both_resorts(monkeypatch):
+    calls = []
+
+    async def fake_metno(resort):
+        calls.append(resort)
+        return {"status": "ONLINE", "resort": resort}
+
+    monkeypatch.setattr(scheduler, "ingest_metno_forecast", fake_metno)
+    result = asyncio.run(scheduler.run_metno_cycle())
+
+    assert calls == ["formigal", "panticosa"]
+    assert [item["status"] for item in result["results"]] == ["ONLINE", "ONLINE"]
+
+
+def test_metno_refresh_interval_respects_provider_minimum():
+    assert scheduler.METNO_INTERVAL >= 3 * 60 * 60
+
+
 def test_status_endpoint_reports_scheduler_disabled_by_default(monkeypatch):
     from fastapi.testclient import TestClient
     from fastapi import FastAPI
@@ -239,6 +257,7 @@ def test_status_endpoint_reports_scheduler_disabled_by_default(monkeypatch):
     response = TestClient(app).get("/api/ingestion/status")
     assert response.status_code == 200
     assert response.json()["scheduler_enabled"] is False
+    assert response.json()["interval_seconds"]["metno"] >= 3 * 60 * 60
 
 
 

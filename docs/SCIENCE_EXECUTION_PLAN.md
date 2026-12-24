@@ -1,6 +1,6 @@
 # Guion ejecutable de validación científica de NIEVE
 
-**Corte de evidencia:** 24-12-2026 22:07:45 UTC  
+**Corte de evidencia:** 24-12-2026 22:15:53 UTC  
 **Estado global:** `NOT_SCIENTIFICALLY_VALIDATED`  
 **Alcance:** Formigal y Panticosa. Este guion gobierna el trabajo de integración, la admisión de datos y la promoción de cualquier resultado a validado.
 
@@ -18,12 +18,12 @@ El inventario completo y legible por máquina está en `data/SCIENCE_VALIDATION_
 | SAIH Ebro | 2 telenivómetros descubiertos; 0 lecturas disponibles en la última consulta | Degradado |
 | Parte Aramón | 4 observaciones sectoriales en el último fetch | Ingesta de prototipo; derechos de reutilización no acreditados; no es dato por pista |
 | Boletín de aludes Aragón | Adaptador CAAML; endpoint configurado devolvió HTTP 404; 0 boletines | No disponible; sin etiquetas de aludes |
-| NOAA GFS 10 hPa | Adaptador y tablas de persistencia creados; respuesta NOMADS no GRIB; 0 ejecuciones y 0 valores | No disponible en runtime |
-| NOAA CPC AO/NAO/PNA | PR #302 fusionada; parser, persistencia en snapshot JSON y pruebas CI superadas | Código integrado; descarga real y persistencia en producción aún no verificadas. No existe aún tabla diaria normalizada. Índices troposféricos, no diagnóstico SSW |
+| NOAA GFS 10 hPa | PR #306 desplegada en Render; última adquisición 22:15:53 UTC: HTTP 200 con cuerpo vacío; 0 ejecuciones y 0 valores | No disponible; el fallo persiste tras despliegue. Falta resolver ciclo/filtro NOMADS y obtener GRIB real |
+| NOAA CPC AO/NAO/PNA | PR #302 fusionada; Neon confirma ONLINE para AO/NAO/PNA, fecha común 22-12-2026 y SHA-256 por serie; 4.520.273 caracteres JSONB | Ingesta y persistencia runtime verificadas. Sigue como snapshot JSONB, sin tabla diaria normalizada. PR #310 añade cooldown persistido de 24 h, aún abierta y sin despliegue. Índices troposféricos, no diagnóstico SSW |
 | CLMS / Sentinel | Catálogo y metadatos identificados | Sin pipeline raster local completo verificado |
 | ICEARAGON/IGEAR | Descubrimiento de servicios | Sin descarga y QA de raster oficial verificados |
 
-En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 15 `continuous_feed_snapshots`; cero `normalized_observation`, `weather_snapshot`, `weather_snapshot_hourly`, `piste_prediction`, `erhin_observation`, `stratospheric_forecast_run` y `stratospheric_forecast_value`. Por tanto, aún no existe un conjunto emparejado real forecast-observación ni un archivo estratosférico utilizable.
+En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 16 `continuous_feed_snapshots`; cero `normalized_observation`, `weather_snapshot`, `weather_snapshot_hourly`, `piste_prediction`, `erhin_observation`, `stratospheric_forecast_run` y `stratospheric_forecast_value`. Por tanto, aún no existe un conjunto emparejado real forecast-observación ni un archivo estratosférico utilizable.
 
 ## 2. Código científico que ya existe
 
@@ -33,14 +33,15 @@ En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 15
 - `backend/app/aragon_avalanche.py`: adquisición/parsing de boletín regional. No predice desencadenamiento, estabilidad local ni riesgo por pista.
 - `backend/app/stratospheric_forecast.py`: adaptador NOAA GFS a 10 hPa y esquema de persistencia. No hay adquisición GRIB válida confirmada.
 - `backend/app/phase5_validation.py`: valida formato de archivos piloto; no valida un modelo.
+- `backend/app/science_validation_gates.py`: gate ejecutable por objetivo; exige evidencia, hashes, muestra positiva y skill OOS con IC95 inferior > 0. Se ha corregido la resolución del JSON para funcionar tanto en el árbol fuente como en el contenedor Docker; los tests cubren ambos layouts.
 - `docs/validation/PISTE_PAIRED_DATASET_CONTRACT.md`: contrato de emparejamiento por pista, instante de emisión, instante objetivo y etiqueta del operador.
 
 ## 3. Secuencia obligatoria de ejecución
 
 ### S0 — Fuentes, términos y observabilidad
 
-1. Resolver NOAA NOMADS GFS: comprobar ciclo disponible, parámetros, respuesta HTTP, tipo MIME y GRIB; decodificar globalmente 10 hPa y persistir el bundle completo.
-2. Desplegar #302 y verificar en Render la descarga real de los tres CSV CPC, cobertura temporal, SHA-256, fecha común más reciente y persistencia. Si falla, guardar diagnóstico y mantener `UNAVAILABLE`.
+1. Resolver NOAA NOMADS GFS: tras el despliegue de #306 la petición devuelve HTTP 200 con cuerpo vacío; verificar disponibilidad real del ciclo/archivo y parámetros del filtro pgrb2b, obtener bytes GRIB, comprobar cabecera, decodificar globalmente 10 hPa y persistir el bundle completo.
+2. Normalizar el archivo NOAA CPC ya verificado en Neon en una tabla diaria consultable; conservar hashes, fechas, metadatos y procedencia. Integrar el cooldown persistido de 24 h de PR #310 solo tras CI verde y revisión.
 3. Corregir el endpoint CAAML de Aragón a partir de la URL oficial vigente y validar XML/CAAML real, fechas de emisión/vigencia, zonas, cotas, orientaciones y escala europea. No derivar datos de una URL 404.
 4. Configurar AEMET OpenData con credencial válida en Render; comprobar 9445L y 9451F, unidades, QC, latencia, cobertura histórica y atribución.
 5. Recuperar observaciones reales SAIH/ERHIN y documentar las diferencias entre lectura puntual, resumen de cuenca, campaña de campo y salida modelada.

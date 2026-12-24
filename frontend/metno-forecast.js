@@ -59,9 +59,7 @@
     }
     rows.replaceChildren(fragment);
     if (!payload.points || payload.points.length === 0) {
-      const row = document.createElement("tr");
-      addCell(row, "Sin intervalos disponibles.");
-      rows.replaceChildren(row);
+      summary.textContent += " · sin intervalos disponibles";
     }
   }
 

@@ -390,9 +390,26 @@ async def _fusion_source(name, source_factory):
         if not isinstance(payload, dict):
             return {"source_id": name, "status": "INVALID_RESPONSE",
                     "error_type": "TypeError"}
-        source_status = payload.get("status", payload.get("source_status", "AVAILABLE"))
-        return {"source_id": name, "status": str(source_status).upper(),
-                "payload": payload}
+        source_status = payload.get("status", payload.get("source_status"))
+        if not isinstance(source_status, str) or not source_status.strip():
+            source_status = "MISSING_STATUS"
+        normalized_status = source_status.strip().upper()
+        return {
+            "source_id": name,
+            "status": normalized_status,
+            "payload": payload,
+            "quality_assessment": {
+                "technical_status": normalized_status,
+                "decision_grade": False,
+                "use": "CONTEXT_ONLY",
+                "reason": (
+                    "Source availability is not proof of decision-grade evidence. "
+                    "This layer is not promoted to a numerical prediction input "
+                    "without compatible units, timestamps, spatial support, QC "
+                    "and independent validation."
+                ),
+            },
+        }
     except asyncio.TimeoutError:
         return {"source_id": name, "status": "TIMEOUT",
                 "error_type": "TimeoutError",
@@ -625,6 +642,23 @@ async def unified_prediction_fusion(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "prediction_status": prediction_status,
         "prediction_reason": prediction_reason,
+        "decision_readiness": {
+            "status": "NOT_DECISION_READY",
+            "decision_grade": False,
+            "scope": resort,
+            "model_validation_status": "NOT_VALIDATED_FOR_OPERATIONAL_DECISIONS",
+            "initial_snowpack_status": (
+                "SYNTHETIC_UNOBSERVED_PRIOR" if prediction is not None
+                else "NO_ELIGIBLE_PREDICTION"
+            ),
+            "reasons": [
+                "The current snowpack engine has no independently validated local calibration.",
+                "The current route does not have eligible piste-specific snow-depth observations for initialization.",
+                "Regional, station-point, satellite and community-geometry evidence is not interchangeable with piste-level ground truth.",
+                "A successful source fetch or software test does not establish predictive skill.",
+            ],
+            "permitted_use": "EXPLORATORY_SCREENING_ONLY",
+        },
         "prediction": prediction,
         "weather_forecast_status": (
             "UNAVAILABLE" if not isinstance(weather_bundle, dict) or len(weather_bundle.get("data", [])) != 336

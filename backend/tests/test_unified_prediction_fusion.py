@@ -87,6 +87,9 @@ def test_unified_prediction_fusion_combines_predictions_and_provenance(monkeypat
     assert response.status_code == 200, response.text
     payload = response.json()
     assert payload["prediction_status"] == "EXPERIMENTAL"
+    assert payload["decision_readiness"]["status"] == "NOT_DECISION_READY"
+    assert payload["decision_readiness"]["decision_grade"] is False
+    assert payload["decision_readiness"]["model_validation_status"] == "NOT_VALIDATED_FOR_OPERATIONAL_DECISIONS"
     assert "synthetic, unobserved prior" in payload["prediction_reason"]
     assert payload["prediction"]["status"] == "EXPERIMENTAL"
     assert payload["prediction"]["initial_state"] == "synthetic_unobserved_prior"

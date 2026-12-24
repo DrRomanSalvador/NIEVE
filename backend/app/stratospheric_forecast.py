@@ -220,7 +220,6 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
         "var_HGT": "on",
         "var_TMP": "on",
         "var_UGRD": "on",
-        "subregion": "",
         "dir": f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
     }
     response = await client.get(FILTER_URL, params=params)
@@ -229,9 +228,14 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
     if not content.startswith(b"GRIB") or len(content) < 100:
         preview = " ".join(content[:400].decode("utf-8", errors="replace").split())[:240]
         content_type = response.headers.get("content-type", "unknown")
+        declared_length = response.headers.get("content-length", "unknown")
+        first_bytes_hex = content[:32].hex()
+        response_url = str(getattr(response, "url", FILTER_URL))[:180]
         raise ValueError(
             f"gfs_nomads_filter_returned_non_grib:http_status={response.status_code};"
-            f"content_type={content_type};body_preview={preview}"
+            f"content_type={content_type};content_bytes={len(content)};"
+            f"declared_content_length={declared_length};first_bytes_hex={first_bytes_hex};"
+            f"response_url={response_url};body_preview={preview}"
         )
     return content
 

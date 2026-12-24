@@ -373,4 +373,4 @@ def test_stratospheric_fetch_falls_back_to_noaa_public_s3_after_nomads_failure(m
     ))
     assert bundle["status"] == "AVAILABLE"
     assert bundle["transport_mirror"] == "aws_s3"
-    assert bundle["source_url"] == sf.AWS_S3_BASE_URL
+    assert bundle["source_url"].startswith(sf.AWS_S3_BASE_URL + "/gfs.20261224/18/atmos/")

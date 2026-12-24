@@ -4,6 +4,7 @@ import copy
 
 import pytest
 
+from app import science_validation_gates
 from app.science_validation_gates import assess_target, load_science_plan
 
 
@@ -122,3 +123,31 @@ def test_event_class_counts_cannot_exceed_sample_size():
     result = assess_target("avalanche_activity", evidence)
     assert result["status"] == "NOT_VALIDATED"
     assert "event_class_counts_exceed_sample_size" in result["blockers"]
+
+
+
+def test_default_plan_path_resolves_docker_runtime_data(monkeypatch, tmp_path):
+    app_root = tmp_path / "app"
+    repo_root = tmp_path / "repo"
+    runtime_plan = app_root / "data" / "SCIENCE_VALIDATION_PLAN.json"
+    runtime_plan.parent.mkdir(parents=True)
+    runtime_plan.write_text('{"schema_version":"1.0","targets":{}}', encoding="utf-8")
+    (repo_root / "data").mkdir(parents=True)
+
+    monkeypatch.setattr(science_validation_gates, "_APP_ROOT", app_root)
+    monkeypatch.setattr(science_validation_gates, "_REPO_ROOT", repo_root)
+
+    assert science_validation_gates._default_plan_path() == runtime_plan
+
+
+def test_default_plan_path_falls_back_to_repository_data(monkeypatch, tmp_path):
+    app_root = tmp_path / "repo" / "backend"
+    repo_root = tmp_path / "repo"
+    repository_plan = repo_root / "data" / "SCIENCE_VALIDATION_PLAN.json"
+    repository_plan.parent.mkdir(parents=True)
+    repository_plan.write_text('{"schema_version":"1.0","targets":{}}', encoding="utf-8")
+
+    monkeypatch.setattr(science_validation_gates, "_APP_ROOT", app_root)
+    monkeypatch.setattr(science_validation_gates, "_REPO_ROOT", repo_root)
+
+    assert science_validation_gates._default_plan_path() == repository_plan

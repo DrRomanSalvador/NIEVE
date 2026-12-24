@@ -361,3 +361,62 @@ def test_aragon_avalanche_http_user_agent_is_ascii(monkeypatch):
 
     assert result["status"] == "AVAILABLE"
     assert result["http_status"] == 200
+
+
+
+def test_aragon_bulletin_falls_back_to_official_english_xml_after_spanish_404(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    calls = []
+
+    class NotFoundResponse:
+        status_code = 404
+        headers = {}
+
+        def raise_for_status(self):
+            request = httpx.Request("GET", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml")
+            response = httpx.Response(404, request=request)
+            raise httpx.HTTPStatusError("not found", request=request, response=response)
+
+    class ValidResponse:
+        status_code = 200
+        content = FIXTURE.encode("utf-8")
+        headers = {"content-type": "application/xml; charset=utf-8"}
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            calls.append(url)
+            if url.endswith("_es.xml"):
+                return NotFoundResponse()
+            if url.endswith("_en.xml"):
+                return ValidResponse()
+            raise AssertionError(f"unexpected language fallback: {url}")
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "AVAILABLE"
+    assert result["source_language"] == "en"
+    assert result["source_url"].endswith("_en.xml")
+    assert result["failed_language_attempts"] == [{
+        "language": "es",
+        "source_url": "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+        "http_status": 404,
+    }]
+    assert calls == [
+        "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+        "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_en.xml",
+    ]

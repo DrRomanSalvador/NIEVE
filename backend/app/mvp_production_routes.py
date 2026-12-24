@@ -481,7 +481,7 @@ async def metno_weather_forecast(
         "last_modified": extra.get("last_modified"),
         "limits": [
             "Pronóstico global de aproximadamente 9 km; no es una predicción por pista.",
-            "La precipitación conserva el intervalo nativo de 1 o 6 horas; no se interpreta como nevada ni espesor de nieve.",
+            "La precipitación conserva el intervalo nativo de 1, 6 o 12 horas; no se interpreta como nevada ni espesor de nieve.",
             "No incluye SWE, profundidad del manto, estratigrafía ni peligro de aludes.",
         ],
         "points": points,

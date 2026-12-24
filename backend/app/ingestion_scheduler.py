@@ -446,6 +446,16 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
                     source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
                     detail="GFS_STRATOSPHERE_ENABLED is disabled.")
         return {"status": "DISABLED", "persisted": False}
+    previous_attempt = _state.get(source_key, {}).get("fetched_at")
+    min_interval = max(3600, int(os.getenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")))
+    if previous_attempt:
+        try:
+            elapsed = (_now() - datetime.fromisoformat(previous_attempt.replace("Z", "+00:00"))).total_seconds()
+            if 0 <= elapsed < min_interval:
+                return {"status": "SKIPPED_RECENT_ATTEMPT", "persisted": False,
+                        "retry_after_seconds": int(min_interval - elapsed)}
+        except (TypeError, ValueError):
+            pass
     try:
         bundle = await fetch_stratospheric_forecast()
         if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
@@ -503,7 +513,7 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
         _set_status(
             source_key, status=status,
             source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
-            error=type(exc).__name__, detail=str(exc)[:240],
+            fetched_at=_now().isoformat(), error=type(exc).__name__, detail=str(exc)[:240],
         )
         return {"status": status, "persisted": False, "error_type": type(exc).__name__}
 

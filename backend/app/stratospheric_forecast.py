@@ -161,26 +161,49 @@ def decode_global_grib(path: str | Path, *, run_issued_at: datetime):
 def validate_bundle(bundle: dict) -> dict:
     if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
         raise ValueError("stratosphere_bundle_not_persistable")
-    for key in ("run_issued_at_utc", "retrieved_at_utc", "raw_sha256", "raw_bytes",
-                "transport_mirror", "values"):
-        if not bundle.get(key):
+    required = (
+        "source_id", "model_id", "stream", "product_type", "run_issued_at_utc",
+        "retrieved_at_utc", "source_url", "transport_mirror", "raw_sha256",
+        "raw_bytes", "license_status", "attribution", "spatial_support", "values",
+    )
+    for key in required:
+        if bundle.get(key) in (None, "", []):
             raise ValueError(f"stratosphere_bundle_missing_{key}")
-    _utc(bundle["run_issued_at_utc"])
+    if bundle["source_id"] != SOURCE_ID or bundle["model_id"] != "ifs":
+        raise ValueError("stratosphere_source_or_model_invalid")
+    if bundle["stream"] != "oper" or bundle["product_type"] != "fc":
+        raise ValueError("stratosphere_product_invalid")
+    if bundle.get("level_hpa") != LEVEL_HPA:
+        raise ValueError("stratosphere_level_invalid")
+    if bundle.get("spatial_support") != "GLOBAL_ZONAL_CIRCLE_60N_10HPA":
+        raise ValueError("stratosphere_spatial_support_invalid")
+    cycle = _utc(bundle["run_issued_at_utc"])
     _utc(bundle["retrieved_at_utc"])
-    if len(str(bundle["raw_sha256"])) != 64 or int(bundle["raw_bytes"]) <= 0:
+    digest = str(bundle["raw_sha256"])
+    if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()) or int(bundle["raw_bytes"]) <= 0:
         raise ValueError("stratosphere_raw_integrity_metadata_invalid")
+    if bundle["transport_mirror"] not in {"google", "aws", "azure", "ecmwf"}:
+        raise ValueError("stratosphere_transport_mirror_invalid")
     values = bundle["values"]
-    keys = {(x["lead_hours"], x["parameter"]) for x in values}
+    keys = {(int(x["lead_hours"]), str(x["parameter"])) for x in values}
     expected = {(step, param) for step in STEPS_HOURS for param in ("u", "t", "z", "z_wave2")}
-    if keys != expected:
+    if len(values) != len(expected) or keys != expected:
         raise ValueError("stratosphere_forecast_fields_incomplete")
+    expected_units = {"u": {"m s**-1", "m s-1"}, "t": {"K"}, "z": {"m"}, "z_wave2": {"m"}}
     for item in values:
-        if item["latitude_deg"] != TARGET_LATITUDE or item["n_grid_points"] < 300:
+        lead = int(item["lead_hours"])
+        parameter = str(item["parameter"])
+        valid_at = _utc(item["valid_at_utc"])
+        if valid_at != cycle + timedelta(hours=lead):
+            raise ValueError("stratosphere_valid_time_mismatch")
+        if item["latitude_deg"] != TARGET_LATITUDE or int(item["n_grid_points"]) < 300:
             raise ValueError("stratosphere_global_support_invalid")
-        if item["longitude_coverage_deg"] < 359.0 or not math.isfinite(float(item["value"])):
-            raise ValueError("stratosphere_value_or_coverage_invalid")
+        if float(item["longitude_coverage_deg"]) < 359.0:
+            raise ValueError("stratosphere_global_longitude_coverage_invalid")
+        value = float(item["value"])
+        if not math.isfinite(value) or item["units"] not in expected_units[parameter]:
+            raise ValueError("stratosphere_value_or_units_invalid")
     return bundle
-
 
 def _default_client_factory(mirror: str):
     from ecmwf.opendata import Client
@@ -231,9 +254,8 @@ async def fetch_stratospheric_forecast(*, client_factory: Callable | None = None
 
 
 def persist_bundle(bundle: dict) -> dict:
-    """Insert immutable run/diagnostic rows and verify exact stored values."""
+    """Insert immutable run/diagnostic rows and verify exact stored content."""
     import psycopg
-    from psycopg.types.json import Jsonb
     dsn = os.getenv("DATABASE_URL", "").strip()
     if dsn.startswith("postgres://"):
         dsn = "postgresql://" + dsn[len("postgres://"):]
@@ -242,6 +264,13 @@ def persist_bundle(bundle: dict) -> dict:
     validate_bundle(bundle)
     try:
         with psycopg.connect(dsn, connect_timeout=3) as conn:
+            run_values = (
+                bundle["source_id"], bundle["model_id"], bundle["stream"], bundle["product_type"],
+                _utc(bundle["run_issued_at_utc"]), _utc(bundle["retrieved_at_utc"]),
+                bundle["source_url"], bundle["transport_mirror"], bundle["raw_sha256"],
+                int(bundle["raw_bytes"]), bundle["license_status"], bundle["attribution"],
+                bundle["spatial_support"],
+            )
             run = conn.execute(
                 """INSERT INTO stratospheric_forecast_run
                    (source_id,model_id,stream,product_type,run_issued_at,retrieved_at,
@@ -250,44 +279,55 @@ def persist_bundle(bundle: dict) -> dict:
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                    ON CONFLICT (source_id,model_id,stream,product_type,run_issued_at,raw_sha256)
                    DO NOTHING RETURNING id""",
-                (bundle["source_id"],bundle["model_id"],bundle["stream"],bundle["product_type"],
-                 _utc(bundle["run_issued_at_utc"]),_utc(bundle["retrieved_at_utc"]),
-                 bundle["source_url"],bundle["transport_mirror"],bundle["raw_sha256"],
-                 int(bundle["raw_bytes"]),bundle["license_status"],bundle["attribution"],
-                 bundle["spatial_support"]),
+                run_values,
             ).fetchone()
             if run is None:
                 run = conn.execute(
-                    """SELECT id FROM stratospheric_forecast_run WHERE source_id=%s AND model_id=%s
-                       AND stream=%s AND product_type=%s AND run_issued_at=%s AND raw_sha256=%s""",
+                    """SELECT id,source_id,model_id,stream,product_type,run_issued_at,retrieved_at,
+                              source_url,transport_mirror,raw_sha256,raw_bytes,license_status,
+                              attribution,spatial_support
+                       FROM stratospheric_forecast_run
+                       WHERE source_id=%s AND model_id=%s AND stream=%s AND product_type=%s
+                         AND run_issued_at=%s AND raw_sha256=%s""",
                     (bundle["source_id"],bundle["model_id"],bundle["stream"],bundle["product_type"],
                      _utc(bundle["run_issued_at_utc"]),bundle["raw_sha256"]),
                 ).fetchone()
-            if run is None:
-                raise RuntimeError("stratosphere_run_idempotency_failed")
+                if run is None or tuple(run[1:]) != run_values:
+                    raise RuntimeError("stratosphere_run_immutable_metadata_mismatch")
+            else:
+                run = (run[0], *run_values)
             run_id = int(run[0])
+            expected_rows = sorted(
+                [(run_id, int(v["lead_hours"]), _utc(v["valid_at_utc"]), str(v["parameter"]),
+                  10, 60.0, float(v["value"]), str(v["units"]), str(v["diagnostic"]),
+                  int(v["n_grid_points"]), float(v["longitude_coverage_deg"])) for v in bundle["values"]],
+                key=lambda row: (row[1], row[3]),
+            )
             conn.executemany(
                 """INSERT INTO stratospheric_forecast_value
                    (run_id,lead_hours,valid_at,parameter,level_hpa,latitude_deg,value,units,
                     diagnostic,n_grid_points,longitude_coverage_deg)
-                   VALUES (%s,%s,%s,%s,10,60,%s,%s,%s,%s,%s)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                    ON CONFLICT (run_id,lead_hours,parameter) DO NOTHING""",
-                [(run_id,int(v["lead_hours"]),_utc(v["valid_at_utc"]),v["parameter"],
-                  float(v["value"]),v["units"],v["diagnostic"],int(v["n_grid_points"]),
-                  float(v["longitude_coverage_deg"])) for v in bundle["values"]],
+                expected_rows,
             )
-            stored = conn.execute(
-                "SELECT COUNT(*) FROM stratospheric_forecast_value WHERE run_id=%s",
+            stored_rows = conn.execute(
+                """SELECT run_id,lead_hours,valid_at,parameter,level_hpa,latitude_deg,value,units,
+                          diagnostic,n_grid_points,longitude_coverage_deg
+                   FROM stratospheric_forecast_value WHERE run_id=%s
+                   ORDER BY lead_hours,parameter""",
                 (run_id,),
-            ).fetchone()[0]
-            if stored != len(bundle["values"]):
-                raise RuntimeError("stratosphere_value_count_mismatch")
+            ).fetchall()
+            if len(stored_rows) != len(expected_rows) or any(
+                tuple(stored) != expected
+                for stored, expected in zip(stored_rows, expected_rows)
+            ):
+                raise RuntimeError("stratosphere_value_immutable_content_mismatch")
         return {"persisted": True, "status": "PERSISTED", "run_id": run_id,
-                "values": len(bundle["values"]), "raw_archived": False}
+                "values": len(expected_rows), "raw_archived": False}
     except Exception as exc:
         return {"persisted": False, "status": "PERSISTENCE_FAILED",
                 "error_type": type(exc).__name__}
-
 
 def classify_wind_reversal(wind_ms: float) -> str:
     """Forecast-only diagnostic; it is not an observed major SSW declaration."""

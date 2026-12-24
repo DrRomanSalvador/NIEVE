@@ -215,7 +215,7 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
   await capture(page, testInfo, "axe-audit", "after");
 });
 
-test("S9j D5: Formigal inventory is explicit and Panticosa weather API is configured", async ({ page }, testInfo) => {
+test("S9j D5: Formigal inventory is explicit and Panticosa weather adapter is configured but not live-verified in this view", async ({ page }, testInfo) => {
   await setupApp(page, 1);
   await page.route(url => url.pathname === "/api/pistes" && url.searchParams.get("resort") === "formigal", route => route.fulfill({
     status: 200, contentType: "application/json",

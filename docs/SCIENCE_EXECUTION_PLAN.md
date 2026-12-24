@@ -18,7 +18,7 @@ El inventario completo y legible por máquina está en `data/SCIENCE_VALIDATION_
 | SAIH Ebro | 2 telenivómetros descubiertos; 0 lecturas disponibles en la última consulta | Degradado |
 | Parte Aramón | 4 observaciones sectoriales en el último fetch | Ingesta de prototipo; derechos de reutilización no acreditados; no es dato por pista |
 | Boletín de aludes Aragón | Adaptador CAAML; endpoint configurado devolvió HTTP 404; 0 boletines | No disponible; sin etiquetas de aludes |
-| NOAA GFS 10 hPa | Adaptador y tablas creados; el producto secundario `gfs_0p25b` devolvió cuerpo no GRIB; 0 ejecuciones y 0 valores. PR #308 cambia al producto primario `gfs_0p25` | Producto primario seleccionado; descarga real pendiente |
+| NOAA GFS 10 hPa | Adaptador y tablas creados; el producto secundario `gfs_0p25b` devolvió cuerpo no GRIB; 0 ejecuciones y 0 valores. PR #312 cambia al producto primario `gfs_0p25` | Producto primario seleccionado; descarga real pendiente |
 | NOAA CPC AO/NAO/PNA | PR #302 fusionada; snapshot real ONLINE en Neon: 28.114 AO, 28.113 NAO y 28.113 PNA (1950-01-01 a 2026-12-22) | Adquisición y persistencia verificadas; falta tabla diaria normalizada y validación predictiva. Índices troposféricos, no diagnóstico SSW |
 | CLMS / Sentinel | Catálogo y metadatos identificados | Sin pipeline raster local completo verificado |
 | ICEARAGON/IGEAR | Descubrimiento de servicios | Sin descarga y QA de raster oficial verificados |
@@ -110,8 +110,8 @@ La habilidad de predecir un SSW no implica habilidad de predecir una nevada extr
 
 ## 5. Limpieza de obsolescencia
 
-- Los snapshots antiguos `weather_formigal` y `weather_panticosa` quedan fuera de la ruta operativa activa: son registros legacy sin disponibilidad; MET Norway es el feed operativo persistido. Se conservan por trazabilidad. PR #308 retira además las llamadas Open-Meteo de la planificación periódica porque ambos centros devolvieron HTTP 429; el adaptador manual y las pruebas se conservan para investigación no comercial.
-- PR #304 está fusionada (commit `f51c75f`): sus diagnósticos acotados de respuesta no-GRIB forman parte de `main`. PR #305 está cerrada sin merge y sustituida por #306. PR #306 está fusionada y desplegada en `33cd0e8`. La prueba real confirmó que el producto secundario NOMADS `gfs_0p25b` sigue sin datos recientes; PR #308 cambia al producto primario `gfs_0p25`, cuyo inventario oficial incluye 10 hPa HGT/TMP/UGRD. La descarga primaria aún debe probarse.
+- Los snapshots antiguos `weather_formigal` y `weather_panticosa` quedan fuera de la ruta operativa activa: son registros legacy sin disponibilidad; MET Norway es el feed operativo persistido. Se conservan por trazabilidad. PR #312 retira además las llamadas Open-Meteo de la planificación periódica porque ambos centros devolvieron HTTP 429; el adaptador manual y las pruebas se conservan para investigación no comercial.
+- PR #304 está fusionada (commit `f51c75f`): sus diagnósticos acotados de respuesta no-GRIB forman parte de `main`. PR #305 está cerrada sin merge y sustituida por #306. PR #306 está fusionada y desplegada en `33cd0e8`. La prueba real confirmó que el producto secundario NOMADS `gfs_0p25b` sigue sin datos recientes; PR #312 cambia al producto primario `gfs_0p25`, cuyo inventario oficial incluye 10 hPa HGT/TMP/UGRD. La descarga primaria aún debe probarse.
 - No borrar archivos de backtest, snapshots fallidos, manifests, hashes ni entradas del registro de fuentes por estar bloqueados: forman parte de la auditoría. Eliminar solo código demostrado como inalcanzable y sin consumidores, después de tests.
 - El inventario `data/SOURCES_REGISTRY.json` debe conservar fuentes potenciales y distinguir descubrimiento, acceso, licencia, persistencia y validación.
 

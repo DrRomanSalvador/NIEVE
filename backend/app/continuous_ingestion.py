@@ -497,19 +497,39 @@ async def ingest_aragon_avalanche_bulletin() -> dict[str, Any]:
 
 
 async def ingest_noaa_teleconnection_indices() -> dict[str, Any]:
-    """Persist NOAA daily AO/NAO/PNA as tropospheric covariates, not SSW labels."""
+    """Persist NOAA daily AO/NAO/PNA at most once per 24 h; never treat them as SSW labels."""
+    source_key = "noaa_cpc_daily_teleconnections"
     source_url = "https://ftp.cpc.ncep.noaa.gov/cwlinks/"
+    interval_seconds = 24 * 60 * 60
+    try:
+        claimed = continuous_store.claim_request(
+            source_key,
+            interval_seconds=interval_seconds,
+            source_url=source_url,
+            extra={"provider_minimum_interval_seconds": interval_seconds},
+        )
+        if not claimed:
+            current = continuous_store.get(source_key, allow_last_success=True) or {}
+            return {
+                "status": "SKIPPED_PROVIDER_INTERVAL",
+                "last_success_at": current.get("last_success_at"),
+                "next_request_interval_seconds": interval_seconds,
+            }
+    except Exception as exc:
+        logger.warning("noaa_teleconnections_cooldown_unavailable error=%s", type(exc).__name__)
+        return {"status": "PERSISTENCE_UNAVAILABLE", "error": type(exc).__name__}
     try:
         from .noaa_teleconnection_indices import fetch_noaa_teleconnection_indices
         payload = await _retry("noaa_teleconnections", fetch_noaa_teleconnection_indices)
         age_days = payload.get("age_days")
         status = "ONLINE" if isinstance(age_days, int) and age_days <= 4 else "DEGRADED"
         continuous_store.put(
-            "noaa_cpc_daily_teleconnections",
+            source_key,
             payload,
             status=status,
             source_url=source_url,
             extra={
+                "request_interval_seconds": interval_seconds,
                 "indices": sorted((payload.get("indices") or {}).keys()),
                 "latest_common_date": payload.get("latest_common_date"),
                 "age_days": age_days,
@@ -526,7 +546,7 @@ async def ingest_noaa_teleconnection_indices() -> dict[str, Any]:
         }
     except Exception as exc:
         continuous_store.put(
-            "noaa_cpc_daily_teleconnections", None,
+            source_key, None,
             status="UNAVAILABLE", source_url=source_url,
             extra={"error": type(exc).__name__},
         )

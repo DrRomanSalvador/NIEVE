@@ -373,14 +373,14 @@
       "action": "Its bounded non-GRIB response diagnostics are in main; retain the code."
     },
     "legacy_polling_disabled_in_pending_pr": {
-      "number": 308,
+      "number": 312,
       "items": [
         "Remove Open-Meteo Formigal/Panticosa calls from scheduled ingestion because both return HTTP 429 and MET Norway is the active durable feed.",
         "Keep the Open-Meteo adapter and historical records for explicit prototype research; do not delete provenance."
       ]
     },
     "primary_gfs_fix_pending_pr": {
-      "number": 308,
+      "number": 312,
       "action": "Switch from stale gfs_0p25b secondary product to primary gfs_0p25 product whose NCEP inventory includes 10 mb HGT/TMP/UGRD; live validation remains pending."
     }
   },

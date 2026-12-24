@@ -1,4 +1,4 @@
--- Immutable ECMWF 10 hPa global stratospheric forecast diagnostics.
+-- Immutable NOAA GFS 10 hPa global stratospheric forecast diagnostics.
 CREATE TABLE IF NOT EXISTS stratospheric_forecast_run (
     id BIGSERIAL PRIMARY KEY,
     source_id TEXT NOT NULL,

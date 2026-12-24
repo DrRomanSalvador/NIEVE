@@ -684,3 +684,26 @@ def test_noaa_gfs_stratosphere_respects_six_hour_acquisition_interval(monkeypatc
     assert result["status"] == "SKIPPED_RECENT_ATTEMPT"
     assert result["retry_after_seconds"] == 10800
     scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+
+
+def test_noaa_gfs_ingestion_failure_is_persisted_as_source_status(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+
+    async def fail_fetch():
+        raise RuntimeError("NOAA NOMADS test failure")
+
+    captured = []
+    monkeypatch.setattr(scheduler, "fetch_stratospheric_forecast", fail_fetch)
+    monkeypatch.setattr(
+        scheduler.continuous_store, "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result["persisted"] is False
+    assert result["status"] == "UNAVAILABLE"
+    assert captured[0][0] == "noaa_gfs_stratosphere_10hpa"
+    assert captured[0][1] is None
+    assert captured[0][2]["status"] == "UNAVAILABLE"
+    assert captured[0][2]["extra"]["error_type"] == "RuntimeError"
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)

@@ -123,7 +123,7 @@
     {
       "path": "backend/app/model_validation.py",
       "state": "IMPLEMENTED_TESTED_FRAMEWORK",
-      "scope": "Leakage-safe continuous and categorical verification metrics; does not itself create eligible real-world pairs or prove model skill."
+      "scope": "Implemented: continuous MAE/RMSE/bias, precipitation occurrence POD/FAR/CSI, Brier score/Brier skill versus climatology for the existing snow-loss event, RMSE skill versus a reference model, temporal forward split, spatial holdout split and reliability bins. Not yet implemented here: CRPS/CRPSS, block-bootstrap confidence intervals by storm/winter, and target-specific avalanche/SSW verification. No real local pairs currently exist."
     },
     {
       "path": "scripts/independent_backtest",
@@ -299,7 +299,8 @@
         "Run persistence, seasonal climatology and raw NWP baselines on exactly the same eligible cases.",
         "Use rolling-origin and blocked-by-winter validation; freeze a final sealed holdout before tuning.",
         "For extreme events and avalanches use event-based sampling, class imbalance controls and confidence intervals clustered by storm/season.",
-        "Run ablation tests to measure incremental value of AO/NAO/PNA, 10 hPa diagnostics, satellite and terrain features."
+        "Run ablation tests to measure incremental value of AO/NAO/PNA, 10 hPa diagnostics, satellite and terrain features.",
+        "Implement ensemble CRPS/CRPSS and proper scoring for threshold events; calculate confidence intervals with storm/winter-block resampling, not independent-hour resampling."
       ],
       "exit_criteria": "Reproducible out-of-sample results with sample counts, missingness, coverage, lead time and 95% confidence intervals."
     },
@@ -311,7 +312,8 @@
         "Calibrate probabilities on training/validation data only; test reliability, sharpness and spread-skill.",
         "Report MAE/RMSE/bias, CRPS/CRPSS, Brier/BSS, ROC/PR, precision/recall, false-alarm rate and confusion matrices only where statistically admissible.",
         "Quantify uncertainty and abstain when data coverage or model agreement is insufficient.",
-        "Obtain independent scientific review and freeze model/data/code hashes."
+        "Obtain independent scientific review and freeze model/data/code hashes.",
+        "Implement and test CRPS/CRPSS, Brier/BSS and block-bootstrap confidence intervals where the existing metric library does not yet support the target."
       ],
       "exit_criteria": "All target-specific scientific gates pass; positive skill versus baselines with 95% CI lower bound above zero; calibration and independent review pass."
     },

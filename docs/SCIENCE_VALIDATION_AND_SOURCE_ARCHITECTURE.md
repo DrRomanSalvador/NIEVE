@@ -1,6 +1,6 @@
 # Scientific source architecture and predictive validation protocol
 
-Status: engineering specification. This document does not claim that any model described here is implemented, operational, or validated.
+Status: engineering specification. Execution order, verified integration states and machine-enforced validation gates are maintained in [SCIENCE_EXECUTION_PLAN.md](SCIENCE_EXECUTION_PLAN.md) and [SCIENCE_VALIDATION_PLAN.json](../data/SCIENCE_VALIDATION_PLAN.json). This document does not claim that any model described here is implemented, operational, or validated.
 
 ## 1. Scientific objective and separation of prediction tasks
 

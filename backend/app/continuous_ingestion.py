@@ -501,19 +501,33 @@ async def ingest_noaa_teleconnection_indices() -> dict[str, Any]:
     source_key = "noaa_cpc_daily_teleconnections"
     source_url = "https://ftp.cpc.ncep.noaa.gov/cwlinks/"
     interval_seconds = 24 * 60 * 60
+    request_lock_seconds = 15 * 60
     try:
+        current = continuous_store.get(source_key, allow_last_success=True) or {}
+        last_success_at = current.get("last_success_at")
+        if last_success_at:
+            parsed_success = datetime.fromisoformat(str(last_success_at).replace("Z", "+00:00"))
+            if parsed_success.tzinfo is None:
+                raise ValueError("noaa_teleconnections_last_success_timezone_missing")
+            age_seconds = max(0.0, (datetime.now(timezone.utc) - parsed_success.astimezone(timezone.utc)).total_seconds())
+            if age_seconds < interval_seconds:
+                return {
+                    "status": "SKIPPED_RECENT_SUCCESS",
+                    "last_success_at": last_success_at,
+                    "next_request_interval_seconds": max(0, int(interval_seconds - age_seconds)),
+                }
         claimed = continuous_store.claim_request(
             source_key,
-            interval_seconds=interval_seconds,
+            interval_seconds=request_lock_seconds,
             source_url=source_url,
-            extra={"provider_minimum_interval_seconds": interval_seconds},
+            extra={"request_lock_seconds": request_lock_seconds,
+                   "successful_refresh_interval_seconds": interval_seconds},
         )
         if not claimed:
-            current = continuous_store.get(source_key, allow_last_success=True) or {}
             return {
-                "status": "SKIPPED_PROVIDER_INTERVAL",
-                "last_success_at": current.get("last_success_at"),
-                "next_request_interval_seconds": interval_seconds,
+                "status": "SKIPPED_REQUEST_LOCK",
+                "last_success_at": last_success_at,
+                "retry_after_seconds": request_lock_seconds,
             }
     except Exception as exc:
         logger.warning("noaa_teleconnections_cooldown_unavailable error=%s", type(exc).__name__)
@@ -529,7 +543,7 @@ async def ingest_noaa_teleconnection_indices() -> dict[str, Any]:
             status=status,
             source_url=source_url,
             extra={
-                "request_interval_seconds": interval_seconds,
+                "request_lock_seconds": request_lock_seconds,\n                "successful_refresh_interval_seconds": interval_seconds,
                 "indices": sorted((payload.get("indices") or {}).keys()),
                 "latest_common_date": payload.get("latest_common_date"),
                 "age_days": age_days,

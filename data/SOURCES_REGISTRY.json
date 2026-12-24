@@ -986,7 +986,7 @@
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
       "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
       "commercial_use": "Applicable Open Data subset under CC BY 4.0 and ECMWF Terms of Use; attribution and disclaimer required. Not evidence of runtime integration.",
-      "status": "DISCOVERED",
+      "status": "ACTIVE",
       "limits": [
         "IFS and AIFS are from the same provider; statistical independence must not be assumed.",
         "IFS deterministic and IFS ensemble are one model family, not two independent models.",
@@ -1871,13 +1871,13 @@
       ],
       "url": "https://api.met.no/weatherapi/locationforecast/2.0/documentation",
       "public_reference": "https://api.met.no/weatherapi/locationforecast/2.0/documentation",
-      "coverage": "Global; queried at Formigal and Panticosa resort reference coordinates",
+      "coverage": "Global ECMWF HRES forecast queried separately at Formigal (42.7700,-0.3600) and Panticosa (42.7044,-0.2753); 90 provider-native time steps per resort, valid 2026-12-24T16:00:00Z through 2027-01-03T00:00:00Z.",
       "access": "Public API; no API key; User-Agent must identify the application and provide a contact URL",
       "resolution": "Provider-native hourly then 6-hour intervals; global ECMWF HRES approximately 9 km",
       "cadence": "Global forecasts updated four times daily; identical requests must not be repeated more often than every three hours",
       "license_status": "CC_BY_4_0",
       "commercial_use": "Commercial use permitted under CC BY 4.0 with attribution; API terms require identified User-Agent, caching and reasonable traffic",
-      "status": "DISCOVERED",
+      "status": "ACTIVE",
       "limits": [
         "Global HRES is approximately 9 km and may be too coarse for complex Pyrenean terrain",
         "Forecast uses ECMWF HRES and is not an independent NWP model from ECMWF",
@@ -1886,14 +1886,62 @@
         "No local DEM elevation is supplied; provider global topography is used"
       ],
       "commercial_classification": "OK_COMMERCIAL",
-      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED",
+      "technical_status": "LIVE_BOTH_RESORTS_DURABLE_PERSISTENCE_VERIFIED; GLOBAL_FORECAST_NOT_PISTE_LEVEL",
       "source_type": "FORECAST",
       "frequency": "Six-hourly acquisition",
-      "latency": "NOT_MEASURED",
+      "latency": "Provider updated 2026-12-24T13:14:53Z; persisted 16:18:22Z (approximately 3h03m provider-data age); Expires headers 16:48:36Z and 16:49:03Z.",
       "unit": "Temperature °C; precipitation mm per provider period; wind m/s; humidity %; pressure hPa",
       "license": "CC BY 4.0",
       "endpoint": "https://api.met.no/weatherapi/locationforecast/2.0/complete",
-      "state": "DEGRADED"
+      "state": "LIVE",
+      "completed_gates": [
+        "IDENTIFIED_USER_AGENT_AND_CONTACT_URL",
+        "CACHE_EXPIRES_AND_IF_MODIFIED_SINCE_HANDLED",
+        "CC_BY_4_0_ATTRIBUTION_CAPTURED",
+        "FORMIGAL_PAYLOAD_SHA256_AND_PERSISTENCE_VERIFIED",
+        "PANTICOSA_PAYLOAD_SHA256_AND_PERSISTENCE_VERIFIED"
+      ],
+      "runtime_evidence": {
+        "verified_persisted_at_utc": "2026-12-24T16:18:22.372Z",
+        "provider_updated_at_utc": "2026-12-24T13:14:53Z",
+        "attribution": "Weather data © MET Norway, Locationforecast 2.0, CC BY 4.0",
+        "license": "CC BY 4.0",
+        "model_source": "ECMWF HRES global forecast distributed by MET Norway",
+        "model_grid_resolution_km": 9,
+        "temporal_resolution": "provider_native_hourly_then_6h",
+        "resorts": [
+          {
+            "resort": "formigal",
+            "coordinates": {
+              "latitude": 42.77,
+              "longitude": -0.36
+            },
+            "source_url": "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=42.7700&lon=-0.3600",
+            "retrieved_at_utc": "2026-12-24T16:18:22.372489Z",
+            "first_valid_time_utc": "2026-12-24T16:00:00Z",
+            "last_valid_time_utc": "2027-01-03T00:00:00Z",
+            "expires": "Thu, 24 Dec 2026 16:48:36 GMT",
+            "last_modified": "Thu, 24 Dec 2026 16:18:21 GMT",
+            "timeseries_count": 90,
+            "payload_sha256": "53c8013fd2f503b05ac4e8a28b29098249bb2e0b75054291480c37ac9ac3b7da"
+          },
+          {
+            "resort": "panticosa",
+            "coordinates": {
+              "latitude": 42.7044,
+              "longitude": -0.2753
+            },
+            "source_url": "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=42.7044&lon=-0.2753",
+            "retrieved_at_utc": "2026-12-24T16:18:22.255549Z",
+            "first_valid_time_utc": "2026-12-24T16:00:00Z",
+            "last_valid_time_utc": "2027-01-03T00:00:00Z",
+            "expires": "Thu, 24 Dec 2026 16:49:03 GMT",
+            "last_modified": "Thu, 24 Dec 2026 16:18:21 GMT",
+            "timeseries_count": 90,
+            "payload_sha256": "11b24e8f2c16cd5a9b01e61a10df52a39ea67068f3d7b765c4df21cb12abab53"
+          }
+        ]
+      }
     }
   ],
   "required_runtime_catalog": [

@@ -18,6 +18,8 @@ from typing import Callable
 SOURCE_ID = "NOAA_GFS_STRATOSPHERE_10HPA"
 SOURCE_URL = "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b"
 FILTER_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25b.pl"
+AWS_S3_BASE_URL = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
+MAX_SELECTED_GRIB_MESSAGE_BYTES = 32 * 1024 * 1024
 LICENSE_STATUS = "NOAA_PUBLIC_DATA_SOURCE_ATTRIBUTION_RECOMMENDED_PRODUCT_TERMS_REVIEW"
 ATTRIBUTION = (
     "NOAA/NWS/NCEP Global Forecast System (GFS) data, retrieved via NOAA NOMADS. "
@@ -180,7 +182,7 @@ def validate_bundle(bundle: dict) -> dict:
     digest = str(bundle["raw_sha256"])
     if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()) or int(bundle["raw_bytes"]) <= 0:
         raise ValueError("stratosphere_raw_integrity_metadata_invalid")
-    if bundle["transport_mirror"] != "nomads":
+    if bundle["transport_mirror"] not in {"nomads", "aws_s3"}:
         raise ValueError("stratosphere_transport_mirror_invalid")
     values = bundle["values"]
     keys = {(int(x["lead_hours"]), str(x["parameter"])) for x in values}
@@ -240,6 +242,89 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
     return content
 
 
+def parse_gfs_idx_10hpa(index_text: str, *, object_size: int) -> dict[str, tuple[int, int]]:
+    """Return byte ranges for the global 10 hPa UGRD/TMP/HGT messages."""
+    if not isinstance(index_text, str) or not index_text.strip():
+        raise ValueError("gfs_s3_index_empty")
+    if isinstance(object_size, bool) or not isinstance(object_size, int) or object_size <= 0:
+        raise ValueError("gfs_s3_object_size_invalid")
+    records = []
+    for line in index_text.splitlines():
+        if not line.strip():
+            continue
+        fields = line.split(":")
+        if len(fields) < 5:
+            raise ValueError("gfs_s3_index_record_malformed")
+        try:
+            offset = int(fields[1])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("gfs_s3_index_offset_invalid") from exc
+        if offset < 0 or offset >= object_size:
+            raise ValueError("gfs_s3_index_offset_out_of_bounds")
+        records.append({"offset": offset, "variable": fields[3].strip().upper(),
+                        "level": fields[4].strip().lower()})
+    if not records or any(records[i]["offset"] >= records[i + 1]["offset"]
+                          for i in range(len(records) - 1)):
+        raise ValueError("gfs_s3_index_offsets_not_strictly_increasing")
+    selected = {}
+    for index, record in enumerate(records):
+        variable = record["variable"]
+        if variable not in {"UGRD", "TMP", "HGT"} or record["level"] != "10 mb":
+            continue
+        if variable in selected:
+            raise ValueError(f"gfs_s3_index_duplicate_10hpa_field:{variable}")
+        end = records[index + 1]["offset"] - 1 if index + 1 < len(records) else object_size - 1
+        size = end - record["offset"] + 1
+        if size <= 0 or size > MAX_SELECTED_GRIB_MESSAGE_BYTES:
+            raise ValueError(f"gfs_s3_index_message_size_invalid:{variable}")
+        selected[variable] = (record["offset"], end)
+    if set(selected) != {"UGRD", "TMP", "HGT"}:
+        missing = sorted({"UGRD", "TMP", "HGT"} - set(selected))
+        raise ValueError("gfs_s3_index_missing_10hpa_fields:" + ",".join(missing))
+    return selected
+
+
+async def _download_gfs_step_from_s3(client, cycle: datetime, step: int) -> bytes:
+    """Fetch only three 10 hPa GRIB messages from NOAA's public AWS mirror."""
+    filename = f"gfs.t{cycle.hour:02d}z.pgrb2b.0p25.f{step:03d}"
+    object_url = (
+        f"{AWS_S3_BASE_URL}/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos/{filename}"
+    )
+    index_response = await client.get(object_url + ".idx")
+    index_response.raise_for_status()
+    index_text = index_response.content.decode("utf-8", errors="replace")
+    head_response = await client.head(object_url)
+    head_response.raise_for_status()
+    try:
+        object_size = int(head_response.headers["content-length"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("gfs_s3_object_content_length_missing") from exc
+    ranges = parse_gfs_idx_10hpa(index_text, object_size=object_size)
+    chunks = []
+    for variable in ("UGRD", "TMP", "HGT"):
+        start, end = ranges[variable]
+        response = await client.get(
+            object_url, headers={"Range": f"bytes={start}-{end}"}
+        )
+        if response.status_code != 206:
+            raise ValueError(
+                f"gfs_s3_range_not_partial:variable={variable};"
+                f"http_status={response.status_code}"
+            )
+        content_range = response.headers.get("content-range", "")
+        expected_prefix = f"bytes {start}-{end}/"
+        if not content_range.startswith(expected_prefix):
+            raise ValueError(f"gfs_s3_content_range_mismatch:{variable}")
+        content = response.content
+        if len(content) != end - start + 1 or not content.startswith(b"GRIB"):
+            raise ValueError(f"gfs_s3_grib_message_invalid:{variable}")
+        chunks.append(content)
+    payload = b"".join(chunks)
+    if not payload.startswith(b"GRIB"):
+        raise ValueError("gfs_s3_filtered_payload_not_grib")
+    return payload
+
+
 async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib,
                                        now: datetime | None = None,
                                        transport_mirror: str = "nomads",
@@ -254,27 +339,43 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
     async with factory(timeout=timeout, follow_redirects=True) as client:
         cycle = None
         first_payload = None
+        selected_mirror = None
         attempts = []
-        for candidate in _gfs_cycle_candidates(current):
-            age = (current - candidate).total_seconds() / 3600
-            if age < 0 or age > MAX_RUN_AGE_HOURS:
-                continue
+        candidates = [
+            candidate for candidate in _gfs_cycle_candidates(current)
+            if 0 <= (current - candidate).total_seconds() / 3600 <= MAX_RUN_AGE_HOURS
+        ]
+        for candidate in candidates:
             if attempts and request_pause_seconds > 0:
                 await asyncio.sleep(request_pause_seconds)
             try:
                 first_payload = await _download_gfs_step(client, candidate, STEPS_HOURS[0])
-                cycle = candidate
+                cycle, selected_mirror = candidate, "nomads"
                 break
             except Exception as exc:
                 attempts.append({
-                    "cycle": candidate.isoformat(),
-                    "error_type": type(exc).__name__,
-                    "detail": str(exc)[:600],
+                    "provider": "nomads", "cycle": candidate.isoformat(),
+                    "error_type": type(exc).__name__, "detail": str(exc)[:600],
                     "http_status": getattr(getattr(exc, "response", None), "status_code", None),
                 })
         if cycle is None:
+            for candidate in candidates:
+                if attempts and request_pause_seconds > 0:
+                    await asyncio.sleep(request_pause_seconds)
+                try:
+                    first_payload = await _download_gfs_step_from_s3(client, candidate, STEPS_HOURS[0])
+                    cycle, selected_mirror = candidate, "aws_s3"
+                    break
+                except Exception as exc:
+                    attempts.append({
+                        "provider": "aws_s3", "cycle": candidate.isoformat(),
+                        "error_type": type(exc).__name__, "detail": str(exc)[:600],
+                        "http_status": getattr(getattr(exc, "response", None), "status_code", None),
+                    })
+        if cycle is None:
             return {"status": "UNAVAILABLE", "persistable": False,
-                    "error_code": "GFS_NOMADS_NO_RECENT_10HPA_CYCLE", "attempts": attempts}
+                    "error_code": "GFS_NO_RECENT_10HPA_CYCLE_FROM_NOMADS_OR_AWS",
+                    "attempts": attempts}
         raw_digest = hashlib.sha256()
         raw_bytes = 0
         all_values = []
@@ -285,7 +386,9 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                 else:
                     if request_pause_seconds > 0:
                         await asyncio.sleep(request_pause_seconds)
-                    content = await _download_gfs_step(client, cycle, step)
+                    content = (await _download_gfs_step(client, cycle, step)
+                               if selected_mirror == "nomads"
+                               else await _download_gfs_step_from_s3(client, cycle, step))
                 raw_bytes += len(content)
                 if raw_bytes > MAX_GRIB_BYTES:
                     raise ValueError("gfs_stratosphere_raw_size_exceeds_limit")
@@ -301,8 +404,8 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
             "status": "AVAILABLE", "persistable": True, "source_id": SOURCE_ID,
             "model_id": "gfs", "model_family": "GFS", "stream": "pgrb2_0p25",
             "product_type": "forecast", "run_issued_at_utc": cycle.isoformat(),
-            "retrieved_at_utc": current.isoformat(), "source_url": SOURCE_URL,
-            "transport_mirror": "nomads", "raw_sha256": raw_digest.hexdigest(),
+            "retrieved_at_utc": current.isoformat(), "source_url": (SOURCE_URL if selected_mirror == "nomads" else AWS_S3_BASE_URL),
+            "transport_mirror": selected_mirror, "raw_sha256": raw_digest.hexdigest(),
             "raw_bytes": raw_bytes, "license_status": LICENSE_STATUS,
             "attribution": ATTRIBUTION, "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
             "level_hpa": LEVEL_HPA, "values": all_values,

@@ -83,6 +83,7 @@ def test_gfs_cycle_selection_uses_latest_cycle_with_publication_lag():
     now = datetime(2026, 12, 24, 21, 0, tzinfo=timezone.utc)
     candidates = sf._gfs_cycle_candidates(now)
     assert candidates[0] == datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+    assert len(candidates) == 8
     assert all(candidates[i] > candidates[i + 1] for i in range(len(candidates) - 1))
 
 
@@ -138,10 +139,10 @@ def test_noaa_gfs_fetch_downloads_10mb_global_fields_and_validates_bundle():
     assert len(bundle["values"]) == len(sf.STEPS_HOURS) * 4
     assert len(fake.calls) == len(sf.STEPS_HOURS)
     first_url, first_params = fake.calls[0]
-    assert "filter_gfs_0p25b.pl" in first_url
-    assert first_params["file"] == "gfs.t12z.pgrb2b.0p25.f024"
+    assert "filter_gfs_0p25.pl" in first_url
+    assert first_params["file"] == "gfs.t12z.pgrb2.0p25.f024"
     assert first_params["lev_10_mb"] == "on"
-    assert first_params["subregion"] == ""
+    assert "subregion" not in first_params
     assert first_params["var_UGRD"] == "on"
     assert first_params["var_TMP"] == "on"
     assert first_params["var_HGT"] == "on"

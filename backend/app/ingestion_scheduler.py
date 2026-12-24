@@ -522,7 +522,7 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
         previous = _state.get(source_key, {})
         status = "DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE"
         logger.exception("noaa_gfs_stratosphere_ingestion_failed")
-        detail = str(exc)[:240]
+        detail = str(exc)[:900]
         _set_status(
             source_key, status=status,
             source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",

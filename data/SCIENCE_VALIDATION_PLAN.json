@@ -69,9 +69,9 @@
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
-      "state": "UNAVAILABLE_EMPTY_NOMADS_RESPONSE_AFTER_DEPLOY",
-      "evidence": "PR #306 is now deployed in Render main commit 33cd0e858f2721840af3ec2adf16e9544919b45e. Runtime acquisition retried at 2026-12-24T22:15:53Z; NOMADS returned HTTP 200 with an empty body for candidate cycles, no GRIB signature, no successful run and no persisted values. Neon tables remain 0 runs / 0 values.",
-      "limitation": "The empty response remains unresolved after deployment. The adapter uses the secondary-variable pgrb2b stream; NOAA NCO inventory distinguishes pgrb2 and pgrb2b streams. Verify actual available date/cycle, exact filter CGI parameters and full GRIB response before decoder/persistence validation."
+      "state": "UNAVAILABLE_PRIMARY_PRODUCT_PROBE_PENDING",
+      "evidence": "PR #306 is deployed in Render main commit 33cd0e8. The live secondary-variable pgrb2b request returned HTTP 200 with an empty body at 22:15:53Z; no GRIB or persisted values. This branch switches to the primary pgrb2 0.25-degree filter, extends cycle discovery to 30 hours, adds one-shot refresh and preserves byte/header/URL diagnostics.",
+      "limitation": "The primary-product change is not yet merged/deployed or runtime verified. No verified GRIB, 60N/10 hPa diagnostics or persisted runs/values exist. Keep source UNAVAILABLE until the live request yields a valid GRIB and all global support checks pass."
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
@@ -137,7 +137,8 @@
       "http_status": 200,
       "response_body": "empty",
       "persisted_runs": 0,
-      "persisted_values": 0
+      "persisted_values": 0,
+      "next_probe": "primary pgrb2.0p25 with 8 candidate cycles; pending CI/merge/deploy"
     }
   },
   "existing_code_and_tests": [
@@ -421,6 +422,13 @@
       "pull_request": 313,
       "status": "OPEN_TESTS_PENDING",
       "scope": "Fix science-plan path in Docker/source tree; ship plan JSON in image; improve NOMADS empty-body diagnostics. Not merged or deployed."
+    }
+  ],
+  "pending_fixes": [
+    {
+      "pull_request": 308,
+      "status": "SUPERSEDED_BY_PR313_PRIMARY_PRODUCT_CHANGE",
+      "purpose": "Switch to primary pgrb2 0.25-degree filter and extend cycle fallback; incorporated into PR #313."
     }
   ]
 }

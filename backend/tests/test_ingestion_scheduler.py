@@ -629,8 +629,7 @@ def test_six_hour_cycle_schedules_weather_and_satellite_for_both_resorts(monkeyp
 
 
 def test_noaa_gfs_stratosphere_ingestion_persists_global_forecast_diagnostics(monkeypatch):
-    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
-    monkeypatch.setenv("ECMWF_OPEN_DATA_MIRRORS", "google")
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
     values = []
     for step in (0, 24):
         values.append({
@@ -648,7 +647,7 @@ def test_noaa_gfs_stratosphere_ingestion_persists_global_forecast_diagnostics(mo
     monkeypatch.setattr(scheduler, "fetch_stratospheric_forecast",
                         lambda **kwargs: asyncio.sleep(0, result=bundle))
     monkeypatch.setattr(scheduler, "persist_stratospheric_bundle",
-                        lambda value: {"persisted": True, "status": "PERSISTED", "values": 64})
+                        lambda value: {"persisted": True, "status": "PERSISTED", "values": 60})
     captured = []
     monkeypatch.setattr(scheduler.continuous_store, "put",
                         lambda source, payload, **kwargs: captured.append((source, payload, kwargs)))

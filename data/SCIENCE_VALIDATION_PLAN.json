@@ -63,9 +63,9 @@
     },
     {
       "id": "ARAGON_AVALANCHE_BULLETIN",
-      "state": "UNAVAILABLE_HTTP_404",
-      "evidence": "CAAML endpoint returned HTTP 404; 0 bulletins persisted.",
-      "limitation": "Regional bulletin adapter exists, but no current avalanche labels or event observations are available."
+      "state": "UNAVAILABLE_PRIMARY_404_MULTILINGUAL_FALLBACK_IMPLEMENTED_PENDING_DEPLOY",
+      "evidence": "Latest production snapshot returned HTTP 404 for the Spanish CAAML URL. This PR adds fallback across the seven official language URLs published by Aragón; CI tests verify Spanish-404/English-success and all-languages-404 behaviour. No live fallback result is claimed yet.",
+      "limitation": "No live CAAML payload has yet been parsed or persisted. Regional danger bulletins are not observed avalanche event labels and are not piste-specific. The open-data page does not clearly specify a data reuse licence; commercial rights remain under review."
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
@@ -77,7 +77,7 @@
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
       "state": "LIVE_RUNTIME_JSONB_ARCHIVE",
       "evidence": "Neon runtime verified 2026-12-24T22:15:33Z: status ONLINE; AO, NAO and PNA archived together in continuous_feed_snapshots; latest common date 2026-12-22 (age 2 days); 4,520,273 serialized payload characters; per-index SHA-256 values were verified in the prior Neon snapshot. Render now runs main commit 33cd0e858f2721840af3ec2adf16e9544919b45e.",
-      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. PR #310 proposes a 24-hour successful-refresh interval plus a 15-minute durable request lock so failed fetches can retry; not merged or deployed. These are tropospheric covariates, not formal SSW diagnostics."
+      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. This PR adds a 24-hour successful-refresh interval plus a 15-minute durable request lock; after deployment, runtime cadence must be verified. AO/NAO/PNA remain tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -268,9 +268,9 @@
       "name": "Freeze source and evidence inventory",
       "status": "IN_PROGRESS",
       "tasks": [
-        "Resolve NOAA GFS NOMADS empty HTTP 200 response after PR #306 deployment; verify available cycle, exact pgrb2b filename/filter parameters and non-empty GRIB before decoding/persisting.",
-        "Normalize the already-live NOAA CPC AO/NAO/PNA archive into a queryable daily table with per-series hashes, dates and provenance; implement the persisted 24-hour cooldown after PR #310 passes CI.",
-        "Fix official Aragón CAAML URL/feed and verify a current timestamped bulletin; otherwise retain UNAVAILABLE.",
+        "Deploy the primary pgrb2 0.25-degree GFS filter, try up to 30 hours of cycles and inspect byte/header/URL diagnostics; require non-empty GRIB before decoding/persisting.",
+        "Verify the CPC 24-hour successful-refresh interval and 15-minute durable request lock after deployment; normalize the live AO/NAO/PNA archive into a queryable daily table with per-series hashes and provenance.",
+        "Deploy and verify the seven-language official CAAML fallback; require a current parsed bulletin and explicit rights metadata, otherwise retain UNAVAILABLE.",
         "Resolve AEMET station API key and validate station 9445L/9451F timestamps, units, QC and terms.",
         "Verify SAIH/ERHIN actual station readings and data timestamps; distinguish basin summaries from point observations.",
         "Capture legal terms and attribution per product; no commercial activation on public access alone."
@@ -426,9 +426,14 @@
   ],
   "pending_fixes": [
     {
-      "pull_request": 308,
-      "status": "SUPERSEDED_BY_PR313_PRIMARY_PRODUCT_CHANGE",
-      "purpose": "Switch to primary pgrb2 0.25-degree filter and extend cycle fallback; incorporated into PR #313."
+      "pull_request": 310,
+      "status": "INCLUDED_IN_PR313_PENDING_CI_AND_DEPLOY",
+      "purpose": "24-hour successful refresh and 15-minute request lock for CPC AO/NAO/PNA archive."
+    },
+    {
+      "pull_request": 314,
+      "status": "INCLUDED_IN_PR313_PENDING_CI_AND_DEPLOY",
+      "purpose": "Seven-language official CAAML fallback; no synthetic bulletin values."
     }
   ]
 }

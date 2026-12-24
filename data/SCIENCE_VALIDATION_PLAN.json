@@ -77,7 +77,7 @@
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
       "state": "CODE_MERGED_CI_PASSED_RUNTIME_UNVERIFIED",
       "evidence": "PR #302 merged; parser, persistence and ingestion tests passed CI.",
-      "limitation": "Live retrieval and persistence not yet verified; AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "limitation": "Live retrieval/persistence in Render not yet verified. Current implementation stores full histories inside the continuous-feed JSON snapshot; a normalized, queryable daily observation table is still pending. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -116,7 +116,8 @@
     "erhin_observation": 0,
     "stratospheric_forecast_run": 0,
     "stratospheric_forecast_value": 0,
-    "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent."
+    "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent.",
+    "normalized_climate_index_observation_table": "NOT_CREATED"
   },
   "existing_code_and_tests": [
     {
@@ -346,7 +347,12 @@
       "action": "No production code merged from #304; retain closed PR history."
     },
     "deletion_policy": "Delete only code proven unreachable, unreferenced and superseded after tests and runtime checks. Do not delete historical source records, raw snapshots, manifests, backtest reports or failed acquisition evidence; mark them superseded so provenance remains auditable.",
-    "confirmed_code_deletions": []
+    "confirmed_code_deletions": [],
+    "open_fix": {
+      "number": 305,
+      "status": "OPEN_AT_SNAPSHOT",
+      "purpose": "Correct NOAA NOMADS GFS 10 hPa filter request and expose bounded response diagnostics; fast CI and branch MVP validation passed, browser E2E still running."
+    }
   },
   "validation_gate_policy": {
     "validated_only_if": "Every required evidence flag is true; the target's primary skill score against the frozen baseline is positive; its 95% confidence interval lower bound is greater than zero; sample size is positive; dataset and evidence-manifest SHA-256 values are valid; model version, code commit and evaluation period are recorded.",

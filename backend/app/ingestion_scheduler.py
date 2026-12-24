@@ -814,7 +814,8 @@ async def ingestion_status():
             "nwp_persistence": nwp_status,
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),
             "saih_feed_configured": bool(SAIH_URL),
-            "ecmwf_open_data_enabled": os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},\n            "gfs_stratosphere_enabled": os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}}
+            "ecmwf_open_data_enabled": os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
+            "gfs_stratosphere_enabled": os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}}
 
 
 @router.post("/run")

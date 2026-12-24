@@ -237,7 +237,7 @@ def build_readiness_report(plan: dict, runtime: dict, backtest: dict) -> dict:
             {"stratospheric_runs": strato_runs, "cpc_runtime_record": bool(cpc)},
         ),
     }
-    validated = all(gates[key]["status"] == "ACHIEVED" for key in (
+    validated = backtest_ready and all(gates[key]["status"] == "ACHIEVED" for key in (
         "CALIBRATION", "SEALED_OUT_OF_SAMPLE", "VALIDATED_FOR_DECLARED_SCOPE"
     ))
     return {

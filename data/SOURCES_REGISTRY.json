@@ -2152,6 +2152,44 @@
       "license": "NOAA/NCEP public data; terms/attribution review",
       "endpoint": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
       "state": "DEGRADED"
+    },
+    {
+      "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
+      "name": "NOAA CPC daily AO, NAO and PNA indices",
+      "owner": "NOAA Climate Prediction Center",
+      "class": [
+        "TROPOSPHERIC_TELECONNECTION_INDEX",
+        "CLIMATE_COVARIATE"
+      ],
+      "url": "https://ftp.cpc.ncep.noaa.gov/cwlinks/",
+      "public_reference": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/ao_index.html",
+      "coverage": "Northern Hemisphere daily indices; AO and NAO from 1950, PNA from 1950 as published by CPC",
+      "access": "Public CSV archives",
+      "resolution": "Daily hemispheric circulation indices",
+      "cadence": "Daily; source update time must be monitored",
+      "license_status": "PUBLIC_DATA_TERMS_AND_COMMERCIAL_REUSE_REVIEW_REQUIRED",
+      "commercial_use": "Do not assume commercial rights from public accessibility; verify applicable NOAA/CPC terms before commercial activation.",
+      "status": "DISCOVERED",
+      "limits": [
+        "AO/NAO/PNA are tropospheric teleconnection indices, not direct stratospheric polar-vortex diagnostics",
+        "not 10 hPa zonal-mean wind, polar-cap temperature, or formal major sudden stratospheric warming classification",
+        "not regional Pyrenees snowfall observations or deterministic forecasts",
+        "candidate predictors only; incremental value requires chronological out-of-sample validation"
+      ],
+      "commercial_classification": "REVIEW_REQUIRED",
+      "source_type": "CLIMATE_INDEX",
+      "frequency": "Daily",
+      "latency": "Source-dependent; measured at runtime",
+      "unit": "Standardized dimensionless index",
+      "license": "PUBLIC_DATA_TERMS_AND_COMMERCIAL_REUSE_REVIEW_REQUIRED",
+      "endpoint": "https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.ao.cdas.z1000.19500101_current.csv",
+      "state": "DEGRADED",
+      "technical_status": "ADAPTER_AND_TESTS_ADDED; LIVE_ACQUISITION_NOT_YET_VERIFIED",
+      "runtime_evidence": {
+        "limitations": [
+          "Code presence and fixture tests do not establish live acquisition or predictive value."
+        ]
+      }
     }
   ],
   "required_runtime_catalog": [

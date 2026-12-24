@@ -607,7 +607,7 @@ async def _worker_loop() -> None:
     last_weather = 0.0
     last_observation = 0.0
     last_satellite = 0.0
-    last_metno = 0.0
+    last_metno = time.monotonic() - METNO_INTERVAL
     # Startup grace period avoids coupling application readiness to remote providers.
     if _stop_event is not None:
         try:

@@ -50,7 +50,10 @@ def zonal_row_diagnostics(latitudes, longitudes, values, *, target_lat=TARGET_LA
     """Return full-zonal row statistics; reject partial or duplicate longitude coverage."""
     if not (len(latitudes) == len(longitudes) == len(values)) or len(values) == 0:
         raise ValueError("stratosphere_grid_arrays_inconsistent")
-    valid_lats = [float(x) for x in latitudes if math.isfinite(float(x))]\n    if not valid_lats:\n        raise ValueError("stratosphere_grid_latitudes_missing")\n    nearest_lat = min(valid_lats, key=lambda x: abs(x - target_lat))
+    valid_lats = [float(x) for x in latitudes if math.isfinite(float(x))]
+    if not valid_lats:
+        raise ValueError("stratosphere_grid_latitudes_missing")
+    nearest_lat = min(valid_lats, key=lambda x: abs(x - target_lat))
     if abs(nearest_lat - target_lat) > 0.13:
         raise ValueError("stratosphere_target_latitude_not_resolved")
     row = []

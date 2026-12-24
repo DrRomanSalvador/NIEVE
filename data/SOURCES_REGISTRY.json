@@ -2134,7 +2134,7 @@
       "cadence": "Six-hourly model cycles when published; up to 15-day IFS forecast horizon",
       "license_status": "CC_BY_4_0_WITH_ECMWF_TERMS_AND_ATTRIBUTION",
       "commercial_use": "ECMWF Open Data is published under CC BY 4.0 with ECMWF Terms of Use; attribution and terms must be preserved.",
-      "status": "DEGRADED",
+      "status": "TECHNICAL_PROBE",
       "limits": [
         "global stratospheric circulation indicator, not local Pyrenees weather",
         "forecast 60N/10hPa zonal-mean wind reversal is not confirmation of a major SSW",

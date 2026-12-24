@@ -79,6 +79,12 @@ def assess_target(
             if float(skill["ci95_lower"]) <= 0:
                 blockers.append("skill_ci95_lower_not_above_zero")
 
+    if target_id in {"extreme_snowfall", "avalanche_activity", "stratospheric_regime"}:
+        for field in ("positive_cases", "negative_cases"):
+            value = supplied.get(field)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                blockers.append(f"event_class_count_not_positive_integer:{field}")
+
     return {
         "target": target_id,
         "status": "VALIDATED_FOR_SCOPE" if not blockers else "NOT_VALIDATED",

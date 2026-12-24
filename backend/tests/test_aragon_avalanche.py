@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from datetime import datetime, timezone
 
 import pytest
@@ -83,6 +84,7 @@ from app.aragon_avalanche import _source_error_code
     (UnicodeDecodeError("utf-8", b"\\xff", 0, 1, "invalid start byte"),
      "SOURCE_ENCODING_ERROR", None),
     (ValueError("aragon_caaml_xml_invalid"), "ARAGON_CAAML_XML_INVALID", None),
+    (ValueError("aragon_caaml_xml_encoding_invalid"), "ARAGON_CAAML_XML_ENCODING_INVALID", None),
 ])
 def test_source_failure_diagnostics_are_bounded(exc, expected, http_status):
     assert _source_error_code(exc) == (expected, http_status)
@@ -120,7 +122,11 @@ def test_aragon_bulletin_commercial_fetch_requires_explicit_permission_flag(monk
 
     class FakeResponse:
         content = FIXTURE.encode("utf-8")
-        text = FIXTURE
+        @property
+        def text(self):
+            raise AssertionError("HTTP response text decoding must not be used for CAAML")
+
+        encoding = "utf-8"
         status_code = 200
 
         def raise_for_status(self):
@@ -183,3 +189,64 @@ def test_noncommercial_prototype_does_not_claim_commercial_reuse_permission(monk
     assert result["runtime_mode"] == "NONCOMMERCIAL_PROTOTYPE"
     assert result["commercial_reuse_authorized"] is False
     assert result["commercial_reuse_status"] == "NOT_AUTHORIZED"
+
+
+def test_aragon_caaml_uses_xml_declared_encoding_and_hashes_original_bytes():
+    xml = FIXTURE.replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+    xml = xml.replace("<Bulletin>", "<Bulletin><description>nieveñ</description>")
+    payload = xml.encode("iso-8859-1")
+    result = parse_aragon_avalanche_caaml(payload)
+
+    assert result["status"] == "AVAILABLE"
+    assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_aragon_caaml_uses_http_charset_when_xml_declaration_is_absent():
+    xml = FIXTURE.replace('<?xml version="1.0" encoding="UTF-8"?>', "")
+    xml = xml.replace("<Bulletin>", "<Bulletin><description>nieveñ</description>")
+    payload = xml.encode("iso-8859-1")
+    result = parse_aragon_avalanche_caaml(payload, fallback_encoding="iso-8859-1")
+
+    assert result["status"] == "AVAILABLE"
+    assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_fetch_aragon_bulletin_uses_raw_bytes_when_http_text_decoder_fails(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    monkeypatch.delenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", raising=False)
+    xml = FIXTURE.replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+    xml = xml.replace("<Bulletin>", "<Bulletin><description>nieveñ</description>")
+    payload = xml.encode("iso-8859-1")
+
+    class FakeResponse:
+        content = payload
+        encoding = "utf-8"  # XML declaration takes precedence over this HTTP hint.
+        status_code = 200
+
+        @property
+        def text(self):
+            raise UnicodeDecodeError("utf-8", payload, 0, 1, "invalid start byte")
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            assert url == "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+            return FakeResponse()
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "AVAILABLE"
+    assert result["bulletins"]
+    assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()

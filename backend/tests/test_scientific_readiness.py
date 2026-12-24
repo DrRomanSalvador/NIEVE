@@ -43,3 +43,27 @@ def test_bulletin_does_not_become_avalanche_event_training_labels():
 def test_mislabelled_validation_artifact_cannot_override_missing_pairs():
     report = build_readiness_report(_plan(), {"continuous_feeds": [], "table_counts": {}, "nwp_runs_by_model": []}, _backtest(achieved=True))
     assert report["overall_status"] == "SCIENTIFIC_VALIDATION_BLOCKED"
+
+
+
+def test_noaa_cpc_runtime_requires_all_three_archived_series_hashes():
+    indices = {
+        name: {"payload_sha256": (str(index + 1) * 64), "count": 1,
+               "values": [{"date": "2026-12-22", "value": 0.1}]}
+        for index, name in enumerate(("AO", "NAO", "PNA"))
+    }
+    feed = {
+        "source": "noaa_cpc_daily_teleconnections",
+        "status": "ONLINE",
+        "last_success_at": "2026-12-24T22:08:18Z",
+        "payload_json": {"indices": indices},
+        "extra_json": {"indices": ["AO", "NAO", "PNA"]},
+    }
+    report = build_readiness_report(
+        _plan(), {"continuous_feeds": [feed], "table_counts": {}, "nwp_runs_by_model": []},
+        _backtest(),
+    )
+    runtime = report["sources"]["NOAA_CPC_DAILY_TELECONNECTIONS"]["runtime"]["noaa_cpc_daily_teleconnections"]
+    assert runtime["runtime_verified"] is True
+    assert runtime["payload_sha256_present"] is True
+    assert report["gates"]["TROPOSPHERIC_TELECONNECTION_ARCHIVE"]["status"] == "PARTIAL"

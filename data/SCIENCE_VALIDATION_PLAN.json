@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:07:45Z",
-  "main_commit_at_snapshot": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
+  "as_of_utc": "2026-12-24T22:15:53Z",
+  "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -69,15 +69,15 @@
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
-      "state": "UNAVAILABLE_NON_GRIB_RESPONSE",
-      "evidence": "Acquisition attempted 18Z and 12Z candidates; NOMADS returned non-GRIB payload; dedicated tables exist but contain 0 runs and 0 values.",
-      "limitation": "No 10 hPa diagnostics are persisted yet. PR #306 is merged into main (commit e411d8c); Render still runs f51c75f, so the acquisition fix has not yet been deployed or re-tested live."
+      "state": "UNAVAILABLE_EMPTY_NOMADS_RESPONSE_AFTER_DEPLOY",
+      "evidence": "PR #306 is now deployed in Render main commit 33cd0e858f2721840af3ec2adf16e9544919b45e. Runtime acquisition retried at 2026-12-24T22:15:53Z; NOMADS returned HTTP 200 with an empty body for candidate cycles, no GRIB signature, no successful run and no persisted values. Neon tables remain 0 runs / 0 values.",
+      "limitation": "The empty response remains unresolved after deployment. The adapter uses the secondary-variable pgrb2b stream; NOAA NCO inventory distinguishes pgrb2 and pgrb2b streams. Verify actual available date/cycle, exact filter CGI parameters and full GRIB response before decoder/persistence validation."
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
-      "state": "CODE_MERGED_CI_PASSED_RUNTIME_UNVERIFIED",
-      "evidence": "PR #302 merged; parser, persistence and ingestion tests passed CI.",
-      "limitation": "Live retrieval/persistence in Render not yet verified. Current implementation stores full histories inside the continuous-feed JSON snapshot; a normalized, queryable daily observation table is still pending. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "state": "LIVE_RUNTIME_JSONB_ARCHIVE",
+      "evidence": "Neon runtime verified 2026-12-24T22:15:33Z: status ONLINE; AO, NAO and PNA archived together in continuous_feed_snapshots; latest common date 2026-12-22 (age 2 days); 4,520,273 serialized payload characters; per-index SHA-256 values were verified in the prior Neon snapshot. Render now runs main commit 33cd0e858f2721840af3ec2adf16e9544919b45e.",
+      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. PR #310 proposes a persisted 24-hour cooldown and is awaiting CI; not merged or deployed. These are tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -108,7 +108,7 @@
     "project": "Neon Free — NIEVE production branch",
     "nwp_forecast_run": 6,
     "nwp_forecast_value": 1116,
-    "continuous_feed_snapshots": 15,
+    "continuous_feed_snapshots": 16,
     "normalized_observation": 0,
     "weather_snapshot": 0,
     "weather_snapshot_hourly": 0,
@@ -117,7 +117,28 @@
     "stratospheric_forecast_run": 0,
     "stratospheric_forecast_value": 0,
     "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent.",
-    "normalized_climate_index_observation_table": "NOT_CREATED"
+    "normalized_climate_index_observation_table": "NOT_CREATED",
+    "noaa_cpc_daily_teleconnections": {
+      "status": "ONLINE",
+      "last_success_at": "2026-12-24T22:15:33Z",
+      "latest_common_date": "2026-12-22",
+      "age_days": 2,
+      "indices": [
+        "AO",
+        "NAO",
+        "PNA"
+      ],
+      "payload_json_characters": 4520273,
+      "storage": "JSONB snapshot; no normalized daily table"
+    },
+    "noaa_gfs_stratosphere_10hpa": {
+      "status": "UNAVAILABLE",
+      "last_attempt_at": "2026-12-24T22:15:53Z",
+      "http_status": 200,
+      "response_body": "empty",
+      "persisted_runs": 0,
+      "persisted_values": 0
+    }
   },
   "existing_code_and_tests": [
     {
@@ -246,9 +267,9 @@
       "name": "Freeze source and evidence inventory",
       "status": "IN_PROGRESS",
       "tasks": [
-        "Resolve NOAA GFS NOMADS acquisition and persist failure/success evidence.",
-        "Deploy PR #302 and verify NOAA CPC AO/NAO/PNA live fetch, payload hashes, date coverage and database persistence.",
-        "Fix official Aragón CAAML URL/feed and verify a current signed/timestamped bulletin; otherwise retain UNAVAILABLE.",
+        "Resolve NOAA GFS NOMADS empty HTTP 200 response after PR #306 deployment; verify available cycle, exact pgrb2b filename/filter parameters and non-empty GRIB before decoding/persisting.",
+        "Normalize the already-live NOAA CPC AO/NAO/PNA archive into a queryable daily table with per-series hashes, dates and provenance; implement the persisted 24-hour cooldown after PR #310 passes CI.",
+        "Fix official Aragón CAAML URL/feed and verify a current timestamped bulletin; otherwise retain UNAVAILABLE.",
         "Resolve AEMET station API key and validate station 9445L/9451F timestamps, units, QC and terms.",
         "Verify SAIH/ERHIN actual station readings and data timestamps; distinguish basin summaries from point observations.",
         "Capture legal terms and attribution per product; no commercial activation on public access alone."
@@ -352,15 +373,23 @@
     "confirmed_code_deletions": [],
     "open_fix": {
       "number": 306,
-      "status": "MERGED",
+      "status": "MERGED_AND_DEPLOYED_BUT_RUNTIME_STILL_UNAVAILABLE",
       "merge_commit": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
-      "purpose": "Added explicit empty subregion, bounded HTTP diagnostics and 10-second pacing. Live acquisition must be re-tested after deployment."
+      "purpose": "Added explicit empty subregion, bounded HTTP diagnostics and 10-second pacing. Live acquisition must be re-tested after deployment.",
+      "deployment_commit": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+      "last_runtime_attempt_utc": "2026-12-24T22:15:53Z",
+      "runtime_result": "HTTP 200 empty body; no GRIB; 0 persisted runs/values"
     },
     "merged_diagnostic_pr": {
       "number": 304,
       "status": "MERGED",
       "merge_commit": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f",
       "action": "Its bounded non-GRIB response diagnostics are in main; retain the code."
+    },
+    "pending_noaa_cpc_cooldown": {
+      "pull_request": 310,
+      "status": "OPEN_CI_IN_PROGRESS",
+      "purpose": "Persisted 24-hour acquisition cooldown; not yet merged or deployed."
     }
   },
   "validation_gate_policy": {
@@ -371,5 +400,5 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f"
+  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e"
 }

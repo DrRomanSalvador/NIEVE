@@ -64,10 +64,10 @@ def test_bundle_requires_all_leads_and_global_support():
             })
     bundle = {
         "status":"AVAILABLE","persistable":True,"source_id":sf.SOURCE_ID,
-        "model_id":"ifs","stream":"oper","product_type":"fc",
+        "model_id":"gfs","stream":"pgrb2_0p25","product_type":"forecast",
         "run_issued_at_utc":"2026-12-24T12:00:00+00:00",
         "retrieved_at_utc":"2026-12-24T20:00:00+00:00","raw_sha256":"a"*64,"raw_bytes":123,
-        "source_url":sf.SOURCE_URL,"transport_mirror":"google",
+        "source_url":sf.SOURCE_URL,"transport_mirror":"nomads",
         "license_status":sf.LICENSE_STATUS,"attribution":sf.ATTRIBUTION,
         "spatial_support":"GLOBAL_ZONAL_CIRCLE_60N_10HPA","level_hpa":10,
         "values":values,

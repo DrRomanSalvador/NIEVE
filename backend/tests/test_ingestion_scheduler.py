@@ -478,7 +478,8 @@ def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch,
 
 
 def test_ecmwf_persists_nwp_values_in_degraded_mode_without_raw_archive(monkeypatch):
-    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+    monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "false")
     monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "false")
     monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
     monkeypatch.delenv("ECMWF_RAW_ARCHIVE_DIR", raising=False)

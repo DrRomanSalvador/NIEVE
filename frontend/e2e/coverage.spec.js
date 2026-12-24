@@ -35,7 +35,7 @@ test("coverage disclosure reports both resorts and unverified per-piste fields",
     "Inventario declarado: 3 pistas (2 Formigal; 1 Panticosa) en 3 sectores."
   );
   await expect(page.locator("#coverage-gaps")).toContainText(
-    "Panticosa está incluida en el inventario declarado (1 pista); cobertura meteorológica: no configurada."
+    "Panticosa está incluida en el inventario declarado (1 pista); API meteorológica configurada, disponibilidad en vivo no verificada en esta vista."
   );
   await expect(page.locator("#coverage-gaps")).toContainText("Geometría GIS individual no verificada: 3 de 3 registros.");
   await expect(page.locator("#coverage-gaps")).toContainText("Cotas individuales no verificadas: 3 de 3 registros.");

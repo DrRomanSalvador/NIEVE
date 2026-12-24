@@ -290,3 +290,41 @@ def test_fetch_aragon_bulletin_uses_http_content_type_charset_without_xml_declar
 
     assert result["status"] == "AVAILABLE"
     assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_aragon_fetch_reports_safe_stage_for_response_header_decode_failure(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    monkeypatch.delenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", raising=False)
+
+    class FakeResponse:
+        content = FIXTURE.encode("utf-8")
+        status_code = 200
+
+        @property
+        def headers(self):
+            raise UnicodeDecodeError("ascii", b"\\xff", 0, 1, "invalid header byte")
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            return FakeResponse()
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "UNAVAILABLE"
+    assert result["error_code"] == "SOURCE_ENCODING_ERROR"
+    assert result["error_stage"] == "response_headers"
+    assert result["error_type"] == "UnicodeDecodeError"
+    assert result["encoding_diagnostic"]["encoding"] == "ascii"

@@ -226,7 +226,11 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
     response.raise_for_status()
     content = response.content
     if not content.startswith(b"GRIB") or len(content) < 100:
-        raise ValueError("gfs_nomads_filter_returned_non_grib")
+        preview = content[:400].decode("utf-8", errors="replace").replace("\\n", " ")[:300]
+        content_type = response.headers.get("content-type", "unknown")
+        raise ValueError(
+            f"gfs_nomads_filter_returned_non_grib content_type={content_type}; preview={preview!r}"
+        )
     return content
 
 

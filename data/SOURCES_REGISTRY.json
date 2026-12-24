@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-19",
+  "updated_at_utc": "2026-12-24",
   "policy": {
     "substitute_private_data_with_public_sources": true,
     "never_relabel_public_data_as_aramon_internal": true,
@@ -1796,6 +1796,40 @@
       "unit": "CAP warning events with severity, urgency, certainty, affected area and validity timestamps",
       "license": "OFFICIAL_PUBLIC_FEED_REUSE_TERMS_REVIEW_REQUIRED",
       "endpoint": "https://www.aemet.es/es/rss_info/avisos/arn",
+      "state": "DEGRADED"
+    },
+    {
+      "id": "MET_NO_LOCATIONFORECAST",
+      "name": "MET Norway Locationforecast 2.0",
+      "owner": "Norwegian Meteorological Institute",
+      "class": [
+        "WEATHER_FORECAST",
+        "GLOBAL_NWP"
+      ],
+      "url": "https://api.met.no/weatherapi/locationforecast/2.0/documentation",
+      "public_reference": "https://api.met.no/weatherapi/locationforecast/2.0/documentation",
+      "coverage": "Global; queried at Formigal and Panticosa resort reference coordinates",
+      "access": "Public API; no API key; User-Agent must identify the application and provide a contact URL",
+      "resolution": "Provider-native hourly then 6-hour intervals; global ECMWF HRES approximately 9 km",
+      "cadence": "Global forecasts updated four times daily; identical requests must not be repeated more often than every three hours",
+      "license_status": "CC_BY_4_0",
+      "commercial_use": "Commercial use permitted under CC BY 4.0 with attribution; API terms require identified User-Agent, caching and reasonable traffic",
+      "status": "DISCOVERED",
+      "limits": [
+        "Global HRES is approximately 9 km and may be too coarse for complex Pyrenean terrain",
+        "Forecast uses ECMWF HRES and is not an independent NWP model from ECMWF",
+        "No piste-level snow depth, snow water equivalent or avalanche danger",
+        "Provider-native temporal resolution changes from hourly to six-hour intervals; no hourly interpolation is performed",
+        "No local DEM elevation is supplied; provider global topography is used"
+      ],
+      "commercial_classification": "OK_COMMERCIAL",
+      "technical_status": "ADAPTER_PRESENT_RUNTIME_INGEST_AND_LATENCY_NOT_VERIFIED",
+      "source_type": "FORECAST",
+      "frequency": "Six-hourly acquisition",
+      "latency": "NOT_MEASURED",
+      "unit": "Temperature °C; precipitation mm per provider period; wind m/s; humidity %; pressure hPa",
+      "license": "CC BY 4.0",
+      "endpoint": "https://api.met.no/weatherapi/locationforecast/2.0/complete",
       "state": "DEGRADED"
     }
   ],

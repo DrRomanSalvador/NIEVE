@@ -63,9 +63,9 @@
     },
     {
       "id": "ARAGON_AVALANCHE_BULLETIN",
-      "state": "UNAVAILABLE_HTTP_404_MULTILINGUAL_FALLBACK_PENDING",
-      "evidence": "Latest production Spanish CAAML URL returned HTTP 404. PR #314 implements fallback across seven official language URLs and has passed backend/branch CI and browser E2E; it is not yet merged/deployed.",
-      "limitation": "No live CAAML payload is parsed/persisted. Regional danger bulletin is not an observed avalanche event inventory or piste-specific hazard label."
+      "state": "UNAVAILABLE_PRIMARY_404_MULTILINGUAL_FALLBACK_IN_THIS_PR",
+      "evidence": "Latest production Spanish CAAML URL returned HTTP 404. This PR includes fallback across the seven official language URLs published by Aragón; CI tests verify Spanish-404/English-success and all-languages-404 behaviour. No live fallback result is claimed until deployed.",
+      "limitation": "No live CAAML payload has yet been parsed or persisted. Regional danger bulletins are not observed avalanche event labels and are not piste-specific. The open-data page does not clearly specify a data reuse licence; commercial rights remain under review."
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
@@ -77,7 +77,7 @@
       "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
       "state": "LIVE_FETCH_AND_SNAPSHOT_PERSISTED",
       "evidence": "Neon runtime snapshot ONLINE at 2026-12-24T22:24:37.196Z: AO 28,114 daily values, NAO 28,113 and PNA 28,113; coverage 1950-01-01 to common latest date 2026-12-22; 4,520,273 serialized payload characters and per-index SHA-256 values.",
-      "limitation": "Full histories remain in continuous_feed_snapshots.payload_json; no normalized daily index table, no raw artifact archive beyond payload hashes and no predictive validation. PR #316 adds 24-hour successful-refresh interval plus 15-minute durable request lock; not yet merged/deployed. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "limitation": "Full histories remain in continuous_feed_snapshots.payload_json; no normalized daily SQL table exists. This PR adds a 24-hour successful-refresh interval and 15-minute durable request lock; runtime cadence must be verified after deployment. AO/NAO/PNA remain tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -411,14 +411,9 @@
       "purpose": "Correct ecCodes Python array API and decode 10 hPa global GFS fields."
     },
     {
-      "pull_request": 316,
-      "status": "OPEN_PENDING_REBASE",
-      "purpose": "24-hour successful refresh and 15-minute durable request lock for CPC AO/NAO/PNA."
-    },
-    {
-      "pull_request": 314,
-      "status": "OPEN_PENDING_REBASE",
-      "purpose": "Seven-language official CAAML fallback."
+      "pull_request": 317,
+      "status": "OPEN_CI_IN_PROGRESS",
+      "purpose": "Correct ecCodes decoder contract, switch to narrow 60N global band, add CPC cooldown and CAAML multilingual fallback, and preserve scientific evidence gates."
     }
   ]
 }

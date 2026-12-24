@@ -172,8 +172,9 @@
         <p id="metno-forecast-provenance" class="muted">Fuente, modelo, resolución y vigencia pendientes de consulta.</p>
         <div class="table-scroll" role="region" aria-label="Tabla desplazable de previsión MET Norway" tabindex="0">
           <table id="metno-forecast-table">
-            <thead><tr><th>Hora local</th><th>Temperatura</th><th>Precipitación / intervalo</th><th>Viento</th><th>Humedad</th><th>Nubosidad</th></tr></thead>
-            <tbody id="metno-forecast-rows"><tr><td colspan="6">Sin datos consultados.</td></tr></tbody>
+            <caption>Pronóstico meteorológico MET Norway por intervalo de validez</caption>
+            <thead><tr><th scope="col">Hora local</th><th scope="col">Temperatura</th><th scope="col">Precipitación / intervalo</th><th scope="col">Viento</th><th scope="col">Humedad</th><th scope="col">Nubosidad</th></tr></thead>
+            <tbody id="metno-forecast-rows"></tbody>
           </table>
         </div>
         <p class="model-warning">Pronóstico global ECMWF HRES distribuido por MET Norway (aprox. 9 km), no por pista. La precipitación conserva el intervalo nativo de 1 o 6 horas: no se interpreta como nevada, espesor o SWE. No informa estratigrafía ni peligro de aludes.</p>

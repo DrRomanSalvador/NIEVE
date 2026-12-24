@@ -24,6 +24,15 @@ def load_science_plan(path: str | Path | None = None) -> dict[str, Any]:
     return plan
 
 
+def _is_finite_numeric(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
+
+
 def assess_target(
     target_id: str,
     evidence: Mapping[str, Any] | None,
@@ -70,20 +79,25 @@ def assess_target(
             blockers.append(f"primary_skill_metric_mismatch:expected_{expected_metric}")
         for key in ("value", "ci95_lower"):
             value = skill.get(key)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            if not _is_finite_numeric(value):
                 blockers.append(f"primary_skill_{key}_invalid")
-        if isinstance(skill.get("value"), (int, float)) and not isinstance(skill.get("value"), bool):
-            if float(skill["value"]) <= 0:
-                blockers.append("primary_skill_not_positive")
-        if isinstance(skill.get("ci95_lower"), (int, float)) and not isinstance(skill.get("ci95_lower"), bool):
-            if float(skill["ci95_lower"]) <= 0:
-                blockers.append("skill_ci95_lower_not_above_zero")
+        if _is_finite_numeric(skill.get("value")) and float(skill["value"]) <= 0:
+            blockers.append("primary_skill_not_positive")
+        if _is_finite_numeric(skill.get("ci95_lower")) and float(skill["ci95_lower"]) <= 0:
+            blockers.append("skill_ci95_lower_not_above_zero")
 
     if target_id in {"extreme_snowfall", "avalanche_activity", "stratospheric_regime"}:
+        event_counts = {}
         for field in ("positive_cases", "negative_cases"):
             value = supplied.get(field)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 blockers.append(f"event_class_count_not_positive_integer:{field}")
+            else:
+                event_counts[field] = value
+        if (len(event_counts) == 2 and isinstance(sample_size, int)
+                and not isinstance(sample_size, bool)
+                and sum(event_counts.values()) > sample_size):
+            blockers.append("event_class_counts_exceed_sample_size")
 
     return {
         "target": target_id,

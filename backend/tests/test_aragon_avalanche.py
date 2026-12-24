@@ -420,3 +420,47 @@ def test_aragon_bulletin_falls_back_to_official_english_xml_after_spanish_404(mo
         "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
         "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_en.xml",
     ]
+
+
+
+def test_aragon_bulletin_remains_unavailable_when_all_official_languages_return_404(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    calls = []
+
+    class NotFoundResponse:
+        status_code = 404
+        headers = {}
+
+        def __init__(self, url):
+            self.url = url
+
+        def raise_for_status(self):
+            request = httpx.Request("GET", self.url)
+            response = httpx.Response(404, request=request)
+            raise httpx.HTTPStatusError("not found", request=request, response=response)
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            calls.append(url)
+            return NotFoundResponse(url)
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "UNAVAILABLE"
+    assert result["error_code"] == "SOURCE_HTTP_404"
+    assert result["http_status"] == 404
+    assert len(result["failed_language_attempts"]) == 7
+    assert result["bulletins"] == []
+    assert len(calls) == 7

@@ -131,7 +131,7 @@ Each stage must have tests, documented data rights, sample counts, coverage repo
 
 ## Implemented technical probe: NOAA GFS stratosphere
 
-The current prototype includes an isolated NOAA/NCEP GFS 0.25-degree global pressure-level adapter for 10 hPa. It requests UGRD, TMP and HGT at daily forecast leads from 24 to 360 hours through the NOMADS secondary-variable GRIB filter. The diagnostic layer extracts the full global latitude circle nearest 60°N and stores:
+The current prototype includes an isolated NOAA/NCEP GFS 0.25-degree global pressure-level adapter for 10 hPa. It requests UGRD, TMP and HGT at daily forecast leads from 24 to 360 hours through the NOMADS primary GFS 0.25-degree GRIB filter. The request is narrowed to the 59.875°N–60.125°N band while retaining the complete 0°–359.75° longitude circle. The decoder uses ecCodes array accessors to extract the 60°N zonal diagnostics; persistence remains unverified until a live decoded bundle is stored:
 - zonal-mean zonal wind at 60°N / 10 hPa;
 - zonal-mean temperature at 60°N / 10 hPa;
 - wave-1 and wave-2 geopotential-height amplitudes at 60°N / 10 hPa.

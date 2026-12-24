@@ -443,13 +443,13 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
     source_key = "noaa_gfs_stratosphere_10hpa"
     if os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status(source_key, status="DISABLED",
-                    source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                    source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
                     fetched_at=_now().isoformat(),
                     detail="GFS_STRATOSPHERE_ENABLED is disabled.")
         try:
             continuous_store.put(
                 source_key, None, status="DISABLED",
-                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
                 extra={"reason": "GFS_STRATOSPHERE_ENABLED is disabled"},
             )
         except Exception:
@@ -525,13 +525,13 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
         detail = str(exc)[:240]
         _set_status(
             source_key, status=status,
-            source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+            source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
             fetched_at=_now().isoformat(), error=type(exc).__name__, detail=detail,
         )
         try:
             continuous_store.put(
                 source_key, None, status=status,
-                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
                 extra={"error_type": type(exc).__name__, "detail": detail},
             )
         except Exception:

@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:15:53Z",
-  "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+  "as_of_utc": "2026-12-24T22:24:48.689Z",
+  "main_commit_at_snapshot": "1eeeeb49312d25fb4df22d489ce39cce333f8c4e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -63,21 +63,21 @@
     },
     {
       "id": "ARAGON_AVALANCHE_BULLETIN",
-      "state": "UNAVAILABLE_HTTP_404",
-      "evidence": "CAAML endpoint returned HTTP 404; 0 bulletins persisted.",
-      "limitation": "Regional bulletin adapter exists, but no current avalanche labels or event observations are available."
+      "state": "UNAVAILABLE_PRIMARY_404_MULTILINGUAL_FALLBACK_IN_THIS_PR",
+      "evidence": "Latest production Spanish CAAML URL returned HTTP 404. This PR includes fallback across the seven official language URLs published by Aragón; CI tests verify Spanish-404/English-success and all-languages-404 behaviour. No live fallback result is claimed until deployed.",
+      "limitation": "No live CAAML payload has yet been parsed or persisted. Regional danger bulletins are not observed avalanche event labels and are not piste-specific. The open-data page does not clearly specify a data reuse licence; commercial rights remain under review."
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
-      "state": "UNAVAILABLE_SECONDARY_PRODUCT; PRIMARY_PRODUCT_SELECTED_PENDING_RUNTIME",
-      "evidence": "Latest production attempt at 2026-12-24T22:15:53.919Z returned HTTP 200 application/octet-stream but failed GRIB magic validation for gfs_0p25b; 0 forecast runs and 0 values persisted. NCEP inventory confirms the primary gfs_0p25 product has 10 mb HGT/TMP/UGRD; code switched to primary in pending PR #308.",
-      "limitation": "Primary gfs_0p25 filtered GRIB acquisition, decode and persistence remain unverified. No 10 hPa diagnostics are available in production."
+      "state": "UNAVAILABLE_ECCODES_DECODER_CONTRACT",
+      "evidence": "Render main 1eeeeb4 (PR #312) uses the primary GFS 0.25-degree product. At 2026-12-24T22:24:48.689Z the source advanced past HTTP/GRIB signature validation and failed inside the decoder with 'not enough values to unpack (expected 3, got 1)' from the Python ecCodes call; no run or values were persisted. PR #317 replaces the incorrect tuple assumption with codes_get_array for latitudes, longitudes and values, adds a narrow global 60N latitude band, and fixes the persisted source URL.",
+      "limitation": "The ecCodes fix and narrow-band request are not yet merged/deployed. No 10 hPa diagnostics are persisted. Keep UNAVAILABLE until the live decoder produces complete 60N zonal diagnostics and immutable database values."
     },
     {
       "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
       "state": "LIVE_FETCH_AND_SNAPSHOT_PERSISTED",
-      "evidence": "Runtime snapshot ONLINE at 2026-12-24T22:15:33.651Z; AO 28,114 daily values, NAO 28,113 and PNA 28,113, from 1950-01-01 through common latest date 2026-12-22. AO payload SHA-256 f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d.",
-      "limitation": "Full history remains in continuous_feed_snapshots.payload_json; no normalized daily index table, no raw artifact archive beyond payload hash, and no predictive validation. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "evidence": "Neon runtime snapshot ONLINE at 2026-12-24T22:24:37.196Z: AO 28,114 daily values, NAO 28,113 and PNA 28,113; coverage 1950-01-01 to common latest date 2026-12-22; 4,520,273 serialized payload characters and per-index SHA-256 values.",
+      "limitation": "Full histories remain in continuous_feed_snapshots.payload_json; no normalized daily SQL table exists. This PR adds a 24-hour successful-refresh interval and 15-minute durable request lock; runtime cadence must be verified after deployment. AO/NAO/PNA remain tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -99,9 +99,9 @@
     },
     {
       "id": "OPEN_METEO_FREE_HOSTED_API",
-      "state": "BLOCKED_HTTP_429_SCHEDULER_POLL_REMOVAL_PENDING",
-      "evidence": "Production scheduler received HTTP 429 for Formigal and Panticosa at 2026-12-24T22:15:42Z. The scheduler poll is removed in pending PR #308; legacy manual adapter remains for explicit non-commercial experiments.",
-      "limitation": "Free hosted API is non-commercial only and currently rate-limited; not an active production source. Historical snapshots retained."
+      "state": "BLOCKED_NONCOMMERCIAL_RATE_LIMITED_POLL_REMOVED",
+      "evidence": "PR #312 removed automatic polling of the free hosted Open-Meteo API from the production scheduler after repeated HTTP 429 responses. Historical snapshots remain; the manual legacy adapter is not an active production source.",
+      "limitation": "Free hosted API is non-commercial only and rate-limited; it is not polled by production scheduler. Do not treat cached snapshots as current observations."
     }
   ],
   "database_snapshot": {
@@ -118,7 +118,7 @@
     "stratospheric_forecast_value": 0,
     "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent.",
     "normalized_climate_index_observation_table": "NOT_CREATED",
-    "captured_at_utc": "2026-12-24T22:15:53Z",
+    "captured_at_utc": "2026-12-24T22:24:48.689Z",
     "noaa_cpc_daily_indices": {
       "storage": "continuous_feed_snapshots.payload_json",
       "ao_count": 28114,
@@ -126,8 +126,17 @@
       "pna_count": 28113,
       "first_date": "1950-01-01",
       "latest_common_date": "2026-12-22",
-      "latest_snapshot_at": "2026-12-24T22:15:33.651Z"
-    }
+      "latest_snapshot_at": "2026-12-24T22:24:37.196Z"
+    },
+    "noaa_gfs_stratosphere_10hpa": {
+      "status": "UNAVAILABLE",
+      "last_attempt_at": "2026-12-24T22:24:48.689Z",
+      "http_grib_validation": "PASSED",
+      "decoder_error": "not enough values to unpack (expected 3, got 1)",
+      "persisted_runs": 0,
+      "persisted_values": 0
+    },
+    "open_meteo_scheduler_polling": "REMOVED_BY_PR312"
   },
   "existing_code_and_tests": [
     {
@@ -258,7 +267,7 @@
       "tasks": [
         "Resolve NOAA GFS NOMADS acquisition and persist failure/success evidence.",
         "Deploy PR #302 and verify NOAA CPC AO/NAO/PNA live fetch, payload hashes, date coverage and database persistence.",
-        "Fix official Aragón CAAML URL/feed and verify a current signed/timestamped bulletin; otherwise retain UNAVAILABLE.",
+        "Deploy and verify the seven-language official CAAML fallback (PR #314); keep UNAVAILABLE if all language URLs return 404.",
         "Resolve AEMET station API key and validate station 9445L/9451F timestamps, units, QC and terms.",
         "Verify SAIH/ERHIN actual station readings and data timestamps; distinguish basin summaries from point observations.",
         "Capture legal terms and attribution per product; no commercial activation on public access alone."
@@ -392,7 +401,19 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+  "render_deployed_commit_at_snapshot": "1eeeeb49312d25fb4df22d489ce39cce333f8c4e",
   "source_registry_entry_count": 43,
-  "source_registry_path": "data/SOURCES_REGISTRY.json"
+  "source_registry_path": "data/SOURCES_REGISTRY.json",
+  "pending_fixes": [
+    {
+      "pull_request": 317,
+      "status": "OPEN_CI_IN_PROGRESS",
+      "purpose": "Correct ecCodes Python array API and decode 10 hPa global GFS fields."
+    },
+    {
+      "pull_request": 317,
+      "status": "OPEN_CI_IN_PROGRESS",
+      "purpose": "Correct ecCodes decoder contract, switch to narrow 60N global band, add CPC cooldown and CAAML multilingual fallback, and preserve scientific evidence gates."
+    }
+  ]
 }

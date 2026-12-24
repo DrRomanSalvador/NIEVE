@@ -142,6 +142,10 @@ def test_noaa_gfs_fetch_downloads_10mb_global_fields_and_validates_bundle():
     assert first_params["file"] == "gfs.t12z.pgrb2.0p25.f024"
     assert first_params["lev_10_mb"] == "on"
     assert first_params["subregion"] == ""
+    assert first_params["leftlon"] == "0"
+    assert first_params["rightlon"] == "359.75"
+    assert first_params["toplat"] == "60.125"
+    assert first_params["bottomlat"] == "59.875"
     assert first_params["var_UGRD"] == "on"
     assert first_params["var_TMP"] == "on"
     assert first_params["var_HGT"] == "on"
@@ -223,3 +227,69 @@ def test_nomads_cycle_fallback_and_forecast_steps_are_all_paced(monkeypatch):
     assert len(downloads) == 1 + len(sf.STEPS_HOURS)
     assert len(sleep_calls) == len(sf.STEPS_HOURS)
     assert all(value == 10.0 for value in sleep_calls)
+
+
+def test_decode_global_grib_uses_python_eccodes_array_api(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    class FakeEccodes:
+        def __init__(self):
+            self.read = False
+            self.released = []
+
+        def codes_grib_new_from_file(self, handle):
+            if self.read:
+                return None
+            self.read = True
+            return "grib-handle"
+
+        def codes_get(self, handle, key):
+            return {
+                "shortName": "u",
+                "typeOfLevel": "isobaricInhPa",
+                "level": 10,
+                "endStep": 24,
+                "units": "m s**-1",
+            }[key]
+
+        def codes_get_array(self, handle, key):
+            if key == "latitudes":
+                return [60.0] * 1440
+            if key == "longitudes":
+                return [index * 0.25 for index in range(1440)]
+            if key == "values":
+                return [8.0] * 1440
+            raise KeyError(key)
+
+        def codes_release(self, handle):
+            self.released.append(handle)
+
+    fake = FakeEccodes()
+    monkeypatch.setitem(sys.modules, "eccodes", fake)
+    path = tmp_path / "gfs_f024.grib2"
+    path.write_bytes(b"GRIB" + b"x" * 64)
+
+    rows = sf.decode_global_grib(
+        path, run_issued_at=datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+    )
+
+    assert len(rows) == 1
+    assert rows[0]["parameter"] == "u"
+    assert rows[0]["lead_hours"] == 24
+    assert rows[0]["value"] == pytest.approx(8.0)
+    assert rows[0]["n_grid_points"] == 1440
+    assert fake.released == ["grib-handle"]
+
+
+def test_zonal_diagnostics_selects_target_latitude_from_narrow_global_band():
+    lons = [index * 0.25 for index in range(1440)]
+    latitudes = [60.125] * 1440 + [60.0] * 1440 + [59.875] * 1440
+    longitudes = lons * 3
+    values = ([100.0] * 1440
+              + [12.0 + 4.0 * math.cos(math.radians(lon)) for lon in lons]
+              + [200.0] * 1440)
+    result = sf.zonal_row_diagnostics(latitudes, longitudes, values)
+    assert result["zonal_mean"] == pytest.approx(12.0, abs=1e-8)
+    assert result["wave1_amplitude"] == pytest.approx(4.0, abs=1e-8)
+    assert result["n_grid_points"] == 1440

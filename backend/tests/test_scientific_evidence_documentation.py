@@ -14,37 +14,34 @@ def read(relative_path: str) -> str:
 
 
 def test_scientific_gate_checkpoint_keeps_unmet_gates_explicit():
-    status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
-    for marker in (
-        "PREDICTIVE_MVP_NOT_VALIDATED",
-        "DATA_READY",
-        "PRECALIBRATION_BACKTESTED",
-        "CALIBRATED",
-        "SEALED_OOS_EVALUATED",
-        "VALIDATED_FOR_SCOPE",
-        "NOT EVALUABLE",
-        "Panticosa",
-        "No se ha demostrado",
-    ):
+    status = read("docs/SCIENCE_EXECUTION_PLAN.md")
+    plan = json.loads(read("data/SCIENCE_VALIDATION_PLAN.json"))
+    assert plan["release_status"] == "NOT_SCIENTIFICALLY_VALIDATED"
+    assert all(item["current_status"] == "NOT_VALIDATED" for item in plan["targets"].values())
+    assert all(stage["status"] == "BLOCKED" for stage in plan["execution_stages"] if stage["id"] in {"S1", "S2", "S3", "S4", "S5", "S6"})
+    for marker in ("NOT_SCIENTIFICALLY_VALIDATED", "NO_EVALUABLE", "Formigal", "Panticosa"):
         assert marker.casefold() in status.casefold()
 
 
-def test_ecmwf_cycles_are_not_misrepresented_as_additional():
-    status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
+def test_ecmwf_archive_is_not_misrepresented_as_observation_validation():
+    plan = json.loads(read("data/SCIENCE_VALIDATION_PLAN.json"))
     readme = read("README.md")
-    sales = read("docs/SALES_DECK_8_SLIDES.md")
-    one_pager = read("docs/ONE_PAGER_STATION_PILOT.md")
-    for text in (status, readme):
-        assert "14-12 18Z" in text
-        assert "15-12 00Z" in text
-        assert "06Z" in text
-        assert "no son" in text.casefold() or "no cumplen" in text.casefold()
+    assert plan["database_snapshot"]["nwp_forecast_run"] == 6
+    assert plan["database_snapshot"]["nwp_forecast_value"] == 1116
+    assert plan["database_snapshot"]["normalized_observation"] == 0
+    assert plan["database_snapshot"]["piste_prediction"] == 0
+    assert "6 ejecuciones NWP" in readme
+    assert "1.116 valores" in readme
+    assert "siguen en cero las observaciones normalizadas" in readme
 
 
 def test_official_inventory_and_sensor_existence_are_not_claimed_as_ingested_series():
-    status = read("docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md")
+    plan = json.loads(read("data/SCIENCE_VALIDATION_PLAN.json"))
+    sources = {item["id"]: item for item in plan["current_integrations"]}
     guide = read("docs/GUIA_USUARIO_ES.md")
-    assert "0 GML" in status
+    assert sources["AEMET_STATION_OBSERVATIONS"]["state"] == "UNAVAILABLE"
+    assert sources["SAIH_EBRO_TELENIVOMETERS"]["state"] == "DEGRADED_ZERO_READINGS"
+    assert sources["ICEARAGON_IGEAR"]["state"] == "SERVICE_DISCOVERY_ONLY"
     assert "no está ingerido en la aplicación" in guide
     assert "no que la serie histórica esté abierta, descargada o validada" in guide
 

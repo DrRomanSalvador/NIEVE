@@ -110,7 +110,11 @@ def decode_global_grib(path: str | Path, *, run_issued_at: datetime):
                 if level != LEVEL_HPA:
                     continue
                 end_step = int(eccodes.codes_get(handle, "endStep"))
-                latitudes, longitudes, values = eccodes.codes_grib_get_data(handle)
+                # The Python ecCodes API exposes array-valued keys; codes_grib_get_data
+                # returns point records, not the three-array tuple used by the C/Fortran API.
+                latitudes = eccodes.codes_get_array(handle, "latitudes")
+                longitudes = eccodes.codes_get_array(handle, "longitudes")
+                values = eccodes.codes_get_array(handle, "values")
                 diagnostics = zonal_row_diagnostics(latitudes, longitudes, values)
                 units = str(eccodes.codes_get(handle, "units"))
                 if parameter == "u":
@@ -220,7 +224,14 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
         "var_HGT": "on",
         "var_TMP": "on",
         "var_UGRD": "on",
+        # Preserve the complete longitude circle at 60N, but avoid downloading
+        # the full global grid when only zonal/wave diagnostics at this latitude
+        # are required.
         "subregion": "",
+        "leftlon": "0",
+        "rightlon": "359.75",
+        "toplat": "60.125",
+        "bottomlat": "59.875",
         "dir": f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
     }
     response = await client.get(FILTER_URL, params=params)

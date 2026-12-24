@@ -76,7 +76,7 @@ def test_upgrade_idempotent_constraints_and_rollback(monkeypatch):
         }
         first_persist = sf.persist_bundle(bundle)
         second_persist = sf.persist_bundle(bundle)
-        assert first_persist["persisted"] is True
+        assert first_persist["persisted"] is True, first_persist
         assert second_persist["persisted"] is True
         assert first_persist["run_id"] == second_persist["run_id"]
         assert first_persist["values"] == 64

@@ -572,7 +572,7 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
 async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
     """Run the full official + continuous ingestion pipeline as one serialized cycle."""
     async with _mvp_cycle_lock:
-        official = await run_ingestion_cycle(include_satellite=include_satellite)
+        # Persist lightweight operational feeds before the heavier ECMWF GRIB transfer.
         try:
             continuous = await run_continuous_cycle(
                 include_satellite=include_satellite, include_weather=False,
@@ -580,7 +580,8 @@ async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
         except Exception as exc:
             logger.exception("continuous_ingestion_cycle_unexpected_failure")
             continuous = {"status": "ERROR", "error": type(exc).__name__}
-        return {"official": official, "continuous": continuous}
+        official = await run_ingestion_cycle(include_satellite=include_satellite)
+        return {"continuous": continuous, "official": official}
 
 
 async def run_hourly_observation_cycle() -> dict:

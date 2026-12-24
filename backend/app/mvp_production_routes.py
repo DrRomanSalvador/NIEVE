@@ -403,7 +403,7 @@ async def metno_weather_forecast(
         details = instant.get("details") if isinstance(instant.get("details"), dict) else {}
         precipitation = None
         precipitation_period_hours = None
-        for period_hours in (1, 6):
+        for period_hours in (1, 6, 12):
             period = data.get(f"next_{period_hours}_hours")
             period_details = period.get("details") if isinstance(period, dict) else None
             if isinstance(period_details, dict) and "precipitation_amount" in period_details:
@@ -443,22 +443,30 @@ async def metno_weather_forecast(
             age_seconds = max(0.0, (datetime.now(timezone.utc) - fetched).total_seconds())
         except (TypeError, ValueError, OverflowError):
             age_seconds = None
-    source_status = stored.get("last_success_status") or stored.get("status")
-    if age_seconds is not None and age_seconds > 6 * 60 * 60:
+    source_status = stored.get("status")
+    last_success_status = stored.get("last_success_status")
+    has_last_success = stored.get("last_success_payload") is not None or stored.get("payload") is not None
+    if age_seconds is None:
+        freshness = "UNKNOWN"
+    elif age_seconds > 6 * 60 * 60:
         freshness = "STALE"
-    elif source_status in {"ONLINE", "NO_NEW_SCENE"} and age_seconds is not None:
+    elif source_status in {"ONLINE", "NO_NEW_SCENE"}:
         freshness = "LIVE"
-    else:
+    elif has_last_success:
         freshness = "DEGRADED"
+    else:
+        freshness = "UNAVAILABLE"
 
     return _no_store({
         "resort": resort,
         "status": freshness,
         "source_status": source_status,
+        "last_success_status": last_success_status,
         "source": "MET Norway Locationforecast 2.0",
         "source_url": stored.get("source_url"),
         "provider_updated_at": extra.get("provider_updated_at") or (properties.get("meta") or {}).get("updated_at"),
         "fetched_at": fetched_at,
+        "last_attempt_at": stored.get("fetched_at"),
         "age_seconds": age_seconds,
         "first_valid_at": extra.get("first_valid_at") or points[0]["time"],
         "last_valid_at": extra.get("last_valid_at") or points[-1]["time"],
@@ -469,6 +477,8 @@ async def metno_weather_forecast(
         "license": extra.get("license", "CC BY 4.0"),
         "attribution": extra.get("attribution", "Weather data © MET Norway, Locationforecast 2.0, CC BY 4.0"),
         "payload_sha256": extra.get("payload_sha256"),
+        "expires": extra.get("expires"),
+        "last_modified": extra.get("last_modified"),
         "limits": [
             "Pronóstico global de aproximadamente 9 km; no es una predicción por pista.",
             "La precipitación conserva el intervalo nativo de 1 o 6 horas; no se interpreta como nevada ni espesor de nieve.",

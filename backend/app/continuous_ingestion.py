@@ -344,7 +344,7 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_che_erhin(),
         ingest_icearagon(),
     ]
-    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
+    names = ["weather_formigal", "weather_panticosa", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

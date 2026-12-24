@@ -279,7 +279,7 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
         "weather_formigal", "weather_panticosa", "aramon", "saih",
         "aemet_mountain", "aemet_station_observations",
         "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
-        "che_erhin", "icearagon",
+        "aragon_avalanche", "che_erhin", "icearagon",
     ]
 
 

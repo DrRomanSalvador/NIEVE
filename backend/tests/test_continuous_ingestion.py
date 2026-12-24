@@ -162,6 +162,12 @@ def test_metno_forecast_persists_provider_native_payload_with_identified_user_ag
     request = {}
 
     class FakeResponse:
+        status_code = 200
+        headers = {
+            "Expires": "Wed, 24 Dec 2026 22:00:00 GMT",
+            "Last-Modified": "Wed, 24 Dec 2026 12:00:00 GMT",
+        }
+
         def raise_for_status(self):
             return None
 
@@ -192,6 +198,7 @@ def test_metno_forecast_persists_provider_native_payload_with_identified_user_ag
             return FakeResponse()
 
     monkeypatch.setattr(continuous_ingestion.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "get", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         continuous_ingestion.continuous_store,
         "put",
@@ -209,6 +216,36 @@ def test_metno_forecast_persists_provider_native_payload_with_identified_user_ag
     assert len(payload["properties"]["timeseries"]) == 2
     assert kwargs["status"] == "ONLINE"
     assert kwargs["extra"]["temporal_resolution"] == "provider_native_hourly_then_6h"
+    assert kwargs["extra"]["license"] == "CC BY 4.0"
+    assert len(kwargs["extra"]["payload_sha256"]) == 64
+    assert kwargs["extra"]["last_modified"] == "Wed, 24 Dec 2026 12:00:00 GMT"
+
+
+def test_metno_forecast_respects_expires_without_repeating_request(monkeypatch):
+    future = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    previous = {
+        "extra": {"expires": future, "first_valid_at": "2026-12-24T12:00:00Z"},
+        "payload": {"properties": {"timeseries": [{"time": "2026-12-24T12:00:00Z"}]}},
+    }
+    calls = []
+
+    def forbidden_client(**kwargs):
+        calls.append(kwargs)
+        raise AssertionError("MET Norway request must not be repeated before Expires")
+
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store,
+        "get",
+        lambda *args, **kwargs: previous,
+    )
+    monkeypatch.setattr(continuous_ingestion.httpx, "AsyncClient", forbidden_client)
+
+    result = asyncio.run(continuous_ingestion.ingest_metno_forecast("formigal"))
+
+    assert result["status"] == "NO_NEW_SCENE"
+    assert result["cached"] is True
+    assert result["expires"] == future
+    assert calls == []
 
 
 def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):

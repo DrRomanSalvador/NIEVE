@@ -1,9 +1,8 @@
-"""ECMWF global 10 hPa stratospheric diagnostics.
+"""NOAA GFS global 10 hPa stratospheric forecast diagnostics.
 
-This module deliberately produces global circulation indicators, not a local
-Pyrenees snowfall forecast. The zonal-mean 60N/10hPa wind is a standard SSW
-diagnostic variable; forecast easterlies are signals, not confirmed events.
-Wave-1/2 amplitudes are retained as diagnostics, without uncalibrated thresholds.
+This module produces global circulation indicators, not a local Pyrenees
+snowfall forecast. Forecast easterlies are signals, not confirmed SSW events.
+Wave-1/2 amplitudes are retained without uncalibrated thresholds.
 """
 from __future__ import annotations
 
@@ -16,18 +15,17 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-SOURCE_ID = "ECMWF_STRATOSPHERE_10HPA"
-SOURCE_URL = "https://www.ecmwf.int/en/forecasts/datasets/open-data"
-LICENSE_STATUS = "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED"
+SOURCE_ID = "NOAA_GFS_STRATOSPHERE_10HPA"
+SOURCE_URL = "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25"
+FILTER_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
+LICENSE_STATUS = "NOAA_PUBLIC_DATA_SOURCE_ATTRIBUTION_RECOMMENDED_PRODUCT_TERMS_REVIEW"
 ATTRIBUTION = (
-    "This service is based on data and products of the European Centre for "
-    "Medium-Range Weather Forecasts (ECMWF). Copyright © 2026 ECMWF. "
-    "Source: www.ecmwf.int. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/. "
-    "Modified by NivoFusion-Pyrenees."
+    "NOAA/NWS/NCEP Global Forecast System (GFS) data, retrieved via NOAA NOMADS. "
+    "Source: https://nomads.ncep.noaa.gov/"
 )
 LEVEL_HPA = 10
 TARGET_LATITUDE = 60.0
-STEPS_HOURS = tuple(range(0, 361, 24))
+STEPS_HOURS = tuple(range(24, 361, 24))
 PARAMETERS = ("u", "t", "z")
 MAX_GRIB_BYTES = 256 * 1024 * 1024
 MAX_RUN_AGE_HOURS = 15.0
@@ -64,7 +62,6 @@ def zonal_row_diagnostics(latitudes, longitudes, values, *, target_lat=TARGET_LA
         if not all(math.isfinite(x) for x in (lat, lon, value)):
             raise ValueError("stratosphere_grid_contains_non_finite")
         row.append((lon % 360.0, value))
-    # A full 0.25-degree global latitude circle should contain ~1440 unique points.
     by_lon = {}
     for lon, value in row:
         key = round(lon, 6)
@@ -84,12 +81,9 @@ def zonal_row_diagnostics(latitudes, longitudes, values, *, target_lat=TARGET_LA
         imag = sum(v * math.sin(math.radians(wave * lon)) for lon, v in ordered)
         waves[wave] = 2.0 * math.hypot(real, imag) / n
     return {
-        "latitude_deg": nearest_lat,
-        "zonal_mean": mean,
-        "wave1_amplitude": waves[1],
-        "wave2_amplitude": waves[2],
-        "n_grid_points": n,
-        "longitude_coverage_deg": lons[-1] - lons[0],
+        "latitude_deg": nearest_lat, "zonal_mean": mean,
+        "wave1_amplitude": waves[1], "wave2_amplitude": waves[2],
+        "n_grid_points": n, "longitude_coverage_deg": lons[-1] - lons[0],
     }
 
 
@@ -105,24 +99,26 @@ def decode_global_grib(path: str | Path, *, run_issued_at: datetime):
             if handle is None:
                 break
             try:
-                parameter = str(eccodes.codes_get(handle, "shortName"))
+                short_name = str(eccodes.codes_get(handle, "shortName")).lower()
+                parameter = {"gh": "z", "z": "z", "u": "u", "t": "t"}.get(short_name)
                 level_type = str(eccodes.codes_get(handle, "typeOfLevel"))
                 level = int(eccodes.codes_get(handle, "level"))
                 if parameter not in PARAMETERS or level_type not in {"isobaricInhPa", "isobaricInPa"}:
                     continue
+                if level_type == "isobaricInPa":
+                    level = int(round(level / 100.0))
                 if level != LEVEL_HPA:
                     continue
                 end_step = int(eccodes.codes_get(handle, "endStep"))
-                start_step = int(eccodes.codes_get(handle, "startStep"))
                 latitudes, longitudes, values = eccodes.codes_grib_get_data(handle)
                 diagnostics = zonal_row_diagnostics(latitudes, longitudes, values)
                 units = str(eccodes.codes_get(handle, "units"))
                 if parameter == "u":
-                    value, diagnostic = diagnostics["zonal_mean"], "ZONAL_MEAN_U_WIND_60N_10HPA"
+                    value, unit, diagnostic = diagnostics["zonal_mean"], "m s**-1", "ZONAL_MEAN_U_WIND_60N_10HPA"
                     if units not in {"m s**-1", "m s-1"}:
                         raise ValueError("stratosphere_u_units_unexpected")
                 elif parameter == "t":
-                    value, diagnostic = diagnostics["zonal_mean"], "ZONAL_MEAN_TEMPERATURE_60N_10HPA"
+                    value, unit, diagnostic = diagnostics["zonal_mean"], "K", "ZONAL_MEAN_TEMPERATURE_60N_10HPA"
                     if units != "K":
                         raise ValueError("stratosphere_temperature_units_unexpected")
                 else:
@@ -132,13 +128,15 @@ def decode_global_grib(path: str | Path, *, run_issued_at: datetime):
                         factor = 1.0
                     else:
                         raise ValueError("stratosphere_geopotential_units_unexpected")
-                    value = diagnostics["wave1_amplitude"] * factor
-                    diagnostic = "WAVE1_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA"
+                    value, unit, diagnostic = (
+                        diagnostics["wave1_amplitude"] * factor, "m",
+                        "WAVE1_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
+                    )
                     rows.append({
                         "parameter": "z_wave2", "lead_hours": end_step,
                         "valid_at_utc": (_utc(run_issued_at) + timedelta(hours=end_step)).isoformat(),
-                        "value": diagnostics["wave2_amplitude"] * factor,
-                        "units": "m", "diagnostic": "WAVE2_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
+                        "value": diagnostics["wave2_amplitude"] * factor, "units": "m",
+                        "diagnostic": "WAVE2_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
                         "latitude_deg": diagnostics["latitude_deg"],
                         "n_grid_points": diagnostics["n_grid_points"],
                         "longitude_coverage_deg": diagnostics["longitude_coverage_deg"],
@@ -146,8 +144,8 @@ def decode_global_grib(path: str | Path, *, run_issued_at: datetime):
                 rows.append({
                     "parameter": parameter, "lead_hours": end_step,
                     "valid_at_utc": (_utc(run_issued_at) + timedelta(hours=end_step)).isoformat(),
-                    "value": value, "units": units if parameter != "z" else "m",
-                    "diagnostic": diagnostic, "latitude_deg": diagnostics["latitude_deg"],
+                    "value": value, "units": unit, "diagnostic": diagnostic,
+                    "latitude_deg": diagnostics["latitude_deg"],
                     "n_grid_points": diagnostics["n_grid_points"],
                     "longitude_coverage_deg": diagnostics["longitude_coverage_deg"],
                 })
@@ -169,9 +167,9 @@ def validate_bundle(bundle: dict) -> dict:
     for key in required:
         if bundle.get(key) in (None, "", []):
             raise ValueError(f"stratosphere_bundle_missing_{key}")
-    if bundle["source_id"] != SOURCE_ID or bundle["model_id"] != "ifs":
+    if bundle["source_id"] != SOURCE_ID or bundle["model_id"] != "gfs":
         raise ValueError("stratosphere_source_or_model_invalid")
-    if bundle["stream"] != "oper" or bundle["product_type"] != "fc":
+    if bundle["stream"] != "pgrb2_0p25" or bundle["product_type"] != "forecast":
         raise ValueError("stratosphere_product_invalid")
     if bundle.get("level_hpa") != LEVEL_HPA:
         raise ValueError("stratosphere_level_invalid")
@@ -182,7 +180,7 @@ def validate_bundle(bundle: dict) -> dict:
     digest = str(bundle["raw_sha256"])
     if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()) or int(bundle["raw_bytes"]) <= 0:
         raise ValueError("stratosphere_raw_integrity_metadata_invalid")
-    if bundle["transport_mirror"] not in {"google", "aws", "azure", "ecmwf"}:
+    if bundle["transport_mirror"] != "nomads":
         raise ValueError("stratosphere_transport_mirror_invalid")
     values = bundle["values"]
     keys = {(int(x["lead_hours"]), str(x["parameter"])) for x in values}
@@ -200,56 +198,94 @@ def validate_bundle(bundle: dict) -> dict:
             raise ValueError("stratosphere_global_support_invalid")
         if float(item["longitude_coverage_deg"]) < 359.0:
             raise ValueError("stratosphere_global_longitude_coverage_invalid")
-        value = float(item["value"])
-        if not math.isfinite(value) or item["units"] not in expected_units[parameter]:
+        if not math.isfinite(float(item["value"])) or item["units"] not in expected_units[parameter]:
             raise ValueError("stratosphere_value_or_units_invalid")
+        if not item.get("diagnostic"):
+            raise ValueError("stratosphere_diagnostic_missing")
     return bundle
 
-def _default_client_factory(mirror: str):
-    from ecmwf.opendata import Client
-    return Client(source=mirror, model="ifs", resol="0p25")
+
+def _gfs_cycle_candidates(now: datetime):
+    latest_possible = _utc(now) - timedelta(hours=4)
+    latest_hour = (latest_possible.hour // 6) * 6
+    candidate = latest_possible.replace(hour=latest_hour, minute=0, second=0, microsecond=0)
+    return [candidate - timedelta(hours=6 * index) for index in range(4)]
 
 
-async def fetch_stratospheric_forecast(*, client_factory: Callable | None = None,
-                                       decoder: Callable = decode_global_grib,
+async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
+    filename = f"gfs.t{cycle.hour:02d}z.pgrb2.0p25.f{step:03d}"
+    params = {
+        "file": filename,
+        "lev_10_mb": "on",
+        "var_HGT": "on",
+        "var_TMP": "on",
+        "var_UGRD": "on",
+        "dir": f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
+    }
+    response = await client.get(FILTER_URL, params=params)
+    response.raise_for_status()
+    content = response.content
+    if not content.startswith(b"GRIB") or len(content) < 100:
+        raise ValueError("gfs_nomads_filter_returned_non_grib")
+    return content
+
+
+async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib,
                                        now: datetime | None = None,
-                                       transport_mirror: str = "google") -> dict:
-    if transport_mirror not in {"google", "aws", "azure", "ecmwf"}:
+                                       transport_mirror: str = "nomads") -> dict:
+    if transport_mirror != "nomads":
         raise ValueError("stratosphere_transport_mirror_invalid")
-    client = (client_factory or _default_client_factory)(transport_mirror)
-    latest_request = {
-        "stream": "oper", "type": "fc", "levtype": "pl",
-        "param": "u", "levelist": LEVEL_HPA, "step": 24,
-    }
-    cycle = _utc(await asyncio.to_thread(client.latest, **latest_request))
+    import httpx
     current = _utc(now or datetime.now(timezone.utc))
-    age = (current - cycle).total_seconds() / 3600
-    if age < 0 or age > MAX_RUN_AGE_HOURS or cycle.hour not in {0, 6, 12, 18}:
-        return {"status": "UNAVAILABLE", "persistable": False, "error_code": "STRATOSPHERE_CYCLE_STALE_OR_INVALID"}
-    request = {
-        "stream": "oper", "type": "fc", "levtype": "pl",
-        "param": list(PARAMETERS), "levelist": [LEVEL_HPA],
-        "step": list(STEPS_HOURS),
-    }
-    with tempfile.TemporaryDirectory(prefix="nieve-stratosphere-") as directory:
-        target = Path(directory) / "stratosphere.grib2"
-        await asyncio.to_thread(client.retrieve, **request, target=str(target))
-        if not target.is_file():
-            raise ValueError("stratosphere_grib_download_missing")
-        size = target.stat().st_size
-        if size <= 0 or size > MAX_GRIB_BYTES:
-            raise ValueError("stratosphere_grib_size_out_of_bounds")
-        digest = hashlib.sha256(target.read_bytes()).hexdigest()
-        values = await asyncio.to_thread(decoder, target, run_issued_at=cycle)
-    bundle = {
-        "status": "AVAILABLE", "persistable": True, "source_id": SOURCE_ID,
-        "model_id": "ifs", "model_family": "IFS", "stream": "oper", "product_type": "fc",
-        "run_issued_at_utc": cycle.isoformat(), "retrieved_at_utc": current.isoformat(),
-        "source_url": SOURCE_URL, "transport_mirror": transport_mirror,
-        "raw_sha256": digest, "raw_bytes": size, "license_status": LICENSE_STATUS,
-        "attribution": ATTRIBUTION, "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
-        "level_hpa": LEVEL_HPA, "values": values,
-    }
+    timeout = httpx.Timeout(60.0, connect=10.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        cycle = None
+        first_payload = None
+        attempts = []
+        for candidate in _gfs_cycle_candidates(current):
+            age = (current - candidate).total_seconds() / 3600
+            if age < 0 or age > MAX_RUN_AGE_HOURS:
+                continue
+            try:
+                first_payload = await _download_gfs_step(client, candidate, STEPS_HOURS[0])
+                cycle = candidate
+                break
+            except Exception as exc:
+                attempts.append({"cycle": candidate.isoformat(), "error_type": type(exc).__name__})
+        if cycle is None:
+            return {"status": "UNAVAILABLE", "persistable": False,
+                    "error_code": "GFS_NOMADS_NO_RECENT_10HPA_CYCLE", "attempts": attempts}
+        raw_digest = hashlib.sha256()
+        raw_bytes = 0
+        all_values = []
+        with tempfile.TemporaryDirectory(prefix="nieve-gfs-stratosphere-") as directory:
+            for index, step in enumerate(STEPS_HOURS):
+                if index == 0:
+                    content = first_payload
+                else:
+                    await asyncio.sleep(0.25)
+                    content = await _download_gfs_step(client, cycle, step)
+                raw_bytes += len(content)
+                if raw_bytes > MAX_GRIB_BYTES:
+                    raise ValueError("gfs_stratosphere_raw_size_exceeds_limit")
+                raw_digest.update(f"lead={step};".encode("ascii"))
+                raw_digest.update(content)
+                path = Path(directory) / f"gfs_f{step:03d}.grib2"
+                path.write_bytes(content)
+                values = await asyncio.to_thread(decoder, path, run_issued_at=cycle)
+                if any(int(item["lead_hours"]) != step for item in values):
+                    raise ValueError("gfs_stratosphere_forecast_step_mismatch")
+                all_values.extend(values)
+        bundle = {
+            "status": "AVAILABLE", "persistable": True, "source_id": SOURCE_ID,
+            "model_id": "gfs", "model_family": "GFS", "stream": "pgrb2_0p25",
+            "product_type": "forecast", "run_issued_at_utc": cycle.isoformat(),
+            "retrieved_at_utc": current.isoformat(), "source_url": SOURCE_URL,
+            "transport_mirror": "nomads", "raw_sha256": raw_digest.hexdigest(),
+            "raw_bytes": raw_bytes, "license_status": LICENSE_STATUS,
+            "attribution": ATTRIBUTION, "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
+            "level_hpa": LEVEL_HPA, "values": all_values,
+        }
     return validate_bundle(bundle)
 
 
@@ -330,9 +366,14 @@ def persist_bundle(bundle: dict) -> dict:
         return {"persisted": False, "status": "PERSISTENCE_FAILED",
                 "error_type": type(exc).__name__}
 
+
 def classify_wind_reversal(wind_ms: float) -> str:
     """Forecast-only diagnostic; it is not an observed major SSW declaration."""
     value = float(wind_ms)
     if not math.isfinite(value):
         raise ValueError("stratosphere_wind_not_finite")
-    return "FORECAST_EASTERLY_WIND_REVERSAL_SIGNAL" if value < 0 else "FORECAST_WESTERLY_WIND"
+    if value < 0:
+        return "FORECAST_EASTERLY_WIND_REVERSAL_SIGNAL"
+    if value == 0:
+        return "FORECAST_NEAR_ZERO_ZONAL_WIND"
+    return "FORECAST_WESTERLY_WIND"

@@ -231,7 +231,7 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
         content_type = response.headers.get("content-type", "unknown")
         content_length = response.headers.get("content-length", "unknown")
         server_date = response.headers.get("date", "unknown")
-        final_url = str(response.url)
+        final_url = str(getattr(response, "url", "unknown"))
         raise ValueError(
             f"gfs_nomads_filter_returned_non_grib:http_status={response.status_code};"
             f"bytes={len(content)};content_length={content_length};content_type={content_type};"

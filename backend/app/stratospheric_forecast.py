@@ -275,7 +275,8 @@ def parse_gfs_idx_10hpa(index_text: str, *, object_size: int) -> dict[str, tuple
             raise ValueError(f"gfs_s3_index_duplicate_10hpa_field:{variable}")
         end = records[index + 1]["offset"] - 1 if index + 1 < len(records) else object_size - 1
         size = end - record["offset"] + 1
-        if size <= 0 or size > MAX_SELECTED_GRIB_MESSAGE_BYTES:
+        is_last_record = index == len(records) - 1
+        if size <= 0 or (size > MAX_SELECTED_GRIB_MESSAGE_BYTES and not is_last_record):
             raise ValueError(f"gfs_s3_index_message_size_invalid:{variable}")
         selected[variable] = (record["offset"], end)
     if set(selected) != {"UGRD", "TMP", "HGT"}:
@@ -303,6 +304,21 @@ async def _download_gfs_step_from_s3(client, cycle: datetime, step: int) -> byte
     chunks = []
     for variable in ("UGRD", "TMP", "HGT"):
         start, end = ranges[variable]
+        if end - start + 1 > MAX_SELECTED_GRIB_MESSAGE_BYTES:
+            header_response = await client.get(
+                object_url, headers={"Range": f"bytes={start}-{start + 15}"}
+            )
+            if header_response.status_code != 206 or len(header_response.content) != 16:
+                raise ValueError(f"gfs_s3_grib_header_range_invalid:{variable}")
+            header = header_response.content
+            if header[:4] != b"GRIB" or header[7] != 2:
+                raise ValueError(f"gfs_s3_grib_header_invalid:{variable}")
+            message_length = int.from_bytes(header[8:16], "big")
+            if message_length < 16 or message_length > MAX_SELECTED_GRIB_MESSAGE_BYTES:
+                raise ValueError(f"gfs_s3_grib_message_length_invalid:{variable}")
+            end = start + message_length - 1
+            if end >= object_size:
+                raise ValueError(f"gfs_s3_grib_message_exceeds_object:{variable}")
         response = await client.get(
             object_url, headers={"Range": f"bytes={start}-{end}"}
         )

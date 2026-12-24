@@ -303,14 +303,15 @@ def persist_bundle(bundle: dict) -> dict:
                   int(v["n_grid_points"]), float(v["longitude_coverage_deg"])) for v in bundle["values"]],
                 key=lambda row: (row[1], row[3]),
             )
-            conn.executemany(
-                """INSERT INTO stratospheric_forecast_value
-                   (run_id,lead_hours,valid_at,parameter,level_hpa,latitude_deg,value,units,
-                    diagnostic,n_grid_points,longitude_coverage_deg)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                   ON CONFLICT (run_id,lead_hours,parameter) DO NOTHING""",
-                expected_rows,
-            )
+            with conn.cursor() as cursor:
+                cursor.executemany(
+                    """INSERT INTO stratospheric_forecast_value
+                       (run_id,lead_hours,valid_at,parameter,level_hpa,latitude_deg,value,units,
+                        diagnostic,n_grid_points,longitude_coverage_deg)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                       ON CONFLICT (run_id,lead_hours,parameter) DO NOTHING""",
+                    expected_rows,
+                )
             stored_rows = conn.execute(
                 """SELECT run_id,lead_hours,valid_at,parameter,level_hpa,latitude_deg,value,units,
                           diagnostic,n_grid_points,longitude_coverage_deg

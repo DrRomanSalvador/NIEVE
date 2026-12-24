@@ -86,6 +86,7 @@ async def ingest_metno_forecast(resort: str = "formigal") -> dict[str, Any]:
     base_url = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
     source_id = f"metno_locationforecast_{resort}"
     source_url = f"{base_url}?lat={params['lat']}&lon={params['lon']}"
+    previous_extra: dict[str, Any] = {}
     user_agent = os.getenv(
         "METNO_USER_AGENT",
         "NIEVE/1.0 (+https://github.com/aramonnieve/NIEVE)",
@@ -172,7 +173,7 @@ async def ingest_metno_forecast(resort: str = "formigal") -> dict[str, Any]:
             None,
             status="UNAVAILABLE",
             source_url=source_url,
-            extra={"resort": resort, "error": type(exc).__name__},
+            extra={**previous_extra, "resort": resort, "error": type(exc).__name__},
         )
         logger.warning(
             "metno_locationforecast_failed resort=%s error=%s",

@@ -11,7 +11,10 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
-_PLAN_PATH = Path(__file__).resolve().parents[2] / "data" / "SCIENCE_VALIDATION_PLAN.json"
+_APP_ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_CONTAINER_PLAN = _APP_ROOT / "data" / "SCIENCE_VALIDATION_PLAN.json"
+_PLAN_PATH = _CONTAINER_PLAN if _CONTAINER_PLAN.is_file() else _REPO_ROOT / "data" / "SCIENCE_VALIDATION_PLAN.json"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 

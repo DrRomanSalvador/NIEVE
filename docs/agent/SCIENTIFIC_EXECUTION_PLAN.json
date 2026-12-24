@@ -143,10 +143,10 @@
       "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
       "name": "NOAA CPC daily AO/NAO/PNA indices",
       "runtime_keys": [
-        "noaa_cpc_daily_teleconnection_indices"
+        "noaa_cpc_daily_teleconnections"
       ],
       "implementation": "IMPLEMENTED",
-      "observed_runtime_state": "PR #302 merged; CSV acquisition/parser module and source-registry entry exist, but scheduler does not call it, no durable daily-index table exists and no runtime snapshot is recorded.",
+      "observed_runtime_state": "PR #302 merged; parser/fetcher is called by ingest_noaa_teleconnection_indices() inside run_continuous_cycle(), which is invoked by the scheduled MVP ingestion cycle; payload is durably stored through continuous_store.put() as a JSONB snapshot. Current Neon runtime status could not be re-queried in this turn because the database connector returned HTTP 401. No normalized per-day SQL table exists; status must be read from the exact source key.",
       "scientific_role": "Tropospheric circulation covariates; not stratospheric-vortex diagnostics. Incremental integration and lagged out-of-sample testing still required."
     }
   ],
@@ -217,6 +217,11 @@
     }
   ],
   "work_queue": [
+    {
+      "priority": "P0",
+      "task": "Add a persisted 24-hour request cooldown to NOAA CPC AO/NAO/PNA archive acquisition; expose the exact source key and last common date in runtime status; verify real archive payload hash and stale-age behaviour without confusing these tropospheric indices with stratospheric diagnostics.",
+      "done": false
+    },
     {
       "priority": "P0",
       "task": "Resolve PR #306 and prove real NOAA GFS 10 hPa GRIB download, ecCodes decode, global zonal completeness, immutable DB persistence and fresh source status. Keep UNAVAILABLE until every check passes.",

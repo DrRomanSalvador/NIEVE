@@ -496,6 +496,43 @@ async def ingest_aragon_avalanche_bulletin() -> dict[str, Any]:
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
+async def ingest_noaa_teleconnection_indices() -> dict[str, Any]:
+    """Persist NOAA daily AO/NAO/PNA as tropospheric covariates, not SSW labels."""
+    source_url = "https://ftp.cpc.ncep.noaa.gov/cwlinks/"
+    try:
+        from .noaa_teleconnection_indices import fetch_noaa_teleconnection_indices
+        payload = await _retry("noaa_teleconnections", fetch_noaa_teleconnection_indices)
+        age_days = payload.get("age_days")
+        status = "ONLINE" if isinstance(age_days, int) and age_days <= 4 else "DEGRADED"
+        continuous_store.put(
+            "noaa_cpc_daily_teleconnections",
+            payload,
+            status=status,
+            source_url=source_url,
+            extra={
+                "indices": sorted((payload.get("indices") or {}).keys()),
+                "latest_common_date": payload.get("latest_common_date"),
+                "age_days": age_days,
+                "scientific_scope": payload.get("scientific_scope"),
+                "licence_status": payload.get("licence_status"),
+                "limitations": payload.get("limitations") or [],
+            },
+        )
+        return {
+            "status": status,
+            "indices": sorted((payload.get("indices") or {}).keys()),
+            "latest_common_date": payload.get("latest_common_date"),
+            "age_days": age_days,
+        }
+    except Exception as exc:
+        continuous_store.put(
+            "noaa_cpc_daily_teleconnections", None,
+            status="UNAVAILABLE", source_url=source_url,
+            extra={"error": type(exc).__name__},
+        )
+        return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
 async def run_continuous_cycle(
     *, include_satellite: bool = True, include_weather: bool = True
 ) -> dict[str, Any]:
@@ -515,12 +552,13 @@ async def run_continuous_cycle(
         ingest_aemet_daily_history(),
         ingest_ecmwf(),
         ingest_aragon_avalanche_bulletin(),
+        ingest_noaa_teleconnection_indices(),
         ingest_che_erhin(),
         ingest_icearagon(),
     ])
     names.extend([
         "aramon", "saih", "aemet_mountain", "aemet_station_observations",
-        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "aragon_avalanche", "che_erhin",
+        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "aragon_avalanche", "noaa_teleconnections", "che_erhin",
         "icearagon",
     ])
     results = await asyncio.gather(*coros, return_exceptions=True)

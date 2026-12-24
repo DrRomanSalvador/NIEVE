@@ -1,0 +1,283 @@
+{
+  "schema_version": "1.0",
+  "project": "NIEVE",
+  "scope": [
+    "Formigal",
+    "Panticosa"
+  ],
+  "as_of_utc": "2026-12-24",
+  "governance": {
+    "separate_implementation_from_runtime_and_scientific_validity": true,
+    "synthetic_data_is_never_validation": true,
+    "reanalysis_and_satellite_are_not_in_situ_ground_truth": true,
+    "missing_is_unknown_not_zero": true,
+    "all_forecasts_require_issue_time_and_archived_before_target": true,
+    "all_evaluations_require_independent_observations_and_matched_spatiotemporal_support": true,
+    "no_random_train_test_split": true,
+    "final_holdout_must_be_sealed_before_calibration": true,
+    "no_slope_specific_avalanche_safety_claims": true
+  },
+  "status_semantics": {
+    "IMPLEMENTED": "Code or parser exists; runtime use is not implied.",
+    "RUNTIME_VERIFIED": "Real source payload was acquired, schema-checked, durably persisted, and has verifiable provenance.",
+    "PARTIAL": "Some acquisition/persistence exists but coverage, freshness, semantics or independent corroboration is incomplete.",
+    "BLOCKED": "Required source, credentials, data, legal gate or validation evidence is missing.",
+    "SCIENTIFICALLY_VALIDATED": "Only after pre-registered independent out-of-sample evaluation and sealed holdout pass."
+  },
+  "source_inventory": [
+    {
+      "id": "MET_NO_FOREWAY",
+      "name": "MET Norway Locationforecast",
+      "runtime_keys": [
+        "metno_locationforecast_formigal",
+        "metno_locationforecast_panticosa"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "ONLINE in 2026-12-24 DB snapshot; 91 steps per resort; provider model ECMWF HRES; ~9 km; not piste-resolved; latest retrieval in snapshot 20:03Z.",
+      "scientific_role": "Mountain weather forecast forcing; not ground truth and not independent from ECMWF family."
+    },
+    {
+      "id": "ECMWF_OPEN_DATA",
+      "name": "ECMWF IFS and AIFS Open Data",
+      "runtime_keys": [
+        "ecmwf_open_data"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "6 persisted runs in DB snapshot: IFS 4, AIFS single 2; 1,116 values previously counted; only surface-variable coverage not yet proven complete; no normalized observations or piste predictions.",
+      "scientific_role": "Forecast archive and model forcing; needs paired observations and multi-model ensemble verification."
+    },
+    {
+      "id": "AEMET_MOUNTAIN_FORECAST",
+      "name": "AEMET mountain forecast",
+      "runtime_keys": [
+        "aemet_mountain_forecast"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "ONLINE in 2026-12-24 DB snapshot; five forecast days parsed; mountain-area support, not piste-level.",
+      "scientific_role": "Independent operational forecast reference; archive each issue before valid time for hindcast."
+    },
+    {
+      "id": "AEMET_STATIONS",
+      "name": "AEMET 9445L Formigal-Sarrios / 9451F Panticosa-Petrosos",
+      "runtime_keys": [
+        "aemet_station_observations",
+        "aemet_daily_history"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "UNAVAILABLE in 2026-12-24 DB snapshot; station inventory identified but API key not configured in Render; no normalized observations.",
+      "scientific_role": "Point meteorological observations; not piste snow-depth truth."
+    },
+    {
+      "id": "SAIH_EBRO",
+      "name": "CHE-SAIH telenivometers",
+      "runtime_keys": [
+        "saih_telenivometers"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "DEGRADED; two station references, zero available measurements in 2026-12-24 DB snapshot.",
+      "scientific_role": "Potential in-situ snow/hydrological observations; historical series and station semantics still required."
+    },
+    {
+      "id": "MITECO_ERHIN",
+      "name": "ERHIN field campaigns and historical reports",
+      "runtime_keys": [
+        "che_erhin_weekly"
+      ],
+      "implementation": "PARTIAL",
+      "observed_runtime_state": "Weekly source ONLINE, but no complete independent matched time series; public GIS inventory is not a measurement series. Prior download returned an anti-bot HTML page rather than a ZIP.",
+      "scientific_role": "Field campaign snow depth/density and regional context; each dataset must retain survey date, site, elevation and measurement method."
+    },
+    {
+      "id": "ARAGON_AVALANCHE_BULLETIN",
+      "name": "Official Aragón CAAML avalanche bulletin",
+      "runtime_keys": [
+        "aragon_avalanche_bulletin"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "UNAVAILABLE with SOURCE_HTTP_404 in 2026-12-24 DB snapshot; parser and adapter exist but no current bulletin payload.",
+      "scientific_role": "Regional expert danger/problem bulletin; not individual avalanche occurrence labels or piste-specific hazard."
+    },
+    {
+      "id": "ARAMON_PUBLIC_SNOW_REPORT",
+      "name": "Aramón public snow report",
+      "runtime_keys": [
+        "aramon_snow_report"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "ONLINE with four records in 2026-12-24 DB snapshot; sector-level report; operator provenance and rights/use must be respected.",
+      "scientific_role": "Sector snow/operations context; not independent validation unless label definition, publication time and archival completeness are established."
+    },
+    {
+      "id": "ICEARAGON",
+      "name": "ICE Aragón services",
+      "runtime_keys": [
+        "icearagon_services"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "ONLINE service catalogue; this is not proof of downloaded/processed DEM or authoritative piste geometry.",
+      "scientific_role": "GIS discovery; requires actual versioned raster/vector assets, CRS, vertical datum and checksums."
+    },
+    {
+      "id": "COPERNICUS_SENTINEL_CLMS",
+      "name": "Sentinel-1/2 and CLMS snow products",
+      "runtime_keys": [
+        "sentinel-1-grd",
+        "sentinel-2-l2a",
+        "clms_hr_wsi"
+      ],
+      "implementation": "PARTIAL",
+      "observed_runtime_state": "Catalogue discovery exists; a scene discovery is not raster acquisition, processing or validation.",
+      "scientific_role": "Snow-cover context and change detection; not direct piste snow depth or SWE ground truth."
+    },
+    {
+      "id": "NOAA_GFS_STRATOSPHERE_10HPA",
+      "name": "NOAA GFS global 10 hPa diagnostics",
+      "runtime_keys": [
+        "noaa_gfs_stratosphere_10hpa"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "UNAVAILABLE in 2026-12-24 DB snapshot; NOMADS filter returned HTML instead of GRIB; dedicated immutable tables contain zero rows.",
+      "scientific_role": "Global zonal-mean 60N 10 hPa wind, temperature and wave diagnostics; forecast signal only, not SSW confirmation or regional snowfall forecast."
+    },
+    {
+      "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
+      "name": "NOAA CPC daily AO/NAO/PNA indices",
+      "runtime_keys": [
+        "noaa_cpc_daily_teleconnection_indices"
+      ],
+      "implementation": "IMPLEMENTED",
+      "observed_runtime_state": "PR #302 merged; CSV acquisition/parser module and source-registry entry exist, but scheduler does not call it, no durable daily-index table exists and no runtime snapshot is recorded.",
+      "scientific_role": "Tropospheric circulation covariates; not stratospheric-vortex diagnostics. Incremental integration and lagged out-of-sample testing still required."
+    }
+  ],
+  "database_evidence_snapshot": {
+    "observed_at_utc": "2026-12-24T22:01:51Z",
+    "counts": {
+      "resorts": 2,
+      "pistes": 147,
+      "nwp_forecast_run": 6,
+      "nwp_forecast_value": 1116,
+      "normalized_observation": 0,
+      "weather_snapshot": 0,
+      "piste_prediction": 0,
+      "stratospheric_forecast_run": 0,
+      "stratospheric_forecast_value": 0
+    },
+    "nwp_runs_by_model": {
+      "ifs": 4,
+      "aifs-single": 2
+    },
+    "limitations": "Point-in-time evidence, not a continuous availability guarantee. Current live database audit supersedes this static snapshot."
+  },
+  "validation_gates": [
+    {
+      "id": "G0_SOURCE_PROVENANCE",
+      "requirement": "Source, version, license/terms, retrieval time, issue/valid time, spatial/temporal support, units, QC, payload checksum and immutable raw or normalized payload are present.",
+      "current": "PARTIAL"
+    },
+    {
+      "id": "G1_DATA_READY_METEO_SNOW",
+      "requirement": "At least one complete, quality-controlled, independent in-situ observation series and archived forecast pairs on identical target times/support; station metadata and missingness audited.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "G2_PRECALIBRATION_BACKTEST",
+      "requirement": "Chronological rolling-origin hindcasts, spatial holdouts, pre-registered targets/horizons, same-case baselines: persistence, climatology and raw operational forecasts.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "G3_CALIBRATION",
+      "requirement": "Calibration trained only on training/validation periods; probabilistic reliability, Brier/CRPS, calibration slope/intercept and confidence intervals on untouched data.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "G4_SEALED_OOS",
+      "requirement": "Frozen final temporal holdout, optionally spatial/terrain-group holdout, sealed before tuning; reproducible artifacts and independent evaluation.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "G5_SCOPE_VALIDATION",
+      "requirement": "Predefined scope, horizons, elevations, terrain, seasons and minimum evidence thresholds; performance beats baselines with uncertainty intervals and no critical subgroup failure.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "A1_AVALANCHE",
+      "requirement": "Verified avalanche inventory and non-event/control periods; event date/time, location/path, size/type, elevation/aspect/slope, weather and snowpack observations; forecast archived before event; CAAML and incident labels independently quality checked; spatial/temporal leakage controls; event-based calibration and false-alarm/lead-time reporting.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "E1_EXTREME_SNOWFALL",
+      "requirement": "Predefined extreme-event definition; historical events including Filomena and recent Pyrenees events; corrected solid-precipitation gauge undercatch; independent stations/snow courses/SWE; archived ensemble hindcasts; event detection, accumulation, quantile and probability calibration.",
+      "current": "BLOCKED"
+    },
+    {
+      "id": "S1_STRATOSPHERE_LINKAGE",
+      "requirement": "Observed and forecast 10/50/100 hPa fields, formal SSW definition, 60N 10 hPa zonal wind, wave-1/2 and polar-cap diagnostics, AO/NAO/jet/blocking covariates; lead-lag and conditional probabilities evaluated against reanalysis/observations with blocked out-of-sample tests.",
+      "current": "BLOCKED"
+    }
+  ],
+  "work_queue": [
+    {
+      "priority": "P0",
+      "task": "Resolve PR #306 and prove real NOAA GFS 10 hPa GRIB download, ecCodes decode, global zonal completeness, immutable DB persistence and fresh source status. Keep UNAVAILABLE until every check passes.",
+      "done": false
+    },
+    {
+      "priority": "P0",
+      "task": "Integrate NOAA CPC AO/NAO/PNA into scheduled ingestion with 24 h request claim, checksum/provenance, durable storage and stale-age reporting; keep as covariates, not vortex data.",
+      "done": false
+    },
+    {
+      "priority": "P0",
+      "task": "Repair official Aragón avalanche bulletin endpoint/CAAML acquisition and verify parsed validity, danger ratings, elevation/aspect and source checksum; no event prediction until inventory labels exist.",
+      "done": false
+    },
+    {
+      "priority": "P1",
+      "task": "Obtain AEMET API key from owner and verify exact station IDs/variables, units, QC and historical availability; persist normalized observations.",
+      "done": false
+    },
+    {
+      "priority": "P1",
+      "task": "Obtain CHE-SAIH/ERHIN historical in-situ time series through official access, preserve request/licence/metadata and map station geometry/elevation.",
+      "done": false
+    },
+    {
+      "priority": "P1",
+      "task": "Archive all model cycles and operational mountain forecasts with issue time, retrieval time, lead, member, grid and immutable raw checksums; do not treat MET Norway ECMWF HRES as an independent model family from ECMWF.",
+      "done": false
+    },
+    {
+      "priority": "P1",
+      "task": "Process authoritative DEM and slope/aspect/curvature plus validated piste geometry; verify all 147 piste references rather than assuming GIS truth.",
+      "done": false
+    },
+    {
+      "priority": "P2",
+      "task": "Build time-aligned station/site × forecast issue × valid-time datasets and matched baselines; report coverage/missingness before any metric.",
+      "done": false
+    },
+    {
+      "priority": "P2",
+      "task": "Add event inventory and historical extreme-snowfall cases with measurement bias corrections and independent labels.",
+      "done": false
+    },
+    {
+      "priority": "P3",
+      "task": "Run pre-registered rolling hindcasts, spatial holdouts, ablation studies, probabilistic calibration and uncertainty intervals.",
+      "done": false
+    },
+    {
+      "priority": "P4",
+      "task": "Seal final out-of-sample set, commission independent review and permit claims only for the validated scope.",
+      "done": false
+    }
+  ],
+  "obsolete_cleanup_policy": {
+    "never_delete_raw_evidence_or_historical_reports": true,
+    "never_delete_database_rows_as_cleanup": true,
+    "only_remove_code_after_repository_wide_reference_and_test_audit": true,
+    "mark_superseded_registry_formats_and_duplicate_docs_as_legacy_before_removal": true,
+    "current_candidate": "data/SOURCES_REGISTRY.yaml appears older than data/SOURCES_REGISTRY.json (2026-12-17 vs 2026-12-24); confirm all references before deleting."
+  }
+}

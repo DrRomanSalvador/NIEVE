@@ -96,6 +96,8 @@ La demo local utiliza fixtures sintéticos y PostGIS local; no representa observ
 
 ## Producción, seguridad y licencias
 
+La API `GET /api/v1/sources/public` expone el catálogo de fuentes y sus restricciones de licencia; su presencia no implica que todas estén disponibles o habilitadas para uso comercial.
+
 - Identificar la release por SHA; no atribuirle funciones de ramas no fusionadas.
 - Mantener PERSISTENCE_AUTO_INIT=false y readiness de solo lectura; no ejecutar DDL/DML de prueba contra producción.
 - No activar scheduler, conectores o endpoints geoespaciales sin gates de licencia, estabilidad y seguridad.

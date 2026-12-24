@@ -665,3 +665,17 @@ def test_noaa_gfs_stratosphere_is_disabled_with_gfs_feature_flag(monkeypatch):
     monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "false")
     result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
     assert result == {"status": "DISABLED", "persisted": False}
+
+
+def test_noaa_gfs_stratosphere_respects_six_hour_acquisition_interval(monkeypatch):
+    from datetime import datetime, timezone
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+    monkeypatch.setenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")
+    now = datetime(2026, 12, 24, 21, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(scheduler, "_now", lambda: now)
+    scheduler._state["noaa_gfs_stratosphere_10hpa"] = {
+        "fetched_at": "2026-12-24T18:00:00+00:00"
+    }
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result["status"] == "SKIPPED_RECENT_ATTEMPT"
+    assert result["retry_after_seconds"] == 10800

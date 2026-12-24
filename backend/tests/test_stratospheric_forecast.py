@@ -256,3 +256,121 @@ def test_noaa_gfs_filter_empty_http_200_reports_bytes_headers_and_url():
     assert "content_type=application/octet-stream" in message
     assert "server_date=Thu, 24 Dec 2026 22:15:53 GMT" in message
     assert "filter_gfs_0p25b.pl" in message
+
+
+
+def test_parse_gfs_idx_selects_only_global_10hpa_fields():
+    index_text = (
+        "1:0:d=2026122412:UGRD:10 mb:anl:\n"
+        "2:100:d=2026122412:TMP:10 mb:anl:\n"
+        "3:300:d=2026122412:HGT:10 mb:anl:\n"
+        "4:600:d=2026122412:TMP:7 mb:anl:\n"
+    )
+    assert sf.parse_gfs_idx_10hpa(index_text, object_size=1000) == {
+        "UGRD": (0, 99),
+        "TMP": (100, 299),
+        "HGT": (300, 599),
+    }
+
+
+def test_parse_gfs_idx_rejects_missing_10hpa_field():
+    index_text = (
+        "1:0:d=2026122412:UGRD:10 mb:anl:\n"
+        "2:100:d=2026122412:TMP:10 mb:anl:\n"
+        "3:300:d=2026122412:HGT:7 mb:anl:\n"
+    )
+    with pytest.raises(ValueError, match="missing_10hpa_fields:HGT"):
+        sf.parse_gfs_idx_10hpa(index_text, object_size=1000)
+
+
+def test_noaa_public_s3_download_uses_verified_byte_ranges():
+    index_text = (
+        "1:0:d=2026122412:UGRD:10 mb:anl:\n"
+        "2:100:d=2026122412:TMP:10 mb:anl:\n"
+        "3:300:d=2026122412:HGT:10 mb:anl:\n"
+        "4:600:d=2026122412:TMP:7 mb:anl:\n"
+    )
+
+    class Response:
+        def __init__(self, content=b"", status_code=200, headers=None, url=""):
+            self.content = content
+            self.status_code = status_code
+            self.headers = headers or {}
+            self.url = url
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"http_{self.status_code}")
+
+    class FakeClient:
+        def __init__(self):
+            self.ranges = []
+
+        async def get(self, url, headers=None):
+            if url.endswith(".idx"):
+                return Response(index_text.encode(), url=url)
+            value = headers["Range"]
+            start, end = [int(x) for x in value.replace("bytes=", "").split("-")]
+            self.ranges.append((start, end))
+            payload = b"GRIB" + b"x" * (end - start - 3)
+            return Response(
+                payload, status_code=206,
+                headers={"content-range": f"bytes {start}-{end}/1000"}, url=url,
+            )
+
+        async def head(self, url):
+            return Response(headers={"content-length": "1000"}, url=url)
+
+    client = FakeClient()
+    payload = asyncio.run(sf._download_gfs_step_from_s3(
+        client, datetime(2026, 12, 24, 12, tzinfo=timezone.utc), 24
+    ))
+    assert payload.startswith(b"GRIB")
+    assert len(payload) == 600
+    assert client.ranges == [(0, 99), (100, 299), (300, 599)]
+
+
+def test_stratospheric_fetch_falls_back_to_noaa_public_s3_after_nomads_failure(monkeypatch):
+    monkeypatch.setattr(sf, "STEPS_HOURS", (24,))
+
+    async def nomads_unavailable(client, cycle, step):
+        raise ValueError("nomads_empty_response")
+
+    async def s3_available(client, cycle, step):
+        return b"GRIB" + b"x" * 100
+
+    monkeypatch.setattr(sf, "_download_gfs_step", nomads_unavailable)
+    monkeypatch.setattr(sf, "_download_gfs_step_from_s3", s3_available)
+
+    def fake_decoder(path, *, run_issued_at):
+        valid_at = (run_issued_at + timedelta(hours=24)).isoformat()
+        return [
+            {"parameter": "u", "lead_hours": 24, "valid_at_utc": valid_at,
+             "value": 10.0, "units": "m s**-1", "diagnostic": "ZONAL_MEAN_U_WIND_60N_10HPA",
+             "latitude_deg": 60.0, "n_grid_points": 1440, "longitude_coverage_deg": 359.75},
+            {"parameter": "t", "lead_hours": 24, "valid_at_utc": valid_at,
+             "value": 220.0, "units": "K", "diagnostic": "ZONAL_MEAN_TEMPERATURE_60N_10HPA",
+             "latitude_deg": 60.0, "n_grid_points": 1440, "longitude_coverage_deg": 359.75},
+            {"parameter": "z", "lead_hours": 24, "valid_at_utc": valid_at,
+             "value": 100.0, "units": "m", "diagnostic": "WAVE1_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
+             "latitude_deg": 60.0, "n_grid_points": 1440, "longitude_coverage_deg": 359.75},
+            {"parameter": "z_wave2", "lead_hours": 24, "valid_at_utc": valid_at,
+             "value": 50.0, "units": "m", "diagnostic": "WAVE2_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
+             "latitude_deg": 60.0, "n_grid_points": 1440, "longitude_coverage_deg": 359.75},
+        ]
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return None
+
+    bundle = asyncio.run(sf.fetch_stratospheric_forecast(
+        decoder=fake_decoder,
+        now=datetime(2026, 12, 24, 22, 0, tzinfo=timezone.utc),
+        client_factory=lambda **kwargs: FakeClient(),
+        request_pause_seconds=0,
+    ))
+    assert bundle["status"] == "AVAILABLE"
+    assert bundle["transport_mirror"] == "aws_s3"
+    assert bundle["source_url"] == sf.AWS_S3_BASE_URL

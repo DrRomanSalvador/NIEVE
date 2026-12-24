@@ -100,7 +100,7 @@ La demo local utiliza fixtures sintéticos y PostGIS local; no representa observ
 
 ## Producción, seguridad y licencias
 
-La API GET /api/v1/sources/public expone el catálogo de fuentes y sus restricciones de licencia. La persistencia de datos de producción utiliza postgresql sobre Neon. El endpoint alojado gratuito de Open-Meteo es solo para uso no comercial; no hay licencia comercial configurada en esta release.
+La API GET /api/v1/sources/public expone el catálogo de fuentes y sus restricciones de licencia. La persistencia de datos de producción utiliza `postgresql` sobre Neon. El endpoint alojado gratuito de Open-Meteo es solo para uso no comercial; no hay licencia comercial configurada en esta release.
 
 
 - Identificar la release por SHA; no atribuirle funciones de ramas no fusionadas.

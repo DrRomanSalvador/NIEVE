@@ -266,7 +266,8 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                 if index == 0:
                     content = first_payload
                 else:
-                    if request_pause_seconds > 0:\n                        await asyncio.sleep(request_pause_seconds)
+                    if request_pause_seconds > 0:
+                        await asyncio.sleep(request_pause_seconds)
                     content = await _download_gfs_step(client, cycle, step)
                 raw_bytes += len(content)
                 if raw_bytes > MAX_GRIB_BYTES:

@@ -39,7 +39,7 @@
     ].filter(Boolean).join(" · ");
 
     const fragment = document.createDocumentFragment();
-    for (const point of (payload.points || []).slice(0, 18)) {
+    for (const point of (payload.points || [])) {
       const row = document.createElement("tr");
       const date = point.time
         ? new Date(point.time).toLocaleString("es-ES", {

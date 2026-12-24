@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
 import os
+from email.utils import parsedate_to_datetime
 
 import httpx
 from datetime import datetime, timedelta, timezone
@@ -74,45 +77,82 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
 
 
 async def ingest_metno_forecast(resort: str = "formigal") -> dict[str, Any]:
-    """Persist the official MET Norway global location forecast without resampling it."""
+    """Persist MET Norway's provider-native global forecast with cache compliance."""
     coordinates = RESORTS.get(resort)
     if coordinates is None:
         return {"status": "UNAVAILABLE", "reason": "UNKNOWN_RESORT"}
     latitude, longitude = coordinates
     params = {"lat": f"{latitude:.4f}", "lon": f"{longitude:.4f}"}
     base_url = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
+    source_id = f"metno_locationforecast_{resort}"
+    source_url = f"{base_url}?lat={params['lat']}&lon={params['lon']}"
     user_agent = os.getenv(
         "METNO_USER_AGENT",
         "NIEVE/1.0 (+https://github.com/aramonnieve/NIEVE)",
     ).strip()
-    source_url = f"{base_url}?lat={params['lat']}&lon={params['lon']}"
     try:
+        previous = continuous_store.get(source_id, allow_last_success=True)
+        previous_extra = (previous or {}).get("extra") or {}
+        previous_payload = (previous or {}).get("payload") or (previous or {}).get("last_success_payload")
+        expires_raw = previous_extra.get("expires")
+        if expires_raw:
+            try:
+                expires_at = parsedate_to_datetime(expires_raw)
+            except (TypeError, ValueError, OverflowError):
+                expires_at = None
+            if expires_at is not None and datetime.now(timezone.utc) < expires_at:
+                return {
+                    "status": "NO_NEW_SCENE",
+                    "resort": resort,
+                    "cached": True,
+                    "valid_time_utc": previous_extra.get("first_valid_at"),
+                    "expires": expires_raw,
+                }
+        headers = {"User-Agent": user_agent}
+        if previous_extra.get("last_modified"):
+            headers["If-Modified-Since"] = previous_extra["last_modified"]
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(20.0, connect=5.0),
-            headers={"User-Agent": user_agent},
+            headers=headers,
         ) as client:
             response = await client.get(base_url, params=params)
-            response.raise_for_status()
-            payload = response.json()
+            if response.status_code == 304 and previous_payload is not None:
+                payload = previous_payload
+            else:
+                response.raise_for_status()
+                payload = response.json()
         timeseries = payload.get("properties", {}).get("timeseries")
         if not isinstance(timeseries, list) or not timeseries:
             raise ValueError("metno_locationforecast_timeseries_missing")
         first_valid_at = timeseries[0].get("time")
         last_valid_at = timeseries[-1].get("time")
-        updated_at = payload.get("properties", {}).get("meta", {}).get("updated_at")
+        meta = payload.get("properties", {}).get("meta", {})
+        payload_sha256 = hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        expires = response.headers.get("Expires") or expires_raw
+        last_modified = response.headers.get("Last-Modified") or previous_extra.get("last_modified")
         extra = {
             "resort": resort,
             "timeseries_count": len(timeseries),
             "first_valid_at": first_valid_at,
             "last_valid_at": last_valid_at,
-            "provider_updated_at": updated_at,
+            "provider_updated_at": meta.get("updated_at"),
+            "retrieved_at_utc": _now(),
+            "payload_sha256": payload_sha256,
             "temporal_resolution": "provider_native_hourly_then_6h",
-            "model_source": "ECMWF global forecast distributed by MET Norway",
+            "model_source": "ECMWF HRES global forecast distributed by MET Norway",
+            "model_grid_resolution_km": 9,
+            "forecast_horizon": "0-10 days",
             "coordinates_rounded_to_decimals": 4,
             "altitude_adjustment": "provider_global_topography; no local DEM supplied",
+            "license": "CC BY 4.0",
+            "attribution": "Weather data © MET Norway, Locationforecast 2.0, CC BY 4.0",
+            "expires": expires,
+            "last_modified": last_modified,
         }
         continuous_store.put(
-            f"metno_locationforecast_{resort}",
+            source_id,
             payload,
             status="ONLINE",
             source_url=source_url,
@@ -124,10 +164,11 @@ async def ingest_metno_forecast(resort: str = "formigal") -> dict[str, Any]:
             "timesteps": len(timeseries),
             "first_valid_at": first_valid_at,
             "last_valid_at": last_valid_at,
+            "payload_sha256": payload_sha256,
         }
     except Exception as exc:
         continuous_store.put(
-            f"metno_locationforecast_{resort}",
+            source_id,
             None,
             status="UNAVAILABLE",
             source_url=source_url,

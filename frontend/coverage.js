@@ -42,7 +42,7 @@
           "Longitudes de pista no verificadas: " + lengthMissing + " de " + selected.length + " registros.",
           "Estado oficial de apertura/cierre: feed no conectado.",
           "Panticosa está incluida en el inventario declarado (" + panticosa.length + " " +
-            panticosaUnit + "); cobertura meteorológica: no configurada."
+            panticosaUnit + "); API meteorológica configurada, disponibilidad en vivo no verificada en esta vista."
         ];
         gaps.replaceChildren(...items.map(value => {
           const item = document.createElement("li"); item.textContent = value; return item;

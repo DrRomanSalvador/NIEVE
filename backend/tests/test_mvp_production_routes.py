@@ -17,6 +17,7 @@ def test_mvp_routes_are_mounted_in_openapi():
     assert "/api/pilot/live-aramon" in paths
     assert "/api/pilot/live-aramon.csv" in paths
     assert "/api/pilot/live-aramon.pdf" in paths
+    assert "/api/weather/metno" in paths
     assert "/api/v1/alerts/official" in paths
 
 
@@ -277,3 +278,65 @@ def test_stale_station_observation_never_produces_snowmaking_suitability():
     assert result["screening_threshold_met"] is True
     assert result["suitable_for_snowmaking"] is None
     assert result["operational_decision"] == "NOT_PROVIDED"
+
+
+def test_metno_forecast_api_preserves_provider_native_intervals_and_limits(monkeypatch):
+    from app import continuous_store
+
+    now = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "properties": {
+            "meta": {"updated_at": "2026-12-24T13:14:53Z"},
+            "timeseries": [
+                {
+                    "time": "2026-12-24T16:00:00Z",
+                    "data": {
+                        "instant": {"details": {
+                            "air_temperature": -2.5, "relative_humidity": 81.0,
+                            "wind_speed": 5.2, "wind_from_direction": 270.0,
+                            "cloud_area_fraction": 90.0, "air_pressure_at_sea_level": 1001.0,
+                            "dew_point_temperature": -4.0,
+                        }},
+                        "next_1_hours": {"details": {"precipitation_amount": 1.4},
+                                         "summary": {"symbol_code": "snow"}},
+                    },
+                },
+                {
+                    "time": "2026-12-24T17:00:00Z",
+                    "data": {
+                        "instant": {"details": {"air_temperature": -3.0, "wind_speed": 6.0}},
+                        "next_6_hours": {"details": {"precipitation_amount": 4.8},
+                                         "summary": {"symbol_code": "snow"}},
+                    },
+                },
+            ],
+        },
+    }
+    monkeypatch.setattr(continuous_store, "get", lambda source, **kwargs: {
+        "source": source, "status": "ONLINE", "last_success_status": "ONLINE",
+        "last_success_at": now, "fetched_at": now,
+        "source_url": "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=42.77&lon=-0.36",
+        "extra": {
+            "model_source": "ECMWF HRES global forecast distributed by MET Norway",
+            "model_grid_resolution_km": 9,
+            "temporal_resolution": "provider_native_hourly_then_6h",
+            "license": "CC BY 4.0",
+            "attribution": "Weather data © MET Norway, Locationforecast 2.0, CC BY 4.0",
+            "payload_sha256": "a" * 64,
+        },
+        "payload": payload, "last_success_payload": payload,
+    })
+
+    response = TestClient(app).get("/api/weather/metno?resort=formigal")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "LIVE"
+    assert result["resort"] == "formigal"
+    assert result["model_source"].startswith("ECMWF HRES")
+    assert result["model_grid_resolution_km"] == 9
+    assert result["points"][0]["precipitation_amount_mm"] == 1.4
+    assert result["points"][0]["precipitation_period_hours"] == 1
+    assert result["points"][1]["precipitation_amount_mm"] == 4.8
+    assert result["points"][1]["precipitation_period_hours"] == 6
+    assert "snowfall_cm" not in result["points"][0]
+    assert "SWE" in " ".join(result["limits"])

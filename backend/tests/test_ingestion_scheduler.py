@@ -186,8 +186,8 @@ def test_copernicus_unchanged_latest_item_reports_no_new_scene(monkeypatch):
     assert second["status"] == "NO_NEW_SCENE"
 
 
-def test_ingestion_scope_is_formigal_only():
-    assert set(scheduler.RESORTS) == {"formigal"}
+def test_ingestion_scope_covers_both_aramon_resorts():
+    assert set(scheduler.RESORTS) == {"formigal", "panticosa"}
 
 
 def test_status_endpoint_includes_database_backed_nwp_persistence(monkeypatch):

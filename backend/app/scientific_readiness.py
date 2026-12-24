@@ -122,14 +122,28 @@ def _source_runtime(feed: dict | None) -> dict:
         or evidence_payload.get("payload_sha256") or evidence_payload.get("raw_sha256")
         or metadata.get("payload_sha256") or metadata.get("snapshot_sha256")
     )
+    index_payloads = _json_object(evidence_payload.get("indices"))
+    index_hashes = {
+        name: item.get("payload_sha256")
+        for name, item in index_payloads.items() if isinstance(item, dict)
+    }
+    cpc_archive_provenance = (
+        set(index_payloads) == {"AO", "NAO", "PNA"}
+        and set(index_hashes) == {"AO", "NAO", "PNA"}
+        and all(isinstance(value, str) and len(value) == 64 for value in index_hashes.values())
+        and all(isinstance(item.get("values"), list) and item.get("count") == len(item["values"])
+                for item in index_payloads.values() if isinstance(item, dict))
+    )
     durable = bool(feed.get("last_success_at") and evidence_payload)
-    provenance = bool(durable and isinstance(digest, str) and len(digest) == 64)
+    provenance = bool(durable and (
+        (isinstance(digest, str) and len(digest) == 64) or cpc_archive_provenance
+    ))
     status = str(feed.get("status") or "UNKNOWN").upper()
     return {
         "runtime_state": status,
         "fetched_at": feed.get("fetched_at"),
         "last_success_at": feed.get("last_success_at"),
-        "payload_sha256_present": bool(digest),
+        "payload_sha256_present": bool(digest) or cpc_archive_provenance,
         "durable_payload_present": durable,
         "runtime_verified": bool(provenance and status in {"ONLINE", "DEGRADED", "NO_NEW_SCENE"}),
         "extra": extra,

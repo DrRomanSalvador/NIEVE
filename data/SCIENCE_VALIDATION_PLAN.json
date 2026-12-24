@@ -63,9 +63,9 @@
     },
     {
       "id": "ARAGON_AVALANCHE_BULLETIN",
-      "state": "UNAVAILABLE_HTTP_404",
-      "evidence": "CAAML endpoint returned HTTP 404; 0 bulletins persisted.",
-      "limitation": "Regional bulletin adapter exists, but no current avalanche labels or event observations are available."
+      "state": "UNAVAILABLE_PRIMARY_404_MULTILINGUAL_FALLBACK_PENDING",
+      "evidence": "Latest production snapshot at 2026-12-24T22:15:29Z reports HTTP 404 for the official Spanish CAAML URL. Aragón's open-data page lists seven language URLs and confirms the XML follows CAAML. PR #314 implements sequential language fallback but is not yet merged/deployed.",
+      "limitation": "No live CAAML payload has yet been parsed or persisted. Regional danger bulletins are not observed avalanche event labels and are not piste-specific. The open-data page states data are freely available but does not state a clear reuse licence for the data; commercial rights remain under review."
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",

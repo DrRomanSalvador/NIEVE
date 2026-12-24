@@ -17,6 +17,15 @@ from fastapi import APIRouter
 
 SOURCE_ID = "ARAGON_AVALANCHE_BULLETIN"
 SOURCE_URL = "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+SOURCE_URLS = (
+    ("es", SOURCE_URL),
+    ("en", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_en.xml"),
+    ("fr", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_fr.xml"),
+    ("ca", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_ca.xml"),
+    ("oc", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_oc.xml"),
+    ("de", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_de.xml"),
+    ("it", "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_it.xml"),
+)
 SOURCE_HOME_URL = "https://aludes.aragon.es/"
 LEGAL_URL = "https://aludes.aragon.es/aviso-legal/"
 TIMEOUT = httpx.Timeout(12.0, connect=5.0)
@@ -91,7 +100,7 @@ def _bulletin_record(node: ET.Element) -> dict[str, Any]:
 
 def parse_aragon_avalanche_caaml(
     xml_text: str | bytes, *, fetched_at: datetime | None = None,
-    fallback_encoding: str | None = None,
+    fallback_encoding: str | None = None, source_url: str = SOURCE_URL,
 ) -> dict[str, Any]:
     """Parse CAAML bytes using the XML declaration, without trusting HTTP text decoding."""
     fetched_at = fetched_at or datetime.now(timezone.utc)
@@ -137,7 +146,7 @@ def parse_aragon_avalanche_caaml(
     )
     return {
         "source": SOURCE_ID,
-        "source_url": SOURCE_URL,
+        "source_url": source_url,
         "format": "CAAML_XML",
         "fetched_at": fetched_at.astimezone(timezone.utc).isoformat(),
         "payload_sha256": hashlib.sha256(encoded).hexdigest(),
@@ -214,35 +223,56 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
     response = None
     content_type = None
     content_bytes = None
+    attempts: list[dict[str, Any]] = []
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                      headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragon avalanche bulletin)"}) as client:
-            stage = "http_request"
-            response = await client.get(SOURCE_URL)
-            stage = "http_status"
-            response.raise_for_status()
-            stage = "response_content"
-            content = response.content
-            content_bytes = len(content)
-            if content_bytes > MAX_XML_BYTES:
-                raise ValueError("aragon_caaml_payload_size_invalid")
-            stage = "response_headers"
-            headers = getattr(response, "headers", {})
-            content_type = headers.get("content-type", "") if hasattr(headers, "get") else None
-            stage = "caaml_parse"
-            payload = parse_aragon_avalanche_caaml(
-                content, fallback_encoding=_content_type_charset(content_type),
-            )
-            stage = "response_metadata"
-            payload["http_status"] = response.status_code
-            payload["source_homepage"] = SOURCE_HOME_URL
-            payload["license_reference"] = LEGAL_URL
-            payload["commercial_reuse_authorized"] = written_permission
-            payload["commercial_reuse_status"] = (
-                "AUTHORIZED_BY_WRITTEN_PERMISSION" if written_permission else "NOT_AUTHORIZED"
-            )
-            payload["runtime_mode"] = "COMMERCIAL" if commercial_mode else "NONCOMMERCIAL_PROTOTYPE"
-            return payload
+            for language, source_url in SOURCE_URLS:
+                stage = "http_request"
+                response = await client.get(source_url)
+                stage = "http_status"
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 404:
+                        attempts.append({"language": language, "source_url": source_url, "http_status": 404})
+                        continue
+                    raise
+                stage = "response_content"
+                content = response.content
+                content_bytes = len(content)
+                if content_bytes > MAX_XML_BYTES:
+                    raise ValueError("aragon_caaml_payload_size_invalid")
+                stage = "response_headers"
+                headers = getattr(response, "headers", {})
+                content_type = headers.get("content-type", "") if hasattr(headers, "get") else None
+                stage = "caaml_parse"
+                payload = parse_aragon_avalanche_caaml(
+                    content, fallback_encoding=_content_type_charset(content_type),
+                    source_url=source_url,
+                )
+                stage = "response_metadata"
+                payload["http_status"] = response.status_code
+                payload["source_language"] = language
+                payload["failed_language_attempts"] = attempts
+                payload["source_homepage"] = SOURCE_HOME_URL
+                payload["license_reference"] = LEGAL_URL
+                payload["commercial_reuse_authorized"] = written_permission
+                payload["commercial_reuse_status"] = (
+                    "AUTHORIZED_BY_WRITTEN_PERMISSION" if written_permission else "NOT_AUTHORIZED"
+                )
+                payload["runtime_mode"] = "COMMERCIAL" if commercial_mode else "NONCOMMERCIAL_PROTOTYPE"
+                return payload
+        if attempts:
+            return {
+                "source": SOURCE_ID, "source_url": SOURCE_URL,
+                "source_homepage": SOURCE_HOME_URL, "license_reference": LEGAL_URL,
+                "format": "CAAML_XML", "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "status": "UNAVAILABLE", "error_code": "SOURCE_HTTP_404", "http_status": 404,
+                "failed_language_attempts": attempts, "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
+                "bulletins": [],
+                "limitations": ["all official latest-language CAAML URLs returned HTTP 404; no fallback values are synthesized"],
+            }
     except (httpx.HTTPError, UnicodeError, ValueError) as exc:
         error_code, http_status = _source_error_code(exc)
         diagnostics: dict[str, Any] = {

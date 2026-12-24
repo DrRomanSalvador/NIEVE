@@ -94,6 +94,34 @@ def put(source: str, payload: Any, *, status: str, source_url: str | None = None
             "last_success_at": _iso(last_at), "backend": "postgresql"}
 
 
+def claim_request(source: str, *, interval_seconds: int,
+                  source_url: str | None = None,
+                  extra: dict[str, Any] | None = None) -> bool:
+    """Atomically reserve a provider request interval across process restarts/instances."""
+    if not isinstance(interval_seconds, int) or isinstance(interval_seconds, bool) or interval_seconds <= 0:
+        raise ValueError("interval_seconds_must_be_positive_integer")
+    now = _now()
+    with _connect() as conn:
+        _ensure_schema(conn)
+        row = conn.execute("""
+            INSERT INTO continuous_feed_snapshots
+                (source, status, fetched_at, source_url, extra_json, payload_json,
+                 last_success_at, last_success_payload_json, last_success_status, updated_at)
+            VALUES (%s, 'REQUEST_STARTED', %s, %s, %s, NULL, NULL, NULL, NULL, %s)
+            ON CONFLICT (source) DO UPDATE SET
+                status = 'REQUEST_STARTED',
+                fetched_at = EXCLUDED.fetched_at,
+                source_url = COALESCE(EXCLUDED.source_url, continuous_feed_snapshots.source_url),
+                extra_json = COALESCE(continuous_feed_snapshots.extra_json, '{}'::jsonb) || EXCLUDED.extra_json,
+                payload_json = NULL,
+                updated_at = EXCLUDED.updated_at
+            WHERE continuous_feed_snapshots.fetched_at
+                <= EXCLUDED.fetched_at - (%s * INTERVAL '1 second')
+            RETURNING source
+        """, (source, now, source_url, Jsonb(extra or {}), now, interval_seconds)).fetchone()
+    return row is not None
+
+
 def get(source: str, *, max_age_seconds: float | None = None,
         allow_last_success: bool = True) -> dict[str, Any] | None:
     with _connect() as conn:

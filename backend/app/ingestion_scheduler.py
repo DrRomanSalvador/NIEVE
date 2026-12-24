@@ -20,6 +20,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 
+from . import continuous_store
 from .weather import forecast_bundle
 from .continuous_ingestion import run_continuous_cycle, ingest_aemet_station_observations, ingest_metno_forecast
 from .db import (persist_weather_snapshot, persist_normalized_observations,
@@ -44,6 +45,7 @@ TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 _state: dict[str, dict[str, Any]] = {}
 _cycle_lock = asyncio.Lock()
 _mvp_cycle_lock = asyncio.Lock()
+_metno_cycle_lock = asyncio.Lock()
 _worker_task: asyncio.Task | None = None
 _stop_event: asyncio.Event | None = None
 
@@ -570,9 +572,7 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
 async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
     """Run the full official + continuous ingestion pipeline as one serialized cycle."""
     async with _mvp_cycle_lock:
-        # Persist lightweight provider-native feeds before the heavier ECMWF GRIB
-        # download. On constrained free instances, a slow NWP transfer must not
-        # prevent MET Norway and operational-source snapshots from being stored.
+        official = await run_ingestion_cycle(include_satellite=include_satellite)
         try:
             continuous = await run_continuous_cycle(
                 include_satellite=include_satellite, include_weather=False,
@@ -580,8 +580,7 @@ async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
         except Exception as exc:
             logger.exception("continuous_ingestion_cycle_unexpected_failure")
             continuous = {"status": "ERROR", "error": type(exc).__name__}
-        official = await run_ingestion_cycle(include_satellite=include_satellite)
-        return {"continuous": continuous, "official": official}
+        return {"official": official, "continuous": continuous}
 
 
 async def run_hourly_observation_cycle() -> dict:
@@ -590,19 +589,63 @@ async def run_hourly_observation_cycle() -> dict:
 
 
 async def run_metno_cycle() -> dict:
-    """Acquire MET Norway global forecasts for both resorts on the provider-compliant cadence."""
+    """Acquire each MET Norway request only after its persisted provider cooldown expires."""
     started = _now()
-    results = await asyncio.gather(
-        ingest_metno_forecast("formigal"),
-        ingest_metno_forecast("panticosa"),
-        return_exceptions=True,
-    )
-    labelled = []
-    for resort, result in zip(("formigal", "panticosa"), results):
-        if isinstance(result, Exception):
-            labelled.append({"resort": resort, "status": "ERROR", "error": type(result).__name__})
-        else:
-            labelled.append({"resort": resort, **result})
+
+    async def acquire_resort(resort: str) -> dict[str, Any]:
+        source = f"metno_locationforecast_{resort}"
+        try:
+            previous = continuous_store.get(source, allow_last_success=True)
+            previous_extra = (previous or {}).get("extra") or {}
+            previous_source_url = (previous or {}).get("source_url")
+            claimed = continuous_store.claim_request(
+                source,
+                interval_seconds=METNO_INTERVAL,
+                source_url=previous_source_url,
+                extra={
+                    "request_started_at": started.isoformat(),
+                    "provider_minimum_interval_seconds": 3 * 60 * 60,
+                },
+            )
+        except Exception as exc:
+            logger.warning("metno_cooldown_state_unavailable resort=%s error=%s", resort, type(exc).__name__)
+            return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE",
+                    "error": type(exc).__name__}
+
+        if not claimed:
+            try:
+                current = continuous_store.get(source, allow_last_success=True) or previous or {}
+                raw_fetched_at = current.get("fetched_at")
+                fetched_at = datetime.fromisoformat(str(raw_fetched_at).replace("Z", "+00:00"))
+                if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
+                    raise ValueError("timezone_required")
+            except Exception as exc:
+                logger.warning("metno_cooldown_timestamp_unavailable resort=%s error=%s", resort, type(exc).__name__)
+                return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE"}
+            next_allowed_at = fetched_at + timedelta(seconds=METNO_INTERVAL)
+            return {
+                "resort": resort,
+                "status": "SKIPPED_PROVIDER_INTERVAL",
+                "last_request_at": fetched_at.isoformat(),
+                "next_allowed_at": next_allowed_at.isoformat(),
+            }
+
+        try:
+            result = await ingest_metno_forecast(resort)
+        except Exception as exc:
+            logger.exception("metno_resort_acquisition_failed resort=%s", resort)
+            return {"resort": resort, "status": "ERROR", "error": type(exc).__name__}
+        if result.get("status") == "NO_NEW_SCENE":
+            cached_payload = (previous or {}).get("payload") or (previous or {}).get("last_success_payload")
+            if cached_payload is not None:
+                continuous_store.put(
+                    source, cached_payload, status="NO_NEW_SCENE",
+                    source_url=previous_source_url, extra=previous_extra,
+                )
+        return {"resort": resort, **result}
+
+    async with _metno_cycle_lock:
+        labelled = await asyncio.gather(*(acquire_resort(resort) for resort in ("formigal", "panticosa")))
     return {"started_at": started, "finished_at": _now(), "results": labelled}
 
 

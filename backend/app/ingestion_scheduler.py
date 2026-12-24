@@ -468,7 +468,7 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
     try:
         bundle = await fetch_stratospheric_forecast()
         if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
-            raise RuntimeError(bundle.get("error_code", "GFS_STRATOSPHERE_UNAVAILABLE"))
+            raise RuntimeError(json.dumps({"error_code": bundle.get("error_code", "GFS_STRATOSPHERE_UNAVAILABLE"), "attempts": bundle.get("attempts", [])}, sort_keys=True))
         persistence = await asyncio.to_thread(persist_stratospheric_bundle, bundle)
         if not persistence.get("persisted"):
             raise RuntimeError(persistence.get("status", "GFS_STRATOSPHERE_PERSISTENCE_FAILED"))

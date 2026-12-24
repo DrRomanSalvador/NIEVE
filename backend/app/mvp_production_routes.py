@@ -433,7 +433,7 @@ async def metno_weather_forecast(
     if not points:
         raise HTTPException(status_code=503, detail="metno_forecast_timeseries_invalid")
     extra = stored.get("extra") or {}
-    fetched_at = stored.get("last_success_at") or stored.get("fetched_at")
+    fetched_at = extra.get("retrieved_at_utc") or stored.get("last_success_at") or stored.get("fetched_at")
     age_seconds = None
     if fetched_at:
         try:

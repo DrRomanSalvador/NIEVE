@@ -2126,12 +2126,12 @@
         "NUMERICAL_WEATHER_PREDICTION",
         "STRATOSPHERIC_CIRCULATION_FORECAST"
       ],
-      "url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
-      "public_reference": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/",
+      "url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
+      "public_reference": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl",
       "coverage": "Global zonal diagnostics at 60°N and 10 hPa",
       "access": "NOAA NOMADS public GRIB filter; no API key",
       "resolution": "0.25 degree global grid; 10 hPa; daily lead-time diagnostics",
-      "cadence": "Six-hourly model cycles; forecast steps through 384 hours",
+      "cadence": "Published GFS cycles; adapter checks up to 30 hours of recent cycles",
       "license_status": "NOAA_PUBLIC_DATA_SOURCE_ATTRIBUTION_RECOMMENDED_PRODUCT_TERMS_REVIEW",
       "commercial_use": "NOAA/NCEP model data is publicly accessible; product-specific terms and attribution requirements are retained for review. No commercial-rights claim is made by this prototype.",
       "status": "TECHNICAL_PROBE",
@@ -2144,13 +2144,13 @@
         "runtime acquisition and persistence have not yet been verified"
       ],
       "commercial_classification": "TERMS_REVIEW",
-      "technical_status": "NOAA_GFS_10MB_SOURCE_ADAPTER_ADDED_RUNTIME_NOT_YET_VERIFIED",
+      "technical_status": "NOAA_GFS_10MB_PRIMARY_PRODUCT_ADAPTER_RUNTIME_PROBE",
       "source_type": "FORECAST",
       "frequency": "Six-hourly cycle",
-      "latency": "Provider publication delay; measured at runtime",
+      "latency": "Provider publication delay; adapter falls back to the latest downloadable cycle within 30 hours",
       "unit": "m s-1, K, m geopotential-height wave amplitude",
       "license": "NOAA/NCEP public data; terms/attribution review",
-      "endpoint": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+      "endpoint": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
       "state": "DEGRADED"
     },
     {

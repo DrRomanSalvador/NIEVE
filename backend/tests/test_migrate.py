@@ -34,6 +34,8 @@ def test_dry_run_prints_additive_plan_without_connecting(monkeypatch, capsys):
     assert "CREATE TABLE IF NOT EXISTS nwp_forecast_run" in output
     assert "CREATE TABLE IF NOT EXISTS nwp_forecast_value" in output
     assert "CREATE TABLE IF NOT EXISTS continuous_feed_snapshots" in output
+    assert "CREATE TABLE IF NOT EXISTS stratospheric_forecast_run" in output
+    assert "CREATE TABLE IF NOT EXISTS stratospheric_forecast_value" in output
     assert "CREATE TABLE IF NOT EXISTS forecast_run_provenance" in output
 
 
@@ -44,6 +46,7 @@ def test_migration_discovery_includes_legacy_and_calendar_versioned_files():
         "20261217_001_continuous_feed_snapshots.sql",
         "20261217_002_erhin_historical_provenance.sql",
         "20261221_003_forecast_run_provenance.sql",
+        "20261224_004_stratospheric_forecasts.sql",
     ]
 
 
@@ -243,6 +246,7 @@ def test_production_simulation_adds_weather_tables_without_changing_legacy_schem
             "20261217_001_continuous_feed_snapshots",
             "20261217_002_erhin_historical_provenance",
             "20261221_003_forecast_run_provenance",
+            "20261224_004_stratospheric_forecasts",
         ]
         after = _legacy_snapshot(connection)
         assert after == before

@@ -27,6 +27,7 @@ from .db import (persist_weather_snapshot, persist_normalized_observations,
                  persist_nwp_forecast_bundle, nwp_persistence_status)
 from .ingestion import build_normalized_observations
 from .ecmwf_open_data import (SOURCE_ID as ECMWF_SOURCE_ID, fetch_ecmwf_open_data, verify_s3_archive_bundle)
+from .stratospheric_forecast import (fetch_stratospheric_forecast, persist_bundle as persist_stratospheric_bundle, classify_wind_reversal)
 
 logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
@@ -437,6 +438,86 @@ async def ingest_ecmwf() -> dict:
                 "raw_archive_persisted": False, "error_type": type(exc).__name__}
 
 
+async def ingest_noaa_gfs_stratosphere() -> dict:
+    """Acquire and persist NOAA GFS global 60N/10hPa diagnostics."""
+    source_key = "noaa_gfs_stratosphere_10hpa"
+    if os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        _set_status(source_key, status="DISABLED",
+                    source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                    detail="GFS_STRATOSPHERE_ENABLED is disabled.")
+        return {"status": "DISABLED", "persisted": False}
+    previous_attempt = _state.get(source_key, {}).get("fetched_at")
+    min_interval = max(3600, int(os.getenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")))
+    if previous_attempt:
+        try:
+            elapsed = (_now() - datetime.fromisoformat(previous_attempt.replace("Z", "+00:00"))).total_seconds()
+            if 0 <= elapsed < min_interval:
+                return {"status": "SKIPPED_RECENT_ATTEMPT", "persisted": False,
+                        "retry_after_seconds": int(min_interval - elapsed)}
+        except (TypeError, ValueError):
+            pass
+    try:
+        bundle = await fetch_stratospheric_forecast()
+        if bundle.get("status") != "AVAILABLE" or bundle.get("persistable") is not True:
+            raise RuntimeError(bundle.get("error_code", "GFS_STRATOSPHERE_UNAVAILABLE"))
+        persistence = await asyncio.to_thread(persist_stratospheric_bundle, bundle)
+        if not persistence.get("persisted"):
+            raise RuntimeError(persistence.get("status", "GFS_STRATOSPHERE_PERSISTENCE_FAILED"))
+        wind = sorted(
+            (item for item in bundle["values"] if item["parameter"] == "u"),
+            key=lambda item: int(item["lead_hours"]),
+        )
+        payload = {
+            "source_id": bundle["source_id"], "model_id": bundle["model_id"],
+            "run_issued_at_utc": bundle["run_issued_at_utc"],
+            "retrieved_at_utc": bundle["retrieved_at_utc"], "level_hpa": 10,
+            "latitude_deg": 60.0, "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
+            "forecast_only": True, "raw_sha256": bundle["raw_sha256"],
+            "raw_bytes": bundle["raw_bytes"], "raw_archive_status": "NOT_RETAINED",
+            "values": [{**item, "wind_regime_signal": classify_wind_reversal(item["value"])}
+                       for item in wind],
+            "wave_diagnostics": [item for item in bundle["values"]
+                                 if item["parameter"] in {"z", "z_wave2"}],
+            "limitations": [
+                "global stratospheric circulation indicator; not a Pyrenees snowfall forecast",
+                "forecast wind reversal is not confirmation of a major sudden stratospheric warming",
+                "wave amplitudes have no climatological anomaly threshold or calibrated event probability",
+                "stratospheric anomalies do not deterministically imply extreme snowfall in the Pyrenees",
+                "raw GRIB is not retained; checksum and decoded immutable diagnostics are stored",
+            ],
+        }
+        continuous_store.put(
+            source_key, payload, status="DEGRADED", source_url=bundle["source_url"],
+            extra={
+                "run_issued_at_utc": bundle["run_issued_at_utc"],
+                "raw_sha256": bundle["raw_sha256"], "raw_archive_status": "NOT_RETAINED",
+                "persistence": persistence, "model": "NOAA GFS",
+                "level_hpa": 10, "latitude_deg": 60.0,
+            },
+        )
+        _set_status(
+            source_key, status="DEGRADED", source_url=bundle["source_url"],
+            observed_at=bundle["run_issued_at_utc"], fetched_at=bundle["retrieved_at_utc"],
+            digest=bundle["raw_sha256"],
+            detail=f"global_60N_10hPa_diagnostics_persisted=true; leads={len(wind)}; raw_archive=NOT_RETAINED",
+            persisted_success=True,
+        )
+        return {
+            "status": "DEGRADED", "persisted": True,
+            "run_issued_at_utc": bundle["run_issued_at_utc"],
+            "values": persistence.get("values"), "raw_archive_persisted": False,
+        }
+    except Exception as exc:
+        previous = _state.get(source_key, {})
+        status = "DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE"
+        _set_status(
+            source_key, status=status,
+            source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+            fetched_at=_now().isoformat(), error=type(exc).__name__, detail=str(exc)[:240],
+        )
+        return {"status": status, "persisted": False, "error_type": type(exc).__name__}
+
+
 async def _aemet_get_json(client: httpx.AsyncClient, path: str, api_key: str) -> Any:
     response = await client.get(f"{AEMET_BASE}/{path.lstrip('/')}", params={"api_key": api_key})
     response.raise_for_status()
@@ -553,6 +634,8 @@ async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
         ]
         if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
             tasks.append(ingest_ecmwf())
+        if os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            tasks.append(ingest_noaa_gfs_stratosphere())
         if include_satellite:
             tasks.extend([
                 discover_copernicus("sentinel-2-l2a", "formigal"),
@@ -741,7 +824,8 @@ async def ingestion_status():
             "nwp_persistence": nwp_status,
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),
             "saih_feed_configured": bool(SAIH_URL),
-            "ecmwf_open_data_enabled": os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}}
+            "ecmwf_open_data_enabled": os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
+            "gfs_stratosphere_enabled": os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}}
 
 
 @router.post("/run")

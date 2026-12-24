@@ -2117,6 +2117,41 @@
         "stale": false,
         "age_hours": 5.68
       }
+    },
+    {
+      "id": "NOAA_GFS_STRATOSPHERE_10HPA",
+      "name": "NOAA GFS global stratospheric pressure-level forecast",
+      "owner": "NOAA / National Centers for Environmental Prediction",
+      "class": [
+        "NUMERICAL_WEATHER_PREDICTION",
+        "STRATOSPHERIC_CIRCULATION_FORECAST"
+      ],
+      "url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+      "public_reference": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/",
+      "coverage": "Global zonal diagnostics at 60°N and 10 hPa",
+      "access": "NOAA NOMADS public GRIB filter; no API key",
+      "resolution": "0.25 degree global grid; 10 hPa; daily lead-time diagnostics",
+      "cadence": "Six-hourly model cycles; forecast steps through 384 hours",
+      "license_status": "NOAA_PUBLIC_DATA_SOURCE_ATTRIBUTION_RECOMMENDED_PRODUCT_TERMS_REVIEW",
+      "commercial_use": "NOAA/NCEP model data is publicly accessible; product-specific terms and attribution requirements are retained for review. No commercial-rights claim is made by this prototype.",
+      "status": "TECHNICAL_PROBE",
+      "limits": [
+        "global stratospheric circulation indicator, not local Pyrenees weather",
+        "forecast 60N/10hPa zonal-mean wind reversal is not confirmation of a major SSW",
+        "wave-1 and wave-2 amplitudes are not anomaly scores without a climatological reference",
+        "stratospheric anomalies do not deterministically imply extreme snowfall in the Pyrenees",
+        "raw GRIB is not retained in the current free deployment",
+        "runtime acquisition and persistence have not yet been verified"
+      ],
+      "commercial_classification": "TERMS_REVIEW",
+      "technical_status": "NOAA_GFS_10MB_SOURCE_ADAPTER_ADDED_RUNTIME_NOT_YET_VERIFIED",
+      "source_type": "FORECAST",
+      "frequency": "Six-hourly cycle",
+      "latency": "Provider publication delay; measured at runtime",
+      "unit": "m s-1, K, m geopotential-height wave amplitude",
+      "license": "NOAA/NCEP public data; terms/attribution review",
+      "endpoint": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+      "state": "DEGRADED"
     }
   ],
   "required_runtime_catalog": [

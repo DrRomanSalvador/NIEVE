@@ -479,7 +479,7 @@ def test_ecmwf_refuses_download_when_mount_configuration_is_missing(monkeypatch,
 
 def test_ecmwf_persists_nwp_values_in_degraded_mode_without_raw_archive(monkeypatch):
     monkeypatch.setenv("ECMWF_OPEN_DATA_ENABLED", "true")
-    monkeypatch.setenv("ECMWF_OPEN_DATA_MIRRORS", "google")
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "false")
     monkeypatch.setenv("ECMWF_REQUIRE_RAW_ARCHIVE", "false")
     monkeypatch.delenv("ECMWF_RAW_ARCHIVE_MOUNT", raising=False)
     monkeypatch.delenv("ECMWF_RAW_ARCHIVE_DIR", raising=False)
@@ -627,3 +627,60 @@ def test_six_hour_cycle_schedules_weather_and_satellite_for_both_resorts(monkeyp
     assert ("sentinel-1-grd", "formigal") in calls
     assert ("sentinel-2-l2a", "panticosa") in calls
     assert ("sentinel-1-grd", "panticosa") in calls
+
+
+def test_noaa_gfs_stratosphere_ingestion_persists_global_forecast_diagnostics(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+    values = []
+    for step in (0, 24):
+        values.append({
+            "parameter": "u", "lead_hours": step, "value": -1.0,
+            "valid_at_utc": f"2026-12-24T12:00:00+00:00",
+        })
+    bundle = {
+        "status": "AVAILABLE", "persistable": True,
+        "source_id": "NOAA_GFS_STRATOSPHERE_10HPA", "model_id": "gfs",
+        "run_issued_at_utc": "2026-12-24T12:00:00+00:00",
+        "retrieved_at_utc": "2026-12-24T20:00:00+00:00",
+        "source_url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+        "raw_sha256": "a" * 64, "raw_bytes": 1000, "values": values,
+    }
+    monkeypatch.setattr(scheduler, "fetch_stratospheric_forecast",
+                        lambda **kwargs: asyncio.sleep(0, result=bundle))
+    monkeypatch.setattr(scheduler, "persist_stratospheric_bundle",
+                        lambda value: {"persisted": True, "status": "PERSISTED", "values": 60})
+    captured = []
+    monkeypatch.setattr(scheduler.continuous_store, "put",
+                        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)))
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result["persisted"] is True
+    assert result["status"] == "DEGRADED"  # decoded rows persisted; raw GRIB not retained
+    assert captured[0][0] == "noaa_gfs_stratosphere_10hpa"
+    assert captured[0][1]["forecast_only"] is True
+    assert captured[0][1]["values"][0]["wind_regime_signal"] == "FORECAST_EASTERLY_WIND_REVERSAL_SIGNAL"
+    assert captured[0][1]["raw_archive_status"] == "NOT_RETAINED"
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+
+
+def test_noaa_gfs_stratosphere_is_disabled_with_gfs_feature_flag(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "false")
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result == {"status": "DISABLED", "persisted": False}
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+
+
+def test_noaa_gfs_stratosphere_respects_six_hour_acquisition_interval(monkeypatch):
+    from datetime import datetime, timezone
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+    monkeypatch.setenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")
+    now = datetime(2026, 12, 24, 21, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(scheduler, "_now", lambda: now)
+    scheduler._state["noaa_gfs_stratosphere_10hpa"] = {
+        "fetched_at": "2026-12-24T18:00:00+00:00"
+    }
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result["status"] == "SKIPPED_RECENT_ATTEMPT"
+    assert result["retry_after_seconds"] == 10800
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)

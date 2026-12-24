@@ -275,3 +275,9 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     assert [item["source"] for item in result["results"][:2]] == [
         "weather_formigal", "weather_panticosa",
     ]
+    assert [item["source"] for item in result["results"]] == [
+        "weather_formigal", "weather_panticosa", "aramon", "saih",
+        "aemet_mountain", "aemet_station_observations",
+        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
+        "che_erhin", "icearagon",
+    ]

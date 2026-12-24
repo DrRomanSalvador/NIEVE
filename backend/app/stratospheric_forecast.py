@@ -110,7 +110,12 @@ def decode_global_grib(path: str | Path, *, run_issued_at: datetime):
                 if level != LEVEL_HPA:
                     continue
                 end_step = int(eccodes.codes_get(handle, "endStep"))
-                latitudes, longitudes, values = eccodes.codes_grib_get_data(handle)
+                # ecCodes Python 2.50 returns codes_grib_get_data as a sequence
+                # of point records, not the legacy (latitudes, longitudes, values) tuple.
+                # Fetch the three arrays explicitly to keep the decoder API stable.
+                latitudes = eccodes.codes_get_array(handle, "latitudes")
+                longitudes = eccodes.codes_get_array(handle, "longitudes")
+                values = eccodes.codes_get_array(handle, "values")
                 diagnostics = zonal_row_diagnostics(latitudes, longitudes, values)
                 units = str(eccodes.codes_get(handle, "units"))
                 if parameter == "u":

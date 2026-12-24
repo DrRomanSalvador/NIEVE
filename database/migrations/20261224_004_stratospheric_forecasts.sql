@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS stratospheric_forecast_value (
     run_id BIGINT NOT NULL REFERENCES stratospheric_forecast_run(id) ON DELETE CASCADE,
     lead_hours INTEGER NOT NULL CHECK (lead_hours >= 0),
     valid_at TIMESTAMPTZ NOT NULL,
-    parameter TEXT NOT NULL CHECK (parameter IN ('u','t','z')),
+    parameter TEXT NOT NULL CHECK (parameter IN ('u','t','z','z_wave2')),
     level_hpa INTEGER NOT NULL CHECK (level_hpa = 10),
     latitude_deg DOUBLE PRECISION NOT NULL CHECK (latitude_deg = 60.0),
     value DOUBLE PRECISION NOT NULL,

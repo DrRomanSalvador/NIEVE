@@ -20,6 +20,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 
+from . import continuous_store
 from .weather import forecast_bundle
 from .continuous_ingestion import run_continuous_cycle, ingest_aemet_station_observations, ingest_metno_forecast
 from .db import (persist_weather_snapshot, persist_normalized_observations,
@@ -589,8 +590,6 @@ async def run_hourly_observation_cycle() -> dict:
 
 async def run_metno_cycle() -> dict:
     """Acquire each MET Norway request only after its persisted provider cooldown expires."""
-    from . import continuous_store
-
     started = _now()
 
     async def acquire_resort(resort: str) -> dict[str, Any]:

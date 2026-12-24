@@ -18,7 +18,9 @@ from typing import Any
 import psycopg
 from psycopg import sql
 
-ROOT = Path(__file__).resolve().parents[2]
+APP_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ROOT = APP_ROOT if (APP_ROOT / "docs").is_dir() else REPO_ROOT
 PLAN_PATH = ROOT / "docs" / "agent" / "SCIENTIFIC_EXECUTION_PLAN.json"
 BACKTEST_PATH = ROOT / "docs" / "validation" / "independent_backtest" / "artifacts" / "independent_backtest_report.json"
 
@@ -237,7 +239,7 @@ def build_readiness_report(plan: dict, runtime: dict, backtest: dict) -> dict:
             {"stratospheric_runs": strato_runs, "cpc_runtime_record": bool(cpc)},
         ),
     }
-    validated = backtest_ready and all(gates[key]["status"] == "ACHIEVED" for key in (
+    validated = backtest_ready and observations > 0 and nwp_values > 0 and all(gates[key]["status"] == "ACHIEVED" for key in (
         "CALIBRATION", "SEALED_OUT_OF_SAMPLE", "VALIDATED_FOR_DECLARED_SCOPE"
     ))
     return {

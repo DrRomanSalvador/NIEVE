@@ -1548,7 +1548,7 @@
       ],
       "commercial_classification": "BLOCKED",
       "commercial_build_enabled": false,
-      "technical_status": "EXCLUDED_FROM_COMMERCIAL_BUILD",
+      "technical_status": "SCHEDULER_POLLING_DISABLED_AFTER_HTTP_429; LEGACY_ADAPTER_RETAINED_FOR_EXPLICIT_NONCOMMERCIAL_PROTOTYPE_USE",
       "source_type": "FORECAST",
       "frequency": "Hourly model updates; current production request obtains a 14-day hourly bundle",
       "latency": "NOT_MEASURED",
@@ -2142,6 +2142,8 @@
         "stratospheric anomalies do not deterministically imply extreme snowfall in the Pyrenees",
         "raw GRIB is not retained in the current free deployment",
         "The GFS 0.25-degree secondary product (gfs_0p25b) was observed with stale NOMADS availability through 2026-12-14; primary gfs_0p25 selected because NCEP inventory confirms 10 mb HGT/TMP/UGRD fields.",
+        "Primary gfs_0p25 live filtered GRIB acquisition and persistence remain unverified until a successful production run.",
+        "The GFS 0.25-degree secondary product (gfs_0p25b) was observed with stale NOMADS availability through 2026-12-14; primary gfs_0p25 selected because NCEP inventory confirms 10 mb HGT/TMP/UGRD fields.",
         "Primary gfs_0p25 live filtered GRIB acquisition and persistence remain unverified until a successful production run."
       ],
       "commercial_classification": "TERMS_REVIEW",
@@ -2170,7 +2172,7 @@
       "cadence": "Daily; source update time must be monitored",
       "license_status": "PUBLIC_DATA_TERMS_AND_COMMERCIAL_REUSE_REVIEW_REQUIRED",
       "commercial_use": "Do not assume commercial rights from public accessibility; verify applicable NOAA/CPC terms before commercial activation.",
-      "status": "DISCOVERED",
+      "status": "ACTIVE",
       "limits": [
         "AO/NAO/PNA are tropospheric teleconnection indices, not direct stratospheric polar-vortex diagnostics",
         "not 10 hPa zonal-mean wind, polar-cap temperature, or formal major sudden stratospheric warming classification",
@@ -2184,12 +2186,21 @@
       "unit": "Standardized dimensionless index",
       "license": "PUBLIC_DATA_TERMS_AND_COMMERCIAL_REUSE_REVIEW_REQUIRED",
       "endpoint": "https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.ao.cdas.z1000.19500101_current.csv",
-      "state": "DEGRADED",
-      "technical_status": "ADAPTER_AND_TESTS_ADDED; LIVE_ACQUISITION_NOT_YET_VERIFIED",
+      "state": "LIVE",
+      "technical_status": "LIVE_FETCH_AND_SNAPSHOT_PERSISTED; 28,114 AO / 28,113 NAO / 28,113 PNA daily values through 2026-12-22; stored in continuous-feed JSON snapshot; normalized table pending",
       "runtime_evidence": {
-        "limitations": [
-          "Code presence and fixture tests do not establish live acquisition or predictive value."
-        ]
+        "retrieved_at_utc": "2026-12-24T22:15:33.651Z",
+        "status": "ONLINE",
+        "latest_common_date": "2026-12-22",
+        "counts": {
+          "AO": 28114,
+          "NAO": 28113,
+          "PNA": 28113
+        },
+        "first_date": "1950-01-01",
+        "ao_payload_sha256": "f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d",
+        "storage": "continuous_feed_snapshots.payload_json",
+        "normalized_daily_table": false
       }
     }
   ],

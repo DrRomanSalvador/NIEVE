@@ -141,7 +141,7 @@ def test_noaa_gfs_fetch_downloads_10mb_global_fields_and_validates_bundle():
     assert "filter_gfs_0p25b.pl" in first_url
     assert first_params["file"] == "gfs.t12z.pgrb2b.0p25.f024"
     assert first_params["lev_10_mb"] == "on"
-    assert first_params["subregion"] == ""
+    assert "subregion" not in first_params
     assert first_params["var_UGRD"] == "on"
     assert first_params["var_TMP"] == "on"
     assert first_params["var_HGT"] == "on"
@@ -163,6 +163,26 @@ def test_noaa_gfs_filter_error_preserves_html_response_preview():
         asyncio.run(sf._download_gfs_step(
             FakeClient(), datetime(2026, 12, 24, 12, tzinfo=timezone.utc), 24
         ))
+
+
+def test_noaa_gfs_empty_nomads_response_reports_body_length_and_bytes():
+    class Response:
+        status_code = 200
+        content = b""
+        headers = {"content-type": "application/octet-stream", "content-length": "0"}
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        async def get(self, url, params):
+            return Response()
+
+    with pytest.raises(ValueError, match="content_bytes=0") as error:
+        asyncio.run(sf._download_gfs_step(
+            FakeClient(), datetime(2026, 12, 24, 12, tzinfo=timezone.utc), 24
+        ))
+    assert "declared_content_length=0" in str(error.value)
+    assert "first_bytes_hex=" in str(error.value)
 
 
 def test_nomads_filter_requests_respect_ten_second_server_pacing():

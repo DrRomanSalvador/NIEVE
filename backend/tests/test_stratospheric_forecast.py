@@ -223,3 +223,55 @@ def test_nomads_cycle_fallback_and_forecast_steps_are_all_paced(monkeypatch):
     assert len(downloads) == 1 + len(sf.STEPS_HOURS)
     assert len(sleep_calls) == len(sf.STEPS_HOURS)
     assert all(value == 10.0 for value in sleep_calls)
+
+
+
+def test_decode_global_grib_uses_ecCodes_array_api_not_legacy_tuple_unpack(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+
+    handle = object()
+    calls = {"new": 0, "arrays": []}
+
+    def new_from_file(source):
+        calls["new"] += 1
+        return handle if calls["new"] == 1 else None
+
+    def get(handle_arg, key):
+        return {
+            "shortName": "u",
+            "typeOfLevel": "isobaricInhPa",
+            "level": 10,
+            "endStep": 24,
+            "units": "m s**-1",
+        }[key]
+
+    def get_array(handle_arg, key):
+        calls["arrays"].append(key)
+        if key == "latitudes":
+            return [60.0] * 1440
+        if key == "longitudes":
+            return [i * 0.25 for i in range(1440)]
+        if key == "values":
+            return [8.0] * 1440
+        raise AssertionError(f"unexpected GRIB array key: {key}")
+
+    fake_eccodes = SimpleNamespace(
+        codes_grib_new_from_file=new_from_file,
+        codes_get=get,
+        codes_get_array=get_array,
+        codes_release=lambda handle_arg: None,
+    )
+    monkeypatch.setitem(sys.modules, "eccodes", fake_eccodes)
+    grib_path = tmp_path / "sample.grib2"
+    grib_path.write_bytes(b"GRIB" + b"x" * 100)
+
+    rows = sf.decode_global_grib(
+        grib_path, run_issued_at=datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+    )
+
+    assert len(rows) == 1
+    assert rows[0]["parameter"] == "u"
+    assert rows[0]["lead_hours"] == 24
+    assert rows[0]["value"] == pytest.approx(8.0)
+    assert calls["arrays"] == ["latitudes", "longitudes", "values"]

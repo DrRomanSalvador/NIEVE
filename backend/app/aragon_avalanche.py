@@ -111,7 +111,9 @@ def parse_aragon_avalanche_caaml(
             safety_text = encoded.decode(encoding)
         except (LookupError, UnicodeError) as exc:
             raise ValueError("aragon_caaml_xml_encoding_invalid") from exc
-        xml_source: str | bytes = encoded
+        # ElementTree can honor an XML declaration on bytes. Without a declaration,
+        # pass decoded text so the HTTP Content-Type charset is respected.
+        xml_source: str | bytes = encoded if declaration else safety_text
     elif isinstance(xml_text, str):
         safety_text = xml_text
         encoded = xml_text.encode("utf-8")

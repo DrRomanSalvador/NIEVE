@@ -220,13 +220,20 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
         "var_HGT": "on",
         "var_TMP": "on",
         "var_UGRD": "on",
+        "subregion": "",
         "dir": f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
     }
     response = await client.get(FILTER_URL, params=params)
     response.raise_for_status()
     content = response.content
     if not content.startswith(b"GRIB") or len(content) < 100:
-        raise ValueError("gfs_nomads_filter_returned_non_grib")
+        preview = content[:240].decode("utf-8", errors="replace")
+        preview = " ".join(preview.split())[:180]
+        content_type = response.headers.get("Content-Type", "unknown")
+        raise ValueError(
+            f"gfs_nomads_filter_returned_non_grib:http_status={response.status_code};"
+            f"content_type={content_type};body_preview={preview}"
+        )
     return content
 
 
@@ -234,7 +241,7 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                                        now: datetime | None = None,
                                        transport_mirror: str = "nomads",
                                        client_factory: Callable | None = None,
-                                       request_pause_seconds: float = 1.0) -> dict:
+                                       request_pause_seconds: float = 10.0) -> dict:
     if transport_mirror != "nomads":
         raise ValueError("stratosphere_transport_mirror_invalid")
     import httpx

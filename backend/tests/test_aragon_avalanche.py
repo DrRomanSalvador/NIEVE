@@ -107,6 +107,8 @@ def test_aragon_bulletin_is_disabled_for_commercial_mode_without_written_permiss
 
     assert result["status"] == "DISABLED"
     assert result["error_code"] == "COMMERCIAL_REUSE_PERMISSION_REQUIRED"
+    assert result["commercial_reuse_authorized"] is False
+    assert result["commercial_reuse_status"] == "NOT_AUTHORIZED"
     assert result["bulletins"] == []
     assert result["source_homepage"] == "https://aludes.aragon.es/"
     assert result["license_reference"] == "https://aludes.aragon.es/aviso-legal/"
@@ -143,4 +145,41 @@ def test_aragon_bulletin_commercial_fetch_requires_explicit_permission_flag(monk
 
     assert result["status"] == "AVAILABLE"
     assert result["commercial_reuse_authorized"] is True
+    assert result["commercial_reuse_status"] == "AUTHORIZED_BY_WRITTEN_PERMISSION"
+    assert result["runtime_mode"] == "COMMERCIAL"
     assert result["source_homepage"] == "https://aludes.aragon.es/"
+
+
+def test_noncommercial_prototype_does_not_claim_commercial_reuse_permission(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    monkeypatch.delenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", raising=False)
+
+    class FakeResponse:
+        content = FIXTURE.encode("utf-8")
+        text = FIXTURE
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            assert url == "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+            return FakeResponse()
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "AVAILABLE"
+    assert result["runtime_mode"] == "NONCOMMERCIAL_PROTOTYPE"
+    assert result["commercial_reuse_authorized"] is False
+    assert result["commercial_reuse_status"] == "NOT_AUTHORIZED"

@@ -1,6 +1,6 @@
 # NIEVE MVP acceptance
 
-Actualización: 22 de diciembre de 2026.
+Actualización: 24 de diciembre de 2026.
 
 ## Implementado y validado en CI
 
@@ -35,13 +35,17 @@ Actualización: 22 de diciembre de 2026.
 - [ ] Integración de la planificación de plantilla en la interfaz y gestión segura de credenciales de operador.
 - [ ] Derechos comerciales y de redistribución verificados para cada proveedor y conjunto de datos usado en un producto comercial.
 - [ ] Autorización escrita del Gobierno de Aragón para cualquier reproducción, transformación o explotación comercial del boletín de aludes; hasta entonces, la fuente debe permanecer deshabilitada en modo comercial.
-- [ ] Despliegue externo accesible y prueba de extremo a extremo en producción. Railway permanece detenido; no se ha iniciado ni desplegado ningún recurso.
-- [ ] Migraciones aplicadas y verificadas en la base de datos de producción.
-- [ ] Demostración operativa con datos actuales de ambos centros, no fixtures de CI.
+- [~] Despliegue externo accesible: Render Free está `LIVE` y responde a `/api/health`; el keepalive de GitHub Actions confirma `scheduler_enabled=true`. Sin embargo, el último deployment es `c5a193b8` y `main` está en `5e3b3fcd`; los cambios posteriores no aparecen desplegados. No se ha validado en producción la nueva API/vista MET Norway.
+- [~] Esquema de producción presente: 5 filas en `schema_migrations`, SHA-256 coincidentes con los cinco ficheros de migración, PostGIS instalado y columnas requeridas presentes. El verificador oficial `migrate.py --verify` no se ha ejecutado; por tanto, la migración de producción no se declara formalmente verificada.
+- [~] Datos actuales de ambos centros: 90 intervalos nativos MET Norway persistidos por centro (modelo global ECMWF HRES, aprox. 9 km). Open-Meteo devolvió HTTP 429; existen 0 `weather_snapshot`, 0 filas horarias y 0 observaciones normalizadas. No hay demostración de predicciones por pista.
 - [ ] Notificaciones push/email/SMS, entrega garantizada y SLA; el panel actual solo consulta mientras la interfaz está abierta.
 
-## Estado
+## Estado — 24 de diciembre de 2026
 
-**Prototipo backend y centro de avisos validados por CI; MVP de producción/comercial todavía no aceptado.** Los tests de CI demuestran comportamiento del código y de una base PostGIS efímera; no demuestran disponibilidad continua de fuentes externas, exactitud científica, derechos comerciales, entrega de notificaciones, migración de la base de producción ni operación en producción.
+**Prototipo experimental; MVP de producción/comercial todavía no aceptado.** `main` está en `5e3b3fcd`. Render Free sigue `LIVE` en el commit anterior `c5a193b8`; Neon Free contiene 2 centros, 147 pistas, 3 ejecuciones NWP y 558 valores NWP (base de datos aprox. 17 MB). MET Norway conserva 90 intervalos por centro, pero el motor no dispone de snapshots horarios ni observaciones normalizadas. Las tablas de forecast y predicción por pista siguen vacías. La respuesta de fusión incluye `decision_readiness=NOT_DECISION_READY`.
+
+Los tests de CI demuestran comportamiento del código y de una base PostGIS efímera; no demuestran disponibilidad continua de fuentes externas, exactitud científica, derechos comerciales, entrega de notificaciones, migración oficial de producción ni operación con el último commit. El servicio desplegado y el código de `main` no están sincronizados.
+
+No afirmar que el sistema predice apertura, garantiza espesores, mide nieve de pista, evalúa seguridad ni produce ahorros. La previsión meteorológica es modelada; las observaciones oficiales y el estado de apertura deben proceder de sus fuentes correspondientes.
 
 No afirmar que el sistema predice apertura, garantiza espesores, mide nieve de pista, evalúa seguridad ni produce ahorros. La previsión meteorológica es modelada; las observaciones oficiales y el estado de apertura deben proceder de sus fuentes correspondientes.

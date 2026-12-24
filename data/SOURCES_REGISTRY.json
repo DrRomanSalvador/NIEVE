@@ -2126,7 +2126,7 @@
         "NUMERICAL_WEATHER_PREDICTION",
         "STRATOSPHERIC_CIRCULATION_FORECAST"
       ],
-      "url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+      "url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
       "public_reference": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/nomads/",
       "coverage": "Global zonal diagnostics at 60°N and 10 hPa",
       "access": "NOAA NOMADS public GRIB filter; no API key",
@@ -2141,16 +2141,17 @@
         "wave-1 and wave-2 amplitudes are not anomaly scores without a climatological reference",
         "stratospheric anomalies do not deterministically imply extreme snowfall in the Pyrenees",
         "raw GRIB is not retained in the current free deployment",
-        "runtime acquisition and persistence have not yet been verified"
+        "The GFS 0.25-degree secondary product (gfs_0p25b) was observed with stale NOMADS availability through 2026-12-14; primary gfs_0p25 selected because NCEP inventory confirms 10 mb HGT/TMP/UGRD fields.",
+        "Primary gfs_0p25 live filtered GRIB acquisition and persistence remain unverified until a successful production run."
       ],
       "commercial_classification": "TERMS_REVIEW",
-      "technical_status": "NOAA_GFS_10MB_SOURCE_ADAPTER_ADDED_RUNTIME_NOT_YET_VERIFIED",
+      "technical_status": "PRIMARY_GFS_0P25_FILTER_SELECTED_AFTER_SECONDARY_FEED_STALE; LIVE_GRIB_NOT_YET_VERIFIED",
       "source_type": "FORECAST",
       "frequency": "Six-hourly cycle",
       "latency": "Provider publication delay; measured at runtime",
       "unit": "m s-1, K, m geopotential-height wave amplitude",
       "license": "NOAA/NCEP public data; terms/attribution review",
-      "endpoint": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+      "endpoint": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
       "state": "DEGRADED"
     },
     {

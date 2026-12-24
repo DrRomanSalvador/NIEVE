@@ -258,9 +258,9 @@ def test_mvp_ingestion_cycle_persists_continuous_source_snapshots(monkeypatch):
 
     result = asyncio.run(scheduler.run_mvp_ingestion_cycle(include_satellite=True))
 
-    assert calls == [("official", True), ("continuous", True, False)]
-    assert result["official"]["status"] == "ONLINE"
+    assert calls == [("continuous", True, False), ("official", True)]
     assert result["continuous"]["online_or_degraded_count"] == 4
+    assert result["official"]["status"] == "ONLINE"
 
 
 def test_public_open_meteo_cycle_persists_336_real_rows(monkeypatch):

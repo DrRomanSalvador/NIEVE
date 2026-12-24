@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:24:48.689Z",
-  "main_commit_at_snapshot": "1eeeeb49312d25fb4df22d489ce39cce333f8c4e",
+  "as_of_utc": "2026-12-24T22:44:07Z",
+  "main_commit_at_snapshot": "a5011a1d03015cbbdc1e72cb2988f2493a839edc",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -71,13 +71,13 @@
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
       "state": "UNAVAILABLE_ECCODES_DECODER_CONTRACT",
       "evidence": "Render main 1eeeeb4 (PR #312) uses the primary GFS 0.25-degree product. At 2026-12-24T22:24:48.689Z the source advanced past HTTP/GRIB signature validation and failed inside the decoder with 'not enough values to unpack (expected 3, got 1)' from the Python ecCodes call; no run or values were persisted. PR #317 replaces the incorrect tuple assumption with codes_get_array for latitudes, longitudes and values, adds a narrow global 60N latitude band, and fixes the persisted source URL.",
-      "limitation": "The ecCodes fix and narrow-band request are not yet merged/deployed. No 10 hPa diagnostics are persisted. Keep UNAVAILABLE until the live decoder produces complete 60N zonal diagnostics and immutable database values."
+      "limitation": "PR #317's ecCodes 2.50 fix and full-longitude 60N subset are merged in main commit a5011a1, but Render still serves 1eeeeb4. Production remains UNAVAILABLE with 0 persisted 10 hPa runs/values until the new commit is deployed and live decoding/persistence is verified."
     },
     {
       "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
       "state": "LIVE_FETCH_AND_SNAPSHOT_PERSISTED",
       "evidence": "Neon runtime snapshot ONLINE at 2026-12-24T22:24:37.196Z: AO 28,114 daily values, NAO 28,113 and PNA 28,113; coverage 1950-01-01 to common latest date 2026-12-22; 4,520,273 serialized payload characters and per-index SHA-256 values.",
-      "limitation": "Full histories remain in continuous_feed_snapshots.payload_json; no normalized daily SQL table exists. This PR adds a 24-hour successful-refresh interval and 15-minute durable request lock; runtime cadence must be verified after deployment. AO/NAO/PNA remain tropospheric covariates, not formal SSW diagnostics."
+      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. PR #317 is merged in main commit a5011a1, adding a 24-hour successful-refresh interval plus a 15-minute durable request lock; Render still serves 1eeeeb4, so the policy is not live yet. Public data terms and commercial reuse remain to be reviewed. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics; predictive value not established."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -391,6 +391,12 @@
     "primary_gfs_fix_pending_pr": {
       "number": 312,
       "action": "Switch from stale gfs_0p25b secondary product to primary gfs_0p25 product whose NCEP inventory includes 10 mb HGT/TMP/UGRD; live validation remains pending."
+    },
+    "pending_noaa_cpc_cooldown": {
+      "pull_request": 317,
+      "status": "MERGED_PENDING_RENDER_DEPLOYMENT",
+      "merge_commit": "a5011a1d03015cbbdc1e72cb2988f2493a839edc",
+      "purpose": "24-hour successful-refresh interval plus 15-minute durable request lock; not live until Render deploys."
     }
   },
   "validation_gate_policy": {
@@ -414,6 +420,14 @@
       "pull_request": 317,
       "status": "OPEN_CI_IN_PROGRESS",
       "purpose": "Correct ecCodes decoder contract, switch to narrow 60N global band, add CPC cooldown and CAAML multilingual fallback, and preserve scientific evidence gates."
+    }
+  ],
+  "pending_changes": [
+    {
+      "pull_request": 317,
+      "status": "MERGED_PENDING_RENDER_DEPLOYMENT",
+      "merge_commit": "a5011a1d03015cbbdc1e72cb2988f2493a839edc",
+      "scope": "ecCodes 2.50 codes_get_array decoder fix, 60N full-longitude GFS subset, NOAA CPC 24-hour success refresh with 15-minute retry lock, Aragón CAAML language fallback, Docker science-plan path and regression tests. CI fast-ci, MVP and browser E2E all SUCCESS. Render has not yet deployed this commit; live GFS/CPC/CAAML verification remains pending."
     }
   ]
 }

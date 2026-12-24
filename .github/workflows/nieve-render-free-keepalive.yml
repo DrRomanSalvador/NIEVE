@@ -72,6 +72,8 @@ jobs:
           print("production_dashboard=verified")
           print(f"aragon_avalanche_bulletin_status={data.get('status', 'UNKNOWN')}")
           print(f"aragon_avalanche_bulletins={len(data['bulletins'])}")
+          print(f"aragon_avalanche_error_code={data.get('error_code', '')}")
+          print(f"aragon_avalanche_http_status={data.get('http_status', '')}")
           print("avalanche_scope=regional_official_bulletin_not_piste_level")
           PY
       - name: Verify persisted MET Norway forecasts for both resorts

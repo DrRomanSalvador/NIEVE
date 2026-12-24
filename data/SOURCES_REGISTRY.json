@@ -986,7 +986,7 @@
       "cadence": "Four cycles per day at 00, 06, 12 and 18 UTC; rolling archive approximately 12 recent cycles / 2-3 days",
       "license_status": "CC_BY_4_0_COMMERCIAL_REUSE_WITH_ATTRIBUTION_TERMS_TEXT_EXTRACT_CAPTURED",
       "commercial_use": "Applicable Open Data subset under CC BY 4.0 and ECMWF Terms of Use; attribution and disclaimer required. Not evidence of runtime integration.",
-      "status": "ACTIVE",
+      "status": "DISCOVERED",
       "limits": [
         "IFS and AIFS are from the same provider; statistical independence must not be assumed.",
         "IFS deterministic and IFS ensemble are one model family, not two independent models.",

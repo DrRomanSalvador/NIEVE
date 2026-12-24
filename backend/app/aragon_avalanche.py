@@ -207,7 +207,7 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             if len(response.content) > MAX_XML_BYTES:
                 raise ValueError("aragon_caaml_payload_size_invalid")
             payload = parse_aragon_avalanche_caaml(
-                response.content, fallback_encoding=response.encoding or "utf-8",
+                response.content, fallback_encoding=getattr(response, "encoding", None) or "utf-8",
             )
             payload["http_status"] = response.status_code
             payload["source_homepage"] = SOURCE_HOME_URL

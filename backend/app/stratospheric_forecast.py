@@ -254,7 +254,12 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                 cycle = candidate
                 break
             except Exception as exc:
-                attempts.append({"cycle": candidate.isoformat(), "error_type": type(exc).__name__})
+                attempts.append({
+                    "cycle": candidate.isoformat(),
+                    "error_type": type(exc).__name__,
+                    "detail": str(exc)[:180],
+                    "http_status": getattr(getattr(exc, "response", None), "status_code", None),
+                })
         if cycle is None:
             return {"status": "UNAVAILABLE", "persistable": False,
                     "error_code": "GFS_NOMADS_NO_RECENT_10HPA_CYCLE", "attempts": attempts}

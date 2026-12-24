@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+
+import httpx
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -69,6 +71,74 @@ async def ingest_weather(resort: str = "formigal") -> dict[str, Any]:
     except Exception as exc:
         continuous_store.put(f"weather_{resort}", None, status="UNAVAILABLE", extra={"error": type(exc).__name__})
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
+
+
+async def ingest_metno_forecast(resort: str = "formigal") -> dict[str, Any]:
+    """Persist the official MET Norway global location forecast without resampling it."""
+    coordinates = RESORTS.get(resort)
+    if coordinates is None:
+        return {"status": "UNAVAILABLE", "reason": "UNKNOWN_RESORT"}
+    latitude, longitude = coordinates
+    params = {"lat": f"{latitude:.4f}", "lon": f"{longitude:.4f}"}
+    base_url = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
+    user_agent = os.getenv(
+        "METNO_USER_AGENT",
+        "NIEVE/1.0 (+https://github.com/aramonnieve/NIEVE)",
+    ).strip()
+    source_url = f"{base_url}?lat={params['lat']}&lon={params['lon']}"
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(20.0, connect=5.0),
+            headers={"User-Agent": user_agent},
+        ) as client:
+            response = await client.get(base_url, params=params)
+            response.raise_for_status()
+            payload = response.json()
+        timeseries = payload.get("properties", {}).get("timeseries")
+        if not isinstance(timeseries, list) or not timeseries:
+            raise ValueError("metno_locationforecast_timeseries_missing")
+        first_valid_at = timeseries[0].get("time")
+        last_valid_at = timeseries[-1].get("time")
+        updated_at = payload.get("properties", {}).get("meta", {}).get("updated_at")
+        extra = {
+            "resort": resort,
+            "timeseries_count": len(timeseries),
+            "first_valid_at": first_valid_at,
+            "last_valid_at": last_valid_at,
+            "provider_updated_at": updated_at,
+            "temporal_resolution": "provider_native_hourly_then_6h",
+            "model_source": "ECMWF global forecast distributed by MET Norway",
+            "coordinates_rounded_to_decimals": 4,
+            "altitude_adjustment": "provider_global_topography; no local DEM supplied",
+        }
+        continuous_store.put(
+            f"metno_locationforecast_{resort}",
+            payload,
+            status="ONLINE",
+            source_url=source_url,
+            extra=extra,
+        )
+        return {
+            "status": "ONLINE",
+            "resort": resort,
+            "timesteps": len(timeseries),
+            "first_valid_at": first_valid_at,
+            "last_valid_at": last_valid_at,
+        }
+    except Exception as exc:
+        continuous_store.put(
+            f"metno_locationforecast_{resort}",
+            None,
+            status="UNAVAILABLE",
+            source_url=source_url,
+            extra={"resort": resort, "error": type(exc).__name__},
+        )
+        logger.warning(
+            "metno_locationforecast_failed resort=%s error=%s",
+            resort,
+            type(exc).__name__,
+        )
+        return {"status": "UNAVAILABLE", "resort": resort, "error": type(exc).__name__}
 
 
 async def ingest_aramon() -> dict[str, Any]:
@@ -342,6 +412,8 @@ async def run_continuous_cycle(
     coros.extend([
         ingest_aramon(),
         ingest_saih(),
+        ingest_metno_forecast("formigal"),
+        ingest_metno_forecast("panticosa"),
         ingest_aemet_mountain(),
         ingest_aemet_station_observations(),
         ingest_aemet_mountain_forecast(),
@@ -351,9 +423,9 @@ async def run_continuous_cycle(
         ingest_icearagon(),
     ])
     names.extend([
-        "aramon", "saih", "aemet_mountain", "aemet_station_observations",
-        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
-        "che_erhin", "icearagon",
+        "aramon", "saih", "metno_formigal", "metno_panticosa",
+        "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast",
+        "aemet_daily_history", "ecmwf", "che_erhin", "icearagon",
     ])
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []

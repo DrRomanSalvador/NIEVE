@@ -444,7 +444,16 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
     if os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         _set_status(source_key, status="DISABLED",
                     source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                    fetched_at=_now().isoformat(),
                     detail="GFS_STRATOSPHERE_ENABLED is disabled.")
+        try:
+            continuous_store.put(
+                source_key, None, status="DISABLED",
+                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                extra={"reason": "GFS_STRATOSPHERE_ENABLED is disabled"},
+            )
+        except Exception:
+            logger.exception("noaa_gfs_stratosphere_status_persistence_failed")
         return {"status": "DISABLED", "persisted": False}
     previous_attempt = _state.get(source_key, {}).get("fetched_at")
     min_interval = max(3600, int(os.getenv("GFS_STRATOSPHERE_MIN_INTERVAL_SECONDS", "21600")))
@@ -502,6 +511,8 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
             detail=f"global_60N_10hPa_diagnostics_persisted=true; leads={len(wind)}; raw_archive=NOT_RETAINED",
             persisted_success=True,
         )
+        logger.info("noaa_gfs_stratosphere_ingestion_persisted run=%s leads=%s values=%s raw_bytes=%s",
+                    bundle["run_issued_at_utc"], len(wind), persistence.get("values"), bundle["raw_bytes"])
         return {
             "status": "DEGRADED", "persisted": True,
             "run_issued_at_utc": bundle["run_issued_at_utc"],
@@ -510,11 +521,21 @@ async def ingest_noaa_gfs_stratosphere() -> dict:
     except Exception as exc:
         previous = _state.get(source_key, {})
         status = "DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE"
+        logger.exception("noaa_gfs_stratosphere_ingestion_failed")
+        detail = str(exc)[:240]
         _set_status(
             source_key, status=status,
             source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
-            fetched_at=_now().isoformat(), error=type(exc).__name__, detail=str(exc)[:240],
+            fetched_at=_now().isoformat(), error=type(exc).__name__, detail=detail,
         )
+        try:
+            continuous_store.put(
+                source_key, None, status=status,
+                source_url="https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b",
+                extra={"error_type": type(exc).__name__, "detail": detail},
+            )
+        except Exception:
+            logger.exception("noaa_gfs_stratosphere_status_persistence_failed")
         return {"status": status, "persisted": False, "error_type": type(exc).__name__}
 
 

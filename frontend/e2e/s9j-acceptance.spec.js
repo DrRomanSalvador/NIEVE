@@ -215,7 +215,7 @@ test("S9j: axe no detecta violaciones WCAG graves o críticas en el visor", asyn
   await capture(page, testInfo, "axe-audit", "after");
 });
 
-test("S9j D5: Formigal inventory is explicit and Panticosa weather coverage stays unconfigured", async ({ page }, testInfo) => {
+test("S9j D5: Formigal inventory is explicit and Panticosa weather adapter is configured but not live-verified in this view", async ({ page }, testInfo) => {
   await setupApp(page, 1);
   await page.route(url => url.pathname === "/api/pistes" && url.searchParams.get("resort") === "formigal", route => route.fulfill({
     status: 200, contentType: "application/json",
@@ -236,7 +236,7 @@ test("S9j D5: Formigal inventory is explicit and Panticosa weather coverage stay
   await expect(page.locator('#resort option[value="panticosa"]')).toHaveCount(1);
   await expect(page.locator("#resort")).toHaveValue("formigal");
   await expect(page.locator("#coverage-status")).toContainText("Inventario declarado: 2 pistas (1 Formigal; 1 Panticosa) en 2 sectores.");
-  await expect(page.locator("#coverage-gaps")).toContainText("Panticosa está incluida en el inventario declarado (1 pista); cobertura meteorológica: no configurada.");
+  await expect(page.locator("#coverage-gaps")).toContainText("Panticosa está incluida en el inventario declarado (1 pista); API meteorológica configurada, disponibilidad en vivo no verificada en esta vista.");
   await expect(page.locator("#coverage-gaps")).toContainText("Inventario oficial completo y vigente: no cotejado");
   await capture(page, testInfo, "coverage-panel", "after");
 });

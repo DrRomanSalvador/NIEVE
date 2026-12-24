@@ -619,7 +619,7 @@ async def run_metno_cycle() -> dict:
                 fetched_at = datetime.fromisoformat(str(raw_fetched_at).replace("Z", "+00:00"))
                 if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
                     raise ValueError("timezone_required")
-            except (TypeError, ValueError, Exception) as exc:
+            except Exception as exc:
                 logger.warning("metno_cooldown_timestamp_unavailable resort=%s error=%s", resort, type(exc).__name__)
                 return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE"}
             next_allowed_at = fetched_at + timedelta(seconds=METNO_INTERVAL)

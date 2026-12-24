@@ -1434,11 +1434,6 @@ async function selectPiste(id, cycleId = newCycleId()) {
   $("#name").textContent = piste.name;
   $("#sector-label").textContent = piste.resort.toUpperCase() + " · " + piste.sector;
   $("#difficulty").textContent = difficultyPresentation(piste.difficulty);
-  if (piste.resort === "panticosa") {
-    $("#prediction").textContent = "Panticosa sin cobertura meteorológica configurada. No se genera predicción ni se usan datos sintéticos.";
-    setConnection(false, "Cobertura meteorológica no configurada", "Panticosa");
-    return;
-  }
   if (state.pilotCommercialMode) {
     $("#prediction").innerHTML = '<p class="model-warning">Motor horario heredado deshabilitado en el piloto comercial. Consulta la pestaña Fuentes públicas para observaciones AEMET, boletín diario regional y su procedencia. No se muestran predicciones sintéticas ni Open-Meteo.</p>';
     setConnection(true, "Modo comercial · solo lectura", "Open-Meteo excluido");
@@ -1518,13 +1513,11 @@ async function load() {
 
     // These loaders handle their own errors and preserve the catalog state.
     state.alertError = null;
-    if (state.pilotCommercialMode || resort === "panticosa") {
+    if (state.pilotCommercialMode) {
       state.alerts = [];
       state.alertSummary = null;
       state.schematicPredictions = {};
-      const reason = resort === "panticosa"
-        ? "Panticosa sin cobertura meteorológica configurada."
-        : "Motor horario heredado bloqueado en modo comercial; no hay feed de alertas oficiales configurado.";
+      const reason = "Motor horario heredado bloqueado en modo comercial; no hay feed de alertas oficiales configurado.";
       $("#alerts").textContent = "No disponible · " + reason;
       $("#today-events").textContent = "No disponible · " + reason;
       $("#today-summary").textContent = reason;

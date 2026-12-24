@@ -261,7 +261,7 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     monkeypatch.setattr(continuous_ingestion, "ingest_weather", fake_weather)
     monkeypatch.setattr(continuous_ingestion.continuous_store, "snapshot", lambda: {})
     for name in (
-        "ingest_aramon", "ingest_saih", "ingest_metno_forecast", "ingest_aemet_mountain",
+        "ingest_aramon", "ingest_saih", "ingest_aemet_mountain",
         "ingest_aemet_station_observations", "ingest_aemet_mountain_forecast",
         "ingest_aemet_daily_history", "ingest_ecmwf", "ingest_che_erhin",
         "ingest_icearagon",
@@ -274,4 +274,10 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
     assert result["online_or_degraded_count"] == 2
     assert [item["source"] for item in result["results"][:2]] == [
         "weather_formigal", "weather_panticosa",
+    ]
+    assert [item["source"] for item in result["results"]] == [
+        "weather_formigal", "weather_panticosa", "aramon", "saih",
+        "aemet_mountain", "aemet_station_observations",
+        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
+        "che_erhin", "icearagon",
     ]

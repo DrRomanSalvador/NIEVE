@@ -21,7 +21,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 
 from .weather import forecast_bundle
-from .continuous_ingestion import run_continuous_cycle, ingest_aemet_station_observations
+from .continuous_ingestion import run_continuous_cycle, ingest_aemet_station_observations, ingest_metno_forecast
 from .db import (persist_weather_snapshot, persist_normalized_observations,
                  persist_nwp_forecast_bundle, nwp_persistence_status)
 from .ingestion import build_normalized_observations
@@ -38,6 +38,7 @@ SAIH_URL = os.getenv("SAIH_EBRO_FEED_URL")
 OBSERVATION_INTERVAL = 60 * 60
 WEATHER_INTERVAL = 6 * 60 * 60
 SATELLITE_INTERVAL = 24 * 60 * 60
+METNO_INTERVAL = 3 * 60 * 60 + 15 * 60  # provider terms: never repeat identical requests within 3 hours
 TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 
 _state: dict[str, dict[str, Any]] = {}
@@ -588,10 +589,28 @@ async def run_hourly_observation_cycle() -> dict:
     return await ingest_aemet_station_observations()
 
 
+async def run_metno_cycle() -> dict:
+    """Acquire MET Norway global forecasts for both resorts on the provider-compliant cadence."""
+    started = _now()
+    results = await asyncio.gather(
+        ingest_metno_forecast("formigal"),
+        ingest_metno_forecast("panticosa"),
+        return_exceptions=True,
+    )
+    labelled = []
+    for resort, result in zip(("formigal", "panticosa"), results):
+        if isinstance(result, Exception):
+            labelled.append({"resort": resort, "status": "ERROR", "error": type(result).__name__})
+        else:
+            labelled.append({"resort": resort, **result})
+    return {"started_at": started, "finished_at": _now(), "results": labelled}
+
+
 async def _worker_loop() -> None:
     last_weather = 0.0
     last_observation = 0.0
     last_satellite = 0.0
+    last_metno = time.monotonic() - METNO_INTERVAL
     # Startup grace period avoids coupling application readiness to remote providers.
     if _stop_event is not None:
         try:
@@ -600,8 +619,15 @@ async def _worker_loop() -> None:
             pass
     while _stop_event is not None and not _stop_event.is_set():
         now = time.monotonic()
+        metno_due = now - last_metno >= METNO_INTERVAL
         weather_due = now - last_weather >= WEATHER_INTERVAL
         observation_due = now - last_observation >= OBSERVATION_INTERVAL
+        if metno_due:
+            try:
+                await run_metno_cycle()
+                last_metno = time.monotonic()
+            except Exception:
+                logger.exception("metno_ingestion_cycle_unexpected_failure")
         if weather_due:
             include_satellite = now - last_satellite >= SATELLITE_INTERVAL
             try:
@@ -666,7 +692,7 @@ async def ingestion_status():
     # Report NWP persistence from PostgreSQL itself, not only in-memory scheduler state.
     nwp_status = await nwp_persistence_status()
     return {"scheduler_enabled": os.getenv("INGESTION_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes", "on"},
-            "interval_seconds": {"observations": OBSERVATION_INTERVAL, "weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL},
+            "interval_seconds": {"observations": OBSERVATION_INTERVAL, "weather": WEATHER_INTERVAL, "satellite": SATELLITE_INTERVAL, "metno": METNO_INTERVAL},
             "sources": _snapshot_status(),
             "nwp_persistence": nwp_status,
             "aemet_api_key_configured": bool(os.getenv("AEMET_API_KEY")),

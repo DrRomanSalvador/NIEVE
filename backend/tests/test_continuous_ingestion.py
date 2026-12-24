@@ -367,6 +367,9 @@ def test_noaa_teleconnection_ingestion_persists_daily_archive_with_scope(monkeyp
         return payload
 
     monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", fake_fetch)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "get", lambda *args, **kwargs: None)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "claim_request",
+                        lambda *args, **kwargs: True)
     monkeypatch.setattr(
         continuous_ingestion.continuous_store, "put",
         lambda source, value, **kwargs: captured.append((source, value, kwargs)),
@@ -400,3 +403,93 @@ def test_noaa_daily_index_parser_handles_missing_values_and_rejects_bad_schema()
     import pytest
     with pytest.raises(ValueError, match="columns_missing"):
         parse_daily_index_csv("date,value\n2026-12-24,0.1\n", "ao_index_cdas")
+
+
+
+def test_noaa_teleconnection_ingestion_skips_recent_success_for_24_hours(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from app import noaa_teleconnection_indices
+
+    last_success = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "get",
+        lambda *args, **kwargs: {"last_success_at": last_success},
+    )
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "claim_request",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("recent success must skip lock")),
+    )
+
+    async def should_not_fetch():
+        raise AssertionError("provider must not be called after a recent successful archive")
+
+    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", should_not_fetch)
+    result = asyncio.run(continuous_ingestion.ingest_noaa_teleconnection_indices())
+
+    assert result["status"] == "SKIPPED_RECENT_SUCCESS"
+    assert result["last_success_at"] == last_success
+    assert 22 * 60 * 60 < result["next_request_interval_seconds"] <= 23 * 60 * 60
+
+
+def test_noaa_teleconnection_ingestion_uses_15_minute_lock_without_recent_success(monkeypatch):
+    from app import noaa_teleconnection_indices
+
+    captured = []
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "get", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "claim_request",
+        lambda *args, **kwargs: captured.append((args, kwargs)) or True,
+    )
+    async def fake_fetch():
+        return {
+            "age_days": 1,
+            "latest_common_date": "2026-12-23",
+            "indices": {"AO": {}, "NAO": {}, "PNA": {}},
+            "scientific_scope": "TROPOSPHERIC_TELECONNECTION_COVARIATES",
+            "licence_status": "REVIEW_REQUIRED",
+            "limitations": [],
+        }
+
+    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", fake_fetch)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "put", lambda *args, **kwargs: None)
+    result = asyncio.run(continuous_ingestion.ingest_noaa_teleconnection_indices())
+
+    assert result["status"] == "ONLINE"
+    assert captured[0][1]["interval_seconds"] == 900
+
+
+def test_noaa_teleconnection_ingestion_skips_when_request_lock_is_held(monkeypatch):
+    from app import noaa_teleconnection_indices
+
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "get", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "claim_request",
+        lambda *args, **kwargs: False,
+    )
+
+    async def should_not_fetch():
+        raise AssertionError("provider must not be called while another request owns the lock")
+
+    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", should_not_fetch)
+    result = asyncio.run(continuous_ingestion.ingest_noaa_teleconnection_indices())
+
+    assert result["status"] == "SKIPPED_REQUEST_LOCK"
+    assert result["retry_after_seconds"] == 900
+
+
+def test_noaa_teleconnection_ingestion_does_not_fetch_without_persistence_cooldown(monkeypatch):
+    from app import noaa_teleconnection_indices
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "get", lambda *args, **kwargs: None)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "claim_request", unavailable)
+
+    async def should_not_fetch():
+        raise AssertionError("provider must not be called when durable cooldown state is unavailable")
+
+    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", should_not_fetch)
+    result = asyncio.run(continuous_ingestion.ingest_noaa_teleconnection_indices())
+
+    assert result == {"status": "PERSISTENCE_UNAVAILABLE", "error": "RuntimeError"}

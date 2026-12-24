@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:07:45Z",
+  "as_of_utc": "2026-12-24T22:08:18Z",
   "main_commit_at_snapshot": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
@@ -75,9 +75,9 @@
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
-      "state": "CODE_MERGED_CI_PASSED_RUNTIME_UNVERIFIED",
-      "evidence": "PR #302 merged; parser, persistence and ingestion tests passed CI.",
-      "limitation": "Live retrieval/persistence in Render not yet verified. Current implementation stores full histories inside the continuous-feed JSON snapshot; a normalized, queryable daily observation table is still pending. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "state": "LIVE_RUNTIME_JSONB_ARCHIVE",
+      "evidence": "Neon runtime snapshot verified at 2026-12-24T22:08:18Z: ONLINE; AO, NAO and PNA persisted; latest common date 2026-12-22 (age 2 days); 4,520,273 serialized payload characters; individual per-index SHA-256 values present. Acquisition runs inside run_continuous_cycle() and persists through continuous_store.put().",
+      "limitation": "Full histories are stored in the continuous-feed JSONB snapshot; no normalized/queryable daily-index SQL table exists. A 24-hour persisted request cooldown is being added on a separate branch and is not yet merged/deployed. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -117,7 +117,20 @@
     "stratospheric_forecast_run": 0,
     "stratospheric_forecast_value": 0,
     "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent.",
-    "normalized_climate_index_observation_table": "NOT_CREATED"
+    "normalized_climate_index_observation_table": "NOT_CREATED",
+    "noaa_cpc_daily_teleconnections": {
+      "status": "ONLINE",
+      "last_success_at": "2026-12-24T22:08:18Z",
+      "latest_common_date": "2026-12-22",
+      "age_days": 2,
+      "indices": [
+        "AO",
+        "NAO",
+        "PNA"
+      ],
+      "payload_json_characters": 4520273,
+      "per_index_sha256": true
+    }
   },
   "existing_code_and_tests": [
     {

@@ -1,6 +1,6 @@
 # Guion ejecutable de validación científica de NIEVE
 
-**Corte de evidencia:** 24-12-2026 22:15:53 UTC  
+**Corte de evidencia:** 24-12-2026 22:24:48 UTC  
 **Estado global:** `NOT_SCIENTIFICALLY_VALIDATED`  
 **Alcance:** Formigal y Panticosa. Este guion gobierna el trabajo de integración, la admisión de datos y la promoción de cualquier resultado a validado.
 
@@ -18,8 +18,8 @@ El inventario completo y legible por máquina está en `data/SCIENCE_VALIDATION_
 | SAIH Ebro | 2 telenivómetros descubiertos; 0 lecturas disponibles en la última consulta | Degradado |
 | Parte Aramón | 4 observaciones sectoriales en el último fetch | Ingesta de prototipo; derechos de reutilización no acreditados; no es dato por pista |
 | Boletín de aludes Aragón | Adaptador CAAML; endpoint configurado devolvió HTTP 404; 0 boletines | No disponible; sin etiquetas de aludes |
-| NOAA GFS 10 hPa | Adaptador y tablas creados; el producto secundario `gfs_0p25b` devolvió cuerpo no GRIB; 0 ejecuciones y 0 valores. PR #312 cambia al producto primario `gfs_0p25` | Producto primario seleccionado; descarga real pendiente |
-| NOAA CPC AO/NAO/PNA | PR #302 fusionada; snapshot real ONLINE en Neon: 28.114 AO, 28.113 NAO y 28.113 PNA (1950-01-01 a 2026-12-22) | Adquisición y persistencia verificadas; falta tabla diaria normalizada y validación predictiva. Índices troposféricos, no diagnóstico SSW |
+| NOAA GFS 10 hPa | PR #312 desplegada: producto primario `gfs_0p25` llega al decodificador; último intento 22:24:48 UTC falla con `ValueError: not enough values to unpack (expected 3, got 1)`; 0 ejecuciones y 0 valores | Descarga del producto primario alcanzada; bloqueado por incompatibilidad ecCodes 2.50. PR #317 cambia a `codes_get_array` y acota la banda global 60N; pendiente de CI, merge y despliegue |
+| NOAA CPC AO/NAO/PNA | PR #302 fusionada y verificada en Neon 22:24:37 UTC: ONLINE; 28.114 AO, 28.113 NAO y 28.113 PNA hasta 2026-12-22; SHA-256 por serie | Adquisición y persistencia JSONB verificadas; falta tabla diaria normalizada y validación predictiva. PR #317 añade refresco exitoso cada 24 h y bloqueo de petición de 15 min para permitir reintentos tras fallos. Índices troposféricos, no diagnóstico SSW |
 | CLMS / Sentinel | Catálogo y metadatos identificados | Sin pipeline raster local completo verificado |
 | ICEARAGON/IGEAR | Descubrimiento de servicios | Sin descarga y QA de raster oficial verificados |
 

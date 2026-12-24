@@ -234,8 +234,8 @@ def test_mvp_ingestion_cycle_persists_continuous_source_snapshots(monkeypatch):
         calls.append(("official", include_satellite))
         return {"status": "ONLINE"}
 
-    async def fake_continuous(*, include_satellite):
-        calls.append(("continuous", include_satellite))
+    async def fake_continuous(*, include_satellite, include_weather):
+        calls.append(("continuous", include_satellite, include_weather))
         return {"online_or_degraded_count": 4}
 
     monkeypatch.setattr(scheduler, "run_ingestion_cycle", fake_official)
@@ -243,7 +243,7 @@ def test_mvp_ingestion_cycle_persists_continuous_source_snapshots(monkeypatch):
 
     result = asyncio.run(scheduler.run_mvp_ingestion_cycle(include_satellite=True))
 
-    assert calls == [("official", True), ("continuous", True)]
+    assert calls == [("official", True), ("continuous", True, False)]
     assert result["official"]["status"] == "ONLINE"
     assert result["continuous"]["online_or_degraded_count"] == 4
 

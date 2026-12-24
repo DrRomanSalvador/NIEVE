@@ -601,6 +601,8 @@ async def run_metno_cycle() -> dict:
             logger.warning("metno_cooldown_state_unavailable resort=%s error=%s", resort, type(exc).__name__)
             return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE",
                     "error": type(exc).__name__}
+        previous_extra = (previous or {}).get("extra") or {}
+        previous_source_url = (previous or {}).get("source_url")
 
         if previous is not None:
             raw_fetched_at = previous.get("fetched_at")
@@ -624,7 +626,8 @@ async def run_metno_cycle() -> dict:
         try:
             continuous_store.put(
                 source, None, status="REQUEST_STARTED",
-                extra={"request_started_at": started.isoformat(),
+                source_url=previous_source_url,
+                extra={**previous_extra, "request_started_at": started.isoformat(),
                        "provider_minimum_interval_seconds": 3 * 60 * 60},
             )
         except Exception as exc:
@@ -637,6 +640,13 @@ async def run_metno_cycle() -> dict:
         except Exception as exc:
             logger.exception("metno_resort_acquisition_failed resort=%s", resort)
             return {"resort": resort, "status": "ERROR", "error": type(exc).__name__}
+        if result.get("status") == "NO_NEW_SCENE":
+            cached_payload = (previous or {}).get("payload") or (previous or {}).get("last_success_payload")
+            if cached_payload is not None:
+                continuous_store.put(
+                    source, cached_payload, status="NO_NEW_SCENE",
+                    source_url=previous_source_url, extra=previous_extra,
+                )
         return {"resort": resort, **result}
 
     async with _metno_cycle_lock:

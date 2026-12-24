@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Callable
 
 SOURCE_ID = "NOAA_GFS_STRATOSPHERE_10HPA"
-SOURCE_URL = "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b"
-FILTER_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25b.pl"
+SOURCE_URL = "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25"
+FILTER_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 LICENSE_STATUS = "NOAA_PUBLIC_DATA_SOURCE_ATTRIBUTION_RECOMMENDED_PRODUCT_TERMS_REVIEW"
 ATTRIBUTION = (
     "NOAA/NWS/NCEP Global Forecast System (GFS) data, retrieved via NOAA NOMADS. "
@@ -28,7 +28,7 @@ TARGET_LATITUDE = 60.0
 STEPS_HOURS = tuple(range(24, 361, 24))
 PARAMETERS = ("u", "t", "z")
 MAX_GRIB_BYTES = 256 * 1024 * 1024
-MAX_RUN_AGE_HOURS = 15.0
+MAX_RUN_AGE_HOURS = 30.0
 GRAVITY = 9.80665
 
 
@@ -209,18 +209,17 @@ def _gfs_cycle_candidates(now: datetime):
     latest_possible = _utc(now) - timedelta(hours=4)
     latest_hour = (latest_possible.hour // 6) * 6
     candidate = latest_possible.replace(hour=latest_hour, minute=0, second=0, microsecond=0)
-    return [candidate - timedelta(hours=6 * index) for index in range(4)]
+    return [candidate - timedelta(hours=6 * index) for index in range(8)]
 
 
 async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
-    filename = f"gfs.t{cycle.hour:02d}z.pgrb2b.0p25.f{step:03d}"
+    filename = f"gfs.t{cycle.hour:02d}z.pgrb2.0p25.f{step:03d}"
     params = {
         "file": filename,
         "lev_10_mb": "on",
         "var_HGT": "on",
         "var_TMP": "on",
         "var_UGRD": "on",
-        "subregion": "",
         "dir": f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
     }
     response = await client.get(FILTER_URL, params=params)

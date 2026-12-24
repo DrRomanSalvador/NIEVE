@@ -30,6 +30,8 @@ def _passing_evidence(metric: str) -> dict:
         "code_commit": "c" * 40,
         "evaluation_period": "2020-2025 sealed temporal holdout",
         "sample_size": 500,
+        "positive_cases": 100,
+        "negative_cases": 400,
         "primary_skill_vs_baseline": {
             "metric": metric,
             "value": 0.12,

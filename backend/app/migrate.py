@@ -64,6 +64,16 @@ REQUIRED_COLUMNS = {
         "payload_json", "last_success_at", "last_success_payload_json",
         "last_success_status", "updated_at",
     },
+    "stratospheric_forecast_run": {
+        "id", "source_id", "model_id", "stream", "product_type", "run_issued_at",
+        "retrieved_at", "source_url", "transport_mirror", "raw_sha256", "raw_bytes",
+        "license_status", "attribution", "spatial_support",
+    },
+    "stratospheric_forecast_value": {
+        "id", "run_id", "lead_hours", "valid_at", "parameter", "level_hpa",
+        "latitude_deg", "value", "units", "diagnostic", "n_grid_points",
+        "longitude_coverage_deg",
+    },
     "schema_migrations": {"version", "checksum", "applied_at"},
 }
 

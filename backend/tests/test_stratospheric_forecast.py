@@ -141,6 +141,36 @@ def test_noaa_gfs_fetch_downloads_10mb_global_fields_and_validates_bundle():
     assert "filter_gfs_0p25b.pl" in first_url
     assert first_params["file"] == "gfs.t12z.pgrb2b.0p25.f024"
     assert first_params["lev_10_mb"] == "on"
+    assert first_params["subregion"] == ""
     assert first_params["var_UGRD"] == "on"
     assert first_params["var_TMP"] == "on"
     assert first_params["var_HGT"] == "on"
+
+
+def test_nomads_filter_requests_respect_ten_second_server_pacing():
+    import inspect
+    assert inspect.signature(sf.fetch_stratospheric_forecast).parameters[
+        "request_pause_seconds"
+    ].default == 10.0
+
+
+def test_nomads_non_grib_response_preserves_safe_http_diagnostics():
+    class Response:
+        status_code = 200
+        headers = {"Content-Type": "text/html"}
+        content = b"<html><body>Invalid file selection</body></html>"
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        async def get(self, url, params):
+            return Response()
+
+    with pytest.raises(ValueError, match="http_status=200") as error:
+        asyncio.run(sf._download_gfs_step(
+            FakeClient(),
+            datetime(2026, 12, 24, 18, tzinfo=timezone.utc),
+            24,
+        ))
+    assert "content_type=text/html" in str(error.value)
+    assert "Invalid file selection" in str(error.value)

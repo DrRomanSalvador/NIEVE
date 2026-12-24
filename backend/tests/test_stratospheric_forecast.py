@@ -174,3 +174,56 @@ def test_nomads_non_grib_response_preserves_safe_http_diagnostics():
         ))
     assert "content_type=text/html" in str(error.value)
     assert "Invalid file selection" in str(error.value)
+
+
+def test_nomads_cycle_fallback_and_forecast_steps_are_all_paced(monkeypatch):
+    sleep_calls = []
+    downloads = []
+
+    async def fake_sleep(seconds):
+        sleep_calls.append(seconds)
+
+    async def fake_download(client, cycle, step):
+        downloads.append((cycle, step))
+        if len(downloads) == 1:
+            raise ValueError("first_cycle_not_published")
+        return b"GRIB" + b"x" * 200
+
+    def fake_decoder(path, *, run_issued_at):
+        step = int(path.stem.rsplit("f", 1)[1])
+        valid_at = (run_issued_at + timedelta(hours=step)).isoformat()
+        fields = []
+        for parameter, units, diagnostic in (
+            ("u", "m s**-1", "ZONAL_MEAN_U_WIND_60N_10HPA"),
+            ("t", "K", "ZONAL_MEAN_TEMPERATURE_60N_10HPA"),
+            ("z", "m", "WAVE1_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA"),
+            ("z_wave2", "m", "WAVE2_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA"),
+        ):
+            fields.append({
+                "parameter": parameter, "lead_hours": step, "valid_at_utc": valid_at,
+                "value": 1.0, "units": units, "diagnostic": diagnostic,
+                "latitude_deg": 60.0, "n_grid_points": 1440,
+                "longitude_coverage_deg": 359.75,
+            })
+        return fields
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return None
+
+    monkeypatch.setattr(sf.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(sf, "_download_gfs_step", fake_download)
+
+    bundle = asyncio.run(sf.fetch_stratospheric_forecast(
+        decoder=fake_decoder,
+        now=datetime(2026, 12, 24, 22, 0, tzinfo=timezone.utc),
+        client_factory=lambda **kwargs: FakeClient(),
+        request_pause_seconds=10.0,
+    ))
+
+    assert bundle["status"] == "AVAILABLE"
+    assert len(downloads) == 1 + len(sf.STEPS_HOURS)
+    assert len(sleep_calls) == len(sf.STEPS_HOURS)
+    assert all(value == 10.0 for value in sleep_calls)

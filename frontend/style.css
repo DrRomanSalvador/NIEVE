@@ -530,3 +530,5 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 #metno-forecast-panel .table-scroll { max-height: 28rem; overflow: auto; }
 #metno-forecast-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel, #10232b); }
+
+#metno-forecast-table caption { caption-side: top; padding: .35rem .65rem; color: var(--muted, #a9bac1); text-align: left; }

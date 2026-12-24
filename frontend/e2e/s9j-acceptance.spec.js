@@ -109,11 +109,15 @@ async function setupApp(page, count = 1, commercialMode = false) {
 async function capture(page, testInfo, slug, phase) {
   const dir = "artifacts/s9j/" + testInfo.project.name;
   await fs.mkdir(dir, { recursive: true });
-  await page.screenshot({
-    path: dir + "/" + slug + "-" + phase + ".png",
-    fullPage: true,
-    animations: "disabled"
-  });
+  const screenshotPath = dir + "/" + slug + "-" + phase + ".png";
+  try {
+    await page.screenshot({ path: screenshotPath, fullPage: true, animations: "disabled" });
+  } catch (error) {
+    // Full-page capture can exceed Chromium's compositor limits on long pages.
+    // Preserve evidence with a viewport capture instead of failing an otherwise valid E2E assertion.
+    console.warn("full_page_screenshot_failed_viewport_fallback", String(error));
+    await page.screenshot({ path: screenshotPath, fullPage: false, animations: "disabled" });
+  }
 }
 
 test("S9j: ¿qué reviso hoy? visible en menos de 60 segundos", async ({ page }, testInfo) => {

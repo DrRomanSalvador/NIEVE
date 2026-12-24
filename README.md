@@ -102,6 +102,8 @@ La demo local utiliza fixtures sintéticos y PostGIS local; no representa observ
 
 La API GET /api/v1/sources/public expone el catálogo de fuentes y sus restricciones de licencia. La persistencia de datos de producción utiliza `postgresql` sobre Neon.
 
+La entrada OPEN_METEO_FREE_FORECAST_API se conserva en el catálogo como endpoint gratuito no comercial; el polling automático está desactivado por PR #312.
+
 
 - Identificar la release por SHA; no atribuirle funciones de ramas no fusionadas.
 - Mantener PERSISTENCE_AUTO_INIT=false y readiness de solo lectura; no ejecutar DDL/DML de prueba contra producción.

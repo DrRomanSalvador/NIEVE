@@ -180,3 +180,6 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
 
     assert calls == ["formigal", "panticosa"]
     assert result["online_or_degraded_count"] == 2
+    assert [item["source"] for item in result["results"][:2]] == [
+        "weather_formigal", "weather_panticosa",
+    ]

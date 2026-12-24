@@ -127,3 +127,15 @@ P4: stratosphere/troposphere regime archive and subseasonal ensemble evaluation;
 P5: resort operations model, piste/sector probability outputs and dashboard with explicit provenance and confidence.
 
 Each stage must have tests, documented data rights, sample counts, coverage reports and acceptance criteria. No stage is considered complete merely because an adapter returns HTTP 200.
+
+
+## Implemented technical probe: NOAA GFS stratosphere
+
+The current prototype includes an isolated NOAA/NCEP GFS 0.25-degree global pressure-level adapter for 10 hPa. It requests UGRD, TMP and HGT at daily forecast leads from 24 to 360 hours through the NOMADS secondary-variable GRIB filter. The diagnostic layer extracts the full global latitude circle nearest 60°N and stores:
+- zonal-mean zonal wind at 60°N / 10 hPa;
+- zonal-mean temperature at 60°N / 10 hPa;
+- wave-1 and wave-2 geopotential-height amplitudes at 60°N / 10 hPa.
+
+The easterly-wind label is a forecast signal only. It is not a confirmed major sudden stratospheric warming. Wave amplitudes are raw diagnostics, not anomalies or calibrated event probabilities. A climatological reference, multi-level vortex geometry, and out-of-sample event verification remain necessary before classifying vortex displacement/split or estimating regional snowfall consequences.
+
+The adapter is gated by `GFS_STRATOSPHERE_ENABLED`, persists immutable decoded forecast values with cycle, lead, valid time, source URL and SHA-256 metadata, and reports DEGRADED until raw GRIB retention and product-terms review are resolved. It must not be used as a substitute for regional tropospheric ensemble snowfall forecasts or local snowpack observations.

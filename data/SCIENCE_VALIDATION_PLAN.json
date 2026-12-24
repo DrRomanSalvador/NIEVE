@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:15:53Z",
+  "as_of_utc": "2026-12-24T22:23:16Z",
   "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
@@ -77,7 +77,7 @@
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
       "state": "LIVE_RUNTIME_JSONB_ARCHIVE",
       "evidence": "Neon runtime verified 2026-12-24T22:15:33Z: status ONLINE; AO, NAO and PNA archived together in continuous_feed_snapshots; latest common date 2026-12-22 (age 2 days); 4,520,273 serialized payload characters; per-index SHA-256 values were verified in the prior Neon snapshot. Render now runs main commit 33cd0e858f2721840af3ec2adf16e9544919b45e.",
-      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. PR #310 proposes a persisted 24-hour cooldown and is awaiting CI; not merged or deployed. These are tropospheric covariates, not formal SSW diagnostics."
+      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. PR #310 proposes a 24-hour successful-refresh interval plus a 15-minute durable request lock so failed fetches can retry; not merged or deployed. These are tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -390,7 +390,17 @@
       "pull_request": 310,
       "status": "OPEN_CI_IN_PROGRESS",
       "purpose": "Persisted 24-hour acquisition cooldown; not yet merged or deployed."
-    }
+    },
+    "confirmed_document_deletions": [
+      {
+        "path": "docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md",
+        "reason": "Superseded dated snapshot; canonical evidence is now in docs/SCIENCE_EXECUTION_PLAN.md and data/SCIENCE_VALIDATION_PLAN.json."
+      }
+    ],
+    "removed_readme_sections": [
+      "Obsolete 17-12-2026 Railway production snapshot",
+      "Obsolete 19-12-2026 commercial valuation-branch status"
+    ]
   },
   "validation_gate_policy": {
     "validated_only_if": "Every required evidence flag is true; the target's primary skill score against the frozen baseline is positive; its 95% confidence interval lower bound is greater than zero; sample size is positive; dataset and evidence-manifest SHA-256 values are valid; model version, code commit and evaluation period are recorded.",
@@ -400,5 +410,17 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e"
+  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+  "pending_changes": [
+    {
+      "pull_request": 310,
+      "status": "OPEN_TESTS_PENDING",
+      "scope": "NOAA CPC daily successful-refresh interval of 24 h with a 15-minute durable request lock; retries after failed fetches remain possible after the lock expires. Not merged or deployed."
+    },
+    {
+      "pull_request": 313,
+      "status": "OPEN_TESTS_PENDING",
+      "scope": "Fix science-plan path in Docker/source tree; ship plan JSON in image; improve NOMADS empty-body diagnostics. Not merged or deployed."
+    }
+  ]
 }

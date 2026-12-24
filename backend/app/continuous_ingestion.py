@@ -543,7 +543,8 @@ async def ingest_noaa_teleconnection_indices() -> dict[str, Any]:
             status=status,
             source_url=source_url,
             extra={
-                "request_lock_seconds": request_lock_seconds,\n                "successful_refresh_interval_seconds": interval_seconds,
+                "request_lock_seconds": request_lock_seconds,
+                "successful_refresh_interval_seconds": interval_seconds,
                 "indices": sorted((payload.get("indices") or {}).keys()),
                 "latest_common_date": payload.get("latest_common_date"),
                 "age_days": age_days,

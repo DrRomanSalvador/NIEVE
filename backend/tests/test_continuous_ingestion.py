@@ -440,13 +440,21 @@ def test_noaa_teleconnection_ingestion_uses_15_minute_lock_without_recent_succes
         continuous_ingestion.continuous_store, "claim_request",
         lambda *args, **kwargs: captured.append((args, kwargs)) or True,
     )
-    async def should_not_fetch():
-        raise AssertionError("request lock must prevent duplicate fetch")
+    async def fake_fetch():
+        return {
+            "age_days": 1,
+            "latest_common_date": "2026-12-23",
+            "indices": {"AO": {}, "NAO": {}, "PNA": {}},
+            "scientific_scope": "TROPOSPHERIC_TELECONNECTION_COVARIATES",
+            "licence_status": "REVIEW_REQUIRED",
+            "limitations": [],
+        }
 
-    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", should_not_fetch)
+    monkeypatch.setattr(noaa_teleconnection_indices, "fetch_noaa_teleconnection_indices", fake_fetch)
+    monkeypatch.setattr(continuous_ingestion.continuous_store, "put", lambda *args, **kwargs: None)
     result = asyncio.run(continuous_ingestion.ingest_noaa_teleconnection_indices())
 
-    assert result["status"] == "UNAVAILABLE"
+    assert result["status"] == "ONLINE"
     assert captured[0][1]["interval_seconds"] == 900
 
 

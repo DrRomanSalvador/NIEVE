@@ -281,3 +281,65 @@ def test_continuous_cycle_fetches_weather_for_both_resorts(monkeypatch):
         "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
         "che_erhin", "icearagon",
     ]
+
+
+def test_aragon_avalanche_bulletin_is_durably_ingested_with_regional_scope(monkeypatch):
+    from app import aragon_avalanche
+
+    captured = []
+    payload = {
+        "source": "ARAGON_AVALANCHE_BULLETIN",
+        "source_url": "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+        "format": "CAAML_XML",
+        "fetched_at": "2026-12-24T20:00:00+00:00",
+        "payload_sha256": "a" * 64,
+        "status": "AVAILABLE",
+        "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
+        "bulletins": [{"danger_ratings": [{"danger_level": "3"}], "avalanche_problems": []}],
+        "limitations": ["regional forecast; not piste-specific"],
+    }
+
+    async def fake_fetch(*, force_refresh=False):
+        assert force_refresh is True
+        return payload
+
+    monkeypatch.setattr(aragon_avalanche, "fetch_aragon_avalanche_bulletin", fake_fetch)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "put",
+        lambda source, value, **kwargs: captured.append((source, value, kwargs)),
+    )
+
+    result = asyncio.run(continuous_ingestion.ingest_aragon_avalanche_bulletin())
+
+    assert result["status"] == "ONLINE"
+    assert result["bulletin_count"] == 1
+    assert result["scope"] == "REGIONAL_ONLY"
+    assert captured[0][0] == "aragon_avalanche_bulletin"
+    assert captured[0][1] == payload
+    assert captured[0][2]["status"] == "ONLINE"
+    assert captured[0][2]["extra"]["payload_sha256"] == "a" * 64
+
+
+def test_aragon_avalanche_bulletin_disabled_is_not_counted_as_live(monkeypatch):
+    from app import aragon_avalanche
+
+    captured = []
+    async def fake_fetch(*, force_refresh=False):
+        return {
+            "status": "DISABLED",
+            "source_url": "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml",
+            "bulletins": [],
+            "commercial_reuse_status": "NOT_AUTHORIZED",
+        }
+
+    monkeypatch.setattr(aragon_avalanche, "fetch_aragon_avalanche_bulletin", fake_fetch)
+    monkeypatch.setattr(
+        continuous_ingestion.continuous_store, "put",
+        lambda source, value, **kwargs: captured.append((source, value, kwargs)),
+    )
+
+    result = asyncio.run(continuous_ingestion.ingest_aragon_avalanche_bulletin())
+
+    assert result["status"] == "DISABLED"
+    assert captured[0][1] is None
+    assert captured[0][2]["status"] == "DISABLED"

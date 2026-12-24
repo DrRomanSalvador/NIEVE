@@ -223,3 +223,36 @@ def test_nomads_cycle_fallback_and_forecast_steps_are_all_paced(monkeypatch):
     assert len(downloads) == 1 + len(sf.STEPS_HOURS)
     assert len(sleep_calls) == len(sf.STEPS_HOURS)
     assert all(value == 10.0 for value in sleep_calls)
+
+
+
+def test_noaa_gfs_filter_empty_http_200_reports_bytes_headers_and_url():
+    class Response:
+        status_code = 200
+        content = b""
+        headers = {
+            "content-type": "application/octet-stream",
+            "content-length": "0",
+            "date": "Thu, 24 Dec 2026 22:15:53 GMT",
+        }
+        url = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25b.pl?test=1"
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        async def get(self, url, params):
+            return Response()
+
+    with pytest.raises(ValueError) as error:
+        asyncio.run(sf._download_gfs_step(
+            FakeClient(), datetime(2026, 12, 24, 12, tzinfo=timezone.utc), 24
+        ))
+
+    message = str(error.value)
+    assert "http_status=200" in message
+    assert "bytes=0" in message
+    assert "content_length=0" in message
+    assert "content_type=application/octet-stream" in message
+    assert "server_date=Thu, 24 Dec 2026 22:15:53 GMT" in message
+    assert "filter_gfs_0p25b.pl" in message

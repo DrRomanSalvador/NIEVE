@@ -328,3 +328,36 @@ def test_aragon_fetch_reports_safe_stage_for_response_header_decode_failure(monk
     assert result["error_stage"] == "response_headers"
     assert result["error_type"] == "UnicodeDecodeError"
     assert result["encoding_diagnostic"]["encoding"] == "ascii"
+
+
+def test_aragon_avalanche_http_user_agent_is_ascii(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    monkeypatch.delenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", raising=False)
+
+    class FakeResponse:
+        content = FIXTURE.encode("utf-8")
+        headers = {"content-type": "application/xml; charset=utf-8"}
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            user_agent = kwargs["headers"]["User-Agent"]
+            user_agent.encode("ascii")
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            return FakeResponse()
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "AVAILABLE"
+    assert result["http_status"] == 200

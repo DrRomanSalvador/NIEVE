@@ -90,19 +90,42 @@ def _bulletin_record(node: ET.Element) -> dict[str, Any]:
 
 
 def parse_aragon_avalanche_caaml(
-    xml_text: str, *, fetched_at: datetime | None = None
+    xml_text: str | bytes, *, fetched_at: datetime | None = None,
+    fallback_encoding: str | None = None,
 ) -> dict[str, Any]:
-    """Parse only CAAML fields whose meaning is explicit in the source XML."""
+    """Parse CAAML bytes using the XML declaration, without trusting HTTP text decoding."""
     fetched_at = fetched_at or datetime.now(timezone.utc)
     if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
         raise ValueError("fetched_at_must_be_timezone_aware")
-    encoded = xml_text.encode("utf-8")
-    if not encoded or len(encoded) > MAX_XML_BYTES:
-        raise ValueError("aragon_caaml_payload_size_invalid")
-    if re.search(r"<!\s*(DOCTYPE|ENTITY)", xml_text, flags=re.IGNORECASE):
+    if isinstance(xml_text, bytes):
+        encoded = xml_text
+        if not encoded or len(encoded) > MAX_XML_BYTES:
+            raise ValueError("aragon_caaml_payload_size_invalid")
+        declaration = re.match(
+            rb"\s*<\?xml\b[^>]*\bencoding\s*=\s*['\"]([^'\"]+)['\"]",
+            encoded[:512],
+            flags=re.IGNORECASE,
+        )
+        encoding = declaration.group(1).decode("ascii") if declaration else (fallback_encoding or "utf-8")
+        try:
+            safety_text = encoded.decode(encoding)
+        except (LookupError, UnicodeError) as exc:
+            raise ValueError("aragon_caaml_xml_encoding_invalid") from exc
+        # ElementTree can honor an XML declaration on bytes. Without a declaration,
+        # pass decoded text so the HTTP Content-Type charset is respected.
+        xml_source: str | bytes = encoded if declaration else safety_text
+    elif isinstance(xml_text, str):
+        safety_text = xml_text
+        encoded = xml_text.encode("utf-8")
+        if not encoded or len(encoded) > MAX_XML_BYTES:
+            raise ValueError("aragon_caaml_payload_size_invalid")
+        xml_source = xml_text
+    else:
+        raise ValueError("aragon_caaml_xml_invalid")
+    if re.search(r"<!\s*(DOCTYPE|ENTITY)", safety_text, flags=re.IGNORECASE):
         raise ValueError("aragon_caaml_dtd_not_allowed")
     try:
-        root = ET.fromstring(xml_text)
+        root = ET.fromstring(xml_source)
     except ET.ParseError as exc:
         raise ValueError("aragon_caaml_xml_invalid") from exc
 
@@ -145,6 +168,7 @@ def _source_error_code(exc: Exception) -> tuple[str, int | None]:
             "aragon_caaml_payload_size_invalid",
             "aragon_caaml_dtd_not_allowed",
             "aragon_caaml_xml_invalid",
+            "aragon_caaml_xml_encoding_invalid",
         }:
             return code.upper(), None
     return "SOURCE_FETCH_OR_PARSE_ERROR", None
@@ -182,7 +206,9 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             response.raise_for_status()
             if len(response.content) > MAX_XML_BYTES:
                 raise ValueError("aragon_caaml_payload_size_invalid")
-            payload = parse_aragon_avalanche_caaml(response.text)
+            payload = parse_aragon_avalanche_caaml(
+                response.content, fallback_encoding=getattr(response, "encoding", None) or "utf-8",
+            )
             payload["http_status"] = response.status_code
             payload["source_homepage"] = SOURCE_HOME_URL
             payload["license_reference"] = LEGAL_URL

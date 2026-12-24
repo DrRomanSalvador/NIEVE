@@ -596,43 +596,39 @@ async def run_metno_cycle() -> dict:
         source = f"metno_locationforecast_{resort}"
         try:
             previous = continuous_store.get(source, allow_last_success=True)
+            previous_extra = (previous or {}).get("extra") or {}
+            previous_source_url = (previous or {}).get("source_url")
+            claimed = continuous_store.claim_request(
+                source,
+                interval_seconds=METNO_INTERVAL,
+                source_url=previous_source_url,
+                extra={
+                    "request_started_at": started.isoformat(),
+                    "provider_minimum_interval_seconds": 3 * 60 * 60,
+                },
+            )
         except Exception as exc:
             logger.warning("metno_cooldown_state_unavailable resort=%s error=%s", resort, type(exc).__name__)
             return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE",
                     "error": type(exc).__name__}
-        previous_extra = (previous or {}).get("extra") or {}
-        previous_source_url = (previous or {}).get("source_url")
 
-        if previous is not None:
-            raw_fetched_at = previous.get("fetched_at")
+        if not claimed:
             try:
+                current = continuous_store.get(source, allow_last_success=True) or previous or {}
+                raw_fetched_at = current.get("fetched_at")
                 fetched_at = datetime.fromisoformat(str(raw_fetched_at).replace("Z", "+00:00"))
                 if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
                     raise ValueError("timezone_required")
-            except (TypeError, ValueError):
-                return {"resort": resort, "status": "SKIPPED_INVALID_COOLDOWN_TIMESTAMP"}
+            except (TypeError, ValueError, Exception) as exc:
+                logger.warning("metno_cooldown_timestamp_unavailable resort=%s error=%s", resort, type(exc).__name__)
+                return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE"}
             next_allowed_at = fetched_at + timedelta(seconds=METNO_INTERVAL)
-            if started < next_allowed_at:
-                return {
-                    "resort": resort,
-                    "status": "SKIPPED_PROVIDER_INTERVAL",
-                    "last_request_at": fetched_at.isoformat(),
-                    "next_allowed_at": next_allowed_at.isoformat(),
-                }
-
-        # Persist the request start before network I/O. A process restart or crash
-        # after this point cannot cause an early duplicate request to the provider.
-        try:
-            continuous_store.put(
-                source, None, status="REQUEST_STARTED",
-                source_url=previous_source_url,
-                extra={**previous_extra, "request_started_at": started.isoformat(),
-                       "provider_minimum_interval_seconds": 3 * 60 * 60},
-            )
-        except Exception as exc:
-            logger.warning("metno_cooldown_marker_write_failed resort=%s error=%s", resort, type(exc).__name__)
-            return {"resort": resort, "status": "SKIPPED_COOLDOWN_STATE_UNAVAILABLE",
-                    "error": type(exc).__name__}
+            return {
+                "resort": resort,
+                "status": "SKIPPED_PROVIDER_INTERVAL",
+                "last_request_at": fetched_at.isoformat(),
+                "next_allowed_at": next_allowed_at.isoformat(),
+            }
 
         try:
             result = await ingest_metno_forecast(resort)

@@ -87,3 +87,18 @@ def test_wrong_metric_or_invalid_hash_does_not_pass():
 def test_unknown_target_is_rejected():
     with pytest.raises(KeyError, match="unknown_science_target"):
         assess_target("piste_safety", {})
+
+
+def test_rare_event_targets_require_both_positive_and_negative_cases():
+    evidence = _passing_evidence("BSS")
+    evidence["positive_cases"] = 0
+    evidence["negative_cases"] = 100
+    result = assess_target("avalanche_activity", evidence)
+    assert result["status"] == "NOT_VALIDATED"
+    assert "event_class_count_not_positive_integer:positive_cases" in result["blockers"]
+
+
+def test_snowpack_continuous_target_does_not_require_binary_event_counts():
+    evidence = _passing_evidence("CRPSS")
+    result = assess_target("snowpack_state", evidence)
+    assert result["status"] == "VALIDATED_FOR_SCOPE"

@@ -462,9 +462,9 @@ async def run_continuous_cycle(
         ingest_icearagon(),
     ])
     names.extend([
-        "aramon", "saih", "metno_formigal", "metno_panticosa",
-        "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast",
-        "aemet_daily_history", "ecmwf", "che_erhin", "icearagon",
+        "aramon", "saih", "aemet_mountain", "aemet_station_observations",
+        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin",
+        "icearagon",
     ])
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []

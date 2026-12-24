@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:15:53Z",
-  "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+  "as_of_utc": "2026-12-24T22:24:48.689Z",
+  "main_commit_at_snapshot": "1eeeeb49312d25fb4df22d489ce39cce333f8c4e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -69,15 +69,15 @@
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
-      "state": "UNAVAILABLE_SECONDARY_PRODUCT; PRIMARY_PRODUCT_SELECTED_PENDING_RUNTIME",
-      "evidence": "Latest production attempt at 2026-12-24T22:15:53.919Z returned HTTP 200 application/octet-stream but failed GRIB magic validation for gfs_0p25b; 0 forecast runs and 0 values persisted. NCEP inventory confirms the primary gfs_0p25 product has 10 mb HGT/TMP/UGRD; code switched to primary in pending PR #308.",
-      "limitation": "Primary gfs_0p25 filtered GRIB acquisition, decode and persistence remain unverified. No 10 hPa diagnostics are available in production."
+      "state": "UNAVAILABLE_ECCODES_ARRAY_API_MISMATCH",
+      "evidence": "PR #312 is merged and deployed in Render commit 1eeeeb49312d25fb4df22d489ce39cce333f8c4e; it switched from the secondary to primary GFS 0.25 product. The next live acquisition at 2026-12-24T22:24:48.689Z reached the decoder but failed with ValueError: not enough values to unpack (expected 3, got 1). Neon still has 0 stratospheric runs and 0 values.",
+      "limitation": "The primary NOMADS GRIB route is now reached; current blocker is the ecCodes Python API mismatch: codes_grib_get_data returns point records in ecCodes 2.50, not a 3-array tuple. PR #317 replaces tuple unpacking with explicit codes_get_array calls and adds a regression test; not yet merged/deployed."
     },
     {
       "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
-      "state": "LIVE_FETCH_AND_SNAPSHOT_PERSISTED",
-      "evidence": "Runtime snapshot ONLINE at 2026-12-24T22:15:33.651Z; AO 28,114 daily values, NAO 28,113 and PNA 28,113, from 1950-01-01 through common latest date 2026-12-22. AO payload SHA-256 f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d.",
-      "limitation": "Full history remains in continuous_feed_snapshots.payload_json; no normalized daily index table, no raw artifact archive beyond payload hash, and no predictive validation. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "state": "ONLINE_RUNTIME_ARCHIVE_VERIFIED",
+      "evidence": "Neon runtime snapshot 2026-12-24T22:24:37.196Z: ONLINE; AO, NAO and PNA all have last_date 2026-12-22; per-index SHA-256 verified: AO f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d; NAO 3c114edb1e8723475903b414b826ee6bdf098c97b295fbc07ba48285d41c3f81c; PNA 615192a9256b25e6125c3f8d38d9143704b896518f16fc6ae873b404056ec55c. Persisted in one 4,520,273-character JSONB snapshot. PR #302 is merged and live.",
+      "limitation": "No normalized daily SQL table yet. Last common date is 2026-12-22 (2 days old at fetch). Public data terms and commercial reuse remain to be reviewed. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics; predictive value not established."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -127,6 +127,31 @@
       "first_date": "1950-01-01",
       "latest_common_date": "2026-12-22",
       "latest_snapshot_at": "2026-12-24T22:15:33.651Z"
+    },
+    "noaa_cpc_daily_teleconnections": {
+      "status": "ONLINE",
+      "last_success_at": "2026-12-24T22:24:37.196Z",
+      "latest_common_date": "2026-12-22",
+      "age_days": 2,
+      "indices": [
+        "AO",
+        "NAO",
+        "PNA"
+      ],
+      "sha256": {
+        "AO": "f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d",
+        "NAO": "3c114edb1e8723475903b414b826ee6bdf098c97b295fbc07ba48285d41c3f81c",
+        "PNA": "615192a9256b25e6125c3f8d38d9143704b896518f16fc6ae873b404056ec55c"
+      },
+      "storage": "JSONB snapshot; no normalized daily table"
+    },
+    "noaa_gfs_stratosphere_10hpa": {
+      "status": "UNAVAILABLE",
+      "last_attempt_at": "2026-12-24T22:24:48.689Z",
+      "error_type": "ValueError",
+      "detail": "not enough values to unpack (expected 3, got 1)",
+      "persisted_runs": 0,
+      "persisted_values": 0
     }
   },
   "existing_code_and_tests": [
@@ -256,9 +281,9 @@
       "name": "Freeze source and evidence inventory",
       "status": "IN_PROGRESS",
       "tasks": [
-        "Resolve NOAA GFS NOMADS acquisition and persist failure/success evidence.",
-        "Deploy PR #302 and verify NOAA CPC AO/NAO/PNA live fetch, payload hashes, date coverage and database persistence.",
-        "Fix official Aragón CAAML URL/feed and verify a current signed/timestamped bulletin; otherwise retain UNAVAILABLE.",
+        "Fix ecCodes 2.50 array decoding in NOAA GFS primary 0.25 product; deploy and verify real 10 hPa UGRD/TMP/HGT messages, complete 15-day bundle and immutable Neon persistence.",
+        "Normalize the live NOAA CPC AO/NAO/PNA JSONB archive into a queryable daily table while retaining per-series hashes and timestamps; add a 24-hour successful-refresh interval with 15-minute retry lock after CI.",
+        "Fix official Aragón CAAML URL/feed and verify a current timestamped bulletin; otherwise retain UNAVAILABLE.",
         "Resolve AEMET station API key and validate station 9445L/9451F timestamps, units, QC and terms.",
         "Verify SAIH/ERHIN actual station readings and data timestamps; distinguish basin summaries from point observations.",
         "Capture legal terms and attribution per product; no commercial activation on public access alone."
@@ -392,7 +417,19 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+  "render_deployed_commit_at_snapshot": "1eeeeb49312d25fb4df22d489ce39cce333f8c4e",
   "source_registry_entry_count": 43,
-  "source_registry_path": "data/SOURCES_REGISTRY.json"
+  "source_registry_path": "data/SOURCES_REGISTRY.json",
+  "pending_changes": [
+    {
+      "pull_request": 317,
+      "status": "OPEN_TESTS_PENDING",
+      "scope": "Fix ecCodes 2.50 GRIB array decoding using codes_get_array and regression test; update science evidence from live runtime."
+    },
+    {
+      "pull_request": 316,
+      "status": "OPEN_TESTS_PENDING",
+      "scope": "NOAA CPC successful archive refresh every 24 h with durable 15-minute request lock; failures retry after lock expires. Needs rebase onto current main."
+    }
+  ]
 }

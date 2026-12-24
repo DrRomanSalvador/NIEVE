@@ -191,10 +191,13 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
                 "observation_persistence": observation_result}
     except Exception as exc:
         previous = _state.get(f"open_meteo_{resort}", {})
+        detail = str(exc).replace(os.getenv("OPEN_METEO_API_KEY", ""), "[redacted]")[:180]
         _set_status(f"open_meteo_{resort}", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
-                    source_url=base, error=type(exc).__name__)
-        logger.warning("ingestion_open_meteo_failed resort=%s error=%s", resort, type(exc).__name__)
-        return {"status": _state[f"open_meteo_{resort}"]["status"], "persisted": False, "error_type": type(exc).__name__}
+                    source_url=base, error=type(exc).__name__, detail=detail)
+        logger.warning("ingestion_open_meteo_failed resort=%s error=%s detail=%s",
+                       resort, type(exc).__name__, detail)
+        return {"status": _state[f"open_meteo_{resort}"]["status"], "persisted": False,
+                "error_type": type(exc).__name__, "detail": detail}
 
 
 async def ingest_ecmwf() -> dict:
@@ -558,7 +561,9 @@ async def run_mvp_ingestion_cycle(*, include_satellite: bool = True) -> dict:
     async with _mvp_cycle_lock:
         official = await run_ingestion_cycle(include_satellite=include_satellite)
         try:
-            continuous = await run_continuous_cycle(include_satellite=include_satellite)
+            continuous = await run_continuous_cycle(
+                include_satellite=include_satellite, include_weather=False,
+            )
         except Exception as exc:
             logger.exception("continuous_ingestion_cycle_unexpected_failure")
             continuous = {"status": "ERROR", "error": type(exc).__name__}

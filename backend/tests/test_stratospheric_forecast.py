@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import math
 import pytest
 
@@ -48,15 +48,29 @@ def test_bundle_requires_all_leads_and_global_support():
     values = []
     for step in sf.STEPS_HOURS:
         for param in ("u", "t", "z", "z_wave2"):
+            units = {"u": "m s**-1", "t": "K", "z": "m", "z_wave2": "m"}[param]
+            diagnostic = {
+                "u": "ZONAL_MEAN_U_WIND_60N_10HPA",
+                "t": "ZONAL_MEAN_TEMPERATURE_60N_10HPA",
+                "z": "WAVE1_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
+                "z_wave2": "WAVE2_GEOPOTENTIAL_HEIGHT_AMPLITUDE_60N_10HPA",
+            }[param]
             values.append({
                 "lead_hours": step, "parameter": param, "latitude_deg": 60.0,
                 "n_grid_points": 1440, "longitude_coverage_deg": 359.75,
-                "value": 2.0, "valid_at_utc": "2026-12-24T12:00:00+00:00",
+                "value": 2.0, "units": units, "diagnostic": diagnostic,
+                "valid_at_utc": (datetime.fromisoformat("2026-12-24T12:00:00+00:00")
+                                 + timedelta(hours=step)).isoformat(),
             })
     bundle = {
-        "status":"AVAILABLE","persistable":True,"run_issued_at_utc":"2026-12-24T12:00:00+00:00",
+        "status":"AVAILABLE","persistable":True,"source_id":sf.SOURCE_ID,
+        "model_id":"ifs","stream":"oper","product_type":"fc",
+        "run_issued_at_utc":"2026-12-24T12:00:00+00:00",
         "retrieved_at_utc":"2026-12-24T20:00:00+00:00","raw_sha256":"a"*64,"raw_bytes":123,
-        "transport_mirror":"google","values":values,
+        "source_url":sf.SOURCE_URL,"transport_mirror":"google",
+        "license_status":sf.LICENSE_STATUS,"attribution":sf.ATTRIBUTION,
+        "spatial_support":"GLOBAL_ZONAL_CIRCLE_60N_10HPA","level_hpa":10,
+        "values":values,
     }
     assert sf.validate_bundle(bundle) is bundle
     bundle["values"].pop()

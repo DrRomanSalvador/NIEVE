@@ -329,11 +329,17 @@ async def ingest_icearagon() -> dict[str, Any]:
         return {"status": "UNAVAILABLE", "error": type(exc).__name__}
 
 
-async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, Any]:
+async def run_continuous_cycle(
+    *, include_satellite: bool = True, include_weather: bool = True
+) -> dict[str, Any]:
+    """Run continuous source adapters; the official scheduler owns persisted weather ingestion."""
     started = _now()
-    coros = [
-        ingest_weather("formigal"),
-        ingest_weather("panticosa"),
+    coros = []
+    names = []
+    if include_weather:
+        coros.extend([ingest_weather("formigal"), ingest_weather("panticosa")])
+        names.extend(["weather_formigal", "weather_panticosa"])
+    coros.extend([
         ingest_aramon(),
         ingest_saih(),
         ingest_aemet_mountain(),
@@ -343,8 +349,12 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_ecmwf(),
         ingest_che_erhin(),
         ingest_icearagon(),
-    ]
-    names = ["weather_formigal", "weather_panticosa", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
+    ])
+    names.extend([
+        "aramon", "saih", "aemet_mountain", "aemet_station_observations",
+        "aemet_mountain_forecast", "aemet_daily_history", "ecmwf",
+        "che_erhin", "icearagon",
+    ])
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

@@ -132,6 +132,21 @@ def test_open_meteo_cycle_persists_exactly_336_real_rows(monkeypatch):
     assert scheduler._snapshot_status()["open_meteo_formigal"]["status"] == "ONLINE"
 
 
+def test_open_meteo_error_detail_is_not_corrupted_when_api_key_is_absent(monkeypatch):
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+    monkeypatch.delenv("PILOT_COMMERCIAL_MODE", raising=False)
+
+    async def failing_forecast(*args):
+        raise RuntimeError("commercial_weather_unavailable:ConnectError; synthetic fallback disabled")
+
+    monkeypatch.setattr(scheduler, "forecast_bundle", failing_forecast)
+    scheduler._state.clear()
+    result = asyncio.run(scheduler.ingest_open_meteo("formigal"))
+
+    assert result["status"] == "UNAVAILABLE"
+    assert result["detail"] == "commercial_weather_unavailable:ConnectError; synthetic fallback disabled"
+
+
 def test_open_meteo_synthetic_fallback_is_never_persisted(monkeypatch):
     async def fake_forecast(*args):
         return {"data": [{"time": "2026-12-14T00:00:00+00:00"}] * 336,

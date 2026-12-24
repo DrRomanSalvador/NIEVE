@@ -191,7 +191,17 @@ async def ingest_open_meteo(resort: str = "formigal") -> dict:
                 "observation_persistence": observation_result}
     except Exception as exc:
         previous = _state.get(f"open_meteo_{resort}", {})
-        detail = str(exc).replace(os.getenv("OPEN_METEO_API_KEY", ""), "[redacted]")[:180]
+        detail = str(exc)
+        cause = exc.__cause__
+        if cause is not None:
+            detail += f"; cause={type(cause).__name__}"
+            http_status = getattr(getattr(cause, "response", None), "status_code", None)
+            if http_status is not None:
+                detail += f"; http_status={int(http_status)}"
+        api_key = os.getenv("OPEN_METEO_API_KEY", "").strip()
+        if api_key:
+            detail = detail.replace(api_key, "[redacted]")
+        detail = detail[:180]
         _set_status(f"open_meteo_{resort}", status="DEGRADED" if previous.get("last_success_at") else "UNAVAILABLE",
                     source_url=base, error=type(exc).__name__, detail=detail)
         logger.warning("ingestion_open_meteo_failed resort=%s error=%s detail=%s",

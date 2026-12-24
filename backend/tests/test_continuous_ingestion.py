@@ -386,10 +386,10 @@ def test_noaa_daily_index_parser_handles_missing_values_and_rejects_bad_schema()
     from app.noaa_teleconnection_indices import parse_daily_index_csv
 
     csv_text = (
-        "year,month,day,ao_index_cdas\\n"
-        "2026,12,22,-1.25\\n"
-        "2026,12,23,-999.0\\n"
-        "2026,12,24,0.75\\n"
+        "year,month,day,ao_index_cdas\n"
+        "2026,12,22,-1.25\n"
+        "2026,12,23,-999.0\n"
+        "2026,12,24,0.75\n"
     )
     rows = parse_daily_index_csv(csv_text, "ao_index_cdas")
     assert rows == [
@@ -399,4 +399,4 @@ def test_noaa_daily_index_parser_handles_missing_values_and_rejects_bad_schema()
 
     import pytest
     with pytest.raises(ValueError, match="columns_missing"):
-        parse_daily_index_csv("date,value\\n2026-12-24,0.1\\n", "ao_index_cdas")
+        parse_daily_index_csv("date,value\n2026-12-24,0.1\n", "ao_index_cdas")

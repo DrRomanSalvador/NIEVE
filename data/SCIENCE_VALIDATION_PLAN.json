@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:07:45Z",
-  "main_commit_at_snapshot": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
+  "as_of_utc": "2026-12-24T22:15:53Z",
+  "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -69,15 +69,15 @@
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
-      "state": "UNAVAILABLE_NON_GRIB_RESPONSE",
-      "evidence": "Acquisition attempted 18Z and 12Z candidates; NOMADS returned non-GRIB payload; dedicated tables exist but contain 0 runs and 0 values.",
-      "limitation": "No 10 hPa diagnostics are persisted yet. PR #306 is merged into main (commit e411d8c); Render still runs f51c75f, so the acquisition fix has not yet been deployed or re-tested live."
+      "state": "UNAVAILABLE_SECONDARY_PRODUCT; PRIMARY_PRODUCT_SELECTED_PENDING_RUNTIME",
+      "evidence": "Latest production attempt at 2026-12-24T22:15:53.919Z returned HTTP 200 application/octet-stream but failed GRIB magic validation for gfs_0p25b; 0 forecast runs and 0 values persisted. NCEP inventory confirms the primary gfs_0p25 product has 10 mb HGT/TMP/UGRD; code switched to primary in pending PR #308.",
+      "limitation": "Primary gfs_0p25 filtered GRIB acquisition, decode and persistence remain unverified. No 10 hPa diagnostics are available in production."
     },
     {
-      "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
-      "state": "CODE_MERGED_CI_PASSED_RUNTIME_UNVERIFIED",
-      "evidence": "PR #302 merged; parser, persistence and ingestion tests passed CI.",
-      "limitation": "Live retrieval/persistence in Render not yet verified. Current implementation stores full histories inside the continuous-feed JSON snapshot; a normalized, queryable daily observation table is still pending. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+      "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
+      "state": "LIVE_FETCH_AND_SNAPSHOT_PERSISTED",
+      "evidence": "Runtime snapshot ONLINE at 2026-12-24T22:15:33.651Z; AO 28,114 daily values, NAO 28,113 and PNA 28,113, from 1950-01-01 through common latest date 2026-12-22. AO payload SHA-256 f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d.",
+      "limitation": "Full history remains in continuous_feed_snapshots.payload_json; no normalized daily index table, no raw artifact archive beyond payload hash, and no predictive validation. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -99,16 +99,16 @@
     },
     {
       "id": "OPEN_METEO_FREE_HOSTED_API",
-      "state": "BLOCKED_FOR_COMMERCIAL_RELEASE",
-      "evidence": "Registry records non-commercial restriction; prior runtime returned HTTP 429.",
-      "limitation": "Do not use as a commercial production dependency without appropriate commercial rights."
+      "state": "BLOCKED_HTTP_429_SCHEDULER_POLL_REMOVAL_PENDING",
+      "evidence": "Production scheduler received HTTP 429 for Formigal and Panticosa at 2026-12-24T22:15:42Z. The scheduler poll is removed in pending PR #308; legacy manual adapter remains for explicit non-commercial experiments.",
+      "limitation": "Free hosted API is non-commercial only and currently rate-limited; not an active production source. Historical snapshots retained."
     }
   ],
   "database_snapshot": {
     "project": "Neon Free — NIEVE production branch",
     "nwp_forecast_run": 6,
     "nwp_forecast_value": 1116,
-    "continuous_feed_snapshots": 15,
+    "continuous_feed_snapshots": 16,
     "normalized_observation": 0,
     "weather_snapshot": 0,
     "weather_snapshot_hourly": 0,
@@ -117,7 +117,17 @@
     "stratospheric_forecast_run": 0,
     "stratospheric_forecast_value": 0,
     "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent.",
-    "normalized_climate_index_observation_table": "NOT_CREATED"
+    "normalized_climate_index_observation_table": "NOT_CREATED",
+    "captured_at_utc": "2026-12-24T22:15:53Z",
+    "noaa_cpc_daily_indices": {
+      "storage": "continuous_feed_snapshots.payload_json",
+      "ao_count": 28114,
+      "nao_count": 28113,
+      "pna_count": 28113,
+      "first_date": "1950-01-01",
+      "latest_common_date": "2026-12-22",
+      "latest_snapshot_at": "2026-12-24T22:15:33.651Z"
+    }
   },
   "existing_code_and_tests": [
     {
@@ -361,6 +371,17 @@
       "status": "MERGED",
       "merge_commit": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f",
       "action": "Its bounded non-GRIB response diagnostics are in main; retain the code."
+    },
+    "legacy_polling_disabled_in_pending_pr": {
+      "number": 312,
+      "items": [
+        "Remove Open-Meteo Formigal/Panticosa calls from scheduled ingestion because both return HTTP 429 and MET Norway is the active durable feed.",
+        "Keep the Open-Meteo adapter and historical records for explicit prototype research; do not delete provenance."
+      ]
+    },
+    "primary_gfs_fix_pending_pr": {
+      "number": 312,
+      "action": "Switch from stale gfs_0p25b secondary product to primary gfs_0p25 product whose NCEP inventory includes 10 mb HGT/TMP/UGRD; live validation remains pending."
     }
   },
   "validation_gate_policy": {
@@ -371,5 +392,7 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f"
+  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
+  "source_registry_entry_count": 43,
+  "source_registry_path": "data/SOURCES_REGISTRY.json"
 }

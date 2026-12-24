@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Callable
 
 SOURCE_ID = "NOAA_GFS_STRATOSPHERE_10HPA"
-SOURCE_URL = "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25b"
-FILTER_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25b.pl"
+SOURCE_URL = "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25"
+FILTER_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 LICENSE_STATUS = "NOAA_PUBLIC_DATA_SOURCE_ATTRIBUTION_RECOMMENDED_PRODUCT_TERMS_REVIEW"
 ATTRIBUTION = (
     "NOAA/NWS/NCEP Global Forecast System (GFS) data, retrieved via NOAA NOMADS. "
@@ -213,7 +213,7 @@ def _gfs_cycle_candidates(now: datetime):
 
 
 async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
-    filename = f"gfs.t{cycle.hour:02d}z.pgrb2b.0p25.f{step:03d}"
+    filename = f"gfs.t{cycle.hour:02d}z.pgrb2.0p25.f{step:03d}"
     params = {
         "file": filename,
         "lev_10_mb": "on",

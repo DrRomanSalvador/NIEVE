@@ -649,10 +649,11 @@ async def discover_copernicus(collection: str, resort: str = "formigal") -> dict
 
 async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
     async with _cycle_lock:
-        tasks = [
-            ingest_open_meteo("formigal"), ingest_open_meteo("panticosa"),
-            ingest_aemet(), ingest_saih(),
-        ]
+        # MET Norway is the active durable resort forecast feed. The legacy
+        # Open-Meteo free endpoint repeatedly returns HTTP 429 and is not polled
+        # by the production scheduler; its adapter remains available for explicit
+        # non-commercial experiments and regression tests.
+        tasks = [ingest_aemet(), ingest_saih()]
         if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
             tasks.append(ingest_ecmwf())
         if os.getenv("GFS_STRATOSPHERE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:

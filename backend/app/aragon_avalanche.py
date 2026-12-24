@@ -106,14 +106,15 @@ def parse_aragon_avalanche_caaml(
             encoded[:512],
             flags=re.IGNORECASE,
         )
-        encoding = declaration.group(1).decode("ascii") if declaration else (fallback_encoding or "utf-8")
         try:
+            declared_encoding = declaration.group(1).decode("ascii") if declaration else None
+            encoding = declared_encoding or fallback_encoding or "utf-8"
             safety_text = encoded.decode(encoding)
         except (LookupError, UnicodeError) as exc:
             raise ValueError("aragon_caaml_xml_encoding_invalid") from exc
-        # ElementTree can honor an XML declaration on bytes. Without a declaration,
-        # pass decoded text so the HTTP Content-Type charset is respected.
-        xml_source: str | bytes = encoded if declaration else safety_text
+        # Decode explicitly first; ElementTree then receives Unicode text and cannot
+        # reinterpret the HTTP charset or raise a second decoding error.
+        xml_source: str = safety_text
     elif isinstance(xml_text, str):
         safety_text = xml_text
         encoded = xml_text.encode("utf-8")
@@ -150,6 +151,16 @@ def parse_aragon_avalanche_caaml(
             "missing or unpublished bulletin content is unavailable, never zero",
         ],
     }
+
+
+def _content_type_charset(content_type: str | None) -> str:
+    """Extract a declared HTTP charset without decoding the response body."""
+    match = re.search(
+        r"(?:^|;)\s*charset\s*=\s*['\"]?([^;'\"]+)",
+        content_type or "",
+        flags=re.IGNORECASE,
+    )
+    return match.group(1).strip() if match else "utf-8"
 
 
 def _source_error_code(exc: Exception) -> tuple[str, int | None]:
@@ -206,8 +217,10 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             response.raise_for_status()
             if len(response.content) > MAX_XML_BYTES:
                 raise ValueError("aragon_caaml_payload_size_invalid")
+            headers = getattr(response, "headers", {})
+            content_type = headers.get("content-type", "") if hasattr(headers, "get") else ""
             payload = parse_aragon_avalanche_caaml(
-                response.content, fallback_encoding=getattr(response, "encoding", None) or "utf-8",
+                response.content, fallback_encoding=_content_type_charset(content_type),
             )
             payload["http_status"] = response.status_code
             payload["source_homepage"] = SOURCE_HOME_URL

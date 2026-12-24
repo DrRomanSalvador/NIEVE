@@ -1,0 +1,359 @@
+{
+  "schema_version": "1.0",
+  "project": "NIEVE — NivoFusion Pyrenees",
+  "as_of_utc": "2026-12-24T22:01:51Z",
+  "main_commit_at_snapshot": "59dece0e394641299a40bf1ea8262b9b4536fede",
+  "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
+  "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
+  "evidence_classes": [
+    "CODE_PRESENT",
+    "UNIT_TESTED",
+    "CI_PASSED",
+    "LIVE_FETCH_VERIFIED",
+    "DURABLY_PERSISTED",
+    "PAIRED_WITH_INDEPENDENT_OBSERVATION",
+    "OUT_OF_SAMPLE_SKILL_VERIFIED",
+    "CALIBRATED",
+    "INDEPENDENTLY_REVIEWED"
+  ],
+  "current_integrations": [
+    {
+      "id": "MET_NO_LOCATIONFORECAST",
+      "state": "LIVE_BOTH_RESORTS",
+      "evidence": "91 provider time steps persisted for Formigal and Panticosa; model is ECMWF HRES global via MET Norway, ~9 km; provider topography only; not piste-level.",
+      "limitation": "No local DEM correction, station assimilation, ensemble calibration or independent skill evaluation.",
+      "license": "CC BY 4.0 with attribution."
+    },
+    {
+      "id": "ECMWF_OPEN_DATA",
+      "state": "PARTIAL_DURABLE_PERSISTENCE",
+      "evidence": "6 NWP runs and 1,116 NWP values in Neon: 4 IFS and 2 AIFS runs.",
+      "limitation": "Limited ensemble/member/valid-time coverage; not yet joined to normalized observations or the production snowpack predictor.",
+      "license": "CC BY 4.0 with attribution captured."
+    },
+    {
+      "id": "AEMET_MOUNTAIN_FORECAST",
+      "state": "LIVE_FETCH_VERIFIED",
+      "evidence": "5 forecast days returned and persisted in the latest runtime cycle.",
+      "limitation": "Regional mountain forecast, not station observations or piste-scale forecast."
+    },
+    {
+      "id": "AEMET_STATION_OBSERVATIONS",
+      "state": "UNAVAILABLE",
+      "evidence": "Stations 9445L and 9451F listed but no usable values; API key absent in Render.",
+      "limitation": "No local observation initialization or forecast-observation pairing."
+    },
+    {
+      "id": "AEMET_DAILY_HISTORY",
+      "state": "UNAVAILABLE",
+      "evidence": "Latest runtime reported no station API key.",
+      "limitation": "No historical station series for local hindcast."
+    },
+    {
+      "id": "CHE_ERHIN_WEEKLY",
+      "state": "LIVE_FETCH_VERIFIED_BASIN_SCALE",
+      "evidence": "Weekly basin summary fetched and persisted.",
+      "limitation": "Basin aggregate; not a piste snow-depth or SWE observation."
+    },
+    {
+      "id": "SAIH_EBRO_TELENIVOMETERS",
+      "state": "DEGRADED_ZERO_READINGS",
+      "evidence": "2 stations discovered; latest runtime returned 0 available readings.",
+      "limitation": "No current point observations; historical aggregates are not high-frequency ground truth."
+    },
+    {
+      "id": "ARAGON_AVALANCHE_BULLETIN",
+      "state": "UNAVAILABLE_HTTP_404",
+      "evidence": "CAAML endpoint returned HTTP 404; 0 bulletins persisted.",
+      "limitation": "Regional bulletin adapter exists, but no current avalanche labels or event observations are available."
+    },
+    {
+      "id": "NOAA_GFS_STRATOSPHERE_10HPA",
+      "state": "UNAVAILABLE_NON_GRIB_RESPONSE",
+      "evidence": "Acquisition attempted 18Z and 12Z candidates; NOMADS returned non-GRIB payload; dedicated tables exist but contain 0 runs and 0 values.",
+      "limitation": "No 10 hPa wind, temperature or geopotential diagnostics available in production."
+    },
+    {
+      "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
+      "state": "CODE_MERGED_CI_PASSED_RUNTIME_UNVERIFIED",
+      "evidence": "PR #302 merged; parser, persistence and ingestion tests passed CI.",
+      "limitation": "Live retrieval and persistence not yet verified; AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics."
+    },
+    {
+      "id": "ARAMON_CURRENT_SNOW_REPORT",
+      "state": "LIVE_NONCOMMERCIAL_PROTOTYPE",
+      "evidence": "Latest runtime fetched 4 sector observations.",
+      "limitation": "Sector-level report, not per-piste measurement; reuse rights not established."
+    },
+    {
+      "id": "ICEARAGON_IGEAR",
+      "state": "SERVICE_DISCOVERY_ONLY",
+      "evidence": "Service discovery metadata persisted.",
+      "limitation": "No authoritative raster download/processing/persistence verified."
+    },
+    {
+      "id": "COPERNICUS_CLMS",
+      "state": "CATALOGUE_METADATA_ONLY",
+      "evidence": "Catalog metadata identified.",
+      "limitation": "No raster pipeline and local snow product persistence verified."
+    },
+    {
+      "id": "OPEN_METEO_FREE_HOSTED_API",
+      "state": "BLOCKED_FOR_COMMERCIAL_RELEASE",
+      "evidence": "Registry records non-commercial restriction; prior runtime returned HTTP 429.",
+      "limitation": "Do not use as a commercial production dependency without appropriate commercial rights."
+    }
+  ],
+  "database_snapshot": {
+    "project": "Neon Free — NIEVE production branch",
+    "nwp_forecast_run": 6,
+    "nwp_forecast_value": 1116,
+    "continuous_feed_snapshots": 15,
+    "normalized_observation": 0,
+    "weather_snapshot": 0,
+    "weather_snapshot_hourly": 0,
+    "piste_prediction": 0,
+    "erhin_observation": 0,
+    "stratospheric_forecast_run": 0,
+    "stratospheric_forecast_value": 0,
+    "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent."
+  },
+  "existing_code_and_tests": [
+    {
+      "path": "backend/app/model_validation.py",
+      "state": "IMPLEMENTED_TESTED_FRAMEWORK",
+      "scope": "Leakage-safe continuous and categorical verification metrics; does not itself create eligible real-world pairs or prove model skill."
+    },
+    {
+      "path": "scripts/independent_backtest",
+      "state": "IMPLEMENTED_NO_EVALUABLE_DATA",
+      "scope": "Independent backtest pipeline; last versioned report 2026-12-17 returned NO_EVALUABLE with 0 compatible pairs."
+    },
+    {
+      "path": "backend/app/multilayer_snowpack.py",
+      "state": "EXPERIMENTAL_ISOLATED",
+      "scope": "Layer-resolved screening prototype; explicitly not a complete Crocus/SNOWPACK solver and not connected as validated production predictor."
+    },
+    {
+      "path": "backend/app/aragon_avalanche.py",
+      "state": "REGIONAL_BULLETIN_ADAPTER_ONLY",
+      "scope": "Acquires/parses regional bulletin; does not forecast avalanche occurrence or estimate slope-specific stability."
+    },
+    {
+      "path": "backend/app/stratospheric_forecast.py",
+      "state": "ADAPTER_AND_PERSISTENCE_SCHEMA_PRESENT_RUNTIME_BLOCKED",
+      "scope": "NOAA GFS 10 hPa pipeline; no verified live GRIB run persisted."
+    },
+    {
+      "path": "backend/app/phase5_validation.py",
+      "state": "INPUT_VALIDATION_ONLY",
+      "scope": "Read-only validation of pilot files; not scientific model validation."
+    },
+    {
+      "path": "docs/validation/PISTE_PAIRED_DATASET_CONTRACT.md",
+      "state": "SPECIFICATION_PRESENT",
+      "scope": "Defines the required piste × issue-time × target-time forecast and operator-label pair."
+    }
+  ],
+  "targets": {
+    "extreme_snowfall": {
+      "current_status": "NOT_VALIDATED",
+      "scope": "Probabilistic snowfall/SWE extreme-event prediction for Formigal and Panticosa; event definitions and lead times must be frozen before evaluation.",
+      "primary_skill_metric": "CRPSS",
+      "required_evidence": [
+        "independent_observations",
+        "paired_forecast_archive",
+        "target_definition_frozen",
+        "chronological_oos",
+        "sealed_holdout",
+        "leakage_audit_passed",
+        "baseline_comparison",
+        "calibration_assessed",
+        "uncertainty_quantified",
+        "power_analysis_passed",
+        "source_rights_cleared",
+        "reproducible_manifest",
+        "independent_review"
+      ]
+    },
+    "snowpack_state": {
+      "current_status": "NOT_VALIDATED",
+      "scope": "Snow depth, SWE, density, temperature profile and liquid water content at supported stations/terrain units.",
+      "primary_skill_metric": "CRPSS",
+      "required_evidence": [
+        "independent_observations",
+        "paired_forecast_archive",
+        "target_definition_frozen",
+        "chronological_oos",
+        "sealed_holdout",
+        "leakage_audit_passed",
+        "baseline_comparison",
+        "calibration_assessed",
+        "uncertainty_quantified",
+        "power_analysis_passed",
+        "source_rights_cleared",
+        "reproducible_manifest",
+        "independent_review"
+      ]
+    },
+    "avalanche_activity": {
+      "current_status": "NOT_VALIDATED",
+      "scope": "Regional avalanche activity/danger and problem-type probabilities; never slope-specific safety guarantees.",
+      "primary_skill_metric": "BSS",
+      "required_evidence": [
+        "independent_observations",
+        "verified_event_labels",
+        "paired_forecast_archive",
+        "target_definition_frozen",
+        "chronological_oos",
+        "sealed_holdout",
+        "leakage_audit_passed",
+        "baseline_comparison",
+        "calibration_assessed",
+        "uncertainty_quantified",
+        "power_analysis_passed",
+        "source_rights_cleared",
+        "reproducible_manifest",
+        "independent_review"
+      ]
+    },
+    "stratospheric_regime": {
+      "current_status": "NOT_VALIDATED",
+      "scope": "Probabilistic major-SSW and polar-vortex regime prediction at declared lead times; regional snowfall impact is a separate downstream target.",
+      "primary_skill_metric": "BSS",
+      "required_evidence": [
+        "independent_reanalysis",
+        "verified_event_labels",
+        "paired_forecast_archive",
+        "target_definition_frozen",
+        "chronological_oos",
+        "sealed_holdout",
+        "leakage_audit_passed",
+        "baseline_comparison",
+        "calibration_assessed",
+        "uncertainty_quantified",
+        "power_analysis_passed",
+        "source_rights_cleared",
+        "reproducible_manifest",
+        "independent_review"
+      ]
+    }
+  },
+  "execution_stages": [
+    {
+      "id": "S0",
+      "name": "Freeze source and evidence inventory",
+      "status": "IN_PROGRESS",
+      "tasks": [
+        "Resolve NOAA GFS NOMADS acquisition and persist failure/success evidence.",
+        "Deploy PR #302 and verify NOAA CPC AO/NAO/PNA live fetch, payload hashes, date coverage and database persistence.",
+        "Fix official Aragón CAAML URL/feed and verify a current signed/timestamped bulletin; otherwise retain UNAVAILABLE.",
+        "Resolve AEMET station API key and validate station 9445L/9451F timestamps, units, QC and terms.",
+        "Verify SAIH/ERHIN actual station readings and data timestamps; distinguish basin summaries from point observations.",
+        "Capture legal terms and attribution per product; no commercial activation on public access alone."
+      ],
+      "exit_criteria": "Every source has runtime status, last-success time, payload hash, spatial/temporal support, QC and rights state; no source is labelled LIVE from registry metadata alone."
+    },
+    {
+      "id": "S1",
+      "name": "Build immutable observation and forecast archive",
+      "status": "BLOCKED",
+      "tasks": [
+        "Populate normalized_observation with verified station/field observations and provenance.",
+        "Persist every forecast issue/run/member/lead/valid time before it is known; preserve revisions and raw hashes.",
+        "Persist real DEM/raster assets with CRS, datum, resolution, nodata and QA; derive verified elevation/slope/aspect.",
+        "Join data only on valid time, issue-time availability, location/support and compatible units."
+      ],
+      "exit_criteria": "Non-zero real observation rows and paired forecast rows; reproducible manifest; no reanalysis/model data mislabeled as observations."
+    },
+    {
+      "id": "S2",
+      "name": "Create independent target datasets",
+      "status": "BLOCKED",
+      "tasks": [
+        "Create snowfall/SWE extreme-event labels including Filomena (2021) and recent Pyrenees events using independent observations and uncertainty-aware gauge correction.",
+        "Build snowpack depth/SWE/stratigraphy targets from point measurements with instrument and site metadata.",
+        "Build avalanche inventory with event time, location uncertainty, size, type, aspect, elevation, release/deposit boundaries where available, and non-event exposure sampling.",
+        "Define SSW labels using formal meteorological criteria and reanalysis; retain AO/NAO/PNA as separate covariates."
+      ],
+      "exit_criteria": "Frozen target definitions, independent labels, spatial support and data quality reviewed; enough events established by power analysis."
+    },
+    {
+      "id": "S3",
+      "name": "Implement physics-informed state models",
+      "status": "BLOCKED",
+      "tasks": [
+        "Initialize snowpack model from measured/assimilated local state, not generic forecast-only initialization.",
+        "Implement/validate mass and energy conservation, phase partition, wind redistribution, settlement, melt/refreeze and rain-on-snow; benchmark against Crocus/SNOWPACK where legally and technically possible.",
+        "Derive terrain features from verified DEM and validated piste/terrain geometry.",
+        "Keep weather, snowpack, avalanche, stratosphere and resort operations as separate prediction products."
+      ],
+      "exit_criteria": "Unit/property tests plus independent physical benchmark; no local calibration claim without local data."
+    },
+    {
+      "id": "S4",
+      "name": "Establish baselines and leakage-safe hindcasts",
+      "status": "BLOCKED",
+      "tasks": [
+        "Run persistence, seasonal climatology and raw NWP baselines on exactly the same eligible cases.",
+        "Use rolling-origin and blocked-by-winter validation; freeze a final sealed holdout before tuning.",
+        "For extreme events and avalanches use event-based sampling, class imbalance controls and confidence intervals clustered by storm/season.",
+        "Run ablation tests to measure incremental value of AO/NAO/PNA, 10 hPa diagnostics, satellite and terrain features."
+      ],
+      "exit_criteria": "Reproducible out-of-sample results with sample counts, missingness, coverage, lead time and 95% confidence intervals."
+    },
+    {
+      "id": "S5",
+      "name": "Calibrate and independently review",
+      "status": "BLOCKED",
+      "tasks": [
+        "Calibrate probabilities on training/validation data only; test reliability, sharpness and spread-skill.",
+        "Report MAE/RMSE/bias, CRPS/CRPSS, Brier/BSS, ROC/PR, precision/recall, false-alarm rate and confusion matrices only where statistically admissible.",
+        "Quantify uncertainty and abstain when data coverage or model agreement is insufficient.",
+        "Obtain independent scientific review and freeze model/data/code hashes."
+      ],
+      "exit_criteria": "All target-specific scientific gates pass; positive skill versus baselines with 95% CI lower bound above zero; calibration and independent review pass."
+    },
+    {
+      "id": "S6",
+      "name": "Prospective shadow operation",
+      "status": "BLOCKED",
+      "tasks": [
+        "Run predictions without operational authority through at least a representative evaluation period.",
+        "Record every alert, non-alert, source outage, human override and subsequent outcome.",
+        "Assess drift, latency, false alarms, missed events and robustness before any operational use."
+      ],
+      "exit_criteria": "Prospective performance independently assessed and governance/safety approval documented."
+    }
+  ],
+  "cleanup": {
+    "superseded_runtime_records": [
+      {
+        "id": "weather_formigal",
+        "status": "LEGACY_UNAVAILABLE",
+        "action": "Do not use as an active source; superseded by MET Norway feed. Retain the old row as an audit record."
+      },
+      {
+        "id": "weather_panticosa",
+        "status": "LEGACY_UNAVAILABLE",
+        "action": "Do not use as an active source; superseded by MET Norway feed. Retain the old row as an audit record."
+      }
+    ],
+    "superseded_pull_request": {
+      "number": 304,
+      "status": "CLOSED_UNMERGED",
+      "superseded_by": 305,
+      "action": "No production code merged from #304; retain closed PR history."
+    },
+    "deletion_policy": "Delete only code proven unreachable, unreferenced and superseded after tests and runtime checks. Do not delete historical source records, raw snapshots, manifests, backtest reports or failed acquisition evidence; mark them superseded so provenance remains auditable.",
+    "confirmed_code_deletions": []
+  },
+  "validation_gate_policy": {
+    "validated_only_if": "Every required evidence flag is true; the target's primary skill score against the frozen baseline is positive; its 95% confidence interval lower bound is greater than zero; sample size is positive; dataset and evidence-manifest SHA-256 values are valid; model version, code commit and evaluation period are recorded.",
+    "missing_or_inconclusive": "NOT_VALIDATED",
+    "synthetic_data": "Never admissible as observation, target label or validation sample.",
+    "reanalysis": "May be a forcing or comparison product; never silently relabel as in-situ ground truth.",
+    "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
+    "safety": "No individual slope or piste safety guarantee."
+  }
+}

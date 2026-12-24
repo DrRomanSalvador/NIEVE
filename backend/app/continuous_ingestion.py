@@ -10,7 +10,7 @@ from typing import Any
 from . import continuous_store
 
 logger = logging.getLogger("nivo.continuous_ingestion")
-RESORTS = {"formigal": (42.77, -0.36)}
+RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.7044444, -0.2752778)}
 MAX_ATTEMPTS = int(os.getenv("CONTINUOUS_INGEST_MAX_ATTEMPTS", "3"))
 RETRY_DELAY_SECONDS = float(os.getenv("CONTINUOUS_INGEST_RETRY_DELAY_SECONDS", "2"))
 
@@ -333,6 +333,7 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
     started = _now()
     coros = [
         ingest_weather("formigal"),
+        ingest_weather("panticosa"),
         ingest_aramon(),
         ingest_saih(),
         ingest_aemet_mountain(),
@@ -343,7 +344,7 @@ async def run_continuous_cycle(*, include_satellite: bool = True) -> dict[str, A
         ingest_che_erhin(),
         ingest_icearagon(),
     ]
-    names = ["weather", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
+    names = ["weather_formigal", "weather_panticosa", "aramon", "saih", "aemet_mountain", "aemet_station_observations", "aemet_mountain_forecast", "aemet_daily_history", "ecmwf", "che_erhin", "icearagon"]
     results = await asyncio.gather(*coros, return_exceptions=True)
     labelled = []
     for name, result in zip(names, results):

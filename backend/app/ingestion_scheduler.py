@@ -31,7 +31,7 @@ logger = logging.getLogger("nivo.ingestion")
 router = APIRouter(prefix="/api/ingestion", tags=["official-ingestion"])
 
 LAT, LON = 42.77, -0.36
-RESORTS = {"formigal": (42.77, -0.36)}
+RESORTS = {"formigal": (42.77, -0.36), "panticosa": (42.7044444, -0.2752778)}
 STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search"
 AEMET_BASE = "https://opendata.aemet.es/opendata/api"
 SAIH_URL = os.getenv("SAIH_EBRO_FEED_URL")
@@ -532,12 +532,18 @@ async def discover_copernicus(collection: str, resort: str = "formigal") -> dict
 async def run_ingestion_cycle(*, include_satellite: bool = False) -> dict:
     async with _cycle_lock:
         tasks = [
-            ingest_open_meteo("formigal"), ingest_aemet(), ingest_saih(),
+            ingest_open_meteo("formigal"), ingest_open_meteo("panticosa"),
+            ingest_aemet(), ingest_saih(),
         ]
         if os.getenv("ECMWF_OPEN_DATA_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
             tasks.append(ingest_ecmwf())
         if include_satellite:
-            tasks.extend([discover_copernicus("sentinel-2-l2a"), discover_copernicus("sentinel-1-grd")])
+            tasks.extend([
+                discover_copernicus("sentinel-2-l2a", "formigal"),
+                discover_copernicus("sentinel-1-grd", "formigal"),
+                discover_copernicus("sentinel-2-l2a", "panticosa"),
+                discover_copernicus("sentinel-1-grd", "panticosa"),
+            ])
         _set_status("cnig_mdt", status="UNCONFIGURED",
                     source_url="https://centrodedescargas.cnig.es/CentroDescargas/",
                     detail="Static MDT02/MDT05 product/tile resolver and download are not yet implemented.")

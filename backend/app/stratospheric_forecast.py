@@ -220,16 +220,18 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
         "var_HGT": "on",
         "var_TMP": "on",
         "var_UGRD": "on",
+        "subregion": "",
         "dir": f"/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos",
     }
     response = await client.get(FILTER_URL, params=params)
     response.raise_for_status()
     content = response.content
     if not content.startswith(b"GRIB") or len(content) < 100:
-        preview = content[:400].decode("utf-8", errors="replace").replace("\\n", " ")[:300]
+        preview = " ".join(content[:400].decode("utf-8", errors="replace").split())[:240]
         content_type = response.headers.get("content-type", "unknown")
         raise ValueError(
-            f"gfs_nomads_filter_returned_non_grib content_type={content_type}; preview={preview!r}"
+            f"gfs_nomads_filter_returned_non_grib:http_status={response.status_code};"
+            f"content_type={content_type};body_preview={preview}"
         )
     return content
 
@@ -238,7 +240,7 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                                        now: datetime | None = None,
                                        transport_mirror: str = "nomads",
                                        client_factory: Callable | None = None,
-                                       request_pause_seconds: float = 1.0) -> dict:
+                                       request_pause_seconds: float = 10.0) -> dict:
     if transport_mirror != "nomads":
         raise ValueError("stratosphere_transport_mirror_invalid")
     import httpx
@@ -253,6 +255,8 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
             age = (current - candidate).total_seconds() / 3600
             if age < 0 or age > MAX_RUN_AGE_HOURS:
                 continue
+            if attempts and request_pause_seconds > 0:
+                await asyncio.sleep(request_pause_seconds)
             try:
                 first_payload = await _download_gfs_step(client, candidate, STEPS_HOURS[0])
                 cycle = candidate

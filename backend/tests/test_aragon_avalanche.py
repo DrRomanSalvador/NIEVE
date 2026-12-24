@@ -250,3 +250,43 @@ def test_fetch_aragon_bulletin_uses_raw_bytes_when_http_text_decoder_fails(monke
     assert result["status"] == "AVAILABLE"
     assert result["bulletins"]
     assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()
+
+
+def test_fetch_aragon_bulletin_uses_http_content_type_charset_without_xml_declaration(monkeypatch):
+    monkeypatch.setenv("PILOT_COMMERCIAL_MODE", "false")
+    monkeypatch.delenv("ARAGON_AVALANCHE_COMMERCIAL_REUSE_AUTHORIZED", raising=False)
+    xml = FIXTURE.replace('<?xml version="1.0" encoding="UTF-8"?>', "")
+    xml = xml.replace("<Bulletin>", "<Bulletin><description>nieveñ</description>")
+    payload = xml.encode("iso-8859-1")
+
+    class FakeResponse:
+        content = payload
+        headers = {"content-type": "application/xml; charset=iso-8859-1"}
+        status_code = 200
+
+        @property
+        def text(self):
+            raise AssertionError("HTTP response text decoding must not be used for CAAML")
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            assert url == "https://static-aludes.aragon.es/bulletins/latest/ES-CT-L_es.xml"
+            return FakeResponse()
+
+    monkeypatch.setattr("app.aragon_avalanche.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(fetch_aragon_avalanche_bulletin())
+
+    assert result["status"] == "AVAILABLE"
+    assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()

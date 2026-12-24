@@ -310,6 +310,14 @@ def test_metno_forecast_api_preserves_provider_native_intervals_and_limits(monke
                                          "summary": {"symbol_code": "snow"}},
                     },
                 },
+                {
+                    "time": "2026-12-24T23:00:00Z",
+                    "data": {
+                        "instant": {"details": {"air_temperature": -4.0, "wind_speed": 7.0}},
+                        "next_12_hours": {"details": {"precipitation_amount": 8.6},
+                                          "summary": {"symbol_code": "snow"}},
+                    },
+                },
             ],
         },
     }
@@ -339,5 +347,40 @@ def test_metno_forecast_api_preserves_provider_native_intervals_and_limits(monke
     assert result["points"][0]["precipitation_period_hours"] == 1
     assert result["points"][1]["precipitation_amount_mm"] == 4.8
     assert result["points"][1]["precipitation_period_hours"] == 6
+    assert result["points"][2]["precipitation_amount_mm"] == 8.6
+    assert result["points"][2]["precipitation_period_hours"] == 12
     assert "snowfall_cm" not in result["points"][0]
     assert "SWE" in " ".join(result["limits"])
+
+
+def test_metno_forecast_api_marks_recent_last_good_payload_degraded_after_failure(monkeypatch):
+    from app import continuous_store
+
+    now = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "properties": {
+            "timeseries": [{
+                "time": "2026-12-24T16:00:00Z",
+                "data": {"instant": {"details": {"air_temperature": -2.0}}},
+            }],
+        },
+    }
+    monkeypatch.setattr(continuous_store, "get", lambda source, **kwargs: {
+        "source": source,
+        "status": "UNAVAILABLE",
+        "last_success_status": "ONLINE",
+        "last_success_at": now,
+        "fetched_at": now,
+        "source_url": "https://api.met.no/weatherapi/locationforecast/2.0/complete",
+        "extra": {"payload_sha256": "b" * 64},
+        "payload": None,
+        "last_success_payload": payload,
+    })
+
+    response = TestClient(app).get("/api/weather/metno?resort=panticosa")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "DEGRADED"
+    assert result["source_status"] == "UNAVAILABLE"
+    assert result["last_success_status"] == "ONLINE"
+    assert result["resort"] == "panticosa"

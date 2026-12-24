@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -229,18 +229,84 @@ def test_status_endpoint_includes_database_backed_nwp_persistence(monkeypatch):
     ]
 
 
-def test_metno_cycle_fetches_both_resorts(monkeypatch):
+def test_metno_cycle_fetches_both_resorts_and_claims_request_markers(monkeypatch):
+    calls, claims = [], []
+
+    async def fake_metno(resort):
+        calls.append(resort)
+        return {"status": "ONLINE", "resort": resort}
+
+    def fake_claim(source, *, interval_seconds, source_url=None, extra=None):
+        claims.append((source, interval_seconds, extra or {}))
+        return True
+
+    monkeypatch.setattr(scheduler.continuous_store, "get", lambda source, **kwargs: None)
+    monkeypatch.setattr(scheduler.continuous_store, "claim_request", fake_claim)
+    monkeypatch.setattr(scheduler, "ingest_metno_forecast", fake_metno)
+    result = asyncio.run(scheduler.run_metno_cycle())
+
+    assert calls == ["formigal", "panticosa"]
+    assert [item[0] for item in claims] == [
+        "metno_locationforecast_formigal", "metno_locationforecast_panticosa"
+    ]
+    assert all(item[1] == scheduler.METNO_INTERVAL for item in claims)
+    assert all(item[2]["provider_minimum_interval_seconds"] == 3 * 60 * 60 for item in claims)
+    assert all(item[2]["request_started_at"] for item in claims)
+    assert [item["status"] for item in result["results"]] == ["ONLINE", "ONLINE"]
+
+
+def test_metno_cycle_skips_recent_request_after_process_restart(monkeypatch):
+    now = datetime(2026, 12, 24, 16, 0, tzinfo=timezone.utc)
+    calls, claims = [], []
+    records = {
+        "metno_locationforecast_formigal": {
+            "fetched_at": (now - timedelta(minutes=20)).isoformat()
+        },
+        "metno_locationforecast_panticosa": {
+            "fetched_at": (now - timedelta(hours=4)).isoformat()
+        },
+    }
+
+    async def fake_metno(resort):
+        calls.append(resort)
+        return {"status": "ONLINE", "resort": resort}
+
+    def fake_claim(source, *, interval_seconds, source_url=None, extra=None):
+        claims.append(source)
+        return source.endswith("panticosa")
+
+    monkeypatch.setattr(scheduler, "_now", lambda: now)
+    monkeypatch.setattr(scheduler.continuous_store, "get", lambda source, **kwargs: records.get(source))
+    monkeypatch.setattr(scheduler.continuous_store, "claim_request", fake_claim)
+    monkeypatch.setattr(scheduler, "ingest_metno_forecast", fake_metno)
+    result = asyncio.run(scheduler.run_metno_cycle())
+
+    assert calls == ["panticosa"]
+    assert claims == ["metno_locationforecast_formigal", "metno_locationforecast_panticosa"]
+    assert [item["status"] for item in result["results"]] == [
+        "SKIPPED_PROVIDER_INTERVAL", "ONLINE"
+    ]
+
+
+def test_metno_cycle_fails_closed_when_cooldown_state_is_unavailable(monkeypatch):
     calls = []
 
     async def fake_metno(resort):
         calls.append(resort)
         return {"status": "ONLINE", "resort": resort}
 
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(scheduler.continuous_store, "get", unavailable)
     monkeypatch.setattr(scheduler, "ingest_metno_forecast", fake_metno)
     result = asyncio.run(scheduler.run_metno_cycle())
 
-    assert calls == ["formigal", "panticosa"]
-    assert [item["status"] for item in result["results"]] == ["ONLINE", "ONLINE"]
+    assert calls == []
+    assert [item["status"] for item in result["results"]] == [
+        "SKIPPED_COOLDOWN_STATE_UNAVAILABLE",
+        "SKIPPED_COOLDOWN_STATE_UNAVAILABLE",
+    ]
 
 
 def test_metno_refresh_interval_respects_provider_minimum():
@@ -277,9 +343,9 @@ def test_mvp_ingestion_cycle_persists_continuous_source_snapshots(monkeypatch):
 
     result = asyncio.run(scheduler.run_mvp_ingestion_cycle(include_satellite=True))
 
-    assert calls == [("continuous", True, False), ("official", True)]
-    assert result["continuous"]["online_or_degraded_count"] == 4
+    assert calls == [("official", True), ("continuous", True, False)]
     assert result["official"]["status"] == "ONLINE"
+    assert result["continuous"]["online_or_degraded_count"] == 4
 
 
 def test_public_open_meteo_cycle_persists_336_real_rows(monkeypatch):

@@ -527,3 +527,6 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 #metno-forecast-table { width: 100%; border-collapse: collapse; min-width: 720px; font-size: .82rem; }
 #metno-forecast-table th, #metno-forecast-table td { padding: .55rem .65rem; border-bottom: 1px solid var(--border, #29404a); text-align: left; white-space: nowrap; }
 #metno-forecast-table th { color: var(--muted, #a9bac1); font-weight: 600; }
+
+#metno-forecast-panel .table-scroll { max-height: 28rem; overflow: auto; }
+#metno-forecast-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel, #10232b); }

@@ -146,12 +146,12 @@
         "noaa_cpc_daily_teleconnections"
       ],
       "implementation": "IMPLEMENTED",
-      "observed_runtime_state": "PR #302 merged; parser/fetcher is called by ingest_noaa_teleconnection_indices() inside run_continuous_cycle(), which is invoked by the scheduled MVP ingestion cycle; payload is durably stored through continuous_store.put() as a JSONB snapshot. Current Neon runtime status could not be re-queried in this turn because the database connector returned HTTP 401. No normalized per-day SQL table exists; status must be read from the exact source key.",
+      "observed_runtime_state": "ONLINE in Neon at 2026-12-24T22:08:18Z; latest common date 2026-12-22 (age 2 days); AO, NAO and PNA persisted as one JSONB archive snapshot (4,520,273 serialized characters) with individual per-index SHA-256 values. The continuous cycle calls this adapter. No normalized per-day SQL table exists; a 24-hour persisted request cooldown is implemented on the PR #309 branch but is not yet merged/deployed.",
       "scientific_role": "Tropospheric circulation covariates; not stratospheric-vortex diagnostics. Incremental integration and lagged out-of-sample testing still required."
     }
   ],
   "database_evidence_snapshot": {
-    "observed_at_utc": "2026-12-24T22:01:51Z",
+    "observed_at_utc": "2026-12-24T22:08:18Z",
     "counts": {
       "resorts": 2,
       "pistes": 147,
@@ -167,7 +167,20 @@
       "ifs": 4,
       "aifs-single": 2
     },
-    "limitations": "Point-in-time evidence, not a continuous availability guarantee. Current live database audit supersedes this static snapshot."
+    "limitations": "Point-in-time evidence, not a continuous availability guarantee. Current live database audit supersedes this static snapshot.",
+    "noaa_cpc_daily_teleconnections": {
+      "status": "ONLINE",
+      "last_success_at": "2026-12-24T22:08:18Z",
+      "latest_common_date": "2026-12-22",
+      "age_days": 2,
+      "indices": [
+        "AO",
+        "NAO",
+        "PNA"
+      ],
+      "payload_json_characters": 4520273,
+      "per_index_sha256": true
+    }
   },
   "validation_gates": [
     {

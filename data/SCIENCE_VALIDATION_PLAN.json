@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:23:16Z",
+  "as_of_utc": "2026-12-24T22:26:00Z",
   "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
@@ -71,7 +71,7 @@
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
       "state": "UNAVAILABLE_EMPTY_NOMADS_RESPONSE_AFTER_DEPLOY",
       "evidence": "PR #306 is now deployed in Render main commit 33cd0e858f2721840af3ec2adf16e9544919b45e. Runtime acquisition retried at 2026-12-24T22:15:53Z; NOMADS returned HTTP 200 with an empty body for candidate cycles, no GRIB signature, no successful run and no persisted values. Neon tables remain 0 runs / 0 values.",
-      "limitation": "The empty response remains unresolved after deployment. The adapter uses the secondary-variable pgrb2b stream; NOAA NCO inventory distinguishes pgrb2 and pgrb2b streams. Verify actual available date/cycle, exact filter CGI parameters and full GRIB response before decoder/persistence validation."
+      "limitation": "The deployed NOMADS route still returns HTTP 200 with an empty body. PR #315 adds a fallback to NOAA's public AWS S3 GFS archive, using the .idx inventory and byte-range retrieval of only 10 hPa UGRD/TMP/HGT messages; this is code under review, not live-verified. No 10 hPa forecast run is currently persisted."
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
@@ -387,9 +387,9 @@
       "action": "Its bounded non-GRIB response diagnostics are in main; retain the code."
     },
     "pending_noaa_cpc_cooldown": {
-      "pull_request": 310,
-      "status": "OPEN_CI_IN_PROGRESS",
-      "purpose": "Persisted 24-hour acquisition cooldown; not yet merged or deployed."
+      "pull_request": 316,
+      "status": "OPEN_TESTS_PENDING",
+      "purpose": "24-hour successful-refresh interval plus 15-minute durable request lock, allowing retry after failed fetches; not merged/deployed."
     },
     "confirmed_document_deletions": [
       {
@@ -413,14 +413,14 @@
   "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
   "pending_changes": [
     {
-      "pull_request": 310,
+      "pull_request": 315,
       "status": "OPEN_TESTS_PENDING",
-      "scope": "NOAA CPC daily successful-refresh interval of 24 h with a 15-minute durable request lock; retries after failed fetches remain possible after the lock expires. Not merged or deployed."
+      "scope": "Fix science-plan path in Docker/source tree; ship plan JSON in image; improve NOMADS empty-body diagnostics; add NOAA public AWS S3 byte-range fallback for exact 10 hPa UGRD/TMP/HGT messages. Not merged or deployed."
     },
     {
-      "pull_request": 313,
+      "pull_request": 316,
       "status": "OPEN_TESTS_PENDING",
-      "scope": "Fix science-plan path in Docker/source tree; ship plan JSON in image; improve NOMADS empty-body diagnostics. Not merged or deployed."
+      "scope": "NOAA CPC successful archive refresh every 24 h with a durable 15-minute request lock; failures remain retryable after the lock expires. Not merged or deployed."
     }
   ]
 }

@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "project": "NIEVE — NivoFusion Pyrenees",
-  "as_of_utc": "2026-12-24T22:08:18Z",
-  "main_commit_at_snapshot": "e411d8c300a0a0dc936fcc0be4d8349ad829cf4d",
+  "as_of_utc": "2026-12-24T22:15:53Z",
+  "main_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e",
   "release_status": "NOT_SCIENTIFICALLY_VALIDATED",
   "governing_rule": "No source, adapter, unit test, CI pass, model output or regional bulletin may be described as predictive skill or operational safety validation.",
   "evidence_classes": [
@@ -69,9 +69,9 @@
     },
     {
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
-      "state": "UNAVAILABLE_NON_GRIB_RESPONSE",
-      "evidence": "Acquisition attempted 18Z and 12Z candidates; NOMADS returned non-GRIB payload; dedicated tables exist but contain 0 runs and 0 values.",
-      "limitation": "No 10 hPa diagnostics are persisted yet. PR #306 is merged into main (commit e411d8c); Render still runs f51c75f, so the acquisition fix has not yet been deployed or re-tested live."
+      "state": "UNAVAILABLE_AFTER_PR306_DEPLOY",
+      "evidence": "PR #306 is included in Render's live deploy of main commit 33cd0e8 (deploy completed 2026-12-24T22:14:31Z). A live GFS ingestion attempt at 22:15:53Z still returned HTTP 200 with content-type application/octet-stream but failed the GRIB signature/size check; no run or values were persisted. Response byte count and first bytes are not yet captured; PR #311 adds that diagnostic.",
+      "limitation": "No verified GRIB download or decoded 60N/10 hPa forecast exists. Keep UNAVAILABLE until response content is understood, decoded global fields pass validation and immutable values persist."
     },
     {
       "id": "NOAA_CPC_DAILY_AO_NAO_PNA",
@@ -130,6 +130,16 @@
       ],
       "payload_json_characters": 4520273,
       "per_index_sha256": true
+    },
+    "noaa_gfs_stratosphere_10hpa": {
+      "status": "UNAVAILABLE",
+      "last_attempt_at": "2026-12-24T22:15:53Z",
+      "http_status": 200,
+      "content_type": "application/octet-stream",
+      "grib_signature_valid": false,
+      "response_bytes": "NOT_YET_CAPTURED",
+      "persisted_runs": 0,
+      "persisted_values": 0
     }
   },
   "existing_code_and_tests": [
@@ -384,5 +394,5 @@
     "spatial_scope": "A result is valid only for the declared stations/terrain units, variables and lead times. No extrapolation to all 147 pistes without verified geometry and coverage.",
     "safety": "No individual slope or piste safety guarantee."
   },
-  "render_deployed_commit_at_snapshot": "f51c75f5fcecbf61fdd9ba67b304610fc29e373f"
+  "render_deployed_commit_at_snapshot": "33cd0e858f2721840af3ec2adf16e9544919b45e"
 }

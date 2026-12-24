@@ -67,9 +67,9 @@ def test_upgrade_idempotent_constraints_and_rollback(monkeypatch):
                 })
         bundle = {
             "status": "AVAILABLE", "persistable": True, "source_id": sf.SOURCE_ID,
-            "model_id": "ifs", "model_family": "IFS", "stream": "oper", "product_type": "fc",
+            "model_id": "gfs", "model_family": "GFS", "stream": "pgrb2_0p25", "product_type": "forecast",
             "run_issued_at_utc": cycle.isoformat(), "retrieved_at_utc": "2026-12-24T20:00:00+00:00",
-            "source_url": sf.SOURCE_URL, "transport_mirror": "google",
+            "source_url": sf.SOURCE_URL, "transport_mirror": "nomads",
             "raw_sha256": "c" * 64, "raw_bytes": 1000, "license_status": sf.LICENSE_STATUS,
             "attribution": sf.ATTRIBUTION, "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
             "level_hpa": 10, "values": bundle_values,
@@ -79,7 +79,7 @@ def test_upgrade_idempotent_constraints_and_rollback(monkeypatch):
         assert first_persist["persisted"] is True, first_persist
         assert second_persist["persisted"] is True
         assert first_persist["run_id"] == second_persist["run_id"]
-        assert first_persist["values"] == 64
+        assert first_persist["values"] == 60
         tampered = {**bundle, "values": [dict(row) for row in bundle_values]}
         tampered["values"][0]["value"] = 99.0
         rejected = sf.persist_bundle(tampered)
@@ -90,8 +90,8 @@ def test_upgrade_idempotent_constraints_and_rollback(monkeypatch):
             """INSERT INTO stratospheric_forecast_run
                (source_id,model_id,stream,product_type,run_issued_at,retrieved_at,source_url,
                 transport_mirror,raw_sha256,raw_bytes,license_status,attribution,spatial_support)
-               VALUES ('ECMWF_STRATOSPHERE_10HPA','ifs','oper','fc',now(),now(),'https://ecmwf.int',
-                       'google',%s,100,'CC_BY_4_0','ECMWF','GLOBAL_ZONAL_CIRCLE_60N_10HPA')
+               VALUES ('NOAA_GFS_STRATOSPHERE_10HPA','gfs','pgrb2_0p25','forecast',now(),now(),'https://nomads.ncep.noaa.gov',
+                       'nomads',%s,100,'NOAA_PUBLIC_DATA','NOAA/NCEP','GLOBAL_ZONAL_CIRCLE_60N_10HPA')
                RETURNING id""", ("a"*64,)).fetchone()[0]
         con.execute(
             """INSERT INTO stratospheric_forecast_value

@@ -144,3 +144,20 @@ def test_noaa_gfs_fetch_downloads_10mb_global_fields_and_validates_bundle():
     assert first_params["var_UGRD"] == "on"
     assert first_params["var_TMP"] == "on"
     assert first_params["var_HGT"] == "on"
+
+
+def test_noaa_gfs_filter_error_preserves_html_response_preview():
+    class Response:
+        content = b"<html><body>File not found for requested cycle</body></html>"
+        headers = {"content-type": "text/html"}
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        async def get(self, url, params):
+            return Response()
+
+    with pytest.raises(ValueError, match="File not found"):
+        asyncio.run(sf._download_gfs_step(
+            FakeClient(), datetime(2026, 12, 24, 12, tzinfo=timezone.utc), 24
+        ))

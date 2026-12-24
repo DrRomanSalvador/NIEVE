@@ -32,7 +32,7 @@ def test_ecmwf_archive_is_not_misrepresented_as_observation_validation():
     assert plan["database_snapshot"]["piste_prediction"] == 0
     assert "6 ejecuciones NWP" in readme
     assert "1.116 valores" in readme
-    assert "0 observaciones normalizadas" in readme
+    assert "siguen en cero las observaciones normalizadas" in readme
 
 
 def test_official_inventory_and_sensor_existence_are_not_claimed_as_ingested_series():

@@ -19,7 +19,7 @@ El inventario completo y legible por máquina está en `data/SCIENCE_VALIDATION_
 | Parte Aramón | 4 observaciones sectoriales en el último fetch | Ingesta de prototipo; derechos de reutilización no acreditados; no es dato por pista |
 | Boletín de aludes Aragón | Adaptador CAAML; endpoint configurado devolvió HTTP 404; 0 boletines | No disponible; sin etiquetas de aludes |
 | NOAA GFS 10 hPa | Adaptador y tablas de persistencia creados; respuesta NOMADS no GRIB; 0 ejecuciones y 0 valores | No disponible en runtime |
-| NOAA CPC AO/NAO/PNA | PR #302 fusionada; parser, persistencia y pruebas CI superadas | Código integrado; descarga real y persistencia en producción aún no verificadas. Índices troposféricos, no diagnóstico SSW |
+| NOAA CPC AO/NAO/PNA | PR #302 fusionada; parser, persistencia en snapshot JSON y pruebas CI superadas | Código integrado; descarga real y persistencia en producción aún no verificadas. No existe aún tabla diaria normalizada. Índices troposféricos, no diagnóstico SSW |
 | CLMS / Sentinel | Catálogo y metadatos identificados | Sin pipeline raster local completo verificado |
 | ICEARAGON/IGEAR | Descubrimiento de servicios | Sin descarga y QA de raster oficial verificados |
 

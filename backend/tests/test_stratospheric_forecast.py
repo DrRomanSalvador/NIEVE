@@ -83,6 +83,7 @@ def test_gfs_cycle_selection_uses_latest_cycle_with_publication_lag():
     now = datetime(2026, 12, 24, 21, 0, tzinfo=timezone.utc)
     candidates = sf._gfs_cycle_candidates(now)
     assert candidates[0] == datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+    assert len(candidates) == 8
     assert all(candidates[i] > candidates[i + 1] for i in range(len(candidates) - 1))
 
 

@@ -630,6 +630,7 @@ def test_six_hour_cycle_schedules_weather_and_satellite_for_both_resorts(monkeyp
 
 
 def test_noaa_gfs_stratosphere_ingestion_persists_global_forecast_diagnostics(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
     monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
     values = []
     for step in (0, 24):
@@ -659,12 +660,15 @@ def test_noaa_gfs_stratosphere_ingestion_persists_global_forecast_diagnostics(mo
     assert captured[0][1]["forecast_only"] is True
     assert captured[0][1]["values"][0]["wind_regime_signal"] == "FORECAST_EASTERLY_WIND_REVERSAL_SIGNAL"
     assert captured[0][1]["raw_archive_status"] == "NOT_RETAINED"
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
 
 
 def test_noaa_gfs_stratosphere_is_disabled_with_gfs_feature_flag(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
     monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "false")
     result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
     assert result == {"status": "DISABLED", "persisted": False}
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
 
 
 def test_noaa_gfs_stratosphere_respects_six_hour_acquisition_interval(monkeypatch):
@@ -679,3 +683,4 @@ def test_noaa_gfs_stratosphere_respects_six_hour_acquisition_interval(monkeypatc
     result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
     assert result["status"] == "SKIPPED_RECENT_ATTEMPT"
     assert result["retry_after_seconds"] == 10800
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)

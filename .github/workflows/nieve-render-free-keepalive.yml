@@ -35,7 +35,11 @@ jobs:
               status = json.load(handle)
           if status.get("scheduler_enabled") is not True:
               raise SystemExit("NIEVE ingestion scheduler is not enabled")
+          metno_interval = status.get("interval_seconds", {}).get("metno")
+          if not isinstance(metno_interval, int) or metno_interval < 10800:
+              raise SystemExit("MET Norway refresh interval is missing or below provider terms")
           print("render_api=healthy")
           print("ingestion_scheduler=enabled")
+          print(f"metno_refresh_interval_seconds={metno_interval}")
           print("keepalive=successful")
           PY

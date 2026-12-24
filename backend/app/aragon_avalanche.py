@@ -210,18 +210,30 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
                 "no avalanche danger level is inferred while the source is disabled",
             ],
         }
+    stage = "http_client_initialization"
+    response = None
+    content_type = None
+    content_bytes = None
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True,
                                      headers={"User-Agent": "NivoFusion-Pyrenees/1.0 (public Aragón avalanche bulletin)"}) as client:
+            stage = "http_request"
             response = await client.get(SOURCE_URL)
+            stage = "http_status"
             response.raise_for_status()
-            if len(response.content) > MAX_XML_BYTES:
+            stage = "response_content"
+            content = response.content
+            content_bytes = len(content)
+            if content_bytes > MAX_XML_BYTES:
                 raise ValueError("aragon_caaml_payload_size_invalid")
+            stage = "response_headers"
             headers = getattr(response, "headers", {})
-            content_type = headers.get("content-type", "") if hasattr(headers, "get") else ""
+            content_type = headers.get("content-type", "") if hasattr(headers, "get") else None
+            stage = "caaml_parse"
             payload = parse_aragon_avalanche_caaml(
-                response.content, fallback_encoding=_content_type_charset(content_type),
+                content, fallback_encoding=_content_type_charset(content_type),
             )
+            stage = "response_metadata"
             payload["http_status"] = response.status_code
             payload["source_homepage"] = SOURCE_HOME_URL
             payload["license_reference"] = LEGAL_URL
@@ -233,6 +245,21 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             return payload
     except (httpx.HTTPError, UnicodeError, ValueError) as exc:
         error_code, http_status = _source_error_code(exc)
+        diagnostics: dict[str, Any] = {
+            "error_stage": stage,
+            "error_type": type(exc).__name__,
+        }
+        if content_type is not None:
+            diagnostics["response_content_type"] = str(content_type)[:160]
+        if content_bytes is not None:
+            diagnostics["response_content_bytes"] = content_bytes
+        if isinstance(exc, UnicodeDecodeError):
+            diagnostics["encoding_diagnostic"] = {
+                "encoding": exc.encoding,
+                "reason": exc.reason,
+                "start": exc.start,
+                "end": exc.end,
+            }
         return {
             "source": SOURCE_ID,
             "source_url": SOURCE_URL,
@@ -243,6 +270,7 @@ async def fetch_aragon_avalanche_bulletin(*, force_refresh: bool = False) -> dic
             "status": "UNAVAILABLE",
             "error_code": error_code,
             "http_status": http_status,
+            **diagnostics,
             "scope": "REGIONAL_ARAGON_AVALANCHE_BULLETIN",
             "bulletins": [],
             "limitations": ["official bulletin fetch or CAAML parsing failed; no fallback values are synthesized"],

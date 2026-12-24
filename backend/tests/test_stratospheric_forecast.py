@@ -149,6 +149,7 @@ def test_noaa_gfs_fetch_downloads_10mb_global_fields_and_validates_bundle():
 
 def test_noaa_gfs_filter_error_preserves_html_response_preview():
     class Response:
+        status_code = 200
         content = b"<html><body>File not found for requested cycle</body></html>"
         headers = {"content-type": "text/html"}
         def raise_for_status(self):

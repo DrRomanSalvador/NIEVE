@@ -71,13 +71,13 @@
       "id": "NOAA_GFS_STRATOSPHERE_10HPA",
       "state": "UNAVAILABLE_ECCODES_ARRAY_API_MISMATCH",
       "evidence": "PR #312 is merged and deployed in Render commit 1eeeeb49312d25fb4df22d489ce39cce333f8c4e; it switched from the secondary to primary GFS 0.25 product. The next live acquisition at 2026-12-24T22:24:48.689Z reached the decoder but failed with ValueError: not enough values to unpack (expected 3, got 1). Neon still has 0 stratospheric runs and 0 values.",
-      "limitation": "The primary NOMADS GRIB route is now reached; current blocker is the ecCodes Python API mismatch: codes_grib_get_data returns point records in ecCodes 2.50, not a 3-array tuple. PR #317 replaces tuple unpacking with explicit codes_get_array calls and adds a regression test; not yet merged/deployed."
+      "limitation": "The primary NOMADS GRIB route is reached, but ecCodes 2.50 returns point records from codes_grib_get_data, not the legacy three-array tuple expected by the decoder. PR #317 replaces tuple unpacking with codes_get_array and adds a regression test; not yet merged/deployed. No 10 hPa forecast run is currently persisted."
     },
     {
       "id": "NOAA_CPC_DAILY_TELECONNECTIONS",
       "state": "ONLINE_RUNTIME_ARCHIVE_VERIFIED",
       "evidence": "Neon runtime snapshot 2026-12-24T22:24:37.196Z: ONLINE; AO, NAO and PNA all have last_date 2026-12-22; per-index SHA-256 verified: AO f534f1a780ff299ce6ad7c615606eb4f40876e4bc04f7c6852f2252334f2ce7d; NAO 3c114edb1e8723475903b414b826ee6bdf098c97b295fbc07ba48285d41c3f81c; PNA 615192a9256b25e6125c3f8d38d9143704b896518f16fc6ae873b404056ec55c. Persisted in one 4,520,273-character JSONB snapshot. PR #302 is merged and live.",
-      "limitation": "No normalized daily SQL table yet. Last common date is 2026-12-22 (2 days old at fetch). Public data terms and commercial reuse remain to be reviewed. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics; predictive value not established."
+      "limitation": "The archive is one JSONB snapshot, not a normalized/queryable daily table. PR #317 adds a 24-hour successful-refresh interval plus a 15-minute durable request lock; failures remain retryable after the lock expires. Public data terms and commercial reuse remain to be reviewed. AO/NAO/PNA are tropospheric covariates, not formal SSW diagnostics; predictive value not established."
     },
     {
       "id": "ARAMON_CURRENT_SNOW_REPORT",
@@ -407,7 +407,17 @@
     "primary_gfs_fix_pending_pr": {
       "number": 312,
       "action": "Switch from stale gfs_0p25b secondary product to primary gfs_0p25 product whose NCEP inventory includes 10 mb HGT/TMP/UGRD; live validation remains pending."
-    }
+    },
+    "confirmed_document_deletions": [
+      {
+        "path": "docs/agent/SCIENTIFIC_GATE_STATUS_2026-12-15.md",
+        "reason": "Superseded dated snapshot; canonical evidence is docs/SCIENCE_EXECUTION_PLAN.md and data/SCIENCE_VALIDATION_PLAN.json."
+      }
+    ],
+    "removed_readme_sections": [
+      "Obsolete 17-12-2026 Railway production snapshot",
+      "Obsolete 19-12-2026 commercial valuation-branch status"
+    ]
   },
   "validation_gate_policy": {
     "validated_only_if": "Every required evidence flag is true; the target's primary skill score against the frozen baseline is positive; its 95% confidence interval lower bound is greater than zero; sample size is positive; dataset and evidence-manifest SHA-256 values are valid; model version, code commit and evaluation period are recorded.",
@@ -424,12 +434,7 @@
     {
       "pull_request": 317,
       "status": "OPEN_TESTS_PENDING",
-      "scope": "Fix ecCodes 2.50 GRIB array decoding using codes_get_array and regression test; update science evidence from live runtime."
-    },
-    {
-      "pull_request": 316,
-      "status": "OPEN_TESTS_PENDING",
-      "scope": "NOAA CPC successful archive refresh every 24 h with durable 15-minute request lock; failures retry after lock expires. Needs rebase onto current main."
+      "scope": "Fix ecCodes 2.50 GFS 10 hPa array decoding with regression test; add 24-hour successful NOAA CPC refresh interval and 15-minute durable request lock with retries after failures; refresh canonical science evidence and remove obsolete dated status snapshots. Not merged/deployed."
     }
   ]
 }

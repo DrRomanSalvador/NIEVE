@@ -256,6 +256,8 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
             age = (current - candidate).total_seconds() / 3600
             if age < 0 or age > MAX_RUN_AGE_HOURS:
                 continue
+            if attempts and request_pause_seconds > 0:
+                await asyncio.sleep(request_pause_seconds)
             try:
                 first_payload = await _download_gfs_step(client, candidate, STEPS_HOURS[0])
                 cycle = candidate

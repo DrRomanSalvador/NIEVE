@@ -227,11 +227,15 @@ async def _download_gfs_step(client, cycle: datetime, step: int) -> bytes:
     response.raise_for_status()
     content = response.content
     if not content.startswith(b"GRIB") or len(content) < 100:
-        preview = " ".join(content[:400].decode("utf-8", errors="replace").split())[:240]
+        preview = " ".join(content[:400].decode("utf-8", errors="replace").split())[:160]
         content_type = response.headers.get("content-type", "unknown")
+        content_length = response.headers.get("content-length", "unknown")
+        server_date = response.headers.get("date", "unknown")
+        final_url = str(response.url)
         raise ValueError(
             f"gfs_nomads_filter_returned_non_grib:http_status={response.status_code};"
-            f"content_type={content_type};body_preview={preview}"
+            f"bytes={len(content)};content_length={content_length};content_type={content_type};"
+            f"server_date={server_date};url={final_url};body_preview={preview}"
         )
     return content
 
@@ -265,7 +269,7 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
                 attempts.append({
                     "cycle": candidate.isoformat(),
                     "error_type": type(exc).__name__,
-                    "detail": str(exc)[:180],
+                    "detail": str(exc)[:600],
                     "http_status": getattr(getattr(exc, "response", None), "status_code", None),
                 })
         if cycle is None:

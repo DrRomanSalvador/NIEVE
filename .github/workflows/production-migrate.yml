@@ -233,7 +233,7 @@ jobs:
         run: |
           DATABASE_URL="$DATABASE_URL_PROD" python -m app.migrate --verify
           curl --fail --silent --show-error --retry 5 --retry-delay 3 \
-            https://nieve-production.up.railway.app/ready > /tmp/nieve-ready.json
+            https://nieve-api.onrender.com/ready > /tmp/nieve-ready.json
           python - <<'PY'
           import json
           with open("/tmp/nieve-ready.json", encoding="utf-8") as handle:

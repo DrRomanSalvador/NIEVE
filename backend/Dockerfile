@@ -9,6 +9,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Fail the image build if the native raster runtime dependency is absent.
 RUN python -c "import ctypes; ctypes.CDLL('libexpat.so.1'); import rasterio; exec('with rasterio.Env(): pass')"
 COPY backend/app ./app
+COPY docs/agent/SCIENTIFIC_EXECUTION_PLAN.json /app/docs/agent/SCIENTIFIC_EXECUTION_PLAN.json
+COPY docs/validation/independent_backtest/artifacts/independent_backtest_report.json /app/docs/validation/independent_backtest/artifacts/independent_backtest_report.json
 COPY data/SOURCES_REGISTRY.json /app/data/SOURCES_REGISTRY.json
 COPY data/erhin_field_campaign_2013_2014.json /app/data/erhin_field_campaign_2013_2014.json
 COPY data/erhin_published_annual_accumulation_2008_2013.json /app/data/erhin_published_annual_accumulation_2008_2013.json

@@ -11,12 +11,23 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
-_PLAN_PATH = Path(__file__).resolve().parents[2] / "data" / "SCIENCE_VALIDATION_PLAN.json"
+_APP_ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_PLAN_RELATIVE_PATH = Path("data") / "SCIENCE_VALIDATION_PLAN.json"
+
+
+def _default_plan_path() -> Path:
+    """Resolve the same plan in both the source tree and the /app Docker image."""
+    candidates = (_APP_ROOT / _PLAN_RELATIVE_PATH, _REPO_ROOT / _PLAN_RELATIVE_PATH)
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def load_science_plan(path: str | Path | None = None) -> dict[str, Any]:
-    plan_path = Path(path) if path is not None else _PLAN_PATH
+    plan_path = Path(path) if path is not None else _default_plan_path()
     with plan_path.open("r", encoding="utf-8") as handle:
         plan = json.load(handle)
     if plan.get("schema_version") != "1.0" or not isinstance(plan.get("targets"), dict):

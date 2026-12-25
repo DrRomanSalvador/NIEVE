@@ -708,3 +708,70 @@ def test_noaa_gfs_ingestion_failure_is_persisted_as_source_status(monkeypatch):
     assert captured[0][2]["extra"]["error_type"] == "RuntimeError"
     assert captured[0][2]["source_url"] == "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25"
     scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+
+
+
+def test_noaa_gfs_failure_preserves_degraded_status_when_postgres_has_last_success(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+
+    async def fail_fetch():
+        raise RuntimeError("NOAA retry failed")
+
+    captured = []
+    monkeypatch.setattr(scheduler, "fetch_stratospheric_forecast", fail_fetch)
+    monkeypatch.setattr(
+        scheduler.continuous_store, "get",
+        lambda *args, **kwargs: {"last_success_at": "2026-12-25T08:04:48+00:00"},
+    )
+    monkeypatch.setattr(
+        scheduler.continuous_store, "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+
+    assert result["status"] == "DEGRADED"
+    assert result["persisted"] is False
+    assert captured[0][2]["status"] == "DEGRADED"
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+
+
+def test_noaa_gfs_persistence_error_detail_is_preserved_in_source_status(monkeypatch):
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)
+    monkeypatch.setenv("GFS_STRATOSPHERE_ENABLED", "true")
+    values = []
+    for step in (24,):
+        for parameter in ("u", "t", "z", "z_wave2"):
+            values.append({
+                "parameter": parameter, "lead_hours": step, "value": 1.0,
+                "valid_at_utc": "2026-12-25T01:00:00+00:00",
+            })
+    bundle = {
+        "status": "AVAILABLE", "persistable": True,
+        "source_id": "NOAA_GFS_STRATOSPHERE_10HPA", "model_id": "gfs",
+        "run_issued_at_utc": "2026-12-25T00:00:00+00:00",
+        "retrieved_at_utc": "2026-12-25T08:00:00+00:00",
+        "source_url": "https://nomads.ncep.noaa.gov/gribfilter.php?ds=gfs_0p25",
+        "raw_sha256": "b" * 64, "raw_bytes": 1000, "values": values,
+    }
+    async def fake_fetch():
+        return bundle
+    monkeypatch.setattr(scheduler, "fetch_stratospheric_forecast", fake_fetch)
+    monkeypatch.setattr(
+        scheduler, "persist_stratospheric_bundle",
+        lambda value: {"persisted": False, "status": "PERSISTENCE_FAILED",
+                       "error_type": "RuntimeError", "error_detail": "immutable_metadata_mismatch"},
+    )
+    monkeypatch.setattr(
+        scheduler.continuous_store, "get",
+        lambda *args, **kwargs: {"last_success_at": None},
+    )
+    captured = []
+    monkeypatch.setattr(
+        scheduler.continuous_store, "put",
+        lambda source, payload, **kwargs: captured.append((source, payload, kwargs)),
+    )
+    result = asyncio.run(scheduler.ingest_noaa_gfs_stratosphere())
+    assert result["status"] == "UNAVAILABLE"
+    assert "immutable_metadata_mismatch" in captured[0][2]["extra"]["detail"]
+    scheduler._state.pop("noaa_gfs_stratosphere_10hpa", None)

@@ -129,7 +129,7 @@
       "latest_snapshot_at": "2026-12-25T07:54:31.598Z"
     },
     "noaa_gfs_stratosphere_10hpa": {
-      "status": "DEGRADED_LAST_SUCCESS_WITH_RETRY_FAILURE",
+      "status": "UNAVAILABLE_LATEST_ATTEMPT_PRIOR_RUN_PERSISTED",
       "last_attempt_at": "2026-12-25T09:32:59.113Z",
       "http_grib_validation": "PASSED",
       "decoder_validation": "PASSED",
@@ -146,7 +146,8 @@
       "persisted_runs": 1,
       "persisted_values": 60,
       "retry_error": "PERSISTENCE_FAILED: duplicate immutable run compared retrieved_at as immutable metadata",
-      "corrective_pull_request": 318
+      "corrective_pull_request": 318,
+      "corrective_pull_request_status": "MERGED_IN_MAIN_NOT_YET_DEPLOYED"
     },
     "open_meteo_scheduler_polling": "REMOVED_BY_PR312"
   },

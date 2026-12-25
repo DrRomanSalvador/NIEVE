@@ -39,7 +39,7 @@ En Neon, el corte registra: 6 `nwp_forecast_run`, 1.116 `nwp_forecast_value`, 16
 
 ### S0 — Fuentes, términos y observabilidad
 
-1. NOAA NOMADS GFS: adquisición, decodificación global de 10 hPa y persistencia del ciclo 00Z 25-12-2026 ya verificadas (60 diagnósticos: 15 leads × u/t/z-wave1/z-wave2, 1.440 puntos por lead). El reintento del mismo checksum falla por comparar `retrieved_at` como inmutable; PR #318 corrige idempotencia y espera validación/despliegue.
+1. NOAA NOMADS GFS: adquisición, decodificación global de 10 hPa y persistencia del ciclo 00Z 25-12-2026 ya verificadas (60 diagnósticos: 15 leads × u/t/z-wave1/z-wave2, 1.440 puntos por lead). El reintento del mismo checksum falla por comparar `retrieved_at` como inmutable; PR #318 está fusionada en main y sus pruebas backend, PostgreSQL, PostGIS, Docker y E2E han pasado. Render aún sirve `de0a9d8`; comprobar el despliegue de `b941a91` y que el siguiente ciclo mantenga el estado DEGRADED_LAST_SUCCESS con los 60 diagnósticos persistidos.
 2. NOAA CPC AO/NAO/PNA: adquisición y persistencia verificadas en Neon (28.114/28.113/28.113 valores diarios y SHA-256 por serie). El refresco de 24 h y bloqueo de 15 min están incluidos en el commit desplegado `de0a9d8`; comprobar la siguiente ejecución programada.
 3. CAAML Aragón: fallback por siete idiomas oficiales desplegado, pero el snapshot actual sigue UNAVAILABLE/HTTP 404 y no hay payload parseado. Resolver endpoint oficial vigente antes de afirmar integración.
 4. AEMET OpenData: estación e histórico siguen UNAVAILABLE por credenciales no configuradas en Render. Configurar credencial y comprobar 9445L/9451F, unidades, QC, latencia, cobertura histórica y atribución.

@@ -293,3 +293,31 @@ def test_zonal_diagnostics_selects_target_latitude_from_narrow_global_band():
     assert result["zonal_mean"] == pytest.approx(12.0, abs=1e-8)
     assert result["wave1_amplitude"] == pytest.approx(4.0, abs=1e-8)
     assert result["n_grid_points"] == 1440
+
+
+
+def test_duplicate_immutable_gfs_run_is_idempotent_across_retrieval_times():
+    expected = (
+        "NOAA_GFS_STRATOSPHERE_10HPA", "gfs", "pgrb2_0p25", "forecast",
+        datetime(2026, 12, 25, 0, tzinfo=timezone.utc),
+        datetime(2026, 12, 25, 8, tzinfo=timezone.utc),
+        sf.SOURCE_URL, "nomads", "a" * 64, 111195,
+        sf.LICENSE_STATUS, sf.ATTRIBUTION, "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
+    )
+    stored = (1, *expected)
+    retry = list(expected)
+    retry[5] = datetime(2026, 12, 25, 9, tzinfo=timezone.utc)
+
+    assert sf._same_immutable_run_metadata(stored, tuple(retry)) is True
+
+    changed_bytes = list(retry)
+    changed_bytes[9] = 111196
+    assert sf._same_immutable_run_metadata(stored, tuple(changed_bytes)) is False
+
+    changed_source = list(retry)
+    changed_source[6] = "https://example.invalid/changed"
+    assert sf._same_immutable_run_metadata(stored, tuple(changed_source)) is False
+
+
+def test_duplicate_run_comparison_rejects_malformed_metadata():
+    assert sf._same_immutable_run_metadata((1, "too-short"), ("expected",)) is False

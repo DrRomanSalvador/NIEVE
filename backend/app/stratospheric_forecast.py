@@ -317,6 +317,20 @@ async def fetch_stratospheric_forecast(*, decoder: Callable = decode_global_grib
     return validate_bundle(bundle)
 
 
+def _same_immutable_run_metadata(stored_row, expected_values: tuple) -> bool:
+    """Compare immutable run identity while allowing a later retrieval timestamp.
+
+    retrieved_at records when the same immutable NOAA GRIB bytes were first
+    archived in the database. A retry of the same model cycle and checksum
+    must be idempotent even when retrieved_at naturally differs.
+    """
+    stored_values = tuple(stored_row[1:])
+    expected_values = tuple(expected_values)
+    if len(stored_values) != len(expected_values) or len(expected_values) < 6:
+        return False
+    return stored_values[:5] + stored_values[6:] == expected_values[:5] + expected_values[6:]
+
+
 def persist_bundle(bundle: dict) -> dict:
     """Insert immutable run/diagnostic rows and verify exact stored content."""
     import psycopg
@@ -356,7 +370,7 @@ def persist_bundle(bundle: dict) -> dict:
                     (bundle["source_id"],bundle["model_id"],bundle["stream"],bundle["product_type"],
                      _utc(bundle["run_issued_at_utc"]),bundle["raw_sha256"]),
                 ).fetchone()
-                if run is None or tuple(run[1:]) != run_values:
+                if run is None or not _same_immutable_run_metadata(run, run_values):
                     raise RuntimeError("stratosphere_run_immutable_metadata_mismatch")
             else:
                 run = (run[0], *run_values)
@@ -392,7 +406,7 @@ def persist_bundle(bundle: dict) -> dict:
                 "values": len(expected_rows), "raw_archived": False}
     except Exception as exc:
         return {"persisted": False, "status": "PERSISTENCE_FAILED",
-                "error_type": type(exc).__name__}
+                "error_type": type(exc).__name__, "error_detail": str(exc)[:240]}
 
 
 def classify_wind_reversal(wind_ms: float) -> str:

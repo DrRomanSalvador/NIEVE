@@ -106,19 +106,19 @@
   ],
   "database_snapshot": {
     "project": "Neon Free — NIEVE production branch",
-    "nwp_forecast_run": 6,
-    "nwp_forecast_value": 1116,
+    "nwp_forecast_run": 12,
+    "nwp_forecast_value": 2232,
     "continuous_feed_snapshots": 16,
     "normalized_observation": 0,
     "weather_snapshot": 0,
     "weather_snapshot_hourly": 0,
     "piste_prediction": 0,
     "erhin_observation": 0,
-    "stratospheric_forecast_run": 0,
-    "stratospheric_forecast_value": 0,
-    "meaning": "Forecast acquisition exists for selected providers, but the observation/forecast pairing, snowpack state, piste predictions and stratospheric archive required for scientific evaluation are absent.",
+    "stratospheric_forecast_run": 1,
+    "stratospheric_forecast_value": 60,
+    "meaning": "Real forecast acquisition and source snapshots are persisted, including one NOAA GFS 10 hPa/60N global run with 60 decoded diagnostics. No normalized independent weather observations, normalized weather snapshots or piste predictions exist; no scientific backtest is evaluable.",
     "normalized_climate_index_observation_table": "NOT_CREATED",
-    "captured_at_utc": "2026-12-24T22:24:48.689Z",
+    "captured_at_utc": "2026-12-25T09:32:59.113Z",
     "noaa_cpc_daily_indices": {
       "storage": "continuous_feed_snapshots.payload_json",
       "ao_count": 28114,
@@ -126,15 +126,27 @@
       "pna_count": 28113,
       "first_date": "1950-01-01",
       "latest_common_date": "2026-12-22",
-      "latest_snapshot_at": "2026-12-24T22:24:37.196Z"
+      "latest_snapshot_at": "2026-12-25T07:54:31.598Z"
     },
     "noaa_gfs_stratosphere_10hpa": {
-      "status": "UNAVAILABLE",
-      "last_attempt_at": "2026-12-24T22:24:48.689Z",
+      "status": "DEGRADED_LAST_SUCCESS_WITH_RETRY_FAILURE",
+      "last_attempt_at": "2026-12-25T09:32:59.113Z",
       "http_grib_validation": "PASSED",
-      "decoder_error": "not enough values to unpack (expected 3, got 1)",
-      "persisted_runs": 0,
-      "persisted_values": 0
+      "decoder_validation": "PASSED",
+      "spatial_support": "GLOBAL_ZONAL_CIRCLE_60N_10HPA",
+      "leads_per_parameter": 15,
+      "parameters": [
+        "u",
+        "t",
+        "z_wave1",
+        "z_wave2"
+      ],
+      "grid_points_per_lead": 1440,
+      "longitude_coverage_degrees": 359.75,
+      "persisted_runs": 1,
+      "persisted_values": 60,
+      "retry_error": "PERSISTENCE_FAILED: duplicate immutable run compared retrieved_at as immutable metadata",
+      "corrective_pull_request": 318
     },
     "open_meteo_scheduler_polling": "REMOVED_BY_PR312"
   },

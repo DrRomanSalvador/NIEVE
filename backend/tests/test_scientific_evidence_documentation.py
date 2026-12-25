@@ -26,12 +26,12 @@ def test_scientific_gate_checkpoint_keeps_unmet_gates_explicit():
 def test_ecmwf_archive_is_not_misrepresented_as_observation_validation():
     plan = json.loads(read("data/SCIENCE_VALIDATION_PLAN.json"))
     readme = read("README.md")
-    assert plan["database_snapshot"]["nwp_forecast_run"] == 6
-    assert plan["database_snapshot"]["nwp_forecast_value"] == 1116
+    assert plan["database_snapshot"]["nwp_forecast_run"] == 12
+    assert plan["database_snapshot"]["nwp_forecast_value"] == 2232
     assert plan["database_snapshot"]["normalized_observation"] == 0
     assert plan["database_snapshot"]["piste_prediction"] == 0
-    assert "6 ejecuciones NWP" in readme
-    assert "1.116 valores" in readme
+    assert "12 ejecuciones NWP" in readme
+    assert "2.232 valores" in readme
     assert "siguen en cero las observaciones normalizadas" in readme
 
 
